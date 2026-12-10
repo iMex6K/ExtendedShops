@@ -1,5 +1,6 @@
 #include "native_hooks.hpp"
 #include "item_marks.hpp"
+#include "item_tables.hpp"
 #include "item_texts.hpp"
 
 #include "game_calls.hpp"
