@@ -629,12 +629,15 @@ constexpr uint32_t kPlainTextWordsRva = 0x03756770u; // slot 1 of that vtable
 using TextLookupFn = TextEntry* (*)(uint64_t* selector, uint32_t label, bool is_hash, void* unused);
 TextLookupFn g_orig_text_lookup = nullptr;
 
-// Two texts the shop shows next to an item are the same label for every item: "EXCLUSIVE" and "Part of the
-// Vintage Vice City Pack" (NPC hairstyles copy a pack item). The menu looks them up together with the item's name,
-// so right after the name of an NPC style they are answered with the mod's badge and name instead.
+// Some texts the shop shows next to an item are the same label for every item: "EXCLUSIVE" and the lines that
+// name the Vintage Vice City Pack (NPC hairstyles copy a pack item). While an NPC style is the highlighted item
+// (its preview was just asked for, or its name was just looked up) they are answered with the mod's badge and name.
 constexpr uint32_t kExclusiveLabel = 0x5E8EF73Cu;
-constexpr uint32_t kPackLineLabel = 0x3FEFAEDEu;
+constexpr uint32_t kPackTitleLabel = 0x93FBBC42u; // "VINTAGE VICE CITY PACK"
+constexpr uint32_t kPackPartLabel = 0x3FEFAEDEu;  // "Part of the Vintage Vice City Pack"
+constexpr uint32_t kPackFreeLabel = 0xE1CDF8DDu;  // "Free with the Vintage Vice City Pack"
 constexpr uint64_t kSameItemMs = 250;
+constexpr uint64_t kHighlightMs = 1500;
 std::atomic<uint64_t> g_own_name_ms{0};
 
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
@@ -666,10 +669,15 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
     }
     if (own)
         return own_text_entry(label);
-    if ((label == kExclusiveLabel || label == kPackLineLabel) &&
-        GetTickCount64() - g_own_name_ms.load(std::memory_order_relaxed) < kSameItemMs)
-        if (TextEntry* ours = own_text_entry(label == kExclusiveLabel ? badge_label() : mod_name_label()))
-            return ours;
+    const uint32_t ours = label == kExclusiveLabel   ? badge_label()
+                          : label == kPackTitleLabel ? pack_title_label()
+                          : label == kPackPartLabel  ? pack_part_label()
+                          : label == kPackFreeLabel  ? pack_free_label()
+                                                     : 0;
+    if (ours && (GetTickCount64() - g_own_name_ms.load(std::memory_order_relaxed) < kSameItemMs ||
+                 (ms_since_last_preview() < kHighlightMs && is_virtual_item(last_previewed_kit()))))
+        if (TextEntry* entry = own_text_entry(ours))
+            return entry;
     return e;
 }
 

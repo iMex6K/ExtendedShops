@@ -24,6 +24,9 @@ void item_texts_set_vtable(const void* plain_text_vtable); // from the hook inst
 uint32_t name_label_of(uint32_t npc_style); // the label that holds an NPC style's name
 uint32_t mod_name_label();
 uint32_t badge_label(); // the word shown in place of the game's "EXCLUSIVE" on an NPC style
+uint32_t pack_title_label(); // the mod's name in capitals, in place of "VINTAGE VICE CITY PACK"
+uint32_t pack_part_label();  // "Part of <mod name>"
+uint32_t pack_free_label();  // "Free with <mod name>"
 
 // The entry for one of our labels, nullptr for any other label (or before the vtable is known).
 TextEntry* own_text_entry(uint32_t label);
