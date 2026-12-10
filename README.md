@@ -1,156 +1,127 @@
 # ExtendedShops (AllStyles) 🚧 WIP
 
-> ⚠️ **Work in Progress.** Dieser Mod ist experimentell und wird aktiv weiterentwickelt. Rechne mit Fehlern,
-> fehlenden Styles und gelegentlichen Abstürzen. **Mach vor dem Testen ein Backup deiner Spielstände.**
->
-> ⚠️ **Work in progress.** Experimental and under active development. Expect bugs, missing styles and the
-> occasional crash. **Back up your saves before testing.** (English summary below.)
+> ⚠️ **Work in progress.** This mod is experimental and under active development. Expect bugs, missing styles
+> and the occasional crash. **Back up your saves before testing.**
 
-Ein Plugin für den **VISE-Loader** (Vice Script Engine), das in GTA VI in jedem Barbershop, Friseursalon und
-Tattoostudio alle Frisuren, Bärte, Haarfarben, Tattoos, Piercings, Nägel und Grillz anbietet, auch solche, die das
-Spiel sonst sperrt oder nur NPCs gibt.
+A plugin for the **VISE loader** (Vice Script Engine) that makes every barber, hair salon and tattoo studio in
+GTA VI offer every hairstyle, beard, hair colour, tattoo, piercing, nail and grillz style, including styles the
+game normally locks or only gives to NPCs.
 
-Aktueller Stand: **0.9.3** · Spielversion **1.0.2.1** · getestet mit **VISE 0.3.2**
+Current version: **0.9.3** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![NPC-Frisur im Salon unter „Special“](docs/screenshots/shop-3.jpg) | ![Weitere NPC-Frisur unter „Special“](docs/screenshots/shop-4.jpg) |
-| NPC-Frisuren im Salon unter „Special“ | Liste mit über 200 Frisuren statt der üblichen Auswahl |
-| ![Salon-Menü](docs/screenshots/shop-2.jpg) | ![Rückentattoo im Tattoostudio](docs/screenshots/shop-1.jpg) |
-| Lucia im Salon mit NPC-Frisur | Tattoostudio mit erweiterter „Signature“-Liste |
+| ![NPC hairstyle in the salon's Special section](docs/screenshots/shop-3.jpg) | ![Another NPC hairstyle in Special](docs/screenshots/shop-4.jpg) |
+| NPC hairstyles in the salon's "Special" section | A list of over 200 hairstyles instead of the usual selection |
+| ![Salon menu](docs/screenshots/shop-2.jpg) | ![Back tattoo in the tattoo studio](docs/screenshots/shop-1.jpg) |
+| Lucia in the salon wearing an NPC hairstyle | Tattoo studio with the extended "Signature" list |
 
 ## Features
 
-- **Gesperrte Styles freischalten**: Styles, die ein Magazin, ein Story-Kapitel oder eine Edition brauchen, sind
-  sofort kaufbar.
-- **Ganze Shop-Listen**: jeder Shop zeigt alle Einträge, die seine Listen kennen, nicht nur die üblichen.
-- **NPC-Styles im Shop**: Styles, die es im Spiel nur an NPCs gibt (Frisuren, Bärte, Tattoos, Make-up, Brauen,
-  Nägel, Grillz, Haarfarben), erscheinen als zusätzliche Einträge. NPC-Frisuren stehen beim Barber unter
-  „Special“, der Rest neben Einträgen derselben Art.
-- **Gesichtstattoos der Gangs**: neun unsichtbare NPCs werden unter dem Spieler gespawnt, damit das Spiel die
-  30 Gesichtstattoos lädt. Sie erscheinen dann im Tattoostudio unter „Signature“.
-- **NPC-Piercings** in den Piercing-Bereichen der Tattoostudios.
-- **Gekaufte NPC-Styles bleiben**: der Mod legt für jeden NPC-Style eine Kopie eines echten Items derselben Art an,
-  damit das Spiel ihn wie einen gekauften Style behandelt.
-- **Hot Reload**: `AllStyles_core.dll` kann bei laufendem Spiel ausgetauscht werden, der kleine Loader lädt die neue
-  Version automatisch.
-- **Menü**: Schalter im VISE-Menü (**F4** → *Extensions & Custom Menus* → *AllStyles*).
-- *(Experiment)* Jasons Styles in Lucias Shops und umgekehrt.
+- **Unlock locked styles**: styles that need a magazine, a story chapter or an edition can be bought right away.
+- **Whole shop lists**: every shop shows all entries its lists know, not just the usual ones.
+- **NPC styles in shops**: styles the game only puts on NPCs (hairstyles, beards, tattoos, make-up, brows, nails,
+  grillz, hair colours) show up as extra entries. NPC hairstyles are in the barber's "Special" section, everything
+  else sits next to items of the same kind.
+- **Gang face tattoos**: nine invisible NPCs are spawned below the player so the game loads the 30 face tattoos.
+  They then appear in the tattoo studio under "Signature".
+- **NPC piercings** in the tattoo studios' piercing sections.
+- **Bought NPC styles stay on**: for each NPC style the mod creates a copy of a real item of the same kind, so the
+  game treats it like a purchased style.
+- **Hot reload**: `AllStyles_core.dll` can be replaced while the game is running; the small loader picks up the
+  new version automatically.
+- **Menu**: toggles in the VISE menu (**F4** → *Extensions & Custom Menus* → *AllStyles*).
+- *(Experimental)* Jason's styles in Lucia's shops and vice versa.
 
 ## Installation
 
-Voraussetzung: GTA VI 1.0.2.1 mit funktionierendem **VISE-Loader** (≥ 0.3.1, empfohlen 0.3.2) inkl. dem Plugin
-`vise-menu.asi` (für das F4-Menü).
+Requirements: GTA VI 1.0.2.1 with a working **VISE loader** (≥ 0.3.1, 0.3.2 recommended) including the
+`vise-menu.asi` plugin (for the F4 menu).
 
-1. Die fertigen Dateien von der [Releases-Seite](../../releases) laden:
-   `AllStyles.asi` und `AllStyles_core.dll`.
-2. In den VISE-Ordner `bin\` deines Spiels kopieren:
+1. Download `AllStyles.asi` and `AllStyles_core.dll` from the [Releases page](../../releases).
+2. Copy them into your game's VISE `bin\` folder:
 
    ```
    bin\
    └─ plugins\
-      ├─ AllStyles.asi            ← kleiner Loader (wird von VISE geladen)
+      ├─ AllStyles.asi            ← small loader (loaded by VISE)
       └─ AllStyles\
-         └─ AllStyles_core.dll    ← der eigentliche Mod
+         └─ AllStyles_core.dll    ← the actual mod
    ```
 
-3. Spiel starten. Beim ersten Start legt der Mod `plugins\AllStyles\AllStyles.ini` an.
-4. Ins Spiel laden, **F4** drücken → *Extensions & Custom Menus* → *AllStyles* und dort die Schalter nach Wunsch
-   setzen.
-5. Einen Barber oder ein Tattoostudio besuchen. Die zusätzlichen Listen werden etwa 30 Sekunden nach dem Laden
-   aufgebaut. Wenn ein Shop zu früh geöffnet wurde, einfach schließen und neu öffnen.
+3. Start the game. On first start the mod creates `plugins\AllStyles\AllStyles.ini`.
+4. Load into the game, press **F4** → *Extensions & Custom Menus* → *AllStyles* and set the toggles as you like.
+5. Visit a barber or tattoo studio. The extra lists are built about 30 seconds after loading. If you opened a shop
+   too early, just close it and open it again.
 
-**Update:** neue `AllStyles_core.dll` über die alte kopieren, das geht auch bei laufendem Spiel. Änderungen an den
-Item-Tabellen (neue NPC-Styles, Vorlagen) wirken aber erst nach einem Neustart des Spiels.
+**Updating:** copy the new `AllStyles_core.dll` over the old one, even while the game is running. Changes to the
+item tables (new NPC styles, templates) only take effect after restarting the game.
 
-**Deinstallation:** `plugins\AllStyles.asi` und den Ordner `plugins\AllStyles\` löschen.
+**Uninstalling:** delete `plugins\AllStyles.asi` and the `plugins\AllStyles\` folder.
 
-### Dateien im Ordner `plugins\AllStyles\`
+### Files in `plugins\AllStyles\`
 
-| Datei | Zweck |
+| File | Purpose |
 |---|---|
-| `AllStyles.ini` | Einstellungen (wird beim Spielstart gelesen) |
-| `AllStyles.log` / `AllStyles.previous.log` | Log der aktuellen und der letzten Sitzung, bei Fehlern bitte mitschicken |
-| `AllStyles_templates.txt` | vom Mod geschrieben: welche Vorlage jeder gekaufte NPC-Style nutzt |
-| `live\` | Arbeitskopie der Core-DLL (Hot Reload), kann ignoriert werden |
+| `AllStyles.ini` | Settings (read when the game starts) |
+| `AllStyles.log` / `AllStyles.previous.log` | Log of the current and the previous session; please include it with bug reports |
+| `AllStyles_templates.txt` | Written by the mod: which template each bought NPC style uses |
+| `live\` | Working copy of the core DLL (hot reload), can be ignored |
 
-### Einstellungen (`AllStyles.ini`)
+### Settings (`AllStyles.ini`)
 
-| Schlüssel | Standard | Bedeutung |
+| Key | Default | Meaning |
 |---|---|---|
-| `enabled` | 1 | 0 schaltet den ganzen Mod aus |
-| `unlock_locked_styles` | 1 | Magazin-/Story-/Editions-Styles kaufbar |
-| `whole_shop_lists` | 1 | jeder Shop zeigt alle Items seiner Listen |
-| `cross_character` | 0 | *Experiment*: Styles des anderen Charakters (viele sehen falsch aus) |
-| `npc_hair` | 1 | NPC-Styles als zusätzliche Shop-Einträge |
-| `keep_npc_hair` | 1 | eine gewählte NPC-Frisur bleibt sitzen |
-| `book_npc_hair` | 1 | gekaufte NPC-Styles im Inventar verbuchen |
-| `force_npc_purchase` | 0 | *Experiment, kann abstürzen*: Kaufprüfung auch für NPC-Styles durchlassen |
-| `face_tattoo_npcs` | 1 | unsichtbare NPCs für die Gesichtstattoos spawnen |
-| `groups` | alle | welche Arten geöffnet werden: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
+| `enabled` | 1 | 0 turns the whole mod off |
+| `unlock_locked_styles` | 1 | Magazine/story/edition styles can be bought |
+| `whole_shop_lists` | 1 | Every shop shows all items of its lists |
+| `cross_character` | 0 | *Experimental*: the other character's styles (many look wrong) |
+| `npc_hair` | 1 | NPC styles as extra shop entries |
+| `keep_npc_hair` | 1 | A chosen NPC hairstyle stays on |
+| `book_npc_hair` | 1 | Bought NPC styles are booked into the inventory |
+| `force_npc_purchase` | 0 | *Experimental, may crash*: let NPC styles pass the purchase check |
+| `face_tattoo_npcs` | 1 | Spawn invisible NPCs for the face tattoos |
+| `groups` | all | Which kinds to open: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
 
-## Bekannte Einschränkungen
+## Known limitations
 
-- **Die meisten NPC-Frisuren sind keine echten Items.** Das Spiel hat für sie keinen Shop-Eintrag, der Mod hängt
-  Kopien echter Items an. Nicht jede NPC-Frisur passt auf den Spielercharakter (schwebende oder abgeschnittene
-  Haare kommen vor).
-- **Speichern/Laden von NPC-Styles wird noch repariert.** Gekaufte NPC-Frisuren, -Bärte und -Gesichtstattoos können
-  nach dem Laden eines Spielstands wieder fehlen.
-- **NPC-Bärte** werden in den Barber-Listen teils noch ausgeblendet, nur die Bartfarben erscheinen zuverlässig.
-- **Brauen und Make-up** von NPCs haben keine echten Items im Spiel und können daher nicht gekauft werden.
-- **Gestreamte Inhalte schwanken**: welche NPC-Styles verfügbar sind, hängt davon ab, was das Spiel in der Sitzung
-  geladen hat.
-- Die neun unsichtbaren Gesichtstattoo-NPCs existieren die ganze Sitzung. Bei Problemen mit Missionen
-  `face_tattoo_npcs=0` setzen.
-- Nur für Spielversion **1.0.2.1**: der Mod nutzt feste Adressen im Spiel und funktioniert mit anderen Versionen
-  nicht.
+- **Most NPC hairstyles are not real items.** The game has no shop entry for them, so the mod adds copies of real
+  items. Not every NPC hairstyle fits the player character (floating or clipped hair happens).
+- **Saving/loading of NPC styles is still being fixed.** Bought NPC hairstyles, beards and face tattoos may be gone
+  after loading a save.
+- **NPC beards** are partly still hidden in the barber lists; only the beard colours show reliably.
+- **NPC brows and make-up** have no real items in the game and can't be bought.
+- **Streamed content varies**: which NPC styles are available depends on what the game has loaded in that session.
+- The nine invisible face-tattoo NPCs exist for the whole session. If missions misbehave, set
+  `face_tattoo_npcs=0`.
+- Game build **1.0.2.1** only: the mod uses fixed addresses in the game and won't work with other versions.
 
-## Selbst bauen
+## Building
 
-Mit MinGW-w64 unter Linux, WSL oder MSYS2:
+With MinGW-w64 on Linux, WSL or MSYS2:
 
 ```bash
 sudo apt install g++-mingw-w64-x86-64-posix   # Debian/Ubuntu
 ./build.sh
 ```
 
-Ergebnis: `build/AllStyles.asi` (Loader) und `build/AllStyles_core.dll` (Mod).
+Output: `build/AllStyles.asi` (loader) and `build/AllStyles_core.dll` (mod).
 
-Die Skripte in `tools/` erzeugen die Tabellen in `src/*.hpp` aus Spieldaten-Dumps. Diese Dumps (und die Spieldaten
-selbst) sind nicht im Repository enthalten. Für einen normalen Build werden sie nicht gebraucht, die erzeugten
-Header sind eingecheckt.
+The scripts in `tools/` generate the tables in `src/*.hpp` from game data dumps. Those dumps (and the game data
+itself) are not part of this repository. A normal build doesn't need them; the generated headers are checked in.
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| `src/` | der Mod (Hooks, Regeln, virtuelle Items, Menü) |
-| `loader/` | kleiner VISE-Plugin-Loader für Hot Reload |
-| `tools/` | Generator-Skripte (Python) für die Style-Tabellen |
-| `research/` | Forschungscode, nicht im Build |
-| `third_party/` | MinHook und VISE-SDK-Header |
+| `src/` | The mod (hooks, rules, virtual items, menu) |
+| `loader/` | Small VISE plugin loader for hot reload |
+| `tools/` | Python generator scripts for the style tables |
+| `research/` | Research code, not part of the build |
+| `third_party/` | MinHook and VISE SDK headers |
 
-## Drittanbieter
+## Third-party
 
-- [MinHook](https://github.com/TsudaKageyu/minhook): BSD-2-Clause, siehe `third_party/minhook/LICENSE.txt`
-- [VISE](https://github.com/letilav0/VISE) SDK-Header: MIT, siehe `third_party/vise/LICENSE`. Die Methode zum
-  Spawnen der unsichtbaren NPCs folgt dem Weg aus VISEs `vise-menu`.
-
----
-
-## English summary
-
-**ExtendedShops (AllStyles)** is a work-in-progress VISE plugin for GTA VI (build 1.0.2.1) that opens every
-hairstyle, beard, hair colour, tattoo, piercing, nail and grillz style in every barber, salon and tattoo studio,
-including locked styles and styles otherwise only worn by NPCs (incl. the 30 gang face tattoos).
-
-**Install:** download `AllStyles.asi` and `AllStyles_core.dll` from [Releases](../../releases), put
-`AllStyles.asi` in `bin\plugins\` and `AllStyles_core.dll` in `bin\plugins\AllStyles\`. Requires the VISE loader
-(0.3.2 recommended) with `vise-menu`. Toggles are in **F4** → *Extensions & Custom Menus* → *AllStyles* and in
-`plugins\AllStyles\AllStyles.ini`.
-
-**Known limitations:** most NPC hairstyles aren't real purchasable items (the mod clones real items for them, and
-some don't fit the player model); bought NPC styles may be lost after loading a save (being fixed); NPC beards are
-partly still hidden; NPC brows/make-up can't be bought; only works on game build 1.0.2.1.
-
-**Build:** `./build.sh` with MinGW-w64.
+- [MinHook](https://github.com/TsudaKageyu/minhook): BSD-2-Clause, see `third_party/minhook/LICENSE.txt`
+- [VISE](https://github.com/letilav0/VISE) SDK headers: MIT, see `third_party/vise/LICENSE`. The method used to
+  spawn the invisible NPCs follows the approach of VISE's `vise-menu`.
