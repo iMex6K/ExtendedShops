@@ -18,9 +18,6 @@ namespace {
 // text wins (the lookup hook only answers what the game does not know).
 constexpr uint32_t kModNameLabel = 0xE57D5A0Bu;
 constexpr uint32_t kBadgeLabel = 0xE57D5A0Cu;
-constexpr uint32_t kPackTitleLabel = 0xE57D5A0Du;
-constexpr uint32_t kPackPartLabel = 0xE57D5A0Eu;
-constexpr uint32_t kPackFreeLabel = 0xE57D5A0Fu;
 constexpr uint32_t mix(uint32_t key)
 {
     uint32_t h = key ^ 0x45585348u; // "EXSH"
@@ -68,9 +65,6 @@ const char* kind_name(StyleGroup group, uint8_t sub_page)
 uint32_t name_label_of(uint32_t npc_style) { return mix(npc_style); }
 uint32_t mod_name_label() { return kModNameLabel; }
 uint32_t badge_label() { return kBadgeLabel; }
-uint32_t pack_title_label() { return kPackTitleLabel; }
-uint32_t pack_part_label() { return kPackPartLabel; }
-uint32_t pack_free_label() { return kPackFreeLabel; }
 
 void item_texts_configure(const std::string& mod_name, const std::string& badge)
 {
@@ -79,13 +73,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& badge)
     std::vector<OwnText> texts;
     texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + 5);
     const std::string mod = mod_name.empty() ? "ExtendedShops" : mod_name;
-    std::string title = mod; // the game writes its pack titles in capitals
-    for (char& c : title)
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     texts.push_back({kModNameLabel, mod, {}});
-    texts.push_back({kPackTitleLabel, title, {}});
-    texts.push_back({kPackPartLabel, "Part of " + mod, {}});
-    texts.push_back({kPackFreeLabel, "Free with " + mod, {}});
     texts.push_back({kBadgeLabel, badge.empty() ? "MOD" : badge, {}});
     char name[48];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.

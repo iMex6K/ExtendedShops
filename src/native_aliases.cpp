@@ -31,6 +31,15 @@ size_t g_kit_props = SIZE_MAX;
 size_t g_fillout_ui_data = SIZE_MAX;
 size_t g_add_to_ped = SIZE_MAX;
 size_t g_apply_to_ped = SIZE_MAX;
+size_t g_has_tag = SIZE_MAX;
+
+// Tags the shop script asks an item for to pick the badge next to its name (one badge, in this order):
+// "EXCLUSIVE", "ULTIMATE EDITION", "VINTAGE VICE CITY PACK". An NPC style would answer like the item it copies.
+// It answers "Ultimate Edition" only instead, and the text lookup shows the mod's badge for that label
+// (native_hooks.cpp).
+constexpr uint32_t kExclusiveTag = 0xE286433Du;
+constexpr uint32_t kUltimateEditionTag = 0x52E8F0C7u;
+constexpr uint32_t kVintagePackTag = 0x400BDAA6u;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
@@ -66,6 +75,14 @@ void call_with_alias(size_t site, NativeCallContext* c)
         else
             g_orig[site](c);
         return;
+    }
+    // ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_TAG(item, tag, 0) -> bool
+    if (site == g_has_tag && c->arg_count >= 2 && c->result && is_virtual_item(key)) {
+        const uint32_t tag = low(c->args[1]);
+        if (tag == kUltimateEditionTag || tag == kExclusiveTag || tag == kVintagePackTag) {
+            c->result[0] = tag == kUltimateEditionTag ? 1 : 0;
+            return;
+        }
     }
     // Once an NPC style has UI data of its own (its name), the game answers for it itself.
     if (site == g_fillout_ui_data && npc_style_has_own_ui_data(key)) {
@@ -141,6 +158,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_apply_item_collection = i;
         else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_FILLOUT_UI_DATA") == 0)
             g_fillout_ui_data = i;
+        else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_TAG") == 0)
+            g_has_tag = i;
         else if (std::strcmp(name, "INVENTORY::_ADD_INVENTORY_ITEM_TO_PED") == 0)
             g_add_to_ped = i;
         else if (std::strcmp(name, "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED") == 0)
