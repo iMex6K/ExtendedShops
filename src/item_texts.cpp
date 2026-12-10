@@ -18,6 +18,8 @@ namespace {
 // text wins (the lookup hook only answers what the game does not know).
 constexpr uint32_t kModNameLabel = 0xE57D5A0Bu;
 constexpr uint32_t kBadgeLabel = 0xE57D5A0Cu;
+constexpr uint32_t kPartOfLabel = 0xE57D5A0Du;
+constexpr uint32_t kFreeWithLabel = 0xE57D5A0Eu;
 constexpr uint32_t mix(uint32_t key)
 {
     uint32_t h = key ^ 0x45585348u; // "EXSH"
@@ -65,15 +67,19 @@ const char* kind_name(StyleGroup group, uint8_t sub_page)
 uint32_t name_label_of(uint32_t npc_style) { return mix(npc_style); }
 uint32_t mod_name_label() { return kModNameLabel; }
 uint32_t badge_label() { return kBadgeLabel; }
+uint32_t part_of_label() { return kPartOfLabel; }
+uint32_t free_with_label() { return kFreeWithLabel; }
 
 void item_texts_configure(const std::string& mod_name, const std::string& badge)
 {
     if (g_ready.load())
         return; // the game may hold our entries: they stay as they are for the session
     std::vector<OwnText> texts;
-    texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + 5);
+    texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + 4);
     const std::string mod = mod_name.empty() ? "ExtendedShops" : mod_name;
     texts.push_back({kModNameLabel, mod, {}});
+    texts.push_back({kPartOfLabel, "Part of " + mod, {}});
+    texts.push_back({kFreeWithLabel, "Free with " + mod, {}});
     texts.push_back({kBadgeLabel, badge.empty() ? "MOD" : badge, {}});
     char name[48];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.

@@ -17,13 +17,15 @@ struct TextEntry {
 };
 
 // Builds the texts. `badge` is the badge next to an NPC style's name (where the game writes "EXCLUSIVE" or a
-// pack's name); `mod_name` has a label but is not shown anywhere yet.
+// pack's name); `mod_name` is named in the lines "Part of ..." and "Free with ...".
 void item_texts_configure(const std::string& mod_name, const std::string& badge);
 void item_texts_set_vtable(const void* plain_text_vtable); // from the hook installer, once the game code is checked
 
 uint32_t name_label_of(uint32_t npc_style); // the label that holds an NPC style's name
 uint32_t mod_name_label();
 uint32_t badge_label(); // the badge of an NPC style
+uint32_t part_of_label();   // "Part of <mod name>"
+uint32_t free_with_label(); // "Free with <mod name>"
 
 // The entry for one of our labels, nullptr for any other label (or before the vtable is known).
 TextEntry* own_text_entry(uint32_t label);

@@ -630,9 +630,11 @@ using TextLookupFn = TextEntry* (*)(uint64_t* selector, uint32_t label, bool is_
 TextLookupFn g_orig_text_lookup = nullptr;
 
 // The shop looks a badge's text up only when the badge changes, so one label cannot read differently per item.
-// NPC styles carry the "ULTIMATE EDITION" badge instead (native_aliases.cpp), and that label is answered with the
-// mod's badge text.
-constexpr uint32_t kUltimateEditionLabel = 0xAF7F9342u;
+// NPC styles carry the "Ultimate Edition" tag instead (native_aliases.cpp), and the three texts the shop shows for
+// that tag are answered with the mod's badge and name.
+constexpr uint32_t kUltimateEditionLabel = 0xAF7F9342u;     // badge "ULTIMATE EDITION"
+constexpr uint32_t kPartOfUltimateLabel = 0xC73C7691u;      // "Part of the Ultimate Edition"
+constexpr uint32_t kFreeWithUltimateLabel = 0xA2E1C211u;    // "Free with the Ultimate Edition"
 std::atomic<uint64_t> g_own_name_ms{0};
 
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
@@ -664,9 +666,22 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
     }
     if (own)
         return own_text_entry(label);
-    if (label == kUltimateEditionLabel)
-        if (TextEntry* entry = own_text_entry(badge_label()))
+    const uint32_t ours = label == kUltimateEditionLabel    ? badge_label()
+                          : label == kPartOfUltimateLabel   ? part_of_label()
+                          : label == kFreeWithUltimateLabel ? free_with_label()
+                                                            : 0;
+    if (ours) {
+        if (developer()) {
+            static std::atomic<int> shown{0};
+            if (shown.fetch_add(1) < 20) {
+                char line[96];
+                std::snprintf(line, sizeof line, "dev: edition text %08X asked for (is_hash %d)", label, is_hash);
+                g_log(line);
+            }
+        }
+        if (TextEntry* entry = own_text_entry(ours))
             return entry;
+    }
     return e;
 }
 
