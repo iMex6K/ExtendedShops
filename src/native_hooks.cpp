@@ -664,24 +664,30 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
         }
         before[at.fetch_add(1) % 4].store(label);
     }
-    if (own)
-        return own_text_entry(label);
     const uint32_t ours = label == kUltimateEditionLabel    ? badge_label()
                           : label == kPartOfUltimateLabel   ? part_of_label()
                           : label == kFreeWithUltimateLabel ? free_with_label()
                                                             : 0;
+    static std::atomic<uint32_t> last_own{0}; // lookups since the last name of an NPC style
+    if (own)
+        last_own = 0;
+    else if (!ours)
+        last_own.fetch_add(1);
     if (ours) {
         if (developer()) {
             static std::atomic<int> shown{0};
-            if (shown.fetch_add(1) < 20) {
-                char line[96];
-                std::snprintf(line, sizeof line, "dev: edition text %08X asked for (is_hash %d)", label, is_hash);
+            if (shown.fetch_add(1) < 60) {
+                char line[128];
+                std::snprintf(line, sizeof line, "dev: edition text %08X asked for, %u lookups after an NPC style's name",
+                              label, last_own.load());
                 g_log(line);
             }
         }
         if (TextEntry* entry = own_text_entry(ours))
             return entry;
     }
+    if (own)
+        return own_text_entry(label);
     return e;
 }
 

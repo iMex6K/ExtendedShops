@@ -436,14 +436,12 @@ void on_preview_kit(uint32_t kit)
 }
 
 // The shop builds the look for a preview from the items the game holds as worn, which leaves the kept NPC styles
-// out: the hair colour and the face tattoos would vanish while another style is tried on. They are put into the
-// same collection, except those the previewed style replaces. Once per collection.
+// out: the hair colour and the face tattoos would vanish while another style is tried on. After each kit the shop
+// puts into its preview collection, the kept styles are put in as well, and those the previewed style replaces are
+// taken out (the shop keeps one collection for all its previews).
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
-    static std::atomic<uint32_t> last_coll{0};
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
-        return;
-    if (last_coll.exchange(coll) == coll)
         return;
     std::vector<uint32_t> kits;
     {
@@ -454,12 +452,19 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         if (it != g_kept.end())
             kits = it->second;
     }
+    if (kits.empty())
+        return;
     const uint64_t previewed = slot_of(kit);
+    const uint32_t category = previewed ? 0 : kit_category(kit); // a style the lists do not know
     g_dressing = true;
     for (uint32_t kept : kits) {
-        if (kept == kit || (previewed && slot_of(kept) == previewed))
+        if (kept == kit)
             continue;
-        if (!remove_collection_item(coll, kept))
+        const bool replaced = previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category;
+        const bool was_on = remove_collection_item(coll, kept);
+        if (replaced)
+            continue;
+        if (!was_on)
             remove_slot_rivals(coll, kept);
         insert_kit(coll, kept);
     }
