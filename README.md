@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.10.2** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
+Version **0.10.3** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
 
 ## Screenshots
 
@@ -53,7 +53,7 @@ Version **0.10.2** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
    bin\plugins\ExtendedShops\ExtendedShops_core.dll   the mod
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.10.2`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.10.3`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -101,7 +101,7 @@ empties that list.
 ## Known limitations
 
 - **Saved games:** bought NPC styles can be gone after loading a save. The cause is still being looked for;
-  until then `redress_after_load` puts them back on a few seconds after loading, and again whenever the game dresses the player from the inventory (for example after a tattoo). Styles bought with an older
+  until then `redress_after_load` puts them back on a few seconds after loading, and again whenever the player no longer wears them (the game dresses the player from the inventory after a purchase). Styles bought with an older
   version are not in `KeptStyles.txt` and have to be bought again once.
 - **Not every NPC style fits:** NPC hairstyles are made for NPC heads, some float or clip on Jason and Lucia.
 - **NPC brows and make-up** have no shop item of their kind in the game, so they can't be bought.
