@@ -1,5 +1,9 @@
 #include "face_tattoo_npcs.hpp"
 
+#include "game_calls.hpp"
+#include "appearance_items.hpp"
+#include "virtual_styles.hpp"
+#include <vector>
 #include <windows.h>
 
 #include <atomic>
@@ -420,6 +424,126 @@ void face_npcs_tick(const vise::Host& host, uintptr_t base, double dt, bool enab
             return;
         }
         }
+    }
+}
+
+// ---- developer experiment: face tattoo kits without the NPCs ---------------------------------------------------
+
+namespace {
+
+uint32_t joaat_lower(const char* s)
+{
+    uint32_t h = 0;
+    for (; *s; ++s) {
+        h += static_cast<uint8_t>(*s >= 'A' && *s <= 'Z' ? *s + 32 : *s);
+        h += h << 10;
+        h ^= h >> 6;
+    }
+    h += h << 3;
+    h ^= h >> 11;
+    h += h << 15;
+    return h;
+}
+
+size_t face_kits_in_store()
+{
+    size_t n = 0;
+    for (const AppearanceItem& v : kVirtualStyleKits)
+        if (v.group == StyleGroup::Tattoos && v.sub_page == 20 && kit_in_store_now(v.hash))
+            ++n;
+    return n;
+}
+
+enum class Experiment { Off, Draining, CharacterKits, FaceKits, Done };
+Experiment g_experiment = Experiment::Off;
+double g_experiment_time = 0.0;
+double g_experiment_report = 0.0;
+std::vector<OutfitRequest> g_experiment_requests;
+
+void say(void (*log)(const std::string&), const char* fmt, size_t a = 0, size_t b = 0)
+{
+    char line[200];
+    std::snprintf(line, sizeof line, fmt, a, b);
+    if (log)
+        log(line);
+}
+
+size_t requests_loaded()
+{
+    size_t n = 0;
+    for (const OutfitRequest& r : g_experiment_requests)
+        n += outfit_request_loaded(r) ? 1 : 0;
+    return n;
+}
+
+} // namespace
+
+void face_kits_experiment_start()
+{
+    if (g_experiment == Experiment::Off || g_experiment == Experiment::Done) {
+        g_experiment = Experiment::Draining;
+        g_experiment_time = 0.0;
+        g_experiment_report = 0.0;
+    }
+}
+
+bool face_kits_experiment_running() { return g_experiment != Experiment::Off; }
+
+void face_kits_experiment_tick(double dt, void (*log)(const std::string&))
+{
+    if (g_experiment == Experiment::Off || g_experiment == Experiment::Done)
+        return;
+    g_experiment_time += dt;
+    g_experiment_report += dt;
+    if (g_experiment_report < 5.0)
+        return;
+    g_experiment_report = 0.0;
+    const size_t in_store = face_kits_in_store();
+    switch (g_experiment) {
+    case Experiment::Draining:
+        say(log, "experiment: NPCs away, %zu face tattoo kits still in the kit store", in_store);
+        if (in_store == 0 || g_experiment_time > 90.0) {
+            g_experiment_requests.clear();
+            size_t valid = 0;
+            for (const FaceNpc& f : kFaceNpcs) {
+                const OutfitRequest r = preload_outfit(joaat_lower(f.name));
+                g_experiment_requests.push_back(r);
+                valid += r.lo || r.hi ? 1 : 0;
+            }
+            say(log, "experiment: asked to preload %zu NPC character kits, %zu requests handed out",
+                g_experiment_requests.size(), valid);
+            g_experiment = Experiment::CharacterKits;
+            g_experiment_time = 0.0;
+        }
+        break;
+    case Experiment::CharacterKits:
+        say(log, "experiment: character kits: %zu requests loaded, %zu face tattoo kits in the kit store",
+            requests_loaded(), in_store);
+        if (g_experiment_time > 30.0) {
+            g_experiment_requests.clear();
+            size_t valid = 0;
+            for (const AppearanceItem& v : kVirtualStyleKits)
+                if (v.group == StyleGroup::Tattoos && v.sub_page == 20) {
+                    const OutfitRequest r = preload_outfit(v.hash);
+                    g_experiment_requests.push_back(r);
+                    valid += r.lo || r.hi ? 1 : 0;
+                }
+            say(log, "experiment: asked to preload %zu face tattoo kits, %zu requests handed out",
+                g_experiment_requests.size(), valid);
+            g_experiment = Experiment::FaceKits;
+            g_experiment_time = 0.0;
+        }
+        break;
+    case Experiment::FaceKits:
+        say(log, "experiment: face kits: %zu requests loaded, %zu face tattoo kits in the kit store", requests_loaded(),
+            in_store);
+        if (g_experiment_time > 30.0) {
+            say(log, "experiment: done (restart the game or load a save to get the NPCs back)");
+            g_experiment = Experiment::Done;
+        }
+        break;
+    default:
+        break;
     }
 }
 

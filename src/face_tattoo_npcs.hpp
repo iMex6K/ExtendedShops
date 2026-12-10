@@ -17,4 +17,11 @@ namespace extshops {
 void face_npcs_tick(const vise::Host& host, uintptr_t image_base, double dt, bool enabled,
                     void (*log)(const std::string&));
 
+// Developer experiment: can the face tattoo kits be loaded without the NPCs? Removes the NPCs, waits for their kits
+// to leave the kit store, then asks the game to preload the NPCs' character kits and after that the face tattoo
+// kits themselves, and logs how many face tattoos the kit store holds after each step.
+void face_kits_experiment_start();
+bool face_kits_experiment_running(); // the NPCs stay away meanwhile
+void face_kits_experiment_tick(double dt, void (*log)(const std::string&));
+
 } // namespace extshops

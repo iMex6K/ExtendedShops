@@ -27,7 +27,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.10.7";
+constexpr const char* kVersion = "0.10.8";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -113,6 +113,7 @@ void VISE_CALL on_forget_kept(void*) { extshops::kept_styles_forget(); }
 
 bool g_dump_requested = false;
 void VISE_CALL on_dump(void*) { g_dump_requested = true; }
+void VISE_CALL on_face_experiment(void*) { extshops::face_kits_experiment_start(); }
 
 // ---- vise-menu page ------------------------------------------------------------------------------------------------
 
@@ -192,6 +193,10 @@ void try_register_menu(double dt)
     if (s.developer)
         ext->register_action(page, "Write style data (developer)", "ExtendedShops_dump.txt for the generators in tools/",
                              &on_dump, nullptr, next_handle());
+    if (s.developer)
+        ext->register_action(page, "Experiment: face tattoos without NPCs (developer)",
+                             "Removes the hidden NPCs and tries to preload their kits; see the log",
+                             &on_face_experiment, nullptr, next_handle());
     g_menu_done = true;
     log_line("added a page to vise-menu");
 }
@@ -222,7 +227,9 @@ void VISE_CALL on_tick(void*, double dt)
     if (!g_menu_done)
         try_register_menu(dt);
     save_catalog_if_changed(dt);
-    extshops::face_npcs_tick(vise::Host(g_host), g_image_base, dt, s.enabled && s.face_tattoo_npcs, &log_line);
+    extshops::face_npcs_tick(vise::Host(g_host), g_image_base, dt,
+                             s.enabled && s.face_tattoo_npcs && !extshops::face_kits_experiment_running(), &log_line);
+    extshops::face_kits_experiment_tick(dt, &log_line);
     extshops::kept_styles_tick(vise::Host(g_host), dt);
 
     const uint32_t hair = extshops::virtual_template(extshops::kVirtualHairKits[0]);

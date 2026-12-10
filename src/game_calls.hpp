@@ -58,6 +58,8 @@ bool load_outfit_collection(uint32_t coll);                               // the
 OutfitRequest outfit_request(uint32_t coll);                              // MISC::_GET_APPEARANCE_OF_OUTFIT_...
 bool outfit_request_loaded(const OutfitRequest& r);                       // MISC::_HAS_OUTFIT_REQUEST_LOADED
 bool apply_outfit_request(EntityHandle ped, const OutfitRequest& r);      // INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED
+OutfitRequest preload_outfit(uint32_t hash); // MISC::_REQUEST_OUTFIT_PRELOAD(hash) -> request (experiment)
+bool kit_in_store_now(uint32_t kit);        // like kit_category() != 0, but asked afresh every time
 void release_outfit_collection(uint32_t coll);                            // MISC::_RELEASE_OUTFIT_COLLECTION
 
 // True when every outfit call above was found (the re-dress after loading needs them all).

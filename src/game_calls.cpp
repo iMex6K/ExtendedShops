@@ -20,6 +20,7 @@ enum Call : size_t {
     kRequestLoaded,
     kApplyRequest,
     kReleaseCollection,
+    kPreloadOutfit,
     kCallCount
 };
 
@@ -33,6 +34,7 @@ constexpr NativeSite kSites[kCallCount] = {
     {"MISC::_HAS_OUTFIT_REQUEST_LOADED", 0xFCB8DFE9665755DBull, 0x03E89020u},
     {"INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", 0x33E80177B03DA5B6ull, 0x03E82A30u},
     {"MISC::_RELEASE_OUTFIT_COLLECTION", 0x8D7FC24751107432ull, 0x03E8EE50u},
+    {"MISC::_REQUEST_OUTFIT_PRELOAD", 0xF2713A2FA9ED06ECull, 0x03E8F780u},
 };
 Handler g_handlers[kCallCount] = {};
 
@@ -160,9 +162,23 @@ void release_outfit_collection(uint32_t coll)
     call(kReleaseCollection, {coll}, res);
 }
 
+OutfitRequest preload_outfit(uint32_t hash)
+{
+    uint64_t res[4];
+    if (!hash || !call(kPreloadOutfit, {hash}, res))
+        return {};
+    return {res[0], res[1] & 0xFFFFFFFFull};
+}
+
+bool kit_in_store_now(uint32_t kit)
+{
+    uint64_t res[4];
+    return call(kKitCategory, {kit}, res) && static_cast<uint32_t>(res[0]) != 0;
+}
+
 bool outfit_calls_ready()
 {
-    for (size_t i = kRequestCollection; i < kCallCount; ++i)
+    for (size_t i = kRequestCollection; i <= kReleaseCollection; ++i)
         if (!g_handlers[i])
             return false;
     return g_collection_load != nullptr;
