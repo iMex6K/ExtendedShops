@@ -30,6 +30,7 @@ void kept_styles_set_options(const KeptStylesOptions& o);
 void on_preview_kit(uint32_t kit);       // a shop put a kit into a preview collection
 void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
 void on_purchase_applied(bool ok);        // _INVENTORY_APPLY_ITEM_COLLECTION ran
+void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NPC style up
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi); // _ADD_/_APPLY_INVENTORY_ITEM_TO_PED
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.

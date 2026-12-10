@@ -529,10 +529,14 @@ constexpr uint32_t kItemLookupRva = 0x033397F0u;
 constexpr uint8_t kItemLookupCode[] = {0x56, 0x48, 0x85, 0xC9, 0x74, 0x59, 0x44, 0x0F, 0xB7, 0x41, 0x20};
 using ItemLookupFn = const void* (*)(const void* db, uint32_t key);
 ItemLookupFn g_orig_item_lookup = nullptr;
+constexpr uintptr_t kPurchaseLookupCaller = 0x03EA879Eu; // return address inside the purchase (transaction) code
 
 const void* detour_item_lookup(const void* db, uint32_t key)
 {
     const void* record = g_orig_item_lookup(db, key);
+    if (is_virtual_item(key) &&
+        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
+        on_purchase_item_lookup(key);
     if (record || !db || !g_rules || !is_virtual_item(key)) {
         if (record && developer() && is_virtual_item(key))
             log_once("item lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),

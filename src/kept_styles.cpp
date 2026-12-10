@@ -48,6 +48,8 @@ std::mutex g_mutex;
 std::map<uint32_t, std::vector<uint32_t>> g_kept; // ped model -> bought NPC style kits, oldest first
 uint32_t g_pending_kit = 0;                       // passed the purchase check, waiting for the apply
 uint64_t g_pending_ms = 0;
+std::atomic<uint32_t> g_booked_kit{0};   // NPC style the transaction code looked up last (the item being bought)
+std::atomic<uint64_t> g_booked_ms{0};
 std::atomic<uint32_t> g_player_model{0};
 std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0}; // player ped handle, for the dressing observer
 std::atomic<bool> g_player_dressed{false};            // the game put a look on the player since the last check
@@ -383,6 +385,12 @@ void on_purchase_checked(uint32_t error)
     g_pending_ms = GetTickCount64();
 }
 
+void on_purchase_item_lookup(uint32_t kit)
+{
+    g_booked_kit.store(kit, std::memory_order_relaxed);
+    g_booked_ms.store(GetTickCount64(), std::memory_order_relaxed);
+}
+
 void on_purchase_applied(bool ok)
 {
     uint32_t kit = 0;
@@ -392,6 +400,11 @@ void on_purchase_applied(bool ok)
             kit = g_pending_kit;
         g_pending_kit = 0;
     }
+    // The transaction looked the bought NPC style up itself: that is the surest sign of what was bought (the last
+    // preview is not known after a hot reload, and can be another entry).
+    if (GetTickCount64() - g_booked_ms.load(std::memory_order_relaxed) < 10000)
+        kit = g_booked_kit.load(std::memory_order_relaxed);
+    g_booked_ms = 0;
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (ok && kit && model && g_options.remember)
         note_bought(model, kit);
