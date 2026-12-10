@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
@@ -144,7 +145,6 @@ constexpr uint32_t kPartOf[] = {0xC73C7691u,  // "Part of the Ultimate Edition"
                                 0x3FEFAEDEu}; // "Part of the Vintage Vice City Pack"
 constexpr uint32_t kFreeWith[] = {0xA2E1C211u,  // "Free with the Ultimate Edition"
                                   0xE1CDF8DDu}; // "Free with the Vintage Vice City Pack"
-constexpr ptrdiff_t kModelReach = 0x60; // how far from the value the item's name label may lie
 
 template <size_t N>
 bool one_of(const uint32_t (&list)[N], uint32_t v)
@@ -195,21 +195,20 @@ void mark_bound_value(void* value, bool developer, void (*log)(const char*))
     // The model's other fields lie around the value; one of them is the label of the item's name.
     ptrdiff_t found = 0;
     bool mod_item = false;
-    const ptrdiff_t reach = one_of(kBadges, *cell) ? 0 : kModelReach;
-    if (!reach) { // a row's model: name label at +0x10, badge at +0x44
-        const uint32_t* name = reinterpret_cast<const uint32_t*>(at - 0x34);
-        if ((reinterpret_cast<uintptr_t>(name) & ~uintptr_t(0xFFF)) == page_ok || readable(name, 4)) {
-            mod_item = is_mod_item_name(*name);
-            found = -0x34;
-        }
-    }
-    for (ptrdiff_t off = -reach; off <= reach && reach && !mod_item; off += 4) {
-        const uint32_t* p = reinterpret_cast<const uint32_t*>(at + off);
-        if (off == 0 || (reinterpret_cast<uintptr_t>(p) & ~uintptr_t(0xFFF)) != page_ok)
-            continue; // stays on the page that was checked
-        if (is_mod_item_name(*p)) {
+    // Where the label of the item's name lies, seen from the value (read from the models in a running game): the
+    // line's model has it 0x68 bytes before the line, the two models with a badge 0x34 and 0x3C bytes before it.
+    static constexpr ptrdiff_t kNameFromBadge[] = {-0x34, -0x3C};
+    static constexpr ptrdiff_t kNameFromLine[] = {-0x68};
+    const bool badge = one_of(kBadges, *cell);
+    const ptrdiff_t* offsets = badge ? kNameFromBadge : kNameFromLine;
+    const size_t count = badge ? std::size(kNameFromBadge) : std::size(kNameFromLine);
+    for (size_t i = 0; i < count && !mod_item; ++i) {
+        const auto* name = reinterpret_cast<const uint32_t*>(at + offsets[i]);
+        if ((reinterpret_cast<uintptr_t>(name) & ~uintptr_t(0xFFF)) != page_ok && !readable(name, 4))
+            continue;
+        if (is_mod_item_name(*name)) {
             mod_item = true;
-            found = off;
+            found = offsets[i];
         }
     }
     if (developer && log) {
