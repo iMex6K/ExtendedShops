@@ -450,10 +450,20 @@ void on_purchase_checked(uint32_t error)
     g_pending_ms = GetTickCount64();
 }
 
+// The purchase code looks the bought NPC style up itself. Barbers go on to _INVENTORY_APPLY_ITEM_COLLECTION, tattoo
+// studios do not, so the purchase is noted from here: by the tick, not inside the game's lookup.
 void on_purchase_item_lookup(uint32_t kit)
 {
     g_booked_kit.store(kit, std::memory_order_relaxed);
     g_booked_ms.store(GetTickCount64(), std::memory_order_relaxed);
+}
+
+void note_booked_purchase()
+{
+    const uint32_t kit = g_booked_kit.exchange(0, std::memory_order_relaxed);
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    if (kit && model && g_options.remember)
+        note_bought(model, kit);
 }
 
 void on_purchase_applied(bool ok)
@@ -465,11 +475,10 @@ void on_purchase_applied(bool ok)
             kit = g_pending_kit;
         g_pending_kit = 0;
     }
-    // The transaction looked the bought NPC style up itself: that is the surest sign of what was bought (the last
-    // preview is not known after a hot reload, and can be another entry).
+    // An NPC style is noted from the purchase's own item lookup (note_booked_purchase): here only real styles,
+    // which take a kept NPC style of the same slot off the list.
     if (GetTickCount64() - g_booked_ms.load(std::memory_order_relaxed) < 10000)
-        kit = g_booked_kit.load(std::memory_order_relaxed);
-    g_booked_ms = 0;
+        kit = 0;
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (ok && kit && model && g_options.remember)
         note_bought(model, kit);
@@ -504,6 +513,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (g_since_watch < 0.5)
         return;
     g_since_watch = 0.0;
+    note_booked_purchase();
 
     // A loading screen or a new player ped means a save was loaded (or the game started): dress again once the
     // game has dressed the player from the inventory and things have been quiet for a few seconds.
