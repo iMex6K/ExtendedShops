@@ -91,6 +91,19 @@ uint32_t shadow_label(uint32_t item, uint32_t game_label)
 const void* marked_ui_block(const void* block)
 {
     const auto* real = static_cast<const UiBlock*>(block);
+    if (real && real->image_count == 1 && real->images && real->key != 0xE2796878u) {
+        // Experiment (from a fresh game start): every hairstyle gets the picture of the real hairstyle E2796878, to
+        // see whether the tiles take their picture from here at all.
+        static const uint32_t kOne[6] = {0x36BEA5D5u, 0x0BDE7B8Au, 0xA85D69CEu, 0xDACCC566u, 0x7AB787F1u, 0x7AFDA43Cu};
+        const auto* im = static_cast<const uint32_t*>(real->images);
+        if (readable(im, 24) && im[5] == kOne[5] && im[2] == kOne[2] && im[3] == kOne[3] &&
+            !is_other_characters_style_here(real->key)) {
+            static thread_local UiBlock copy;
+            copy = *real;
+            copy.images = kOne;
+            return &copy;
+        }
+    }
     if (!real || !is_other_characters_style_here(real->key))
         return block;
     {
