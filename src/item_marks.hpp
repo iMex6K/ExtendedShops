@@ -26,7 +26,10 @@ uint32_t marked_item_count(); // styles of the other character that got labels o
 uint32_t game_label_of(uint32_t label);
 
 // Called before the menu's data binding copies the 32-bit value at `value` into a widget; `source` is the binding's
-// source object, which names the path of the value.
-void mark_bound_value(void* value, const void* source, bool developer, void (*log)(const char*));
+// source object, which names the path of the value. Returns the cell when it is the badge's, else null.
+void* mark_bound_value(void* value, const void* source, bool developer, void (*log)(const char*));
+
+// Called after the bind with the cell mark_bound_value returned.
+void badge_bound(void* cell);
 
 } // namespace extshops

@@ -91,19 +91,6 @@ uint32_t shadow_label(uint32_t item, uint32_t game_label)
 const void* marked_ui_block(const void* block)
 {
     const auto* real = static_cast<const UiBlock*>(block);
-    if (real && real->image_count == 1 && real->images && real->key != 0xE2796878u) {
-        // Experiment (from a fresh game start): every hairstyle gets the picture of the real hairstyle E2796878, to
-        // see whether the tiles take their picture from here at all.
-        static const uint32_t kOne[6] = {0x36BEA5D5u, 0x0BDE7B8Au, 0xA85D69CEu, 0xDACCC566u, 0x7AB787F1u, 0x7AFDA43Cu};
-        const auto* im = static_cast<const uint32_t*>(real->images);
-        if (readable(im, 24) && im[5] == kOne[5] && im[2] == kOne[2] && im[3] == kOne[3] &&
-            !is_other_characters_style_here(real->key)) {
-            static thread_local UiBlock copy;
-            copy = *real;
-            copy.images = kOne;
-            return &copy;
-        }
-    }
     if (!real || !is_other_characters_style_here(real->key))
         return block;
     {
@@ -202,6 +189,16 @@ constexpr ptrdiff_t kLineInItemModel = 0x70;
 // A binding source holds the path of its value as hashes; this pair names the badge inside the highlighted item.
 constexpr uint64_t kBadgePathStep = 0x6E3C5C6BC5E4FF4Cull;
 constexpr size_t kSourceBytes = 0x80;
+// Left in the badge's cell after a bind; no label of the game or the mod.
+constexpr uint32_t kBadgeRebind = 0xE57D5AFEu;
+
+struct BadgeCell {
+    uintptr_t at;
+    uint32_t raw; // the script's last value
+};
+std::mutex g_badge_mutex;
+BadgeCell g_badge_cells[16] = {};
+unsigned g_badge_next = 0;
 
 bool is_badge_source(const void* source, uint64_t* next_step = nullptr)
 {
@@ -235,18 +232,18 @@ bool highlighted_item_is_mods(uint32_t* name_out)
 
 } // namespace
 
-void mark_bound_value(void* value, const void* source, bool developer, void (*log)(const char*))
+void* mark_bound_value(void* value, const void* source, bool developer, void (*log)(const char*))
 {
     // Most bound values are not labels at all: one cheap look decides.
     static thread_local uintptr_t pages[16] = {}; // pages known to be readable
     const auto at = reinterpret_cast<uintptr_t>(value);
     if (at < 0x10000 || (at & 3))
-        return;
+        return nullptr;
     const uintptr_t page_ok = at & ~uintptr_t(0xFFF);
     uintptr_t& known = pages[(at >> 12) & 15];
     if (known != page_ok) {
         if (!readable(value, 4))
-            return;
+            return nullptr;
         known = page_ok;
     }
     auto* cell = static_cast<uint32_t*>(value);
@@ -256,34 +253,62 @@ void mark_bound_value(void* value, const void* source, bool developer, void (*lo
         // The line lies in the item's model, 0x68 bytes after the label of the item's name.
         const uintptr_t base = at - kLineInItemModel;
         if ((base & ~uintptr_t(0xFFF)) != page_ok && !readable(reinterpret_cast<const void*>(base), 0x10))
-            return;
+            return nullptr;
         g_item_model_header.store(*reinterpret_cast<const uint64_t*>(base), std::memory_order_relaxed);
         g_item_model.store(base, std::memory_order_relaxed);
         const uint32_t ours = replacement_for(v);
         if (ours && is_mod_item_name(*reinterpret_cast<const uint32_t*>(base + kNameInItemModel)) &&
             readable(value, 4, true))
             *cell = ours;
-        return;
+        return nullptr;
     }
+    // The badge. The menu binds it again only when the script's value differs from what lies in the cell, so
+    // after each bind the cell is left holding a value no script writes (see badge_bound): the next item's badge
+    // is then always bound anew and decided for that item.
     const bool game_badge = one_of(kBadges, v);
-    if (!game_badge && v != 0 && v != badge_label())
-        return;
+    if (!game_badge && v != 0 && v != badge_label() && v != kBadgeRebind)
+        return nullptr;
     uint64_t next_step = 0;
     if (!is_badge_source(source, &next_step))
-        return;
+        return nullptr;
+    uint32_t raw = v;
+    {
+        std::lock_guard<std::mutex> g(g_badge_mutex);
+        BadgeCell* slot = nullptr;
+        for (BadgeCell& c : g_badge_cells)
+            if (c.at == at)
+                slot = &c;
+        if (!slot) {
+            slot = &g_badge_cells[g_badge_next++ % std::size(g_badge_cells)];
+            slot->at = at;
+            slot->raw = 0;
+        }
+        if (v == kBadgeRebind || v == badge_label())
+            raw = slot->raw; // bound again without a new value from the script
+        else
+            slot->raw = raw;
+    }
     uint32_t name = 0;
     const bool mod_item = highlighted_item_is_mods(&name);
     if (developer && log) {
         static std::atomic<int> shown{0};
         if (shown.fetch_add(1) < 200) {
             char text[200];
-            std::snprintf(text, sizeof text, "dev: badge %08X bound for the item named %08X (%s), next path step %llX",
-                          v, name, mod_item ? "mod item" : "game item", static_cast<unsigned long long>(next_step));
+            std::snprintf(text, sizeof text, "dev: badge %08X (script's %08X) bound for the item named %08X (%s)", v, raw,
+                          name, mod_item ? "mod item" : "game item");
             log(text);
         }
     }
-    if (mod_item && v != badge_label() && readable(value, 4, true))
-        *cell = badge_label();
+    if (!readable(value, 4, true))
+        return nullptr;
+    *cell = mod_item ? badge_label() : raw;
+    return value;
+}
+
+void badge_bound(void* cell)
+{
+    if (cell && readable(cell, 4, true))
+        *static_cast<uint32_t*>(cell) = kBadgeRebind;
 }
 
 } // namespace extshops

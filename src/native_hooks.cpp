@@ -718,6 +718,7 @@ bool in_game_code(uintptr_t p) { return p > g_game_base + 0x1000u && p < g_game_
 
 uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6)
 {
+    void* badge = nullptr;
     if (source) {
         const auto* vtable = *reinterpret_cast<const uintptr_t* const*>(source);
         const auto v = reinterpret_cast<uintptr_t>(vtable);
@@ -731,11 +732,13 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
                                        size, source, [](const char* line) { g_log(line); });
             if (size == sizeof(uint32_t)) { // a label is 4 bytes
                 auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
-                mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
+                badge = mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
             }
         }
     }
-    return g_orig_bind_value(binding, source, flags, a4, a5, a6);
+    const uint64_t result = g_orig_bind_value(binding, source, flags, a4, a5, a6);
+    badge_bound(badge);
+    return result;
 }
 
 // Research (developer mode): which picture keys the menus ask the game's asset lookup for. An item's UI data holds
