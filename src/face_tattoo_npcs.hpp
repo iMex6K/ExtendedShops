@@ -22,6 +22,6 @@ void face_npcs_tick(const vise::Host& host, uintptr_t image_base, double dt, boo
 // kits themselves, and logs how many face tattoos the kit store holds after each step.
 void face_kits_experiment_start();
 bool face_kits_experiment_running(); // the NPCs stay away meanwhile
-void face_kits_experiment_tick(double dt, void (*log)(const std::string&));
+void face_kits_experiment_tick(uintptr_t image_base, double dt, void (*log)(const std::string&));
 
 } // namespace extshops

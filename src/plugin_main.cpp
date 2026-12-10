@@ -27,7 +27,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.10.9";
+constexpr const char* kVersion = "0.10.10";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -229,7 +229,7 @@ void VISE_CALL on_tick(void*, double dt)
     save_catalog_if_changed(dt);
     extshops::face_npcs_tick(vise::Host(g_host), g_image_base, dt,
                              s.enabled && s.face_tattoo_npcs && !extshops::face_kits_experiment_running(), &log_line);
-    extshops::face_kits_experiment_tick(dt, &log_line);
+    extshops::face_kits_experiment_tick(g_image_base, dt, &log_line);
     extshops::kept_styles_tick(vise::Host(g_host), dt);
 
     const uint32_t hair = extshops::virtual_template(extshops::kVirtualHairKits[0]);

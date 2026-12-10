@@ -454,7 +454,7 @@ size_t face_kits_in_store()
     return n;
 }
 
-enum class Experiment { Off, Draining, CharacterKits, FaceKits, Done };
+enum class Experiment { Off, Draining, ModelOutfits, CharacterKits, FaceKits, Done };
 Experiment g_experiment = Experiment::Off;
 double g_experiment_time = 0.0;
 double g_experiment_report = 0.0;
@@ -466,6 +466,53 @@ void say(void (*log)(const std::string&), const char* fmt, size_t a = 0, size_t 
     std::snprintf(line, sizeof line, fmt, a, b);
     if (log)
         log(line);
+}
+
+// The engine side of MISC::_REQUEST_OUTFIT_FROM_MODEL: the model's info (outfit list: count at +4, 32-byte entries at
+// +8, outfit hash first) and the request for one of its outfits (12-byte request, as the other outfit requests).
+constexpr uint32_t kModelInfoRva = 0x00FB4C70u;
+constexpr uint8_t kModelInfoCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x3D};
+constexpr uint32_t kModelOutfitRva = 0x027946F0u;
+constexpr uint8_t kModelOutfitCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0x48, 0xB8};
+struct ModelInfo {
+    uint32_t unknown;
+    uint32_t outfit_count;
+    const uint32_t* outfits; // 32 bytes each
+};
+struct RawRequest {
+    uint64_t lo;
+    uint32_t hi;
+};
+
+size_t request_model_outfits(uintptr_t base, void (*log)(const std::string&))
+{
+    if (std::memcmp(reinterpret_cast<const void*>(base + kModelInfoRva), kModelInfoCode, sizeof kModelInfoCode) != 0 ||
+        std::memcmp(reinterpret_cast<const void*>(base + kModelOutfitRva), kModelOutfitCode,
+                    sizeof kModelOutfitCode) != 0)
+        return 0;
+    const auto model_info = reinterpret_cast<const ModelInfo* (*)(uint64_t)>(base + kModelInfoRva);
+    const auto model_outfit = reinterpret_cast<RawRequest* (*)(RawRequest*, uint64_t, uint32_t)>(base + kModelOutfitRva);
+    size_t valid = 0;
+    for (const FaceNpc& f : kFaceNpcs) {
+        const ModelInfo* info = model_info(f.model);
+        char line[160];
+        if (!info || !info->outfit_count || !info->outfits) {
+            std::snprintf(line, sizeof line, "experiment: %s has no outfit list (model info %s)", f.name,
+                          info ? "found" : "missing");
+            if (log)
+                log(line);
+            continue;
+        }
+        RawRequest raw{};
+        model_outfit(&raw, f.model, info->outfits[0]);
+        std::snprintf(line, sizeof line, "experiment: %s: %u outfits, first %08X -> request %016llX %08X", f.name,
+                      info->outfit_count, info->outfits[0], static_cast<unsigned long long>(raw.lo), raw.hi);
+        if (log)
+            log(line);
+        g_experiment_requests.push_back({raw.lo, raw.hi});
+        valid += raw.lo || raw.hi ? 1 : 0;
+    }
+    return valid;
 }
 
 size_t requests_loaded()
@@ -489,7 +536,7 @@ void face_kits_experiment_start()
 
 bool face_kits_experiment_running() { return g_experiment != Experiment::Off; }
 
-void face_kits_experiment_tick(double dt, void (*log)(const std::string&))
+void face_kits_experiment_tick(uintptr_t base, double dt, void (*log)(const std::string&))
 {
     if (g_experiment == Experiment::Off || g_experiment == Experiment::Done)
         return;
@@ -503,6 +550,18 @@ void face_kits_experiment_tick(double dt, void (*log)(const std::string&))
     case Experiment::Draining:
         say(log, "experiment: NPCs away, %zu face tattoo kits still in the kit store", in_store);
         if (in_store == 0 || g_experiment_time > 90.0) {
+            g_experiment_requests.clear();
+            const size_t valid = request_model_outfits(base, log);
+            say(log, "experiment: asked for the outfits of the NPC models, %zu requests handed out", valid);
+            g_experiment = Experiment::ModelOutfits;
+            g_experiment_time = 0.0;
+        }
+        break;
+    case Experiment::ModelOutfits:
+        say(log, "experiment: model outfits: %zu requests loaded, %zu face tattoo kits in the kit store",
+            requests_loaded(), in_store);
+        if (g_experiment_time > 40.0) {
+            // The requests are kept (not released), so what they loaded stays for the next steps.
             g_experiment_requests.clear();
             size_t valid = 0;
             for (const FaceNpc& f : kFaceNpcs) {
