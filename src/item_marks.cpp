@@ -175,7 +175,7 @@ void mark_bound_value(void* value, bool developer, void (*log)(const char*))
     // Most bound values are not labels at all: one cheap look decides.
     static thread_local uintptr_t pages[16] = {}; // pages known to be readable
     const auto at = reinterpret_cast<uintptr_t>(value);
-    if (!value || (at & 3))
+    if (at < 0x10000 || (at & 3))
         return;
     const uintptr_t page_ok = at & ~uintptr_t(0xFFF);
     uintptr_t& known = pages[(at >> 12) & 15];

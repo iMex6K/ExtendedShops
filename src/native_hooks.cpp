@@ -690,26 +690,42 @@ void* detour_ui_data_copy(void* out, const void* block, void* a3, void* a4)
 }
 
 // One step of the menu's data binding: copies one value of a model into one property of a widget. The source
-// object answers where the value lies through its 12th virtual function.
+// answers through its virtual functions which object the value belongs to (11th) and where it lies (12th): an
+// address, or for a field of a script object its offset in that object.
 constexpr uint32_t kBindValueRva = 0x0100B0C0u;
 constexpr uint8_t kBindValueCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57,
                                       0x55, 0x53, 0x48, 0x81, 0xEC, 0x88, 0x00, 0x00, 0x00};
+constexpr size_t kObjectSlot = 10;
 constexpr size_t kValueSlot = 11;
+constexpr uintptr_t kLargestOffset = 0x10000;
 using BindValueFn = uint64_t (*)(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6);
 BindValueFn g_orig_bind_value = nullptr;
+
+bool in_game_code(uintptr_t p) { return p > g_game_base + 0x1000u && p < g_game_base + 0x05F41000u; }
 
 uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6)
 {
     if (source) {
         const auto* vtable = *reinterpret_cast<const uintptr_t* const*>(source);
         const auto v = reinterpret_cast<uintptr_t>(vtable);
-        // Only sources whose virtual table and getter lie in the game's own code and data.
-        if (v > g_game_base + 0x05F41000u && v < g_game_base + 0x0ABCF000u) {
-            const uintptr_t getter = vtable[kValueSlot];
-            if (getter > g_game_base + 0x1000u && getter < g_game_base + 0x05F41000u) {
-                void* value = reinterpret_cast<void* (*)(void*)>(getter)(source);
-                mark_bound_value(value, developer(), [](const char* line) { g_log(line); });
+        // Only sources whose virtual table and getters lie in the game's own data and code.
+        if (v > g_game_base + 0x05F41000u && v < g_game_base + 0x0ABCF000u && in_game_code(vtable[kObjectSlot]) &&
+            in_game_code(vtable[kValueSlot])) {
+            using Getter = uintptr_t (*)(void*);
+            uintptr_t value = reinterpret_cast<Getter>(vtable[kValueSlot])(source);
+            const uintptr_t object = reinterpret_cast<Getter>(vtable[kObjectSlot])(source);
+            if (developer()) {
+                static std::atomic<int> shown{0};
+                if (shown.fetch_add(1) < 30) {
+                    char line[128];
+                    std::snprintf(line, sizeof line, "dev: binding source: object %llX, value %llX",
+                                  static_cast<unsigned long long>(object), static_cast<unsigned long long>(value));
+                    g_log(line);
+                }
             }
+            if (value && value < kLargestOffset)
+                value = object >= kLargestOffset ? object + value : 0;
+            mark_bound_value(reinterpret_cast<void*>(value), developer(), [](const char* line) { g_log(line); });
         }
     }
     return g_orig_bind_value(binding, source, flags, a4, a5, a6);
