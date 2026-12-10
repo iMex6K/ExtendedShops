@@ -28,6 +28,13 @@ address first, so the values below double as a reference for that build.
   `7A9FF002` Hairstyle / Special (both barbers), `509DE9C8` Facial Hair Style with `67EC88AD` Signature,
   `6683B22B` Shaves, `9D468CD0` Standard, `84CD3221` Magazine Styles, `3F76EDD7` Facial Hair Color, tattoo studio
   `3F83FAF0` Head & Neck with `75BFC66B` Signature, and the studio node labelled `9AB9D8BE` (Piercings).
+- **The tree in memory** (catalog pointer at RVA `0x0ABB8E50`): `+0x10` shop types (40 bytes each, sorted by key),
+  `+0x18` their count (u16). Shop type: `+0` key, `+8` root nodes (array of node pointers), `+0x10` count (u16).
+  Node: `+0` key, `+4` kind of node (the same for all nodes of a level), `+8` flags, `+0x10` a switch, `+0x18` child
+  nodes (array of node pointers), `+0x20` count (u16), `+0x28` items (24 bytes each), `+0x30` count (u16).
+- **Tabs** are the child nodes of the node that is open: `ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SUBSETS(u32 shop
+  type, path of node keys, 0)` (handler `0x03E8DD30`) returns one `{key, kind, flags, switch}` per child. A tab's
+  title is the text whose label is the node's key.
 - **The menu filters entries** whose item record does not belong to the list it shows. An extra entry has to
   borrow the record of an item that is in that very list (we use the list's first item), not just of an item of the
   same kind. This is why NPC face tattoos and beards first did not show up.

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace extshops {
@@ -19,6 +20,7 @@ std::unordered_set<uint64_t> g_dictionaries; // the 64-bit value in the middle o
 std::unordered_set<uint32_t> g_small;        // the 32-bit values of a picture
 std::unordered_set<uint64_t> g_bound_seen;
 int g_bound_lines = 0;
+uint64_t g_last_block_ms = 0; // when an item's UI data was last handed out (the shop menu is open)
 
 bool readable(const void* p, size_t n)
 {
@@ -43,6 +45,7 @@ void research_ui_block(const void* block, void (*log)(const char*))
     const uint16_t labels = *reinterpret_cast<const uint16_t*>(b + 0x10);
     const bool ok = images && count && count <= 16 && readable(images, count * 24u);
     std::lock_guard<std::mutex> g(g_mutex);
+    g_last_block_ms = GetTickCount64();
     if (ok)
         for (size_t i = 0; i < count; ++i) {
             const uint32_t* im = images + i * 6;
@@ -64,6 +67,64 @@ void research_ui_block(const void* block, void (*log)(const char*))
             n += std::snprintf(line + n, sizeof line - n, " | %08X %08X %08X%08X %08X %08X", im[0], im[1], im[3], im[2],
                                im[4], im[5]);
         }
+    log(line);
+}
+
+// Every kind of value the open shop menu binds: one line per path (the source's hashes), then up to five more
+// values of that path, to find by comparison which path carries a tile's picture.
+void research_all_binds(const void* value, size_t size, const void* source, void (*log)(const char*))
+{
+    struct Path {
+        int id;
+        int values;
+        uint64_t last[6];
+    };
+    static std::unordered_map<uint64_t, Path> paths;
+    static int lines = 0;
+    if (size == 0 || size > 32 || !source)
+        return;
+    if (GetTickCount64() - g_last_block_ms > 20000)
+        return;
+    const auto at = reinterpret_cast<uintptr_t>(value);
+    if (at < 0x10000 || !readable(value, size) || !readable(source, 0x60))
+        return;
+    const auto* s = static_cast<const uint64_t*>(source);
+    uint64_t h = size;
+    for (size_t i = 3; i < 10; ++i)
+        h = h * 1099511628211ull ^ s[i];
+    uint64_t v = 0;
+    std::memcpy(&v, value, size < 8 ? size : 8);
+    std::lock_guard<std::mutex> g(g_mutex);
+    if (lines >= 2500)
+        return;
+    auto it = paths.find(h);
+    char line[400];
+    if (it == paths.end()) {
+        if (paths.size() >= 500)
+            return;
+        Path p{static_cast<int>(paths.size()) + 1, 1, {v}};
+        paths.emplace(h, p);
+        int n = std::snprintf(line, sizeof line, "dev: bind path #%d, %zu bytes, source", p.id, size);
+        for (size_t i = 3; i < 10; ++i)
+            n += std::snprintf(line + n, sizeof line - n, " %llX", static_cast<unsigned long long>(s[i]));
+        n += std::snprintf(line + n, sizeof line - n, "; value");
+        for (size_t i = 0; i < size; ++i)
+            n += std::snprintf(line + n, sizeof line - n, i % 4 ? "%02X" : " %02X", static_cast<const uint8_t*>(value)[i]);
+        ++lines;
+        log(line);
+        return;
+    }
+    Path& p = it->second;
+    if (p.values >= 6)
+        return;
+    for (int i = 0; i < p.values; ++i)
+        if (p.last[i] == v)
+            return;
+    p.last[p.values++] = v;
+    int n = std::snprintf(line, sizeof line, "dev: bind path #%d value", p.id);
+    for (size_t i = 0; i < size; ++i)
+        n += std::snprintf(line + n, sizeof line - n, i % 4 ? "%02X" : " %02X", static_cast<const uint8_t*>(value)[i]);
+    ++lines;
     log(line);
 }
 

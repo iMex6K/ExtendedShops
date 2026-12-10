@@ -37,6 +37,9 @@ constexpr Switch kSwitches[] = {
     {L"npc_styles", L"npc_hair", &RuleSettings::npc_styles,
      "1: NPC styles (kits no shop sells) as extra shop items: hairstyles in the barbers' Special section, tattoos,\n"
      ";    beards, make-up, brows, nails, piercings, grillz and hair colours next to the items of the same kind."},
+    {L"npc_tab", nullptr, &RuleSettings::npc_tab,
+     "1: the barbers get a tab of their own for the NPC hairstyles (its title: [Texts] npc_tab); 0: they are in\n"
+     ";    the Special tab."},
     {L"book_npc_styles", L"book_npc_hair", &RuleSettings::book_npc_styles,
      "1: a bought NPC style goes into the inventory like a real one, so the game keeps it on."},
     {L"redress_after_load", nullptr, &RuleSettings::redress_after_load,

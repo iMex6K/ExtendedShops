@@ -3,6 +3,7 @@
 #include "item_tables.hpp"
 #include "item_texts.hpp"
 #include "picture_research.hpp"
+#include "shop_tabs.hpp"
 
 #include "game_calls.hpp"
 #include "game_image.hpp"
@@ -37,8 +38,11 @@ constexpr NativeSite kUnlockFlagSet{"UNLOCK::UNLOCK_IS_UNLOCK_FLAG_SET", 0xF7973
 constexpr NativeSite kUnlockLootable{"UNLOCK::_UNLOCK_IS_LOOTABLE", 0xF99FAF219940E681ull, 0x044CB750u};
 constexpr NativeSite kGetItemSetEntries{"ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SET_ENTRIES", 0x5A40EA054C33F259ull,
                                         0x03E8DA00u};
+constexpr NativeSite kGetItemSubsets{"ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SUBSETS", 0xFFE079C8E451C6C2ull,
+                                     0x03E8DD30u};
 
 StyleRules* g_rules = nullptr;
+Handler g_orig_subsets = nullptr;
 Handler g_orig_source_list = nullptr;
 Handler g_orig_get_list = nullptr;
 void (*g_log)(const std::string&) = nullptr;
@@ -304,16 +308,63 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
     return added;
 }
 
+// The barbers' tab of the mod's own for the NPC hairstyles. The tab is one more node in the game's shop tree, added
+// before the first menu asks for its tabs (on the script thread, which reads the tree).
+std::atomic<bool> g_npc_tab{false};
+
+void add_npc_tab()
+{
+    static bool tried = false;
+    if (tried || !g_game_base)
+        return;
+    const RuleSettings& s = g_rules->settings();
+    if (!s.enabled || !s.npc_styles || !s.npc_tab)
+        return;
+    bool ready = true, added = true;
+    for (uint32_t type : {kBarberJason, kBarberLucia}) {
+        const TabResult r = add_tab_after(g_game_base, type, kHairstyleSpecialNode, kNpcTabNode);
+        ready = ready && r != TabResult::NotReady;
+        added = added && (r == TabResult::Added || r == TabResult::AlreadyThere);
+        if (g_log && r != TabResult::NotReady) {
+            char line[120];
+            std::snprintf(line, sizeof line, "NPC tab of barber %08X: %s", type,
+                          r == TabResult::Added ? "added" : r == TabResult::AlreadyThere ? "there already" :
+                                                                                         "no place found");
+            g_log(line);
+        }
+    }
+    if (!ready)
+        return; // the shop catalog is not loaded yet
+    tried = true;
+    g_npc_tab.store(added);
+}
+
+void detour_subsets(NativeCallContext* c)
+{
+    add_npc_tab();
+    g_orig_subsets(c);
+}
+
 void detour_set_entries(NativeCallContext* c)
 {
-    g_orig_set_entries(c);
     if (c->arg_count < 2 || !c->result)
-        return;
+        return g_orig_set_entries(c);
+    const uint32_t type = arg_u32(c, 0);
+    const uint32_t node = arg_u32(c, 1);
+    // The mod's own tab has no items in the game's tree: the barber's Special tab is asked instead, whose first
+    // hairstyle stands in for the NPC hairstyles (they are added to the answer below).
+    const bool npc_tab = node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia);
+    if (npc_tab) {
+        const uint64_t asked = c->args[1];
+        c->args[1] = kHairstyleSpecialNode;
+        g_orig_set_entries(c);
+        c->args[1] = asked;
+    } else {
+        g_orig_set_entries(c);
+    }
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
     if (span->stride != sizeof(SetEntry))
         return;
-    const uint32_t type = arg_u32(c, 0);
-    const uint32_t node = arg_u32(c, 1);
     const uint32_t partner = g_rules->partner_type(type);
     if (partner) // other lists (clothes, a shop without a partner ...) do not change whose shop the player is in
         g_list_type.store(type, std::memory_order_relaxed);
@@ -331,14 +382,19 @@ void detour_set_entries(NativeCallContext* c)
     }
     const bool npc = style_shop && g_rules->settings().enabled && g_rules->settings().npc_styles && span->entries &&
                      span->count > 0;
-    const bool npc_hair = npc && barber && node == kHairstyleSpecialNode;
+    // NPC hairstyles: in the mod's own tab, or in the Special tab when there is none.
+    const bool npc_hair = npc && barber && (npc_tab || (node == kHairstyleSpecialNode && !g_npc_tab.load()));
     if (npc_hair)
         set_hair_template(span->entries[0].item); // this barber's own Special hairstyle stands in
     face_list = face_list && npc;
-    if (!partner && !npc)
+    if (!partner && !npc) {
+        if (npc_tab)
+            span->count = 0;
         return;
+    }
     const uint64_t key = ((static_cast<uint64_t>(type) << 32) | node) ^ (partner ? 0x8000000000000000ull : 0) ^
-                         (npc ? 0x4000000000000000ull : 0) ^ (face_list ? 0x2000000000000000ull : 0);
+                         (npc ? 0x4000000000000000ull : 0) ^ (face_list ? 0x2000000000000000ull : 0) ^
+                         (npc_hair ? 0x1000000000000000ull : 0);
     const std::vector<uint32_t> faces = face_list ? loaded_face_tattoos() : std::vector<uint32_t>{};
     std::lock_guard<std::mutex> g(g_merged_mutex);
     auto it = g_merged.find(key);
@@ -362,11 +418,12 @@ void detour_set_entries(NativeCallContext* c)
         }
     }
     if (it == g_merged.end()) {
-        std::vector<SetEntry> merged(span->entries, span->entries + (span->entries ? span->count : 0));
+        // The mod's own tab holds NPC hairstyles only: neither the Special tab's own nor the other character's.
+        std::vector<SetEntry> merged(span->entries, span->entries + (span->entries && !npc_tab ? span->count : 0));
         std::unordered_set<uint32_t> have;
         for (const SetEntry& e : merged)
             have.insert(e.item);
-        if (partner) {
+        if (partner && !npc_tab) {
             uint64_t args[3] = {partner, node, c->arg_count > 2 ? c->args[2] : 0};
             uint64_t res[4] = {};
             NativeCallContext pc{args, res, 3, 0};
@@ -406,7 +463,7 @@ void detour_set_entries(NativeCallContext* c)
                 }
         }
         bool incomplete = false;
-        size_t style_count = npc ? add_npc_styles(merged, have, own, node, tattoo_studio ? type : 0, incomplete) : 0;
+        size_t style_count = npc && !npc_tab ? add_npc_styles(merged, have, own, node, tattoo_studio ? type : 0, incomplete) : 0;
         if (incomplete)
             g_incomplete_lists.insert(key);
         else
@@ -425,6 +482,8 @@ void detour_set_entries(NativeCallContext* c)
     if (!it->second.empty()) {
         span->entries = it->second.data();
         span->count = static_cast<uint32_t>(it->second.size());
+    } else if (npc_tab) {
+        span->count = 0;
     }
 }
 
@@ -727,9 +786,11 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             in_game_code(vtable[kSizeSlot])) {
             using Getter = uintptr_t (*)(void*);
             const uintptr_t size = reinterpret_cast<Getter>(vtable[kSizeSlot])(source);
-            if (developer() && size >= 4 && size <= 32)
-                research_bound_picture(reinterpret_cast<const void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)),
-                                       size, source, [](const char* line) { g_log(line); });
+            if (developer() && size >= 1 && size <= 32) {
+                const auto* bound = reinterpret_cast<const void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
+                research_bound_picture(bound, size, source, [](const char* line) { g_log(line); });
+                research_all_binds(bound, size, source, [](const char* line) { g_log(line); });
+            }
             if (size == sizeof(uint32_t)) { // a label is 4 bytes
                 auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
                 badge = mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
@@ -848,6 +909,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         {kUnlockFlagSet, reinterpret_cast<void*>(&detour_flag_set), &g_orig_flag_set},
         {kUnlockLootable, reinterpret_cast<void*>(&detour_lootable), &g_orig_lootable},
         {kGetItemSetEntries, reinterpret_cast<void*>(&detour_set_entries), &g_orig_set_entries},
+        {kGetItemSubsets, reinterpret_cast<void*>(&detour_subsets), &g_orig_subsets},
     };
     for (const NativeHook& h : native_hooks)
         r.installed += hook(image_base, h.site, h.detour, h.original, r.details);

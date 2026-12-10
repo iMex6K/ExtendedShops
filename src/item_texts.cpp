@@ -1,6 +1,7 @@
 #include "item_texts.hpp"
 
 #include "appearance_items.hpp"
+#include "shop_tabs.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_styles.hpp"
 
@@ -70,12 +71,12 @@ uint32_t badge_label() { return kBadgeLabel; }
 uint32_t part_of_label() { return kPartOfLabel; }
 uint32_t free_with_label() { return kFreeWithLabel; }
 
-void item_texts_configure(const std::string& mod_name)
+void item_texts_configure(const std::string& mod_name, const std::string& npc_tab)
 {
     if (g_ready.load())
         return; // the game may hold our entries: they stay as they are for the session
     std::vector<OwnText> texts;
-    texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + 4);
+    texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + 5);
     const std::string mod = mod_name.empty() ? "ExtendedShops" : mod_name;
     texts.push_back({kModNameLabel, mod, {}});
     texts.push_back({kPartOfLabel, "Part of " + mod, {}});
@@ -84,6 +85,7 @@ void item_texts_configure(const std::string& mod_name)
     for (char& c : badge)
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     texts.push_back({kBadgeLabel, badge, {}});
+    texts.push_back({kNpcTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     char name[48];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
     size_t n = 0;

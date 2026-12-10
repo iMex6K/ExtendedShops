@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.13.17** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
+Version **0.14.0** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
 
 ## Screenshots
 
@@ -53,7 +53,7 @@ Version **0.13.17** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
    bin\plugins\ExtendedShops\ExtendedShops_core.dll   the mod
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.13.17`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.14.0`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -79,6 +79,7 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `whole_shop_lists` | 1 | A shop offers every style its lists know, not only the known hair and tattoo items |
 | `cross_character` | 0 | *Experiment:* the other character's styles (most are made for one body and look wrong) |
 | `npc_styles` | 1 | NPC styles as extra shop items |
+| `npc_tab` | 1 | The barbers get a tab of their own for the NPC hairstyles (title: `npc_tab` in `[Texts]`); 0: they are in "Special" |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | Bought NPC styles are put back on after loading a save and after the game dresses the player again (shops, wardrobe) |
 | `face_tattoos` | 1 | Keeps one outfit of nine NPC models loaded so the game has the gang face tattoos |
@@ -130,7 +131,9 @@ created.
 
 **Names:** an NPC style has no name in the game. The mod gives each one a numbered name of its own ("NPC Hairstyle
 17", "NPC Face Tattoo 3") through UI data of its own in the item tables and a hook on the game's text lookup. The
-badge next to an NPC style's name (where the game writes "EXCLUSIVE" or a pack's name) and the name in the line "Part of ..." are `mod_name` in the `[Texts]` section of the ini. They take the place of the game's "ULTIMATE EDITION" badge, so a real Ultimate Edition item would show them too.
+badge above a mod item's name (where the game writes "EXCLUSIVE" or a pack's name) and the name in the line "Part
+of ..." are `mod_name` in the `[Texts]` section of the ini. They are set per item where the menu binds its texts, so
+the game's own Ultimate Edition items keep their texts.
 
 **Putting styles back on** after loading works like the game's own shops do it: copy the player's look into an
 outfit collection, put the kept styles into it, let the game load it and apply it to the player.

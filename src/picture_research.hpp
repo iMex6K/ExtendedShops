@@ -12,4 +12,7 @@ void research_ui_block(const void* block, void (*log)(const char*));
 // A value of `size` bytes about to be bound into a widget: logged when it holds one of the remembered values.
 void research_bound_picture(const void* value, size_t size, const void* source, void (*log)(const char*));
 
+// Every kind of value the open shop menu binds, by path (up to 32 bytes).
+void research_all_binds(const void* value, size_t size, const void* source, void (*log)(const char*));
+
 } // namespace extshops
