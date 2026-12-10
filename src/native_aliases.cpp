@@ -38,8 +38,9 @@ size_t g_has_tag = SIZE_MAX;
 size_t g_has_any_tag = SIZE_MAX;
 
 // Tags the shop script asks an item for to pick the badge next to its name (one badge, in this order):
-// "EXCLUSIVE", "ULTIMATE EDITION", "VINTAGE VICE CITY PACK". An NPC style would answer like the item it copies.
-// It answers "Ultimate Edition" only instead, and the text lookup shows the mod's badge for that label
+// "EXCLUSIVE", "ULTIMATE EDITION", "VINTAGE VICE CITY PACK". An NPC style would answer like the item it copies,
+// a style of the other character with its own tags. Both answer "Ultimate Edition" only instead, and the text
+// lookup shows the mod's badge for that label
 // (native_hooks.cpp).
 constexpr uint32_t kExclusiveTag = 0xE286433Du;
 constexpr uint32_t kUltimateEditionTag = 0x52E8F0C7u;
@@ -96,7 +97,8 @@ void call_with_alias(size_t site, NativeCallContext* c)
         }
     }
     // ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_TAG(item, tag, 0) -> bool
-    if (site == g_has_tag && c->arg_count >= 2 && c->result && is_virtual_item(key)) {
+    if (site == g_has_tag && c->arg_count >= 2 && c->result &&
+        (is_virtual_item(key) || is_other_characters_style_here(key))) {
         const uint32_t tag = low(c->args[1]);
         if (tag == kUltimateEditionTag || tag == kExclusiveTag || tag == kVintagePackTag) {
             c->result[0] = tag == kUltimateEditionTag ? 1 : 0;

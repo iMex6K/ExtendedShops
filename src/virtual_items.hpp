@@ -23,6 +23,10 @@ bool is_virtual_tattoo(uint32_t key);
 void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item);
 void set_current_studio(uint32_t studio);
 uint32_t pose_stand_in(uint32_t item);
+
+// True for a style of the other character that the shop asked for last shows only because of the mod
+// (native_hooks.cpp notes them while it merges the lists).
+bool is_other_characters_style_here(uint32_t item);
 // The real item that stands in for a virtual item in the item database, 0 = none known yet.
 uint32_t virtual_template(uint32_t key);
 // Hairstyles: the barber currently in use gives one template for all of them.

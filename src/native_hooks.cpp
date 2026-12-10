@@ -132,6 +132,10 @@ struct SetEntrySpan {
 
 // Merged nodes stay alive for the whole session: scripts copy the entries but may keep the view a while.
 std::mutex g_merged_mutex;
+// Styles of the other character per shop type, and the shop type a list was asked for last.
+std::mutex g_partner_mutex;
+std::unordered_map<uint32_t, std::unordered_set<uint32_t>> g_partner_items;
+std::atomic<uint32_t> g_list_type{0};
 std::unordered_map<uint64_t, std::vector<SetEntry>> g_merged;
 std::unordered_set<uint64_t> g_incomplete_lists;          // built while kit categories were missing
 std::vector<std::vector<SetEntry>> g_retired_lists;        // replaced lists, kept alive for the game's spans
@@ -307,6 +311,7 @@ void detour_set_entries(NativeCallContext* c)
     const uint32_t type = arg_u32(c, 0);
     const uint32_t node = arg_u32(c, 1);
     const uint32_t partner = g_rules->partner_type(type);
+    g_list_type.store(type, std::memory_order_relaxed);
     const bool barber = type == kBarberJason || type == kBarberLucia;
     const bool tattoo_studio = type == kTattooLucia || type == kTattooJason;
     const bool style_shop = std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) !=
@@ -366,6 +371,10 @@ void detour_set_entries(NativeCallContext* c)
                 for (uint32_t i = 0; i < other->count; ++i)
                     if (have.insert(other->entries[i].item).second) {
                         merged.push_back(other->entries[i]);
+                        {
+                            std::lock_guard<std::mutex> g(g_partner_mutex);
+                            g_partner_items[type].insert(other->entries[i].item);
+                        }
                         if (tattoo_studio && span->entries && span->count > 0) {
                             // Pose: an own tattoo of the same position if there is one, else the list's first.
                             uint32_t own_item = span->entries[0].item;
@@ -692,6 +701,13 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
 }
 
 } // namespace
+
+bool is_other_characters_style_here(uint32_t item)
+{
+    std::lock_guard<std::mutex> g(g_partner_mutex);
+    const auto it = g_partner_items.find(g_list_type.load(std::memory_order_relaxed));
+    return it != g_partner_items.end() && it->second.count(item) != 0;
+}
 
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&))
 {
