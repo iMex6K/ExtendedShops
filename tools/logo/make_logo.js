@@ -12,6 +12,7 @@
 //             Without tokens the line is plain text, so any mod name works.
 //   gradient  colours of the text gradient (top to bottom)
 //   outline   outline colour; outlineWidth its thickness (default 4)
+//   decor     list of Vice City extras behind the text: "sun", "palms", "palm" (one, right), "waves"
 //   icons     "gradient" (symbols in the text gradient) or "contrast" (symbols in `contrast`)
 //
 // Run: node tools/logo/make_logo.js   (needs Node + Playwright with Chromium)
@@ -20,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const icons = require('./icons.js');
+const decor = require('./decor.js');
 
 const dir = path.join(__dirname, '..', '..', 'assets', 'logo');
 const cfg = JSON.parse(fs.readFileSync(process.env.LOGO_CONFIG || path.join(dir, 'logo.json'), 'utf8'));
@@ -125,10 +127,31 @@ const ring = (x, y, w, h) => {
     y += r.h + GAP;
   }
 
+  // Vice City extras, behind the lettering
+  const dec = cfg.decor || [];
+  const top0 = (W - totalH) / 2, bot0 = (W + totalH) / 2;
+  let back = '';
+  const sunCol = cfg.sunGradient || ['#FFE27A', '#FF9F5A', '#FF4F9A'];
+  if (dec.includes('sun')) {
+    const r = totalH * 0.62, cx = W / 2, cy = W / 2 - totalH * 0.05, sm = decor.sun(cx, cy, r);
+    defs += `<linearGradient id="sungrad" x1="0" y1="0" x2="0" y2="1">${sunCol.map((c, i) => `<stop offset="${i / (sunCol.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>` + sm.mask;
+    back += `<g mask="url(#sunmask)"><circle cx="${cx}" cy="${cy}" r="${r + OL / 2}" fill="${ol}"/><circle cx="${cx}" cy="${cy}" r="${r - OL / 2}" fill="url(#sungrad)"/></g>`;
+  }
+  const palmPaths = [];
+  if (dec.includes('palms')) { palmPaths.push(decor.palm(PAD + 50, bot0 - 10, totalH * 0.98, 0.16, true)); palmPaths.push(decor.palm(W - PAD - 50, bot0 - 10, totalH * 0.98, 0.16, false)); }
+  if (dec.includes('palm')) palmPaths.push(decor.palm(W - PAD - 52, bot0 - 10, totalH * 1.0, 0.18, false));
+  if (palmPaths.length) { const d = palmPaths.join(' ');
+    // palms only peek out above the lettering (no trunk pieces between letters)
+    defs += `<clipPath id="palmclip"><rect x="0" y="0" width="${W}" height="${top0 + totalH * 0.3}"/></clipPath>`;
+    back += `<g clip-path="url(#palmclip)"><path d="${d}" fill="none" stroke="${ol}" stroke-width="${OL}" stroke-linejoin="round"/><path d="${d}" fill="${cfg.palmColour || 'url(#sun)'}"/></g>`; }
+  if (dec.includes('waves')) { const d1 = decor.waves(PAD + 6, W - PAD - 6, bot0 + OL + 8, 5, 7);
+    back += `<path d="${d1}" fill="none" stroke="${ol}" stroke-width="${6 + OL}" stroke-linecap="round"/><path d="${d1}" fill="none" stroke="${cfg.waveColour || '#3EE6E0'}" stroke-width="6" stroke-linecap="round"/>`; }
+
   const svg = sz => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${W}" width="${sz}" height="${sz}">
   <title>${esc(cfg.name)}</title>
   ${css}
   <defs><linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="0" y1="${(W - totalH) / 2}" x2="40" y2="${(W + totalH) / 2}">${stops}</linearGradient>${defs}</defs>
+  ${back}
   ${body}
   ${symFront}
 </svg>
