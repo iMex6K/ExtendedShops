@@ -755,7 +755,45 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
         std::snprintf(line, sizeof line, "dev: picture asked for, key %016llX, %s", static_cast<unsigned long long>(key),
                       result ? "found" : "not found");
         g_log(line);
-        developer_find_picture_key(g_game_base, key);
+        developer_find_picture_key(g_game_base, key, 0);
+    }
+    return result;
+}
+
+// Research (developer mode): the picture store's lookup by dictionary key and texture name, which the item tiles
+// may use instead of the asset lookup.
+constexpr uint32_t kStoreLookupRva = 0x01A2FED0u;
+constexpr uint8_t kStoreLookupCode[] = {0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x60};
+using StoreLookupFn = void* (*)(void* renderer, uint64_t use, uint64_t dictionary, uint64_t texture, uint64_t a5,
+                                uint64_t a6, uint64_t a7, uint64_t a8);
+StoreLookupFn g_orig_store_lookup = nullptr;
+
+void* detour_store_lookup(void* renderer, uint64_t use, uint64_t dictionary, uint64_t texture, uint64_t a5,
+                          uint64_t a6, uint64_t a7, uint64_t a8)
+{
+    void* result = g_orig_store_lookup(renderer, use, dictionary, texture, a5, a6, a7, a8);
+    static std::mutex mutex;
+    static uint64_t seen[300][2] = {};
+    static size_t count = 0;
+    bool fresh = false;
+    {
+        std::lock_guard<std::mutex> g(mutex);
+        bool known = false;
+        for (size_t i = 0; i < count && !known; ++i)
+            known = seen[i][0] == dictionary && seen[i][1] == (texture & 0xFFFFFFFFu);
+        if (!known && count < std::size(seen)) {
+            seen[count][0] = dictionary;
+            seen[count++][1] = texture & 0xFFFFFFFFu;
+            fresh = true;
+        }
+    }
+    if (fresh) {
+        char line[160];
+        std::snprintf(line, sizeof line, "dev: store picture asked for, dictionary %016llX texture %08X use %llu, %s",
+                      static_cast<unsigned long long>(dictionary), static_cast<unsigned>(texture),
+                      static_cast<unsigned long long>(use), result ? "found" : "not found");
+        g_log(line);
+        developer_find_picture_key(g_game_base, dictionary, static_cast<uint32_t>(texture));
     }
     return result;
 }
@@ -835,6 +873,10 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         ++r.wanted;
         r.installed += hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode,
                                  &detour_asset_lookup, &g_orig_asset_lookup, "picture lookup (developer)", r.details);
+        ++r.wanted;
+        r.installed += hook_code(image_base, kStoreLookupRva, kStoreLookupCode, sizeof kStoreLookupCode,
+                                 &detour_store_lookup, &g_orig_store_lookup, "picture store lookup (developer)",
+                                 r.details);
         ++r.wanted;
     }
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.

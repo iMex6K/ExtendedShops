@@ -568,7 +568,7 @@ void developer_dump_ui_entry(uintptr_t image_base, uint32_t key)
 }
 
 // Developer: which item's UI data holds `key` among its pictures (three 64-bit values each), and in which place.
-void developer_find_picture_key(uintptr_t image_base, uint64_t key)
+void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t texture)
 {
     auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
     if (!g_log || !db || !readable(db, 0x120))
@@ -587,7 +587,11 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key)
             continue;
         ++with_pictures;
         for (size_t q = 0; q < count * 3u; ++q)
-            if (images[q] == key) {
+            if (images[q] == key && (!texture || static_cast<uint32_t>(images[q / 3 * 3]) == texture ||
+                                     static_cast<uint32_t>(images[q / 3 * 3 + 1]) == texture ||
+                                     static_cast<uint32_t>(images[q / 3 * 3 + 2]) == texture ||
+                                     static_cast<uint32_t>(images[q / 3 * 3] >> 32) == texture ||
+                                     static_cast<uint32_t>(images[q / 3 * 3 + 2] >> 32) == texture)) {
                 const uint64_t* im = images + q / 3 * 3;
                 std::snprintf(line, sizeof line,
                               "dev: picture key %016llX is value %zu of picture %zu (of %u) of item %08X: %016llX %016llX %016llX",
