@@ -2,6 +2,7 @@
 #include "item_marks.hpp"
 #include "item_tables.hpp"
 #include "item_texts.hpp"
+#include "picture_research.hpp"
 
 #include "game_calls.hpp"
 #include "game_image.hpp"
@@ -688,6 +689,8 @@ UiDataCopyFn g_orig_ui_data_copy = nullptr;
 void* detour_ui_data_copy(void* out, const void* block, void* a3, void* a4)
 {
     const void* marked = marked_ui_block(block);
+    if (developer())
+        research_ui_block(block, [](const char* line) { g_log(line); });
     if (developer() && marked != block) {
         static std::atomic<uint32_t> logged{0};
         const uint32_t n = marked_item_count();
@@ -722,7 +725,11 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
         if (v > g_game_base + 0x05F41000u && v < g_game_base + 0x0ABCF000u && in_game_code(vtable[kAddressSlot]) &&
             in_game_code(vtable[kSizeSlot])) {
             using Getter = uintptr_t (*)(void*);
-            if (reinterpret_cast<Getter>(vtable[kSizeSlot])(source) == sizeof(uint32_t)) { // a label is 4 bytes
+            const uintptr_t size = reinterpret_cast<Getter>(vtable[kSizeSlot])(source);
+            if (developer() && size >= 4 && size <= 32)
+                research_bound_picture(reinterpret_cast<const void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)),
+                                       size, source, [](const char* line) { g_log(line); });
+            if (size == sizeof(uint32_t)) { // a label is 4 bytes
                 auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
                 mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
             }
