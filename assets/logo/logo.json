@@ -1,7 +1,21 @@
 {
   "name": "ExtendedShops",
-  "lines": ["EXTENDED", "SHOPS"],
-  "gradient": ["#FFC27A", "#FF7E7E", "#F0559C", "#8E4BFF"],
+  "lines": [
+    "EXTENDED",
+    "SHOPS"
+  ],
+  "gradient": [
+    "#FFC27A",
+    "#FF7E7E",
+    "#F0559C",
+    "#8E4BFF"
+  ],
   "outline": "#0B0712",
-  "sizes": [256, 128, 64]
+  "icons": "none",
+  "contrast": "#3EE6E0",
+  "sizes": [
+    256,
+    128,
+    64
+  ]
 }

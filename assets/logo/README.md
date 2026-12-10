@@ -4,7 +4,7 @@ Shown in the barber and tattoo shop menus for NPC style items instead of the emp
 
 | File | Use |
 |---|---|
-| `logo.json` | Text lines, gradient colours, outline colour, PNG sizes |
+| `logo.json` | Text lines, gradient colours, outline colour, icons (`none`, `gradient` or `contrast` + `contrast` colour), PNG sizes |
 | `logo.svg` | Source, generated from `logo.json` (font embedded) |
 | `logo_256.png`, `logo_128.png`, `logo_64.png` | Transparent PNGs |
 | `fonts/Anton-Regular.woff2` | Font (Anton, SIL Open Font License, see `fonts/Anton-OFL.txt`) |
