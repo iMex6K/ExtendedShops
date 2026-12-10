@@ -304,36 +304,43 @@ void start_dressing(EntityHandle ped, uint32_t model)
         return;
     g_dressing = true;
     const uint32_t coll = request_outfit_collection();
-    size_t inserted = 0;
+    size_t put_on = 0; // kept styles the player did not wear
+    size_t worn = 0;
     g_not_streamed.clear();
     if (coll && copy_ped_to_collection(ped, coll)) {
         for (uint32_t kit : kits) {
-            remove_slot_rivals(coll, kit);
-            if (insert_kit(coll, kit))
-                ++inserted;
-            else
+            // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
+            const bool was_on = remove_collection_item(coll, kit);
+            if (!was_on)
+                remove_slot_rivals(coll, kit);
+            if (!insert_kit(coll, kit))
                 g_not_streamed.push_back(kit);
+            else if (was_on)
+                ++worn;
+            else
+                ++put_on;
         }
     }
-    const bool taken = inserted && load_outfit_collection(coll);
+    const bool taken = put_on && load_outfit_collection(coll);
     g_dressing = false;
     // Kits the game has not streamed in yet cannot be inserted: try again a little later.
-    if (inserted < kits.size() && g_retries_left > 0) {
+    if (!g_not_streamed.empty() && g_retries_left > 0) {
         --g_retries_left;
         g_retry_at = kRetrySeconds;
     }
     if (!taken) {
         if (coll)
             release_outfit_collection(coll);
-        log("dressing again: %zu of %zu kept styles taken, %s", inserted, kits.size(),
-            coll ? "the game did not load the look" : "no outfit collection");
+        if (put_on || !g_not_streamed.empty())
+            log("dressing again: %zu of %zu kept NPC styles to put on, %zu not loaded by the game yet%s", put_on,
+                kits.size() - worn, g_not_streamed.size(), put_on ? ", the game did not take the look" : "");
         return;
     }
     g_coll = coll;
     g_dress_ped = ped;
     g_waited = 0.0;
     g_state = Dress::Loading;
-    log("dressing again: %zu kept NPC styles for model %08X", inserted, model);
+    log("dressing again: %zu kept NPC styles for model %08X (%zu already on)", put_on, model, worn);
 }
 
 // The first kept style the player does not wear right now, 0 when all are on (or it cannot be told). The game
