@@ -174,7 +174,73 @@ bool is_mod_item_name(uint32_t label)
 
 } // namespace
 
-bool is_shop_mark_label(uint32_t label) { return replacement_for(label) != 0; }
+// Research: the line's object holds the item's name (object + 8) and the line (object + 0x70); the badge lies in
+// an object of its own. Which object points to the badge's, and in which order are name, line and badge bound?
+void research_bound_value(const void* value, void (*log)(const char*))
+{
+    static std::mutex mutex;
+    static uint64_t item_header = 0;
+    static uintptr_t items[64] = {};
+    static unsigned next = 0, seq = 0;
+    static int item_lines = 0, badge_lines = 0;
+    const auto at = reinterpret_cast<uintptr_t>(value);
+    if (at < 0x10000 || (at & 3) || IsBadReadPtr(value, 4))
+        return;
+    const uint32_t v = *static_cast<const uint32_t*>(value);
+    const bool line = one_of(kPartOf, v) || one_of(kFreeWith, v) || v == part_of_label() || v == free_with_label();
+    const bool badge = one_of(kBadges, v) || v == badge_label();
+    std::lock_guard<std::mutex> g(mutex);
+    ++seq;
+    char text[900];
+    if (line && !IsBadReadPtr(reinterpret_cast<const void*>(at - 0x70), 0x70))
+        item_header = *reinterpret_cast<const uint64_t*>(at - 0x70);
+    const bool name = !line && !badge && item_header && !IsBadReadPtr(reinterpret_cast<const void*>(at - 8), 8) &&
+                      *reinterpret_cast<const uint64_t*>(at - 8) == item_header;
+    if (line || name) {
+        const uintptr_t base = line ? at - 0x70 : at - 8;
+        bool known = false;
+        for (uintptr_t b : items)
+            known = known || b == base;
+        if (!known)
+            items[next++ % 64] = base;
+        if (item_lines++ < 60) {
+            const uint32_t label = *reinterpret_cast<const uint32_t*>(base + 8);
+            std::snprintf(text, sizeof text, "dev: #%u %s bound, item object %llX, name %08X (%s)", seq,
+                          line ? "line" : "name", static_cast<unsigned long long>(base), label,
+                          is_mod_item_name(label) ? "mod item" : "game item");
+            log(text);
+        }
+        return;
+    }
+    if (!badge || badge_lines++ >= 40)
+        return;
+    int n = std::snprintf(text, sizeof text, "dev: #%u badge %08X bound at %llX;", seq, v,
+                          static_cast<unsigned long long>(at));
+    bool found = false;
+    for (uintptr_t base : items) {
+        if (!base || IsBadReadPtr(reinterpret_cast<const void*>(base), 0x200))
+            continue;
+        for (uintptr_t off = 0; off < 0x200; off += 8) {
+            const uint64_t q = *reinterpret_cast<const uint64_t*>(base + off);
+            if (q + 0x40 >= at && q <= at) {
+                n += std::snprintf(text + n, sizeof text - n, " item object %llX +0x%llX points %lld bytes before it;",
+                                   static_cast<unsigned long long>(base), static_cast<unsigned long long>(off),
+                                   static_cast<long long>(at - q));
+                found = true;
+            }
+        }
+    }
+    if (!found)
+        n += std::snprintf(text + n, sizeof text - n, " no known item object points to it;");
+    n += std::snprintf(text + n, sizeof text - n, " around it (-0x40..+0x38):");
+    for (ptrdiff_t off = -0x40; off < 0x40; off += 8) {
+        const auto* q = reinterpret_cast<const uint64_t*>(at - 4 + off); // the badge sits 4 bytes into a qword
+        if (IsBadReadPtr(q, 8))
+            break;
+        n += std::snprintf(text + n, sizeof text - n, " %llX", static_cast<unsigned long long>(*q));
+    }
+    log(text);
+}
 
 void mark_bound_value(void* value, bool developer, void (*log)(const char*))
 {

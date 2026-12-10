@@ -25,8 +25,8 @@ uint32_t marked_item_count(); // styles of the other character that got labels o
 // The game's label behind one of the labels handed out by marked_ui_block, 0 for any other label.
 uint32_t game_label_of(uint32_t label);
 
-// True for a badge or line label the shop script picks (research aid).
-bool is_shop_mark_label(uint32_t label);
+// Research (developer mode): logs how the model objects of badge, line and name relate.
+void research_bound_value(const void* value, void (*log)(const char*));
 
 // Called before the menu's data binding copies the 32-bit value at `value` into a widget.
 void mark_bound_value(void* value, bool developer, void (*log)(const char*));
