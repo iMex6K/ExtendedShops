@@ -6,7 +6,6 @@
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
 
-#include <algorithm>
 #include <windows.h>
 
 #include <atomic>
@@ -521,75 +520,6 @@ bool npc_style_has_own_ui_data(uint32_t key)
     const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(st.db + t.ptr_off);
     const size_t n = *reinterpret_cast<const uint16_t*>(st.db + t.count_off);
     return arr && find_entry(arr, n, t.stride, key) != nullptr;
-}
-
-namespace {
-
-// Calls `fn(label)` for every text label of one 48-byte UI data entry.
-template <class Fn>
-void for_each_ui_label(const uint8_t* entry, Fn fn)
-{
-    const auto* labels = *reinterpret_cast<const UiLabel* const*>(entry + 0x10);
-    const uint16_t count = *reinterpret_cast<const uint16_t*>(entry + 0x18);
-    if (!labels || !count || count > 8 || !readable(labels, count * sizeof(UiLabel)))
-        return;
-    for (uint16_t l = 0; l < count; ++l) {
-        const uint16_t values = labels[l].count;
-        if (!labels[l].values || !values || values > 8 || !readable(labels[l].values, values * 4u))
-            continue;
-        for (uint16_t v = 0; v < values; ++v)
-            fn(labels[l].values[v]);
-    }
-}
-
-// The UI data table of object B, nullptr while it cannot be read.
-const uint8_t* ui_table(uintptr_t image_base, size_t& n)
-{
-    if (!image_base)
-        return nullptr;
-    auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
-    if (!db || !readable(db, 0x120))
-        return nullptr;
-    const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + 0x110);
-    n = *reinterpret_cast<const uint16_t*>(db + 0x118);
-    return arr && n && readable(arr, n * 0x30) ? arr : nullptr;
-}
-
-} // namespace
-
-void ui_labels_of(uintptr_t image_base, uint32_t key, std::vector<uint32_t>& out)
-{
-    size_t n = 0;
-    const uint8_t* arr = ui_table(image_base, n);
-    if (!arr)
-        return;
-    if (const uint8_t* e = find_entry(arr, n, 0x30, key))
-        for_each_ui_label(e, [&](uint32_t label) { out.push_back(label); });
-}
-
-bool is_item_ui_label(uintptr_t image_base, uint32_t label)
-{
-    static std::vector<uint32_t> labels; // sorted, built once and never changed afterwards
-    static std::atomic<bool> ready{false};
-    static std::mutex building;
-    if (!ready.load(std::memory_order_acquire)) {
-        std::lock_guard<std::mutex> g(building);
-        if (!ready.load(std::memory_order_relaxed)) {
-            size_t n = 0;
-            const uint8_t* arr = ui_table(image_base, n);
-            if (!arr)
-                return false;
-            std::vector<uint32_t> all;
-            all.reserve(n * 2);
-            for (size_t i = 0; i < n; ++i)
-                for_each_ui_label(arr + i * 0x30, [&](uint32_t l) { all.push_back(l); });
-            std::sort(all.begin(), all.end());
-            all.erase(std::unique(all.begin(), all.end()), all.end());
-            labels = std::move(all);
-            ready.store(true, std::memory_order_release);
-        }
-    }
-    return std::binary_search(labels.begin(), labels.end(), label);
 }
 
 void set_kit_dump_path(const std::wstring& path) { g_kit_dump_path = path; }

@@ -47,6 +47,8 @@ constexpr uint32_t kUltimateEditionTag = 0x52E8F0C7u;
 constexpr uint32_t kVintagePackTag = 0x400BDAA6u;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
 void (*g_dev_log)(const std::string&) = nullptr;
+std::atomic<uint32_t> g_edition_item{0};
+std::atomic<bool> g_edition_item_is_mods{false};
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
@@ -97,8 +99,12 @@ void call_with_alias(size_t site, NativeCallContext* c)
         }
     }
     // ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_TAG(item, tag, 0) -> bool
-    if (site == g_has_tag && c->arg_count >= 2 && c->result &&
-        (is_virtual_item(key) || is_other_characters_style_here(key))) {
+    const bool mods = site == g_has_tag && (is_virtual_item(key) || is_other_characters_style_here(key));
+    if (site == g_has_tag && c->arg_count >= 2 && low(c->args[1]) == kUltimateEditionTag) {
+        g_edition_item.store(key, std::memory_order_relaxed);
+        g_edition_item_is_mods.store(mods, std::memory_order_relaxed);
+    }
+    if (mods && c->arg_count >= 2 && c->result) {
         const uint32_t tag = low(c->args[1]);
         if (tag == kUltimateEditionTag || tag == kExclusiveTag || tag == kVintagePackTag) {
             c->result[0] = tag == kUltimateEditionTag ? 1 : 0;
@@ -204,6 +210,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
 }
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
+uint32_t last_edition_item() { return g_edition_item.load(std::memory_order_relaxed); }
+bool last_edition_item_was_mod_item() { return g_edition_item_is_mods.load(std::memory_order_relaxed); }
 void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
 
 } // namespace extshops
