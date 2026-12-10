@@ -11,6 +11,11 @@
     "dy": 0.06,
     "rotate": -6
   },
+  "decor": [
+    "sun",
+    "palm",
+    "waves"
+  ],
   "gradient": [
     "#FFC27A",
     "#FF7E7E",
