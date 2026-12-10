@@ -703,6 +703,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     if (!resolve_game_calls(image_base, r.details))
         r.details += "some game calls are missing: NPC styles or the re-dress after loading may not work\n";
     set_purchase_check_fix(&purchase_check_fix);
+    set_alias_developer_log(developer() ? g_log : nullptr);
 
     struct NativeHook {
         const NativeSite& site;

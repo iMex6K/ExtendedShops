@@ -10,6 +10,9 @@
 #include <MinHook.h>
 
 #include <array>
+#include <string>
+#include <cstdio>
+#include <atomic>
 #include <cstring>
 #include <iterator>
 #include <utility>
@@ -32,6 +35,7 @@ size_t g_fillout_ui_data = SIZE_MAX;
 size_t g_add_to_ped = SIZE_MAX;
 size_t g_apply_to_ped = SIZE_MAX;
 size_t g_has_tag = SIZE_MAX;
+size_t g_has_any_tag = SIZE_MAX;
 
 // Tags the shop script asks an item for to pick the badge next to its name (one badge, in this order):
 // "EXCLUSIVE", "ULTIMATE EDITION", "VINTAGE VICE CITY PACK". An NPC style would answer like the item it copies.
@@ -41,6 +45,7 @@ constexpr uint32_t kExclusiveTag = 0xE286433Du;
 constexpr uint32_t kUltimateEditionTag = 0x52E8F0C7u;
 constexpr uint32_t kVintagePackTag = 0x400BDAA6u;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
+void (*g_dev_log)(const std::string&) = nullptr;
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
@@ -75,6 +80,20 @@ void call_with_alias(size_t site, NativeCallContext* c)
         else
             g_orig[site](c);
         return;
+    }
+    if (g_dev_log && (site == g_has_tag || site == g_has_any_tag)) {
+        static std::atomic<int> shown{0};
+        static std::atomic<uint64_t> last{0};
+        const uint64_t what = (uint64_t(key) << 32) | (site == g_has_tag && c->arg_count >= 2 ? low(c->args[1]) : 1);
+        const bool badge_tag = site == g_has_any_tag || low(c->args[1]) == kExclusiveTag;
+        if (badge_tag && last.exchange(what) != what && shown.fetch_add(1) < 80) {
+            char line[160];
+            std::snprintf(line, sizeof line, "dev: %s asked of %08X (%s), %d arguments, argument 1 = %016llX",
+                          site == g_has_tag ? "exclusive tag" : "any tag", key,
+                          is_virtual_item(key) ? "NPC style" : "game item", static_cast<int>(c->arg_count),
+                          c->arg_count >= 2 ? static_cast<unsigned long long>(c->args[1]) : 0ull);
+            g_dev_log(line);
+        }
     }
     // ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_TAG(item, tag, 0) -> bool
     if (site == g_has_tag && c->arg_count >= 2 && c->result && is_virtual_item(key)) {
@@ -162,6 +181,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_fillout_ui_data = i;
         else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_TAG") == 0)
             g_has_tag = i;
+        else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG") == 0)
+            g_has_any_tag = i;
         else if (std::strcmp(name, "INVENTORY::_ADD_INVENTORY_ITEM_TO_PED") == 0)
             g_add_to_ped = i;
         else if (std::strcmp(name, "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED") == 0)
@@ -181,5 +202,6 @@ int install_alias_hooks(uintptr_t base, std::string& details)
 }
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
+void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
 
 } // namespace extshops
