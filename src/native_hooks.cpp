@@ -679,24 +679,11 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
                           : label == kPartOfUltimateLabel   ? part_of_label()
                           : label == kFreeWithUltimateLabel ? free_with_label()
                                                             : 0;
-    // The game's own Ultimate Edition items ask for the same lines. The script asks an item for the edition tag just
-    // before it asks for the line, so the line reads as the mod's only when that item was one the mod put there
-    // (native_aliases.cpp). The badge is looked up too rarely to tell and is always the mod's.
-    if (ours) {
-        const bool mod_item = label == kUltimateEditionLabel || last_edition_item_was_mod_item();
-        if (developer()) {
-            static std::atomic<int> shown{0};
-            if (shown.fetch_add(1) < 80) {
-                char line[112];
-                std::snprintf(line, sizeof line, "dev: edition text %08X asked for, last item asked %08X: %s", label,
-                              last_edition_item(), mod_item ? "mod item" : "game item");
-                g_log(line);
-            }
-        }
-        if (mod_item)
-            if (TextEntry* entry = own_text_entry(ours))
-                return entry;
-    }
+    // The menu asks for each of these texts once and shows the answer for every item, so they cannot read
+    // differently per item: the game's own Ultimate Edition items show the mod's texts too.
+    if (ours)
+        if (TextEntry* entry = own_text_entry(ours))
+            return entry;
     if (own)
         return own_text_entry(label);
     return e;

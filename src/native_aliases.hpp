@@ -20,10 +20,6 @@ int install_alias_hooks(uintptr_t image_base, std::string& details);
 
 // The purchase check refused (`error` != 0): return true to let the purchase go ahead anyway.
 void set_purchase_check_fix(bool (*fix)(uint32_t error));
-// The item the shop script asked last for the "Ultimate Edition" tag, and whether the mod put that item there (an
-// NPC style or a style of the other character).
-uint32_t last_edition_item();
-bool last_edition_item_was_mod_item();
 // Developer mode: logs the tag questions the shop asks about items (first 80).
 void set_alias_developer_log(void (*log)(const std::string&));
 
