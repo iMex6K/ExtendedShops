@@ -679,6 +679,26 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
                           : label == kPartOfUltimateLabel   ? part_of_label()
                           : label == kFreeWithUltimateLabel ? free_with_label()
                                                             : 0;
+    if (developer() && (ours || own || label == 0x5E8EF73Cu)) {
+        // Research: who asks. The return addresses into the game's code that lie on the stack above this call.
+        static std::atomic<int> shown{0};
+        if (shown.fetch_add(1) < 40) {
+            char line[512];
+            int at = std::snprintf(line, sizeof line, "dev: stack at text %08X:", label);
+            const auto* sp = reinterpret_cast<const uintptr_t*>(__builtin_frame_address(0));
+            int found = 0;
+            const auto* top = reinterpret_cast<const uintptr_t*>(reinterpret_cast<NT_TIB*>(NtCurrentTeb())->StackBase);
+            for (int i = 0; i < 1024 && sp + i + 1 < top && found < 28; ++i) {
+                const uintptr_t v = sp[i];
+                if (v > g_game_base + 0x1000 && v < g_game_base + 0x06000000u) {
+                    at += std::snprintf(line + at, sizeof line - at, " %08llX",
+                                        static_cast<unsigned long long>(v - g_game_base));
+                    ++found;
+                }
+            }
+            g_log(line);
+        }
+    }
     // The menu asks for each of these texts once and shows the answer for every item, so they cannot read
     // differently per item: the game's own Ultimate Edition items show the mod's texts too.
     if (ours)
