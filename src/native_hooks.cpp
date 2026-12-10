@@ -629,24 +629,48 @@ constexpr uint32_t kPlainTextWordsRva = 0x03756770u; // slot 1 of that vtable
 using TextLookupFn = TextEntry* (*)(uint64_t* selector, uint32_t label, bool is_hash, void* unused);
 TextLookupFn g_orig_text_lookup = nullptr;
 
+// Two texts the shop shows next to an item are the same label for every item: "EXCLUSIVE" and "Part of the
+// Vintage Vice City Pack" (NPC hairstyles copy a pack item). The menu looks them up together with the item's name,
+// so right after the name of an NPC style they are answered with the mod's badge and name instead.
+constexpr uint32_t kExclusiveLabel = 0x5E8EF73Cu;
+constexpr uint32_t kPackLineLabel = 0x3FEFAEDEu;
+constexpr uint64_t kSameItemMs = 250;
+std::atomic<uint64_t> g_own_name_ms{0};
+
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
 {
     TextEntry* e = g_orig_text_lookup(selector, label, is_hash, unused);
+    const bool own = !e && is_own_text_label(label);
+    if (own)
+        g_own_name_ms.store(GetTickCount64(), std::memory_order_relaxed);
     if (developer()) {
-        static std::atomic<int> calls{0}, ours{0};
-        if (calls.fetch_add(1) == 0)
-            g_log("dev: text lookup hook is being called");
-        if (is_own_text_label(label) && ours.fetch_add(1) < 12) {
-            char line[200];
-            std::snprintf(line, sizeof line, "dev: text lookup of own label %08X: selector %016llX, is_hash %d, game %s, from %08llX",
-                          label, selector ? static_cast<unsigned long long>(*selector) : 0ull, is_hash ? 1 : 0,
-                          e ? "has an entry" : "has none",
-                          static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(__builtin_return_address(0)) -
-                                                          g_game_base));
+        // The labels looked up around an NPC style's name, to see what the menu asks for and in which order.
+        static std::atomic<int> after{0}, shown{0};
+        static std::atomic<uint32_t> before[4];
+        static std::atomic<unsigned> at{0};
+        if (own && shown.load() < 6) {
+            shown.fetch_add(1);
+            char line[160];
+            std::snprintf(line, sizeof line, "dev: text lookup of own label %08X, before it: %08X %08X %08X %08X", label,
+                          before[(at + 0) % 4].load(), before[(at + 1) % 4].load(), before[(at + 2) % 4].load(),
+                          before[(at + 3) % 4].load());
+            g_log(line);
+            after = 8;
+        } else if (after.load() > 0) {
+            after.fetch_sub(1);
+            char line[96];
+            std::snprintf(line, sizeof line, "dev:   then %08X (%s)", label, e ? "game" : own ? "own" : "unknown");
             g_log(line);
         }
+        before[at.fetch_add(1) % 4].store(label);
     }
-    return e ? e : own_text_entry(label);
+    if (own)
+        return own_text_entry(label);
+    if ((label == kExclusiveLabel || label == kPackLineLabel) &&
+        GetTickCount64() - g_own_name_ms.load(std::memory_order_relaxed) < kSameItemMs)
+        if (TextEntry* ours = own_text_entry(label == kExclusiveLabel ? badge_label() : mod_name_label()))
+            return ours;
+    return e;
 }
 
 } // namespace

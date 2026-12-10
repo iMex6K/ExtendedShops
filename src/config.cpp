@@ -161,17 +161,17 @@ void save_switches(const std::wstring& ini_path, const RuleSettings& s)
         WritePrivateProfileStringW(kSection, sw.key, s.*sw.field ? L"1" : L"0", ini_path.c_str());
 }
 
-std::string load_mod_name(const std::wstring& ini_path)
+// A text of the [Texts] section; written with its default when missing, so it can be found and changed.
+std::string load_text(const std::wstring& ini_path, const wchar_t* key, const wchar_t* fallback)
 {
-    wchar_t name[64] = {};
-    GetPrivateProfileStringW(L"Texts", L"mod_name", L"", name, static_cast<DWORD>(std::size(name)), ini_path.c_str());
-    if (!name[0]) {
-        // Written once so it can be found and changed: the name the shops show for where an NPC style comes from.
-        WritePrivateProfileStringW(L"Texts", L"mod_name", L"ExtendedShops", ini_path.c_str());
-        return "ExtendedShops";
+    wchar_t text[64] = {};
+    GetPrivateProfileStringW(L"Texts", key, L"", text, static_cast<DWORD>(std::size(text)), ini_path.c_str());
+    if (!text[0]) {
+        WritePrivateProfileStringW(L"Texts", key, fallback, ini_path.c_str());
+        std::wcsncpy(text, fallback, std::size(text) - 1);
     }
     char utf8[192] = {};
-    WideCharToMultiByte(CP_UTF8, 0, name, -1, utf8, sizeof utf8 - 1, nullptr, nullptr);
+    WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof utf8 - 1, nullptr, nullptr);
     return utf8;
 }
 

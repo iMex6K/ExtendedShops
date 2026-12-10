@@ -16,6 +16,7 @@ namespace {
 // Labels of our own: mixed from the style's key so they do not fall on a game label. If one ever does, the game's
 // text wins (the lookup hook only answers what the game does not know).
 constexpr uint32_t kModNameLabel = 0xE57D5A0Bu;
+constexpr uint32_t kBadgeLabel = 0xE57D5A0Cu;
 constexpr uint32_t mix(uint32_t key)
 {
     uint32_t h = key ^ 0x45585348u; // "EXSH"
@@ -62,14 +63,16 @@ const char* kind_name(StyleGroup group, uint8_t sub_page)
 
 uint32_t name_label_of(uint32_t npc_style) { return mix(npc_style); }
 uint32_t mod_name_label() { return kModNameLabel; }
+uint32_t badge_label() { return kBadgeLabel; }
 
-void item_texts_configure(const std::string& mod_name)
+void item_texts_configure(const std::string& mod_name, const std::string& badge)
 {
     if (g_ready.load())
         return; // the game may hold our entries: they stay as they are for the session
     std::vector<OwnText> texts;
-    texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + 1);
+    texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + 2);
     texts.push_back({kModNameLabel, mod_name.empty() ? "ExtendedShops" : mod_name, {}});
+    texts.push_back({kBadgeLabel, badge.empty() ? "MOD" : badge, {}});
     char name[48];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
     size_t n = 0;

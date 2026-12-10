@@ -16,12 +16,14 @@ struct TextEntry {
     const char* words;
 };
 
-// Builds the texts. `mod_name` is shown where the game names where an item comes from.
-void item_texts_configure(const std::string& mod_name);
+// Builds the texts. `mod_name` is shown where the game names the pack an item comes from, `badge` in place of
+// its "EXCLUSIVE".
+void item_texts_configure(const std::string& mod_name, const std::string& badge);
 void item_texts_set_vtable(const void* plain_text_vtable); // from the hook installer, once the game code is checked
 
 uint32_t name_label_of(uint32_t npc_style); // the label that holds an NPC style's name
 uint32_t mod_name_label();
+uint32_t badge_label(); // the word shown in place of the game's "EXCLUSIVE" on an NPC style
 
 // The entry for one of our labels, nullptr for any other label (or before the vtable is known).
 TextEntry* own_text_entry(uint32_t label);
