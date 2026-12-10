@@ -631,13 +631,12 @@ TextLookupFn g_orig_text_lookup = nullptr;
 
 // Some texts the shop shows next to an item are the same label for every item: "EXCLUSIVE" and the lines that
 // name the Vintage Vice City Pack (NPC hairstyles copy a pack item). While an NPC style is the highlighted item
-// (its preview was just asked for, or its name was just looked up) they are answered with the mod's badge and name.
+// (its preview was just asked for) they are answered with the mod's badge and name.
 constexpr uint32_t kExclusiveLabel = 0x5E8EF73Cu;
 constexpr uint32_t kPackTitleLabel = 0x93FBBC42u; // "VINTAGE VICE CITY PACK"
 constexpr uint32_t kPackPartLabel = 0x3FEFAEDEu;  // "Part of the Vintage Vice City Pack"
 constexpr uint32_t kPackFreeLabel = 0xE1CDF8DDu;  // "Free with the Vintage Vice City Pack"
-constexpr uint64_t kSameItemMs = 250;
-constexpr uint64_t kHighlightMs = 1500;
+constexpr uint64_t kHighlightMs = 3000;
 std::atomic<uint64_t> g_own_name_ms{0};
 
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
@@ -674,10 +673,30 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
                           : label == kPackPartLabel  ? pack_part_label()
                           : label == kPackFreeLabel  ? pack_free_label()
                                                      : 0;
-    if (ours && (GetTickCount64() - g_own_name_ms.load(std::memory_order_relaxed) < kSameItemMs ||
-                 (ms_since_last_preview() < kHighlightMs && is_virtual_item(last_previewed_kit()))))
-        if (TextEntry* entry = own_text_entry(ours))
-            return entry;
+    if (!ours)
+        return e;
+    // Only the highlighted item counts: names of NPC styles are looked up for every row of a list, so the name
+    // alone says nothing about which item these texts belong to.
+    const uint32_t kit = last_previewed_kit();
+    const uint64_t since = ms_since_last_preview();
+    TextEntry* entry = since < kHighlightMs && is_virtual_item(kit) ? own_text_entry(ours) : nullptr;
+    if (developer()) {
+        static std::atomic<int> shown{0};
+        if (shown.fetch_add(1) < 60) {
+            char line[224];
+            std::snprintf(line, sizeof line,
+                          "dev: shared text %08X %s, previewed %08X %llu ms ago, game entry vtable %08llX \"%.40s\", "
+                          "from %08llX",
+                          label, entry ? "replaced" : "left", kit, static_cast<unsigned long long>(since),
+                          e ? static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(e->vtable) - g_game_base) : 0ull,
+                          e && e->words ? e->words : "",
+                          static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(__builtin_return_address(0)) -
+                                                          g_game_base));
+            g_log(line);
+        }
+    }
+    if (entry)
+        return entry;
     return e;
 }
 
