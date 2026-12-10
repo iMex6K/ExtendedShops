@@ -271,8 +271,11 @@ std::vector<uint32_t> loaded_face_tattoos()
     return out;
 }
 
-// Adds the loaded face tattoos to a Head & Neck list; each borrows the list's first item (pose, camera, price). The real
-// nose ring's camera (item 01C26B79) was tried instead: from the front, but too close.
+constexpr uint32_t kFacePoseItem = 0x803DEA88u;
+
+// Adds the loaded face tattoos to a Head & Neck list; each borrows the list's first item (price, list place) and the
+// pose and camera of the real face tattoo 803DEA88. Also tried: the list's first item (neck from the left) and the
+// real nose ring 01C26B79 (from the front, but too close).
 size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have,
                         const std::vector<uint32_t>& faces)
 {
@@ -284,7 +287,7 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
         if (!have.insert(kit).second)
             continue;
         set_style_template_by_kit(kit, model.item);
-        set_pose_stand_in(studio, kit, model.item);
+        set_pose_stand_in(studio, kit, kFacePoseItem);
         SetEntry e = model;
         e.item = kit;
         merged.push_back(e);
@@ -613,7 +616,8 @@ bool hook(uintptr_t base, const NativeSite& site, void* detour, Handler* origina
     return true;
 }
 
-// The game's text lookup: (table selector, label hash, the label is a hash, unused) -> text entry or null. A label
+// The game's text lookup: (table selector, label hash, a flag, unused) -> text entry or null. The flag is 1 from
+// "does this label exist" and 0 from the lookup the shop menus use; both are answered. A label
 // the game does not know is answered with one of our own texts (item_texts.cpp): the names of the NPC styles. Found
 // and documented by the VISE project (VISE::_SET_TEXT_LABEL, MIT). A plain text entry is {vtable, words}; slot 1
 // of that vtable hands out the words.
@@ -642,7 +646,7 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
             g_log(line);
         }
     }
-    return e || !is_hash ? e : own_text_entry(label);
+    return e ? e : own_text_entry(label);
 }
 
 } // namespace
