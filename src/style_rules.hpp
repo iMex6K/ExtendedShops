@@ -34,7 +34,7 @@ struct RuleSettings {
     bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
     bool book_npc_styles = true;       // a bought NPC style goes into the inventory (item_tables.cpp)
     bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)
-    bool face_tattoo_npcs = true;      // keep the NPCs that bring the gang face tattoos spawned, hidden
+    bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos
     bool developer = false;            // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup
 };

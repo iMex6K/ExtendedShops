@@ -42,9 +42,9 @@ constexpr Switch kSwitches[] = {
     {L"redress_after_load", nullptr, &RuleSettings::redress_after_load,
      "1: the mod also remembers bought NPC styles itself (KeptStyles.txt) and puts them back on after a saved\n"
      ";    game was loaded."},
-    {L"face_tattoo_npcs", L"face_tattoo_npcs", &RuleSettings::face_tattoo_npcs,
-     "1: nine hidden NPCs stay spawned below the player. The game has the gang face tattoos only while NPCs that\n"
-     ";    wear them exist (for the studio list and for a bought face tattoo)."},
+    {L"face_tattoos", L"face_tattoo_npcs", &RuleSettings::face_tattoos,
+     "1: the gang face tattoos. The game only has them while an NPC outfit that holds them is loaded, so the mod\n"
+     ";    asks the game to keep one outfit of nine NPC models loaded (no NPC is created)."},
     {L"developer", nullptr, &RuleSettings::developer,
      "1 (for development): extra diagnostic lines in the log, and a menu action that writes the data the\n"
      ";    generators in the source's tools folder read."},

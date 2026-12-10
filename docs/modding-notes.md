@@ -104,17 +104,24 @@ The route VISE documents for `VISE::_LOAD_OUTFIT_COLLECTION` works from a native
 Our first own dressing attempt (`REQUEST` / `COPY` / `INSERT` / `_ADD_INVENTORY_ITEM_TO_PED` straight after a
 purchase) crashed the game; skipping the load step is the likely reason.
 
-## Spawning a hidden ped from a plugin
+## Loading an NPC's outfit without the NPC
 
-`PED::_CREATE_PED_OUTFIT_VARIANT` (`0x84FAC91ED5FE7B56`) takes 14 cells: `model, x, y, z, heading, 1, 0, 1, 0, 0,
-(u32)-15793149, 1, 0, 0, token` and returns an async task. The token is the running script program's index of the
-ped task type (`0x50C400F33D4A0D55`). How to find it, pin the task (`0x381A110`, unpin `0x205D410`) and read the
-result through the strong handle table was worked out by VISE's vise-menu ("Spawn Any NPC"); see
-`src/face_tattoo_npcs.cpp` for the offsets. Status `(q[2] >> 16) & 0xFF` ≥ 5 means done; 5 with `q[4] == 0` is
-success and the ped is `{q[5], q[6]}`.
+Kits that only NPCs wear (the gang face tattoos) are in the kit store only while an outfit holding them is loaded.
+`MISC::_REQUEST_OUTFIT_FROM_MODEL(model, outfit, 0, type)` does that for scripts, but wraps the request in a script
+object. Its engine side can be called directly (`src/face_tattoo_kits.cpp`):
+
+1. model info `0x00FB4C70(u64 model)` → info; outfit count at `+4`, 32-byte outfit entries at `+8`, outfit hash first
+2. outfit id `0x027946F0(out, model, outfit hash)` → 12-byte request. It only names the outfit.
+3. request load `0x007A0E80(out, request, owner 6, 16 zero bytes, on loaded, on failed)` → the request when taken.
+   Every outfit load ends here, the collection load above too. All-zero 32-byte delegates mean no callback.
+
+Five seconds later `MISC::_HAS_OUTFIT_REQUEST_LOADED` is true and the model's kits are in the kit store. Building
+the id without step 3 loads nothing, and `MISC::_REQUEST_OUTFIT_PRELOAD` with a model name or kit hash hands out a
+request that never loads.
 
 ## Things that did not work
 
+- Keeping hidden NPCs spawned for their kits (worked, but nine extra peds; replaced by the outfit requests above).
 - Patching a kit's category in the kit store to make the menu show it.
 - Forcing `_INVENTORY_VALIDATE_ITEM_LIST` to 0 without the unlock check: "Purchased", but nothing booked.
 - Swapping the hairstyle the barber puts back on when leaving the chair: the game dresses from the inventory again

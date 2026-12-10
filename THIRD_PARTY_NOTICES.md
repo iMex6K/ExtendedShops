@@ -13,8 +13,6 @@ No code of the Modmee Character Editor is used. Its "re-apply the look after loa
 
 Methods, hashes and offsets were found with help from:
 
-- [VISE](https://github.com/letilav0/VISE) (MIT): the native map and verified signatures of build 1.0.2.1, the way a
-  plugin spawns a ped (script task token, task pin, strong handles; used in `face_tattoo_npcs.cpp`, own
-  implementation) and the game function behind `VISE::_LOAD_OUTFIT_COLLECTION` (used in `game_calls.cpp`)
+- [VISE](https://github.com/letilav0/VISE) (MIT): the native map and verified signatures of build 1.0.2.1, and the game function behind `VISE::_LOAD_OUTFIT_COLLECTION` (used in `game_calls.cpp`)
 - [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes) (item and text hashes)
 - the game's own data files (item database, shop menus, character kits), read with the tools in `tools/`

@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.10.10** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
+Version **0.11.0** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
 
 ## Screenshots
 
@@ -53,7 +53,7 @@ Version **0.10.10** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
    bin\plugins\ExtendedShops\ExtendedShops_core.dll   the mod
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.10.10`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.11.0`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -81,7 +81,7 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `npc_styles` | 1 | NPC styles as extra shop items |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | Bought NPC styles are put back on after loading a save and after the game dresses the player again (shops, wardrobe) |
-| `face_tattoo_npcs` | 1 | Keeps nine hidden NPCs spawned so the game has the gang face tattoos |
+| `face_tattoos` | 1 | Keeps one outfit of nine NPC models loaded so the game has the gang face tattoos |
 | `developer` | 0 | For development: extra diagnostic lines in the log and a menu action that writes the data the generators in `tools/` read |
 | `groups` | all | Kinds of styles to open: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
 
@@ -100,14 +100,12 @@ empties that list.
 
 ## Known limitations
 
-- **Saved games:** bought NPC styles can be gone after loading a save. The cause is still being looked for;
-  until then `redress_after_load` puts them back on a few seconds after loading, and again whenever the player no longer wears them (the game dresses the player from the inventory after a purchase). Styles bought with an older
-  version are not in `KeptStyles.txt` and have to be bought again once.
+- **Saved games:** the save keeps bought NPC styles, but the game dresses the player before some of their kits
+  are streamed in (hair colours, face tattoos). `redress_after_load` has the game load the look again a few
+  seconds after loading and puts a kept style back on whenever the player no longer wears it.
 - **Not every NPC style fits:** NPC hairstyles are made for NPC heads, some float or clip on Jason and Lucia.
 - **NPC brows and make-up** have no shop item of their kind in the game, so they can't be bought.
 - **Streamed content varies:** NPC styles whose kit the game has not loaded yet appear once it has.
-- **Face tattoo NPCs:** the nine hidden NPCs exist for the whole session. If a mission misbehaves, set
-  `face_tattoo_npcs=0`.
 - **Game build 1.0.2.1 only.** The mod checks every address it touches and switches the affected feature off
   when the code does not match, but it will not do anything useful on other builds.
 
@@ -126,8 +124,9 @@ kit's hash as key shows that NPC style, if the item database accepts it. The mod
    for every NPC style, with the key changed. From then on the inventory books, saves and dresses an NPC style like
    a real one.
 
-**Face tattoos** only exist in the game's kit store while an NPC that wears them is around. The mod keeps the nine
-NPCs that together wear all 30 spawned, hidden below the player.
+**Face tattoos** only exist in the game's kit store while an outfit that holds them is loaded. Nine NPC models
+together hold all 30, so the mod asks the game to load one outfit of each and keeps those requests. No NPC is
+created.
 
 **Putting styles back on** after loading works like the game's own shops do it: copy the player's look into an
 outfit collection, put the kept styles into it, let the game load it and apply it to the player.
@@ -141,7 +140,7 @@ outfit collection, put the kept styles into it, let the game load it and apply i
 | `native_aliases.cpp` | NPC style keys in the item natives, purchase and preview watch |
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading |
-| `face_tattoo_npcs.cpp` | Spawns and hides the face tattoo NPCs |
+| `face_tattoo_kits.cpp` | Keeps the NPC outfits loaded that hold the face tattoos |
 | `game_calls.cpp`, `game_image.cpp` | Finding the game image, calling native handlers directly |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp` | Developer data for the generators |
