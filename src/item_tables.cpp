@@ -545,6 +545,8 @@ void for_each_ui_label(const uint8_t* entry, Fn fn)
 // The UI data table of object B, nullptr while it cannot be read.
 const uint8_t* ui_table(uintptr_t image_base, size_t& n)
 {
+    if (!image_base)
+        return nullptr;
     auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
     if (!db || !readable(db, 0x120))
         return nullptr;
