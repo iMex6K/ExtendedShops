@@ -174,6 +174,8 @@ bool is_mod_item_name(uint32_t label)
 
 } // namespace
 
+bool is_shop_mark_label(uint32_t label) { return replacement_for(label) != 0; }
+
 void mark_bound_value(void* value, bool developer, void (*log)(const char*))
 {
     // Most bound values are not labels at all: one cheap look decides.

@@ -721,9 +721,33 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
         if (v > g_game_base + 0x05F41000u && v < g_game_base + 0x0ABCF000u && in_game_code(vtable[kAddressSlot]) &&
             in_game_code(vtable[kSizeSlot])) {
             using Getter = uintptr_t (*)(void*);
-            if (reinterpret_cast<Getter>(vtable[kSizeSlot])(source) == sizeof(uint32_t)) // a label is 4 bytes
-                mark_bound_value(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)),
-                                 developer(), [](const char* line) { g_log(line); });
+            if (reinterpret_cast<Getter>(vtable[kSizeSlot])(source) == sizeof(uint32_t)) { // a label is 4 bytes
+                auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
+                if (developer() && reinterpret_cast<uintptr_t>(value) > 0x10000 &&
+                    !IsBadReadPtr(value, 4) && is_shop_mark_label(*value)) {
+                    // Research: what the binding knows about where the value comes from.
+                    static std::atomic<int> shown{0};
+                    if (shown.fetch_add(1) < 24) {
+                        char line[700];
+                        int n = std::snprintf(line, sizeof line, "dev: binding of %08X at %llX; source:", *value,
+                                              static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(value)));
+                        const auto dump = [&](const char* what, const void* p, int words) {
+                            n += std::snprintf(line + n, sizeof line - n, " %s", what);
+                            for (int i = 0; i < words; ++i) {
+                                const auto* q = static_cast<const uint64_t*>(p) + i;
+                                if (!p || IsBadReadPtr(q, 8))
+                                    break;
+                                n += std::snprintf(line + n, sizeof line - n, " %llX",
+                                                   static_cast<unsigned long long>(*q));
+                            }
+                        };
+                        dump("", source, 14);
+                        dump("; binding:", binding, 14);
+                        g_log(line);
+                    }
+                }
+                mark_bound_value(value, developer(), [](const char* line) { g_log(line); });
+            }
         }
     }
     return g_orig_bind_value(binding, source, flags, a4, a5, a6);
