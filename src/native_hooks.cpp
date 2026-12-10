@@ -1,4 +1,5 @@
 #include "native_hooks.hpp"
+#include "item_texts.hpp"
 
 #include "game_calls.hpp"
 #include "game_image.hpp"
@@ -270,7 +271,12 @@ std::vector<uint32_t> loaded_face_tattoos()
     return out;
 }
 
-// Adds the loaded face tattoos to a Head & Neck list; each borrows the list's first item (pose, camera, price).
+// The studio's camera for a face tattoo: that of a real nose ring, which looks at the face from the front (the
+// list's own tattoos sit on the neck and the side of the head).
+constexpr uint32_t kFacePoseItem = 0x01C26B79u;
+
+// Adds the loaded face tattoos to a Head & Neck list; each borrows the list's first item (price, list place) and
+// the nose ring's pose.
 size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have,
                         const std::vector<uint32_t>& faces)
 {
@@ -282,7 +288,7 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
         if (!have.insert(kit).second)
             continue;
         set_style_template_by_kit(kit, model.item);
-        set_pose_stand_in(studio, kit, model.item);
+        set_pose_stand_in(studio, kit, kFacePoseItem);
         SetEntry e = model;
         e.item = kit;
         merged.push_back(e);
@@ -470,8 +476,16 @@ bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_si
                const char* name, std::string& details)
 {
     void* target = reinterpret_cast<void*>(base + rva);
-    if (std::memcmp(target, code, code_size) != 0) {
-        details += std::string(name) + ": code does not match this game build, left alone\n";
+    // Another mod may have hooked the same function with an absolute jump (jmp [rip+0], then the address). MinHook
+    // chains onto that: our detour first, then theirs.
+    static constexpr uint8_t kForeignJump[] = {0xFF, 0x25, 0x00, 0x00, 0x00, 0x00};
+    const bool foreign = std::memcmp(target, kForeignJump, sizeof kForeignJump) == 0;
+    if (!foreign && std::memcmp(target, code, code_size) != 0) {
+        char bytes[80] = {};
+        int at = 0;
+        for (size_t i = 0; i < code_size && i < 16; ++i)
+            at += std::snprintf(bytes + at, sizeof bytes - at, " %02X", static_cast<const uint8_t*>(target)[i]);
+        details += std::string(name) + ": code does not match this game build, left alone (found" + bytes + ")\n";
         return false;
     }
     void* trampoline = nullptr;
@@ -480,7 +494,8 @@ bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_si
         *original = reinterpret_cast<Fn>(trampoline);
         st = MH_QueueEnableHook(target);
     }
-    details += std::string(name) + ": " + (st == MH_OK ? "hooked" : MH_StatusToString(st)) + "\n";
+    details += std::string(name) + ": " +
+               (st == MH_OK ? (foreign ? "hooked (after another mod's hook)" : "hooked") : MH_StatusToString(st)) + "\n";
     return st == MH_OK;
 }
 
@@ -602,6 +617,24 @@ bool hook(uintptr_t base, const NativeSite& site, void* detour, Handler* origina
     return true;
 }
 
+// The game's text lookup: (table selector, label hash, the label is a hash, unused) -> text entry or null. A label
+// the game does not know is answered with one of our own texts (item_texts.cpp): the names of the NPC styles. Found
+// and documented by the VISE project (VISE::_SET_TEXT_LABEL, MIT). A plain text entry is {vtable, words}; slot 1
+// of that vtable hands out the words.
+constexpr uint32_t kTextLookupRva = 0x037580D0u;
+constexpr uint8_t kTextLookupCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55,
+                                       0x53, 0x48, 0x83, 0xEC, 0x78, 0xC5, 0xF9, 0x7F, 0x74, 0x24, 0x60};
+constexpr uint32_t kPlainTextVtableRva = 0x06501A20u;
+constexpr uint32_t kPlainTextWordsRva = 0x03756770u; // slot 1 of that vtable
+using TextLookupFn = TextEntry* (*)(uint64_t* selector, uint32_t label, bool is_hash, void* unused);
+TextLookupFn g_orig_text_lookup = nullptr;
+
+TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
+{
+    TextEntry* e = g_orig_text_lookup(selector, label, is_hash, unused);
+    return e || !is_hash ? e : own_text_entry(label);
+}
+
 } // namespace
 
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&))
@@ -641,9 +674,20 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
                              &detour_unlock_check, &g_orig_unlock_check, "transaction unlock check", r.details);
     r.installed += hook_code(image_base, kUnlockFlagTestRva, kUnlockFlagTestCode, sizeof kUnlockFlagTestCode,
                              &detour_unlock_flag_test, &g_orig_unlock_flag_test, "unlock flag test", r.details);
+    {
+        const auto* vtable = reinterpret_cast<const uintptr_t*>(image_base + kPlainTextVtableRva);
+        if (vtable[1] == image_base + kPlainTextWordsRva &&
+            hook_code(image_base, kTextLookupRva, kTextLookupCode, sizeof kTextLookupCode, &detour_text_lookup,
+                      &g_orig_text_lookup, "text lookup", r.details)) {
+            item_texts_set_vtable(vtable);
+            ++r.installed;
+        } else {
+            r.details += "text lookup: left alone, NPC styles keep their template's name\n";
+        }
+    }
     r.installed += hook_code(image_base, kItemLookupRva, kItemLookupCode, sizeof kItemLookupCode,
                              &detour_item_lookup, &g_orig_item_lookup, "item database lookup", r.details);
-    r.wanted = static_cast<int>(std::size(native_hooks)) + 3;
+    r.wanted = static_cast<int>(std::size(native_hooks)) + 4;
     g_game_base = image_base;
     if (rules.settings().developer) {
         r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,

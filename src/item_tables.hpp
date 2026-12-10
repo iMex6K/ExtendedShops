@@ -22,4 +22,9 @@ void item_tables_tick(uintptr_t image_base);
 // Developer aid: write every kit of the game's kit store here once the templates are worked out.
 void set_kit_dump_path(const std::wstring& path);
 
+void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: an item's UI data as hex
+
+// True when this NPC style has UI data (name, image) of its own in the game's table.
+bool npc_style_has_own_ui_data(uint32_t key);
+
 } // namespace extshops

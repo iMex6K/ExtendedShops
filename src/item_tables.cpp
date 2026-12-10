@@ -1,4 +1,5 @@
 #include "item_tables.hpp"
+#include "item_texts.hpp"
 
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
@@ -26,7 +27,8 @@ void (*g_log)(const std::string&) = nullptr;
 //  - object A (pointer at 0xABB9AA8, read at 0x2ED2479): +0x18 items (64-byte entries, transaction lookup
 //    0x33397F0), +0x30 item extras (40-byte entries, the purchase step refuses with F535BF14 without one)
 //  - object B (pointer at 0xABB75A0, read at 0x20A075A): +0x58 item definitions (0x68-byte entries, lookup
-//    0xB1ED80 with 130 callers: the ITEMDATABASE natives, inventory and dressing code)
+//    0xB1ED80 with 130 callers: the ITEMDATABASE natives, inventory and dressing code), +0x110 item UI data
+//    (48-byte entries: name, description and image, read by _ITEMDATABASE_FILLOUT_UI_DATA)
 struct DbTable {
     uint32_t global_rva;  // where the pointer to the object is
     uint32_t check_rva;   // an instruction that reads that pointer (checks the game build)
@@ -40,7 +42,9 @@ constexpr DbTable kDbTables[] = {
     {0x0ABB9AA8u, 0x02ED2479u, {0x48, 0x8B, 0x0D, 0x28, 0x76, 0xCE, 0x07}, 0x18, 0x20, 64, "A items"},
     {0x0ABB9AA8u, 0x02ED2479u, {0x48, 0x8B, 0x0D, 0x28, 0x76, 0xCE, 0x07}, 0x30, 0x38, 40, "A item extras"},
     {0x0ABB75A0u, 0x020A075Au, {0x48, 0x8B, 0x0D, 0x3F, 0x6E, 0xB1, 0x08}, 0x58, 0x60, 0x68, "B item definitions"},
+    {0x0ABB75A0u, 0x020A075Au, {0x48, 0x8B, 0x0D, 0x3F, 0x6E, 0xB1, 0x08}, 0x110, 0x118, 0x30, "B item UI data"},
 };
+constexpr size_t kUiTable = 3;
 
 struct TableState {
     int verified = 0; // 0 unknown, 1 ok, -1 build mismatch
@@ -91,6 +95,60 @@ bool sorted(const uint8_t* arr, size_t n, size_t stride)
             return false;
     return true;
 }
+
+// An item's UI data entry: key, 0, key, 0, then {labels*, u16 count, u16 capacity} at +0x10 and the same for images
+// at +0x20. A label is {type, 0, u32* values, u16 count, u16 capacity, 0}. Hairstyles and tattoos have 73186832 (the
+// name) and 1E32A1BB (the same again); piercings have 00DCA6E6 and 1E32A1BB (the name) and 73186832 (the material).
+struct UiLabel {
+    uint32_t type;
+    uint32_t pad;
+    const uint32_t* values;
+    uint16_t count;
+    uint16_t capacity;
+    uint32_t pad2;
+};
+static_assert(sizeof(UiLabel) == 24);
+constexpr uint32_t kUiName = 0x73186832u;
+constexpr uint32_t kUiLine = 0x1E32A1BBu;
+constexpr uint32_t kUiTitle = 0x00DCA6E6u;
+
+// Gives every NPC style in the (extended) UI table labels of its own instead of its template's: its own name. Memory is never freed: the game keeps reading it.
+size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& pairs)
+{
+    size_t done = 0;
+    for (const VirtualPair& p : pairs) {
+        auto* e = const_cast<uint8_t*>(find_entry(arr, n, 0x30, p.key));
+        if (!e)
+            continue;
+        const auto* labels = *reinterpret_cast<const UiLabel* const*>(e + 0x10);
+        const uint16_t count = *reinterpret_cast<const uint16_t*>(e + 0x18);
+        if (!labels || !count || count > 8 || !readable(labels, count * sizeof(UiLabel)))
+            continue;
+        auto* own = static_cast<UiLabel*>(std::malloc(count * sizeof(UiLabel) + count * sizeof(uint32_t)));
+        if (!own)
+            break;
+        auto* values = reinterpret_cast<uint32_t*>(own + count);
+        std::memcpy(own, labels, count * sizeof(UiLabel));
+        bool has_title = false;
+        for (uint16_t i = 0; i < count; ++i)
+            has_title = has_title || own[i].type == kUiTitle;
+        for (uint16_t i = 0; i < count; ++i) {
+            // With a title (piercings: "Nose Ring"), the name label holds the material ("Silver") and stays.
+            const bool named = own[i].type == kUiTitle || own[i].type == kUiLine ||
+                               (own[i].type == kUiName && !has_title);
+            if (!named)
+                continue;
+            values[i] = name_label_of(p.key);
+            own[i].values = &values[i];
+            own[i].count = own[i].capacity = 1;
+        }
+        *reinterpret_cast<const UiLabel**>(e + 0x10) = own;
+        ++done;
+    }
+    return done;
+}
+
+std::atomic<bool> g_ui_data_own{false};
 
 // Returns the array in use afterwards (ours or, when nothing was missing, the game's), nullptr on failure.
 const uint8_t* extend_table(uint8_t* db, const DbTable& t, const std::vector<VirtualPair>& pairs, std::string& why)
@@ -314,6 +372,8 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
 
 // Copies the NPC styles into the item tables (see extend_table). Called early by the start thread and from the
 // tick; does each table once per session.
+bool g_fresh_session = false; // this copy extended the first table itself (no earlier copy did)
+
 bool extend_tables(uintptr_t image_base)
 {
     std::lock_guard<std::mutex> lock(g_extend_mutex);
@@ -347,13 +407,32 @@ bool extend_tables(uintptr_t image_base)
                 st.db = db;
                 st.array = now;
                 st.pairs = pairs.size();
+                if (k == kUiTable)
+                    g_ui_data_own = true; // an earlier copy named them; its labels are ours too (same hashes)
                 if (g_log)
                     g_log(std::string("item database ") + t.name + ": already extended earlier in this session");
                 continue;
             }
         }
+        if (k == kUiTable && g_tables[0].db && g_tables[0].pairs && !g_fresh_session) {
+            // The other tables were extended by a copy loaded earlier (an update while the game runs), this one
+            // was not: it waits for the next game start rather than being changed while shops may read it.
+            st.db = db;
+            st.array = now;
+            if (g_log)
+                g_log(std::string("item database ") + t.name + ": NPC styles get their own names after a game restart");
+            continue;
+        }
         std::string why;
         const uint8_t* a = extend_table(db, t, pairs, why);
+        if (k == 0 && a)
+            g_fresh_session = true;
+        if (k == kUiTable && a && a != now) {
+            const size_t named = give_own_labels(const_cast<uint8_t*>(a),
+                                                 *reinterpret_cast<const uint16_t*>(db + t.count_off), pairs);
+            g_ui_data_own = named > 0;
+            why += (why.empty() ? "" : ", ") + std::to_string(named) + " NPC styles named";
+        }
         st.db = db;
         st.pairs = pairs.size();
         st.array = a;
@@ -430,7 +509,63 @@ void stop_item_tables()
     g_early_thread = nullptr;
 }
 
+bool npc_style_has_own_ui_data(uint32_t key)
+{
+    if (!g_ui_data_own.load(std::memory_order_relaxed))
+        return false;
+    const TableState& st = g_tables[kUiTable];
+    const DbTable& t = kDbTables[kUiTable];
+    if (!st.db)
+        return false;
+    const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(st.db + t.ptr_off);
+    const size_t n = *reinterpret_cast<const uint16_t*>(st.db + t.count_off);
+    return arr && find_entry(arr, n, t.stride, key) != nullptr;
+}
+
 void set_kit_dump_path(const std::wstring& path) { g_kit_dump_path = path; }
+
+// Developer: the UI data of an item (name, image ...) as it lies in object B: +0x110 entries (48 bytes, sorted by
+// key), +0x118 u16 count. Logged as hex, with what its pointers point to.
+void developer_dump_ui_entry(uintptr_t image_base, uint32_t key)
+{
+    auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
+    if (!g_log || !db || !readable(db, 0x120))
+        return;
+    const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + 0x110);
+    const size_t n = *reinterpret_cast<const uint16_t*>(db + 0x118);
+    char line[400];
+    if (!arr || !n || !readable(arr, n * 0x30)) {
+        g_log("dev: item UI data table not readable");
+        return;
+    }
+    auto hex = [&](const char* what, const uint8_t* p, size_t bytes) {
+        int at = std::snprintf(line, sizeof line, "dev: UI data %08X %s:", key, what);
+        for (size_t i = 0; i < bytes && at < static_cast<int>(sizeof line) - 12; i += 4)
+            at += std::snprintf(line + at, sizeof line - at, " %08X", *reinterpret_cast<const uint32_t*>(p + i));
+        g_log(line);
+    };
+    for (size_t i = 0; i < n; ++i) {
+        const uint8_t* e = arr + i * 0x30;
+        if (*reinterpret_cast<const uint32_t*>(e) != key)
+            continue;
+        hex("entry", e, 0x30);
+        const auto* labels = *reinterpret_cast<const UiLabel* const*>(e + 0x10);
+        const uint16_t count = *reinterpret_cast<const uint16_t*>(e + 0x18);
+        if (labels && count && count <= 8 && readable(labels, count * sizeof(UiLabel)))
+            for (uint16_t l = 0; l < count; ++l) {
+                const bool ok = labels[l].values && labels[l].count && readable(labels[l].values, 4);
+                std::snprintf(line, sizeof line, "dev: UI data %08X label type %08X = %08X", key, labels[l].type,
+                              ok ? labels[l].values[0] : 0);
+                g_log(line);
+            }
+        const uint8_t* images = *reinterpret_cast<const uint8_t* const*>(e + 0x20);
+        if (images && readable(images, 0x30))
+            hex("image", images, 0x30);
+        return;
+    }
+    std::snprintf(line, sizeof line, "dev: UI data %08X: no entry (%zu entries in the table)", key, n);
+    g_log(line);
+}
 
 void item_tables_tick(uintptr_t image_base)
 {

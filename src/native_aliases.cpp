@@ -1,4 +1,5 @@
 #include "native_aliases.hpp"
+#include "item_tables.hpp"
 
 #include "alias_sites.hpp"
 #include "game_calls.hpp"
@@ -27,6 +28,7 @@ size_t g_insert_outfit_item = SIZE_MAX;
 size_t g_validate_item_list = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
+size_t g_fillout_ui_data = SIZE_MAX;
 size_t g_add_to_ped = SIZE_MAX;
 size_t g_apply_to_ped = SIZE_MAX;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
@@ -63,6 +65,11 @@ void call_with_alias(size_t site, NativeCallContext* c)
             call_as(site, c, tmpl);
         else
             g_orig[site](c);
+        return;
+    }
+    // Once an NPC style has UI data of its own (its name), the game answers for it itself.
+    if (site == g_fillout_ui_data && npc_style_has_own_ui_data(key)) {
+        g_orig[site](c);
         return;
     }
     const uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
@@ -132,6 +139,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_validate_item_list = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION") == 0)
             g_apply_item_collection = i;
+        else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_FILLOUT_UI_DATA") == 0)
+            g_fillout_ui_data = i;
         else if (std::strcmp(name, "INVENTORY::_ADD_INVENTORY_ITEM_TO_PED") == 0)
             g_add_to_ped = i;
         else if (std::strcmp(name, "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED") == 0)

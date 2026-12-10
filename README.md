@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.11.0** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
+Version **0.12.0** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
 
 ## Screenshots
 
@@ -53,7 +53,7 @@ Version **0.11.0** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
    bin\plugins\ExtendedShops\ExtendedShops_core.dll   the mod
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.11.0`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.12.0`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -128,6 +128,10 @@ kit's hash as key shows that NPC style, if the item database accepts it. The mod
 together hold all 30, so the mod asks the game to load one outfit of each and keeps those requests. No NPC is
 created.
 
+**Names:** an NPC style has no name in the game. The mod gives each one a numbered name of its own ("NPC Hairstyle
+17", "NPC Face Tattoo 3") through UI data of its own in the item tables and a hook on the game's text lookup. The
+mod's name as the shops show it is `mod_name` in the `[Texts]` section of the ini.
+
 **Putting styles back on** after loading works like the game's own shops do it: copy the player's look into an
 outfit collection, put the kept styles into it, let the game load it and apply it to the player.
 
@@ -141,6 +145,7 @@ outfit collection, put the kept styles into it, let the game load it and apply i
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading |
 | `face_tattoo_kits.cpp` | Keeps the NPC outfits loaded that hold the face tattoos |
+| `item_texts.cpp` | Names of the NPC styles ("NPC Hairstyle 17") and the game text lookup that shows them |
 | `game_calls.cpp`, `game_image.cpp` | Finding the game image, calling native handlers directly |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp` | Developer data for the generators |

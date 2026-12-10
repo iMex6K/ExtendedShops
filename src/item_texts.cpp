@@ -1,0 +1,113 @@
+#include "item_texts.hpp"
+
+#include "appearance_items.hpp"
+#include "virtual_hair.hpp"
+#include "virtual_styles.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <iterator>
+#include <vector>
+
+namespace extshops {
+namespace {
+
+// Labels of our own: mixed from the style's key so they do not fall on a game label. If one ever does, the game's
+// text wins (the lookup hook only answers what the game does not know).
+constexpr uint32_t kModNameLabel = 0xE57D5A0Bu;
+constexpr uint32_t mix(uint32_t key)
+{
+    uint32_t h = key ^ 0x45585348u; // "EXSH"
+    h *= 0x9E3779B1u;
+    h ^= h >> 15;
+    h *= 0x85EBCA77u;
+    h ^= h >> 13;
+    return h ? h : 1;
+}
+
+struct OwnText {
+    uint32_t label;
+    std::string words;
+    TextEntry entry;
+};
+std::vector<OwnText> g_texts; // sorted by label; built once, never resized afterwards (the game holds pointers)
+std::atomic<const void*> g_vtable{nullptr};
+std::atomic<bool> g_ready{false};
+
+const char* kind_name(StyleGroup group, uint8_t sub_page)
+{
+    switch (group) {
+    case StyleGroup::Hair:
+        return sub_page == 1 ? "NPC Hair Colour" : "NPC Hairstyle";
+    case StyleGroup::FacialHair:
+        return sub_page == 4 || sub_page == 6 ? "NPC Beard Colour" : sub_page == 5 ? "NPC Moustache" : "NPC Beard";
+    case StyleGroup::Brows:
+        return "NPC Brows";
+    case StyleGroup::Makeup:
+        return "NPC Make-up";
+    case StyleGroup::Nails:
+        return "NPC Nails";
+    case StyleGroup::Tattoos:
+        return sub_page == 20 ? "NPC Face Tattoo" : "NPC Tattoo";
+    case StyleGroup::Grills:
+        return "NPC Grillz";
+    case StyleGroup::Piercings:
+        return "NPC Piercing";
+    }
+    return "NPC Style";
+}
+
+} // namespace
+
+uint32_t name_label_of(uint32_t npc_style) { return mix(npc_style); }
+uint32_t mod_name_label() { return kModNameLabel; }
+
+void item_texts_configure(const std::string& mod_name)
+{
+    if (g_ready.load())
+        return; // the game may hold our entries: they stay as they are for the session
+    std::vector<OwnText> texts;
+    texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + 1);
+    texts.push_back({kModNameLabel, mod_name.empty() ? "ExtendedShops" : mod_name, {}});
+    char name[48];
+    // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
+    size_t n = 0;
+    for (uint32_t kit : kVirtualHairKits) {
+        std::snprintf(name, sizeof name, "%s %zu", kind_name(StyleGroup::Hair, 0), ++n);
+        texts.push_back({mix(kit), name, {}});
+    }
+    struct Counter {
+        const char* kind;
+        size_t n;
+    };
+    std::vector<Counter> counters;
+    for (const AppearanceItem& v : kVirtualStyleKits) {
+        const char* kind = kind_name(v.group, v.sub_page);
+        auto it = std::find_if(counters.begin(), counters.end(), [&](const Counter& c) { return c.kind == kind; });
+        if (it == counters.end())
+            it = counters.insert(counters.end(), {kind, 0});
+        std::snprintf(name, sizeof name, "%s %zu", kind, ++it->n);
+        texts.push_back({mix(v.hash), name, {}});
+    }
+    std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
+    g_texts = std::move(texts);
+    g_ready = true;
+}
+
+void item_texts_set_vtable(const void* plain_text_vtable) { g_vtable = plain_text_vtable; }
+
+TextEntry* own_text_entry(uint32_t label)
+{
+    const void* vtable = g_vtable.load(std::memory_order_relaxed);
+    if (!vtable || !g_ready.load(std::memory_order_relaxed))
+        return nullptr;
+    const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
+                                     [](const OwnText& t, uint32_t l) { return t.label < l; });
+    if (it == g_texts.end() || it->label != label)
+        return nullptr;
+    it->entry = {vtable, it->words.c_str()};
+    return &it->entry;
+}
+
+} // namespace extshops

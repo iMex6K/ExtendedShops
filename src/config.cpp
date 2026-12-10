@@ -161,6 +161,20 @@ void save_switches(const std::wstring& ini_path, const RuleSettings& s)
         WritePrivateProfileStringW(kSection, sw.key, s.*sw.field ? L"1" : L"0", ini_path.c_str());
 }
 
+std::string load_mod_name(const std::wstring& ini_path)
+{
+    wchar_t name[64] = {};
+    GetPrivateProfileStringW(L"Texts", L"mod_name", L"", name, static_cast<DWORD>(std::size(name)), ini_path.c_str());
+    if (!name[0]) {
+        // Written once so it can be found and changed: the name the shops show for where an NPC style comes from.
+        WritePrivateProfileStringW(L"Texts", L"mod_name", L"ExtendedShops", ini_path.c_str());
+        return "ExtendedShops";
+    }
+    char utf8[192] = {};
+    WideCharToMultiByte(CP_UTF8, 0, name, -1, utf8, sizeof utf8 - 1, nullptr, nullptr);
+    return utf8;
+}
+
 uint32_t load_hair_template(const std::wstring& ini_path) { return read_hex(ini_path, L"Templates", L"hair"); }
 
 void save_hair_template(const std::wstring& ini_path, uint32_t item)

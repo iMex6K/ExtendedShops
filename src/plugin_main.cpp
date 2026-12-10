@@ -9,6 +9,7 @@
 #include "face_tattoo_kits.hpp"
 #include "game_image.hpp"
 #include "item_tables.hpp"
+#include "item_texts.hpp"
 #include "kept_styles.hpp"
 #include "native_hooks.hpp"
 #include "style_dump.hpp"
@@ -27,7 +28,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.11.0";
+constexpr const char* kVersion = "0.12.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -224,6 +225,18 @@ void VISE_CALL on_tick(void*, double dt)
     save_catalog_if_changed(dt);
     extshops::face_kits_tick(g_image_base, dt, s.enabled && s.npc_styles && s.face_tattoos, &log_line);
     extshops::kept_styles_tick(vise::Host(g_host), dt);
+    if (s.developer) {
+        static double since_core = 0.0;
+        static bool dumped = false;
+        since_core += dt;
+        if (!dumped && since_core > 20.0) {
+            dumped = true;
+            // the hair and face tattoo templates, an NPC hairstyle, one real piercing per piercing category
+            for (uint32_t key : {0x89A8D826u, 0x803DEA88u, 0x5A5DFD5Bu, 0x1A6C4856u, 0x02D135CBu, 0x3F900803u, 0x1CFB2342u,
+                                 0x2FED94F6u, 0x1A212810u, 0x0DCFC490u, 0x01C26B79u})
+                extshops::developer_dump_ui_entry(g_image_base, key);
+        }
+    }
 
     const uint32_t hair = extshops::virtual_template(extshops::kVirtualHairKits[0]);
     if (hair && hair != g_saved_hair_template) {
@@ -279,6 +292,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
     g_rules.set_logger(&log_line);
+    extshops::item_texts_configure(extshops::load_mod_name(g_ini));
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     if (g_saved_hair_template)
         extshops::set_hair_template(g_saved_hair_template);
