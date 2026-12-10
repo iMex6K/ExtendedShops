@@ -1,0 +1,110 @@
+// AllStyles - the decisions, free of game code.
+//
+// What the shops do (decompiled scripts of 1.0.2.1, program "shared"):
+//   ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SOURCE_LIST(list)          the items a shop list holds
+//   ITEMDATABASE::_ITEMDATABASE_IS_SOURCE_LIST_ITEM(item, list, ...) is the item sold here?
+//   UNLOCK::UNLOCK_IS_UNLOCKED(item) / UNLOCK_IS_VISIBLE(item)       may the player have it?
+// For an item, its unlock id is the item key itself.
+//
+// A "style list" is a source list that holds at least one known appearance item. StyleRules
+//   - sorts each style list by the kind of item it holds (hair styles, hair colours, chest tattoos ...),
+//   - collects every item of that kind it has seen in any shop, plus the known appearance items,
+//   - and hands the game a longer list with all of them.
+#pragma once
+
+#include "appearance_items.hpp"
+
+#include <windows.h>
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace allstyles {
+
+struct RuleSettings {
+    bool enabled = true;
+    bool unlock_locked_styles = true;  // magazine, chapter and edition styles
+    bool whole_shop_lists = true;      // items of every shop of the same kind, not only known ones
+    bool cross_character = false;      // experiment: Jason's styles in Lucia's shops and the other way round
+    bool npc_hair = true;              // NPC hairstyles as extra items of the barbers' "Special" section
+    bool keep_npc_hair = true;
+    bool book_npc_hair = true;         // book NPC hairstyles as inventory items (item lookup falls back to the template)
+    bool force_npc_purchase = false;   // experiment: let the inventory book NPC styles too
+    bool face_tattoo_npcs = true;      // spawn the NPCs that bring the gang face tattoos, hidden, in tattoo studios
+    uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup
+};
+
+// One entry of a source list as the game stores it: the item key in the low 32 bits.
+using ListEntry = uint64_t;
+
+class StyleRules {
+public:
+    void configure(const RuleSettings& s) { settings_ = s; }
+    const RuleSettings& settings() const { return settings_; }
+
+    // Told about new style lists and newly opened items (for the log).
+    void set_logger(std::function<void(const std::string&)> fn) { logger_ = std::move(fn); }
+
+    // Known appearance item of an enabled group, or an item of the learned catalog.
+    bool is_style_item(uint32_t item) const;
+
+    // The catalog: style lists and items learned in earlier sessions (catalog.txt). Shops whose items are
+    // not in the appearance table (tattoo parlours) are found this way: once one of their lists is known,
+    // every item the shop asks about joins the catalog, and every list that holds one of them is a style list.
+    void load_catalog(const std::vector<uint32_t>& lists, const std::vector<uint32_t>& items);
+    // Hands out the whole catalog when it grew since the last call; false if nothing changed.
+    bool take_catalog_if_changed(std::vector<uint32_t>& lists, std::vector<uint32_t>& items);
+
+    // GET_ITEM_SOURCE_LIST answered with `entries` (`count` of them). Returns a longer list to hand
+    // the game instead (stays valid for the life of the plugin), or nullptr to keep the game's.
+    const std::vector<ListEntry>* on_source_list(uint32_t list, const ListEntry* entries, uint32_t count);
+
+    // The same shop type for the other character, when "other character's styles" is on; else 0.
+    uint32_t partner_type(uint32_t type) const;
+
+    // Called with the game's own answer. Return the answer to give instead.
+    bool on_source_list_query(uint32_t item, uint32_t list, bool game_answer);
+    bool on_unlock_query(uint32_t unlock_id, bool game_answer);
+
+private:
+    static constexpr int kNoKind = -1;
+
+    // A shop type of the item database seed (barber, tattoo parlour ...), or nullptr.
+    const std::vector<uint32_t>* seed_items_for(uint32_t list) const;
+
+    struct ListInfo {
+        int kind = kNoKind;           // Z-ROX sub-page of most known items in it
+        size_t pool_size_used = 0;    // size of the kind's pool when `extended` was built
+        std::unique_ptr<std::vector<ListEntry>> extended;
+    };
+
+    int kind_of(uint32_t item) const; // sub-page, kNoKind if unknown or switched off
+    bool is_style_list(uint32_t list) const;
+    void remember_item(uint32_t item, const char* why);
+    bool was_opened(uint32_t item) const;
+    void log(const std::string& line) const
+    {
+        if (logger_)
+            logger_(line);
+    }
+
+    RuleSettings settings_;
+    std::function<void(const std::string&)> logger_;
+
+    mutable SRWLOCK lock_ = SRWLOCK_INIT;
+    std::unordered_map<uint32_t, ListInfo> lists_;                // style lists by key (from GET_ITEM_SOURCE_LIST)
+    std::unordered_set<uint32_t> query_lists_;                    // lists the game says hold a style item
+    std::unordered_map<int, std::vector<uint32_t>> pools_;        // kind -> every item of it seen or known
+    std::unordered_map<int, std::unordered_set<uint32_t>> pool_sets_;
+    std::unordered_set<uint32_t> opened_;                         // items we let into a shop
+    std::unordered_set<uint32_t> catalog_items_;                  // learned style items (any shop kind)
+    bool catalog_changed_ = false;
+    std::vector<std::unique_ptr<std::vector<ListEntry>>> retired_; // old lists the game may still read
+};
+
+} // namespace allstyles

@@ -1,0 +1,44 @@
+import struct,sys
+class Doc:
+    def __init__(s,d):
+        s.d=d; secs={}; p=0
+        while p+8<=len(d):
+            n=struct.unpack('>I',d[p+4:p+8])[0]
+            if n<8 or p+n>len(d): break
+            secs[d[p:p+4]]=(p,n); p+=n
+        s.secs=secs
+        o,n=secs[b'LSCH']; body=d[o+8:o+n]; hdrs=[]; q=0
+        while q+32<=len(body) and body[q+16:q+24]==b'\xaa'*8:
+            hdrs.append((struct.unpack('<I',body[q:q+4])[0],struct.unpack('<I',body[q+24:q+28])[0],struct.unpack('<H',body[q+30:q+32])[0])); q+=32
+        s.structs={}
+        for name,sz,cnt in hdrs:
+            mems=[]
+            for _ in range(cnt):
+                nm,off=struct.unpack('<II',body[q:q+8]); ty=body[q+8]; sub=body[q+9]; refi,extra=struct.unpack('<HI',body[q+10:q+16])
+                mems.append(dict(name=nm,off=off,ty=ty,sub=sub,refi=refi,extra=extra)); q+=16
+            s.structs[name]=(sz,mems)
+        p=8; hs=[]
+        while p+16<=len(d) and d[p+8:p+16]==b'\xaa'*8:
+            hs.append(struct.unpack('<II',d[p:p+8])); p+=16
+        at=(8+16*len(hs)+15)//16*16; s.blocks=[]
+        for t,n in hs:
+            s.blocks.append((t,at,n)); at=(at+n+15)//16*16
+    def ref(s,r):
+        if r==0: return None
+        bi=r&0xfff; off=r>>20; t,at,n=s.blocks[bi-1]; return (t,at+off,at+n)
+if __name__=='__main__':
+    D=Doc(open(sys.argv[1],'rb').read())
+    print('sections',{k:v for k,v in D.secs.items()})
+    print('blocks',len(D.blocks), D.blocks[:5])
+    root=D.blocks[0][0]
+    def show(name,depth=0,seen=set()):
+        if name in seen or depth>6: return
+        seen.add(name)
+        sz,mems=D.structs[name]
+        print('  '*depth+'struct %08X size %d'%(name,sz))
+        for m in mems:
+            print('  '*depth+'  m %08X off %d ty %d sub %d ref %d extra %08X'%(m['name'],m['off'],m['ty'],m['sub'],m['refi'],m['extra']))
+            if m['ty'] in (5,) and m['extra'] in D.structs: show(m['extra'],depth+2,seen)
+    show(root)
+    from collections import Counter
+    print(Counter(t for t,a,n in D.blocks).most_common(20))

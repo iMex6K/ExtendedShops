@@ -1,0 +1,124 @@
+#include "virtual_items.hpp"
+
+#include "virtual_hair.hpp"
+#include "virtual_styles.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cstddef>
+#include <iterator>
+#include <mutex>
+#include <unordered_map>
+
+namespace allstyles {
+namespace {
+std::atomic<uint32_t> g_hair_template{0};
+std::atomic<uint32_t> g_style_templates[std::size(kVirtualStyleKits)];
+}
+
+bool is_virtual_hair(uint32_t key)
+{
+    return std::binary_search(std::begin(kVirtualHairKits), std::end(kVirtualHairKits), key);
+}
+
+size_t virtual_style_index(uint32_t key)
+{
+    const auto it = std::lower_bound(std::begin(kVirtualStyleKits), std::end(kVirtualStyleKits), key,
+                                     [](const AppearanceItem& a, uint32_t k) { return a.hash < k; });
+    return it != std::end(kVirtualStyleKits) && it->hash == key ? static_cast<size_t>(it - std::begin(kVirtualStyleKits))
+                                                                 : SIZE_MAX;
+}
+
+namespace {
+std::mutex g_pose_mutex;
+std::unordered_map<uint64_t, uint32_t> g_pose_stand_ins; // studio << 32 | item -> own item
+uint32_t g_current_studio = 0;
+}
+
+void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item)
+{
+    std::lock_guard<std::mutex> g(g_pose_mutex);
+    g_pose_stand_ins[(uint64_t(studio) << 32) | item] = own_item;
+}
+
+void set_current_studio(uint32_t studio)
+{
+    std::lock_guard<std::mutex> g(g_pose_mutex);
+    g_current_studio = studio;
+}
+
+uint32_t pose_stand_in(uint32_t item)
+{
+    std::lock_guard<std::mutex> g(g_pose_mutex);
+    if (!g_current_studio)
+        return 0;
+    const auto it = g_pose_stand_ins.find((uint64_t(g_current_studio) << 32) | item);
+    return it == g_pose_stand_ins.end() ? 0 : it->second;
+}
+
+bool is_virtual_tattoo(uint32_t key)
+{
+    const size_t i = virtual_style_index(key);
+    return i != SIZE_MAX && kVirtualStyleKits[i].group == StyleGroup::Tattoos;
+}
+
+bool is_virtual_item(uint32_t key) { return is_virtual_hair(key) || virtual_style_index(key) != SIZE_MAX; }
+
+uint32_t virtual_template(uint32_t key)
+{
+    if (is_virtual_hair(key))
+        return g_hair_template.load(std::memory_order_relaxed);
+    const size_t i = virtual_style_index(key);
+    return i == SIZE_MAX ? 0 : g_style_templates[i].load(std::memory_order_relaxed);
+}
+
+void set_hair_template(uint32_t real_item) { g_hair_template.store(real_item, std::memory_order_relaxed); }
+
+std::vector<VirtualPair> known_virtual_pairs()
+{
+    std::vector<VirtualPair> out;
+    const uint32_t hair = g_hair_template.load(std::memory_order_relaxed);
+    if (hair)
+        for (uint32_t k : kVirtualHairKits)
+            out.push_back({k, hair});
+    for (const VirtualPair& p : known_style_templates())
+        out.push_back(p);
+    std::sort(out.begin(), out.end(), [](const VirtualPair& a, const VirtualPair& b) { return a.key < b.key; });
+    out.erase(std::unique(out.begin(), out.end(), [](const VirtualPair& a, const VirtualPair& b) { return a.key == b.key; }),
+              out.end());
+    return out;
+}
+
+std::vector<VirtualPair> known_style_templates()
+{
+    std::vector<VirtualPair> out;
+    for (size_t i = 0; i < std::size(kVirtualStyleKits); ++i) {
+        const uint32_t t = g_style_templates[i].load(std::memory_order_relaxed);
+        if (t && !is_virtual_hair(kVirtualStyleKits[i].hash))
+            out.push_back({kVirtualStyleKits[i].hash, t});
+    }
+    return out;
+}
+
+void set_style_template_by_kit(uint32_t kit, uint32_t real_item)
+{
+    const size_t i = virtual_style_index(kit);
+    if (i != SIZE_MAX)
+        set_style_template(i, real_item);
+}
+
+void force_style_template(size_t index, uint32_t real_item)
+{
+    if (index < std::size(g_style_templates) && real_item)
+        g_style_templates[index].store(real_item, std::memory_order_relaxed);
+}
+
+void set_style_template(size_t index, uint32_t real_item)
+{
+    if (index >= std::size(g_style_templates))
+        return;
+    uint32_t none = 0;
+    g_style_templates[index].compare_exchange_strong(none, real_item, std::memory_order_relaxed);
+}
+
+} // namespace allstyles

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Builds AllStyles.asi with MinGW-w64 (Linux, WSL or MSYS2).
+#   Debian/Ubuntu: sudo apt install g++-mingw-w64-x86-64-posix
+# Output: build/AllStyles.asi (small loader, goes to bin\plugins) and build/AllStyles_core.dll (the plugin,
+# goes to bin\plugins\AllStyles; can be replaced while the game runs)
+set -euo pipefail
+cd "$(dirname "$0")"
+
+CC="${CC:-x86_64-w64-mingw32-gcc-posix}"
+CXX="${CXX:-x86_64-w64-mingw32-g++-posix}"
+command -v "$CXX" >/dev/null 2>&1 || { CC=x86_64-w64-mingw32-gcc; CXX=x86_64-w64-mingw32-g++; }
+STRIP="${STRIP:-x86_64-w64-mingw32-strip}"
+
+mkdir -p build/obj
+
+# MinHook (C) is compiled once and cached.
+MH_OBJ=()
+for src in third_party/minhook/src/hook.c third_party/minhook/src/buffer.c \
+           third_party/minhook/src/trampoline.c third_party/minhook/src/hde/hde64.c; do
+    obj="build/obj/mh_$(basename "${src%.c}").o"
+    if [[ ! -f "$obj" || "$src" -nt "$obj" ]]; then
+        "$CC" -O2 -w -Ithird_party/minhook/include -c "$src" -o "$obj"
+    fi
+    MH_OBJ+=("$obj")
+done
+
+"$CXX" -O2 -std=c++20 -Wall -Wextra -Wno-unused-parameter \
+    -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 \
+    -Isrc -Ithird_party/vise -Ithird_party/minhook/include \
+    -shared -static -static-libgcc -static-libstdc++ \
+    src/*.cpp "${MH_OBJ[@]}" \
+    -o build/AllStyles_core.dll \
+    -Wl,--kill-at
+"$STRIP" build/AllStyles_core.dll
+
+"$CXX" -O2 -std=c++20 -Wall -Wextra -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 \
+    -Ithird_party/vise -shared -static -static-libgcc -static-libstdc++ \
+    loader/loader.cpp -o build/AllStyles.asi -Wl,--kill-at
+"$STRIP" build/AllStyles.asi
+echo "built build/AllStyles_core.dll and build/AllStyles.asi"
