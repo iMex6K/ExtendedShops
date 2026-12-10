@@ -16,3 +16,11 @@ Methods, hashes and offsets were found with help from:
 - [VISE](https://github.com/letilav0/VISE) (MIT): the native map and verified signatures of build 1.0.2.1, and the game function behind `VISE::_LOAD_OUTFIT_COLLECTION` (used in `game_calls.cpp`)
 - [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes) (item and text hashes)
 - the game's own data files (item database, shop menus, character kits), read with the tools in `tools/`
+
+## Anton font
+
+`assets/logo/fonts/Anton-Regular.woff2`, Copyright 2020 The Anton Project Authors, SIL Open Font License 1.1 (`assets/logo/fonts/Anton-OFL.txt`). Used only to draw the logo.
+
+## Optional logo fonts
+
+`assets/logo/fonts/alt_Sedgwick.woff2` (Sedgwick Ave Display, The Sedgwick Ave Project Authors), `alt_Yellowtail.woff2` (Yellowtail, Astigmatic), `alt_RubikSprayPaint.woff2` and `alt_RubikWetPaint.woff2` (Rubik Spray Paint / Wet Paint, The Rubik Filtered Project Authors), `alt_Pacifico.woff2` (Pacifico, The Pacifico Project Authors), `alt_Rye.woff2` (Rye, Nicole Fally), `alt_Bungee.woff2` (Bungee, David Jonathan Ross): SIL Open Font License 1.1. `alt_PermanentMarker.woff2` (Permanent Marker, Font Diner): Apache License 2.0. Used only for the `{L:alt}` letters in the logo generator.

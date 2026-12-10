@@ -1,0 +1,34 @@
+{
+  "name": "ExtendedShops",
+  "lines": [
+    "{E:alt}XTENDED",
+    "{S:alt}HOPS"
+  ],
+  "alt": {
+    "font": "fonts/alt_Sedgwick.woff2",
+    "colour": "gradient",
+    "scale": 1.35,
+    "dy": 0.06,
+    "rotate": -6
+  },
+  "decor": [
+    "sun",
+    "palm",
+    "waves"
+  ],
+  "gradient": [
+    "#FFC27A",
+    "#FF7E7E",
+    "#F0559C",
+    "#8E4BFF"
+  ],
+  "outline": "#0B0712",
+  "outlineWidth": 9,
+  "icons": "gradient",
+  "contrast": "#3EE6E0",
+  "sizes": [
+    256,
+    128,
+    64
+  ]
+}
