@@ -27,6 +27,8 @@ size_t g_insert_outfit_item = SIZE_MAX;
 size_t g_validate_item_list = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
+size_t g_add_to_ped = SIZE_MAX;
+size_t g_apply_to_ped = SIZE_MAX;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
@@ -95,6 +97,9 @@ void detour(NativeCallContext* c)
     }
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
         on_purchase_applied(c->result[0] != 0);
+    // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
+    if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
+        on_ped_dressed(c->args[0], c->args[1]);
 }
 
 template <size_t... I>
@@ -127,6 +132,10 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_validate_item_list = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION") == 0)
             g_apply_item_collection = i;
+        else if (std::strcmp(name, "INVENTORY::_ADD_INVENTORY_ITEM_TO_PED") == 0)
+            g_add_to_ped = i;
+        else if (std::strcmp(name, "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED") == 0)
+            g_apply_to_ped = i;
         const uintptr_t target = base + kAliasSites[i].rva;
         if (!is_native_handler(target, kAliasSites[i].hash))
             continue;

@@ -89,7 +89,11 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
 The route VISE documents for `VISE::_LOAD_OUTFIT_COLLECTION` works from a native plugin too:
 
 1. `MISC::_REQUEST_OUTFIT_COLLECTION()` → collection handle
-2. `MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION(ped, coll)` (ped is a 16-byte handle, two cells)
+2. `MISC::_COPY_PED_OUTFIT_TO_COLLECTION(ped, coll)` (ped is a 16-byte handle, two cells). Both copy natives end in
+   `0x1AD8E10(ped, coll, mode)`, which empties the collection first: mode 2 (`_COPY_PED_OUTFIT_TO_COLLECTION`) copies
+   everything, mode 0 (`_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION`) only appearance items (hair, tattoos ...),
+   mode 1 (`_COPY_PED_BASE_OUTFIT_TO_COLLECTION`) only the rest. A look applied from an appearance-only copy leaves
+   the ped naked.
 3. `MISC::_INSERT_OUTFIT_COLLECTION_ITEM(coll, 0x44E21C90 << 32 | kit)` / `MISC::_REMOVE_OUTFIT_COLLECTION_ITEM`
 4. the game's collection load `0x27993D0(u32 coll, u8 owner = 6, delegate* on_loaded, delegate* on_failed)` with
    two zeroed 32-byte delegates

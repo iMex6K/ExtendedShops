@@ -13,7 +13,7 @@ namespace {
 enum Call : size_t {
     kKitCategory,
     kRequestCollection,
-    kCopyAppearance,
+    kCopyOutfit,
     kInsertItem,
     kRemoveItem,
     kGetAppearance,
@@ -26,7 +26,7 @@ enum Call : size_t {
 constexpr NativeSite kSites[kCallCount] = {
     {"MISC::_GET_KIT_CATEGORY", 0xDD880D8F2B9452E2ull, 0x03E862D0u},
     {"MISC::_REQUEST_OUTFIT_COLLECTION", 0xF3C87E2F9F2FF6B1ull, 0x03E8F4A0u},
-    {"MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION", 0xC4A66B60B1AB2291ull, 0x03E835F0u},
+    {"MISC::_COPY_PED_OUTFIT_TO_COLLECTION", 0xB50C7619AE6B8700ull, 0x03E83710u},
     {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", 0x702229C7017811F7ull, 0x03E82810u},
     {"MISC::_REMOVE_OUTFIT_COLLECTION_ITEM", 0x015459341C6A1F83ull, 0x03E8F0B0u},
     {"MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", 0xAFA09F8BEEEE7FB7ull, 0x03E84BB0u},
@@ -118,9 +118,9 @@ uint32_t request_outfit_collection()
     return call(kRequestCollection, {}, res) ? static_cast<uint32_t>(res[0]) : 0;
 }
 
-bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll)
+bool copy_ped_to_collection(EntityHandle ped, uint32_t coll)
 {
-    return call_bool(kCopyAppearance, {ped.lo, ped.hi, coll});
+    return call_bool(kCopyOutfit, {ped.lo, ped.hi, coll});
 }
 
 bool insert_kit(uint32_t coll, uint32_t kit)

@@ -49,7 +49,9 @@ uint32_t kit_category(uint32_t kit); // MISC::_GET_KIT_CATEGORY, 0 while the kit
 
 // Outfit collections (see kept_styles.cpp for the order they are used in).
 uint32_t request_outfit_collection();                                     // MISC::_REQUEST_OUTFIT_COLLECTION
-bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll);      // MISC::_COPY_APPEARANCE_OF_PED_TO_...
+// MISC::_COPY_PED_OUTFIT_TO_COLLECTION: clothes and appearance (hair, tattoos ...). _COPY_APPEARANCE_OF_PED_...
+// copies the appearance only, and a look made from that leaves the ped naked.
+bool copy_ped_to_collection(EntityHandle ped, uint32_t coll);
 bool insert_kit(uint32_t coll, uint32_t kit);                             // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
 bool remove_collection_item(uint32_t coll, uint32_t item);                // MISC::_REMOVE_OUTFIT_COLLECTION_ITEM
 bool load_outfit_collection(uint32_t coll);                               // the game's own collection load

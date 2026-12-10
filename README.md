@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.10.1** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
+Version **0.10.2** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
 
 ## Screenshots
 
@@ -53,7 +53,7 @@ Version **0.10.1** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
    bin\plugins\ExtendedShops\ExtendedShops_core.dll   the mod
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.10.1`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.10.2`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -80,7 +80,7 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `cross_character` | 0 | *Experiment:* the other character's styles (most are made for one body and look wrong) |
 | `npc_styles` | 1 | NPC styles as extra shop items |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
-| `redress_after_load` | 1 | Bought NPC styles are put back on after loading a save |
+| `redress_after_load` | 1 | Bought NPC styles are put back on after loading a save and after the game dresses the player again (shops, wardrobe) |
 | `face_tattoo_npcs` | 1 | Keeps nine hidden NPCs spawned so the game has the gang face tattoos |
 | `developer` | 0 | For development: extra diagnostic lines in the log and a menu action that writes the data the generators in `tools/` read |
 | `groups` | all | Kinds of styles to open: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
@@ -101,7 +101,7 @@ empties that list.
 ## Known limitations
 
 - **Saved games:** bought NPC styles can be gone after loading a save. The cause is still being looked for;
-  until then `redress_after_load` puts them back on a few seconds after loading. Styles bought with an older
+  until then `redress_after_load` puts them back on a few seconds after loading, and again whenever the game dresses the player from the inventory (for example after a tattoo). Styles bought with an older
   version are not in `KeptStyles.txt` and have to be bought again once.
 - **Not every NPC style fits:** NPC hairstyles are made for NPC heads, some float or clip on Jason and Lucia.
 - **NPC brows and make-up** have no shop item of their kind in the game, so they can't be bought.

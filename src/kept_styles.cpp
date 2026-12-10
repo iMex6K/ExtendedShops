@@ -25,6 +25,8 @@ constexpr double kSettleSeconds = 4.0;         // after a load, the game dresses
 constexpr double kLoadGiveUpSeconds = 5.0;
 constexpr double kRetrySeconds = 15.0; // a kit that was not streamed in yet (face tattoos come with their NPCs)
 constexpr int kMaxRetries = 3;
+constexpr double kAfterDressSeconds = 2.0;   // the game dressed the player: wait this long, then put kept styles on
+constexpr uint64_t kShopQuietMs = 8000;      // ... and only once no shop has previewed anything for this long
 constexpr size_t kMaxKeptPerCharacter = 64;
 
 // Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
@@ -45,6 +47,8 @@ std::map<uint32_t, std::vector<uint32_t>> g_kept; // ped model -> bought NPC sty
 uint32_t g_pending_kit = 0;                       // passed the purchase check, waiting for the apply
 uint64_t g_pending_ms = 0;
 std::atomic<uint32_t> g_player_model{0};
+std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0}; // player ped handle, for the dressing observer
+std::atomic<bool> g_player_dressed{false};            // the game put a look on the player since the last check
 bool g_dirty = false;
 
 template <typename... A>
@@ -240,7 +244,7 @@ void start_dressing(EntityHandle ped, uint32_t model)
     g_dressing = true;
     const uint32_t coll = request_outfit_collection();
     size_t inserted = 0;
-    if (coll && copy_appearance_to_collection(ped, coll)) {
+    if (coll && copy_ped_to_collection(ped, coll)) {
         for (uint32_t kit : kits) {
             remove_slot_rivals(coll, kit);
             inserted += insert_kit(coll, kit) ? 1 : 0;
@@ -347,6 +351,14 @@ void on_purchase_applied(bool ok)
         note_bought(model, kit);
 }
 
+void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi)
+{
+    if (g_dressing.load(std::memory_order_relaxed))
+        return;
+    if (ped_lo == g_player_lo.load(std::memory_order_relaxed) && ped_hi == g_player_hi.load(std::memory_order_relaxed))
+        g_player_dressed.store(true, std::memory_order_relaxed);
+}
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     if (g_state == Dress::Loading) {
@@ -376,6 +388,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     const uint32_t model = ped.valid() ? entity_model(host, ped) : 0;
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
+    g_player_lo.store(ped.lo, std::memory_order_relaxed);
+    g_player_hi.store(ped.hi, std::memory_order_relaxed);
     if (loading || !ped.valid() || !(ped == g_last_ped)) {
         g_last_ped = ped;
         g_retry_at = 0.0;
@@ -398,6 +412,17 @@ void kept_styles_tick(const vise::Host& host, double dt)
         start_dressing(ped, model);
         return;
     }
+    // The game dressed the player from the inventory, which does not hold the kept NPC styles: put them back on
+    // once the shop (if any) has stopped previewing.
+    if (g_player_dressed.load(std::memory_order_relaxed) && g_options.redress_after_load) {
+        if (g_state != Dress::Settling || g_waited > kSettleSeconds - kAfterDressSeconds) {
+            g_state = Dress::Settling;
+            g_waited = kSettleSeconds - kAfterDressSeconds;
+        }
+        g_player_dressed = false;
+    }
+    if (g_state == Dress::Settling && g_waited >= kSettleSeconds && ms_since_last_preview() < kShopQuietMs)
+        g_waited = kSettleSeconds - kAfterDressSeconds; // still in a shop: wait until it is quiet
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds) {
         g_state = Dress::Idle;
         start_dressing(ped, model);

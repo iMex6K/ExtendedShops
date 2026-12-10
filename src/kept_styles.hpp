@@ -3,8 +3,9 @@
 // A bought NPC style is booked into the inventory like a real one (item_tables.cpp), and while the game runs it
 // stays on. After loading a save it can be gone again (seen in 1.0.2.1; the cause is still being looked for). As
 // a fallback the mod keeps its own list: every NPC style the player buys is written to KeptStyles.txt, per
-// character (ped model). When a save has been loaded (loading screen, or a new player ped), the mod copies the
-// player's current look into an outfit collection, puts the kept styles into it and dresses the player with it,
+// character (ped model). When a save has been loaded (loading screen, or a new player ped), and when the game has
+// dressed the player again from the inventory (after a shop, the wardrobe ...), the mod copies the player's current
+// look into an outfit collection, puts the kept styles into it and dresses the player with it,
 // the way the game's own shops apply a look. Buying a real style of the same kind (another hairstyle ...) drops
 // the kept NPC style of that kind.
 #pragma once
@@ -29,6 +30,7 @@ void kept_styles_set_options(const KeptStylesOptions& o);
 void on_preview_kit(uint32_t kit);       // a shop put a kit into a preview collection
 void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
 void on_purchase_applied(bool ok);        // _INVENTORY_APPLY_ITEM_COLLECTION ran
+void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi); // _ADD_/_APPLY_INVENTORY_ITEM_TO_PED
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
 uint32_t last_previewed_kit();

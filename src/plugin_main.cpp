@@ -27,7 +27,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.10.1";
+constexpr const char* kVersion = "0.10.2";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
