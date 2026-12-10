@@ -727,7 +727,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
                     !IsBadReadPtr(value, 4) && is_shop_mark_label(*value)) {
                     // Research: what the binding knows about where the value comes from.
                     static std::atomic<int> shown{0};
-                    if (shown.fetch_add(1) < 24) {
+                    if (shown.fetch_add(1) < 48) {
                         char line[700];
                         int n = std::snprintf(line, sizeof line, "dev: binding of %08X at %llX; source:", *value,
                                               static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(value)));
