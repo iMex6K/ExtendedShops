@@ -41,7 +41,7 @@ def main():
     out.write("// Appearance items (hair, facial hair, brows, make-up, nails, tattoos, grills) of GTA VI 1.0.2.1,\n")
     out.write("// from the Z-ROX trainer data (appearance_data.rs) as shipped in the Modmee Character Editor.\n")
     out.write("// Z-ROX: by KLVS and the Z-ROX contributors, GPL-3.0-or-later. Credit: KLVS and Z-ROX.\n")
-    out.write("#pragma once\n\n#include <cstdint>\n\nnamespace allstyles {\n\n")
+    out.write("#pragma once\n\n#include <cstdint>\n\nnamespace extshops {\n\n")
     out.write("enum class StyleGroup : uint8_t {\n")
     for g in GROUPS:
         out.write(f"    {g},\n")
@@ -52,7 +52,7 @@ def main():
     out.write(f"inline constexpr AppearanceItem kAppearanceItems[{len(rows)}] = {{\n")
     for h, g, sp in rows:
         out.write(f"    {{0x{h:08X}u, StyleGroup::{g}, {sp}}},\n")
-    out.write("};\n\n} // namespace allstyles\n")
+    out.write("};\n\n} // namespace extshops\n")
 
 
 if __name__ == "__main__":

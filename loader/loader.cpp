@@ -1,8 +1,8 @@
-// AllStyles loader - lets AllStyles be updated while the game runs.
+// ExtendedShops loader - lets ExtendedShops be updated while the game runs.
 //
-// VISE loads plugins once and keeps the .asi file locked. This small plugin is the AllStyles.asi that VISE
-// loads; the real plugin lives in plugins\AllStyles\AllStyles_core.dll. The loader runs a copy of that file
-// (plugins\AllStyles\live\), so the original stays writable. When AllStyles_core.dll changes, the loader shuts
+// VISE loads plugins once and keeps the .asi file locked. This small plugin is the ExtendedShops.asi that VISE
+// loads; the real plugin lives in plugins\ExtendedShops\ExtendedShops_core.dll. The loader runs a copy of that file
+// (plugins\ExtendedShops\live\), so the original stays writable. When ExtendedShops_core.dll changes, the loader shuts
 // the running copy down (it removes its hooks and menu entries), unloads it and starts the new one.
 //
 // The core sees a host table whose tick registration goes through the loader, so no tick of an unloaded copy
@@ -60,7 +60,7 @@ vise_status_t VISE_CALL proxy_unregister_tick(void*, vise_handle_t h)
     return VISE_OK;
 }
 
-std::wstring core_path() { return g_dir + L"AllStyles_core.dll"; }
+std::wstring core_path() { return g_dir + L"ExtendedShops_core.dll"; }
 
 bool core_stamp(FILETIME& time, uint64_t& size)
 {
@@ -102,18 +102,18 @@ void clean_live_dir()
 bool load_core()
 {
     if (!core_stamp(g_core_time, g_core_size)) {
-        log(VISE_LOG_ERROR, "AllStyles_core.dll not found in plugins\\AllStyles");
+        log(VISE_LOG_ERROR, "ExtendedShops_core.dll not found in plugins\\ExtendedShops");
         return false;
     }
     CreateDirectoryW((g_dir + L"live").c_str(), nullptr);
-    g_live_path = g_dir + L"live\\AllStyles_core_" + std::to_wstring(GetTickCount64()) + L".dll";
+    g_live_path = g_dir + L"live\\ExtendedShops_core_" + std::to_wstring(GetTickCount64()) + L".dll";
     if (!CopyFileW(core_path().c_str(), g_live_path.c_str(), FALSE)) {
-        log(VISE_LOG_ERROR, "could not copy AllStyles_core.dll");
+        log(VISE_LOG_ERROR, "could not copy ExtendedShops_core.dll");
         return false;
     }
     g_core = LoadLibraryW(g_live_path.c_str());
     if (!g_core) {
-        log(VISE_LOG_ERROR, "could not load AllStyles_core.dll");
+        log(VISE_LOG_ERROR, "could not load ExtendedShops_core.dll");
         return false;
     }
     auto init = reinterpret_cast<vise_plugin_entry_fn>(reinterpret_cast<void*>(GetProcAddress(g_core, "vise_plugin_init")));
@@ -122,7 +122,7 @@ bool load_core()
     vise_plugin_info_v1 info{};
     info.size = sizeof info;
     if (!init || init(&g_proxy, &info) != VISE_OK) {
-        log(VISE_LOG_ERROR, "AllStyles_core.dll did not start");
+        log(VISE_LOG_ERROR, "ExtendedShops_core.dll did not start");
         g_core_shutdown = nullptr;
         g_ticks.clear();
         FreeLibrary(g_core);
@@ -155,9 +155,9 @@ void VISE_CALL on_tick(void*, double dt)
         return;
     }
     g_reloading = false;
-    log(VISE_LOG_INFO, "AllStyles_core.dll changed, reloading");
+    log(VISE_LOG_INFO, "ExtendedShops_core.dll changed, reloading");
     unload_core();
-    SetEnvironmentVariableW(L"ALLSTYLES_RELOADED", L"1"); // the core then appends to its log instead of starting a new one
+    SetEnvironmentVariableW(L"EXTENDEDSHOPS_RELOADED", L"1"); // the core then appends to its log instead of starting a new one
     if (!load_core())
         core_stamp(g_core_time, g_core_size); // do not retry the same broken file every second
 }
@@ -179,9 +179,9 @@ std::wstring module_dir()
 extern "C" __declspec(dllexport) vise_status_t VISE_CALL vise_plugin_init(const vise_host_api_v1* host,
                                                                            vise_plugin_info_v1* info)
 {
-    static const char kName[] = "AllStyles";
-    static const char kVersion[] = "loader 2";
-    static const char kAuthor[] = "Nico & Claude";
+    static const char kName[] = "ExtendedShops";
+    static const char kVersion[] = "loader 3";
+    static const char kAuthor[] = "iMex6K";
     if (info) {
         info->size = sizeof *info;
         info->abi_major = VISE_ABI_MAJOR;
@@ -196,7 +196,7 @@ extern "C" __declspec(dllexport) vise_status_t VISE_CALL vise_plugin_init(const 
     g_proxy = *host;
     g_proxy.register_tick = &proxy_register_tick;
     g_proxy.unregister_tick = &proxy_unregister_tick;
-    g_dir = module_dir() + L"AllStyles\\";
+    g_dir = module_dir() + L"ExtendedShops\\";
     CreateDirectoryW(g_dir.c_str(), nullptr);
     clean_live_dir();
     if (!load_core())

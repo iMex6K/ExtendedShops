@@ -4,7 +4,7 @@
 
 #include <cstring>
 
-namespace allstyles {
+namespace extshops {
 namespace {
 
 bool readable(const void* p, size_t n)
@@ -93,4 +93,4 @@ bool is_native_handler(uintptr_t handler, uint64_t native_hash)
     return false;
 }
 
-} // namespace allstyles
+} // namespace extshops

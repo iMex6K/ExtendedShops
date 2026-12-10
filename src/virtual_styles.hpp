@@ -5,7 +5,7 @@
 
 #include "appearance_items.hpp"
 
-namespace allstyles {
+namespace extshops {
 
 // Sorted by kit for binary search.
 inline constexpr AppearanceItem kVirtualStyleKits[] = {
@@ -1059,4 +1059,4 @@ inline constexpr AppearanceItem kExtraTemplateItems[] = {
     {0x673142A6u, StyleGroup::FacialHair, 5},
 };
 
-} // namespace allstyles
+} // namespace extshops

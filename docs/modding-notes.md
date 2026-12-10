@@ -1,0 +1,120 @@
+# Modding notes: shops, items and kits in GTA VI 1.0.2.1
+
+What we found while building ExtendedShops, for anyone working on appearance, shops or the inventory. All
+addresses are RVAs in `game_scarlett_master.exe` of the Xbox Series build **1.0.2.1** as LarpCity maps it. Native
+hashes and handler RVAs are from VISE's `natives.1.0.2.1.json`. Every hook in the mod checks the bytes at its
+address first, so the values below double as a reference for that build.
+
+## Shop types and menu trees
+
+| Shop type | Key |
+|---|---|
+| Barber (Jason) | `0x50D3744E` |
+| Barber, hair and make-up (Lucia) | `0x1546FB62` |
+| Tattoo studio (Lucia) | `0x3C360116` |
+| Tattoo studio (Jason) | `0x5552F91C` |
+| Nail salon | `0x817A7937` |
+
+- `ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SET_ENTRIES(u32 shop_type, u32 node, i32)` returns a span
+  `{const Entry* entries; u32 count; u32 stride}` with 24-byte entries, the item key in the first 4 bytes. Both
+  characters' trees use the same node keys.
+- `ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SOURCE_LIST(u32 list, Out* out, u32)` writes
+  `{u32 key; u32 pad; const u64* entries; u32 count; u32 stride = 8}` (item key in the low half).
+- `ITEMDATABASE::_ITEMDATABASE_IS_SOURCE_LIST_ITEM(u32 item, u32 list, ...)` and the `UNLOCK::*` natives
+  (`UNLOCK_IS_UNLOCKED`, `UNLOCK_IS_VISIBLE`, `UNLOCK_IS_UNLOCK_FLAG_SET`, `_UNLOCK_IS_LOOTABLE`) decide what is
+  shown and what is locked. For an item, the unlock id is the item key.
+- Handing back your own span works. Keep replaced spans alive: scripts hold on to the view for a while.
+- Node labels are in `data.rpf/.../idb_shop_menu.json`, the tree in `catalog_shop_sp`. Nodes used by the mod:
+  `7A9FF002` Hairstyle / Special (both barbers), `509DE9C8` Facial Hair Style with `67EC88AD` Signature,
+  `6683B22B` Shaves, `9D468CD0` Standard, `84CD3221` Magazine Styles, `3F76EDD7` Facial Hair Color, tattoo studio
+  `3F83FAF0` Head & Neck with `75BFC66B` Signature, and the studio node labelled `9AB9D8BE` (Piercings).
+- **The menu filters entries** whose item record does not belong to the list it shows. An extra entry has to
+  borrow the record of an item that is in that very list (we use the list's first item), not just of an item of the
+  same kind. This is why NPC face tattoos and beards first did not show up.
+
+## Items, kits and previews
+
+- **Kit hash == item key.** A shop previews an item with `MISC::_INSERT_OUTFIT_COLLECTION_ITEM(collection,
+  0x44E21C90 << 32 | key)` and puts the look on the ped with `INVENTORY::_ADD_INVENTORY_ITEM_TO_PED`.
+- `MISC::_GET_KIT_CATEGORY(kit)` (handler `0x03E862D0`) gives a kit's category; for tattoos it is the exact body
+  position. It returns 0 while the kit is not streamed in, so cache only non-zero answers.
+- Kit store: lookup `0x65FB0(u8 store, hash)` → `0x3E24460`. The store array pointer is at `0xAB566C0`, 0x30 bytes
+  per store: +0x10 records (0x58 bytes, category at +0x18), +0x18 group count, +0x20 Swiss-table groups (0xD0
+  bytes: 16 control bytes, 16 slots `{u32 hash, u32 record index, u32}`), +0x28 ready flag.
+- A tattoo's pose and camera in the studio come from `MISC::_GET_KIT_PROPERTY_VALUES`. Answering it for an own
+  item of the same list gives foreign tattoos the right pose.
+- **NPC-only kits are streamed with NPCs.** The 30 Z-ROX "Tattoos/Face" kits are only in the kit store while an NPC
+  wearing them exists. Nine models together wear all of them: `g_m_m_m7mara_00`, `g_m_m_koltandassoc_00`,
+  `cmp_weedg_f_00`, `csc_mom_msevn_m_00`, `g_m_m_koltandassoc_ldr_00`, `s_f_x_dt_tattoopatron_00`,
+  `cmp_kdock_m_00`, `ie_gangi_f_00`, `s_f_x_pg_pearlhousesalon_00`. Ped model hash = first half of MurmurHash3 x64
+  128 (seed 0) of the name; character kit = `joaat(name)`. `REQUEST_MODEL` loads the model but not its kits, and
+  `_REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT` crashes when the kit is not in the store yet.
+- Barber beard items are not Z-ROX kits and have no kit category. Z-ROX pages for facial hair: 3 beards,
+  4 beard colours, 5 moustaches, 6 moustache colours.
+
+## Purchases
+
+The shop's sequence: `_INVENTORY_CREATE_ITEM_COLLECTION_BY_SLOT` → `INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inv,
+list*)` (0 = fine) → `SET_TRANSACTION_ITEM_COLLECTION_INFO` → `INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION`. The
+item list holds pointers only, no item key; the item being bought is the one last previewed.
+
+- The refusals come from the **transaction unlock check** `0x2EC3CA0` `bool(u32 id, u8* flag, ctx)`:
+  `B1362542` when the item itself carries flag 8 (not unlocked for purchase), `1AE73071` when a required unlock (a
+  pack or edition) is missing. `_INVENTORY_APPLY_ITEM_COLLECTION` runs the check again, so forcing only the
+  VALIDATE result books nothing.
+- Behind it is the **unlock flag test** `0x6132B0` `bool(set, u32 id, u8 flags)` with 24 callers. An id that is not
+  in the set counts as locked.
+- `F535BF14` means the item has no entry in the item extras table (see below).
+
+## Item tables
+
+Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries; u16 count}`:
+
+| Object (pointer at) | Offset | Entry size | Used by |
+|---|---|---|---|
+| A (`0xABB9AA8`, read at `0x2ED2479`) | +0x18 items | 64 | transaction lookup `0x33397F0` `(db, key) -> record` |
+| A | +0x30 item extras | 40 | purchase step |
+| B (`0xABB75A0`, read at `0x20A075A`) | +0x58 item definitions | 0x68 | lookup `0xB1ED80` (130 callers: ITEMDATABASE natives, inventory, dressing) |
+
+- A new item needs an entry in **all three**. Copy a real item's entries and replace every u32 equal to its key
+  with the new key; with B missing, the inventory booked the template instead.
+- Extend the tables **once, early**. Inserting entries while the game runs shifts entries that game code holds:
+  it froze the game once. A saved game's inventory is checked against the tables while it loads, so the mod
+  extends them from a start thread as soon as table B is built (count steady above 1000).
+- Write the new array pointer first, then the larger count: a reader in between sees the old count on the
+  longer array.
+
+## Dressing a ped from an outfit collection
+
+The route VISE documents for `VISE::_LOAD_OUTFIT_COLLECTION` works from a native plugin too:
+
+1. `MISC::_REQUEST_OUTFIT_COLLECTION()` → collection handle
+2. `MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION(ped, coll)` (ped is a 16-byte handle, two cells)
+3. `MISC::_INSERT_OUTFIT_COLLECTION_ITEM(coll, 0x44E21C90 << 32 | kit)` / `MISC::_REMOVE_OUTFIT_COLLECTION_ITEM`
+4. the game's collection load `0x27993D0(u32 coll, u8 owner = 6, delegate* on_loaded, delegate* on_failed)` with
+   two zeroed 32-byte delegates
+5. `MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION(coll)` → 12-byte request (two cells), poll
+   `MISC::_HAS_OUTFIT_REQUEST_LOADED(request)`
+6. `INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED(ped, request, false)`, then `MISC::_RELEASE_OUTFIT_COLLECTION`
+
+Our first own dressing attempt (`REQUEST` / `COPY` / `INSERT` / `_ADD_INVENTORY_ITEM_TO_PED` straight after a
+purchase) crashed the game; skipping the load step is the likely reason.
+
+## Spawning a hidden ped from a plugin
+
+`PED::_CREATE_PED_OUTFIT_VARIANT` (`0x84FAC91ED5FE7B56`) takes 14 cells: `model, x, y, z, heading, 1, 0, 1, 0, 0,
+(u32)-15793149, 1, 0, 0, token` and returns an async task. The token is the running script program's index of the
+ped task type (`0x50C400F33D4A0D55`). How to find it, pin the task (`0x381A110`, unpin `0x205D410`) and read the
+result through the strong handle table was worked out by VISE's vise-menu ("Spawn Any NPC"); see
+`src/face_tattoo_npcs.cpp` for the offsets. Status `(q[2] >> 16) & 0xFF` ≥ 5 means done; 5 with `q[4] == 0` is
+success and the ped is `{q[5], q[6]}`.
+
+## Things that did not work
+
+- Patching a kit's category in the kit store to make the menu show it.
+- Forcing `_INVENTORY_VALIDATE_ITEM_LIST` to 0 without the unlock check: "Purchased", but nothing booked.
+- Swapping the hairstyle the barber puts back on when leaving the chair: the game dresses from the inventory again
+  later.
+- Z-ROX tattoo zones (sub pages) for NPC tattoos: they do not match the studio's zones; the kit category does.
+- Unloading a hot-reloaded plugin while game threads may still be in its detours: pin the module and only disable
+  the hooks.

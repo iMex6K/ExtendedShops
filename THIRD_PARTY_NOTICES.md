@@ -1,0 +1,20 @@
+# Third-party code and data
+
+| Component | Path | License |
+|---|---|---|
+| MinHook by Tsuda Kageyu | `third_party/minhook/` | BSD-2-Clause (see `LICENSE.txt` there) |
+| VISE plugin header (`vise.h`, `vise.hpp`) by letilav0 | `third_party/vise/` | MIT (see `LICENSE` there) |
+| vise-menu extension ABI (mirrored struct) by letilav0 | `src/vise_menu_ext.hpp` | MIT |
+| Z-ROX appearance table by KLVS and the Z-ROX contributors, as shipped in the Modmee Character Editor | generated into `src/appearance_items.hpp`, `src/virtual_hair.hpp`, `src/virtual_styles.hpp` | GPL-3.0-or-later |
+| Real piercing item hashes from the Kerosene / VISE wardrobe data, as shipped in Modmee (used to find the piercing kit categories) | `tools/gen_virtual_styles.py` | MIT |
+
+No code of the Modmee Character Editor is used. Its "re-apply the look after loading" idea inspired
+`kept_styles.cpp`, which is an own implementation on the game's outfit collection natives.
+
+Methods, hashes and offsets were found with help from:
+
+- [VISE](https://github.com/letilav0/VISE) (MIT): the native map and verified signatures of build 1.0.2.1, the way a
+  plugin spawns a ped (script task token, task pin, strong handles; used in `face_tattoo_npcs.cpp`, own
+  implementation) and the game function behind `VISE::_LOAD_OUTFIT_COLLECTION` (used in `game_calls.cpp`)
+- [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes) (item and text hashes)
+- the game's own data files (item database, shop menus, character kits), read with the tools in `tools/`

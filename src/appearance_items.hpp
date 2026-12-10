@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace allstyles {
+namespace extshops {
 
 enum class StyleGroup : uint8_t {
     Hair,
@@ -3016,4 +3016,4 @@ inline constexpr AppearanceItem kAppearanceItems[2986] = {
     {0xFFEB3647u, StyleGroup::Makeup, 11},
 };
 
-} // namespace allstyles
+} // namespace extshops

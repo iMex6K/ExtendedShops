@@ -1,4 +1,4 @@
-// AllStyles - the part of vise-menu's extension ABI we use.
+// ExtendedShops - the part of vise-menu's extension ABI we use.
 //
 // Mirrors `vise_menu_ext_v1` from VISE 0.3.1 plugins/vise-menu/src/
 // plugin_menu_registry.hpp (MIT, github.com/letilav0/VISE). vise-menu.asi

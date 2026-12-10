@@ -1,0 +1,146 @@
+#include "native_aliases.hpp"
+
+#include "alias_sites.hpp"
+#include "game_calls.hpp"
+#include "game_image.hpp"
+#include "kept_styles.hpp"
+#include "virtual_items.hpp"
+
+#include <MinHook.h>
+
+#include <array>
+#include <cstring>
+#include <iterator>
+#include <utility>
+
+namespace extshops {
+namespace {
+
+constexpr size_t kSites = std::size(kAliasSites);
+Handler g_orig[kSites] = {};
+bool g_alias[kSites] = {}; // the first argument may be an item key
+
+// Sites with extra work, found by name.
+size_t g_fillout_item_info = SIZE_MAX;
+size_t g_fillout_item_by_name = SIZE_MAX;
+size_t g_insert_outfit_item = SIZE_MAX;
+size_t g_validate_item_list = SIZE_MAX;
+size_t g_apply_item_collection = SIZE_MAX;
+size_t g_kit_props = SIZE_MAX;
+bool (*g_purchase_fix)(uint32_t) = nullptr;
+
+uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
+uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
+
+// Calls the game's handler with `key` in place of the low half of argument 0.
+void call_as(size_t site, NativeCallContext* c, uint32_t key)
+{
+    const uint64_t original = c->args[0];
+    c->args[0] = with_low(original, key);
+    g_orig[site](c);
+    c->args[0] = original;
+}
+
+void call_with_alias(size_t site, NativeCallContext* c)
+{
+    if (c->arg_count < 1 || !c->args) {
+        g_orig[site](c);
+        return;
+    }
+    const uint32_t key = low(c->args[0]);
+    if (site == g_kit_props) {
+        // The studio reads a tattoo's pose (lying on the belly for the back ...) from its kit properties. The other
+        // character's tattoos and NPC styles borrow them from an own item of the same list, NPC tattoos without
+        // one from their template.
+        if (const uint32_t own = pose_stand_in(key)) {
+            call_as(site, c, own);
+            return;
+        }
+        const uint32_t tmpl = is_virtual_tattoo(key) ? virtual_template(key) : 0;
+        if (tmpl)
+            call_as(site, c, tmpl);
+        else
+            g_orig[site](c);
+        return;
+    }
+    const uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
+    if (!tmpl) {
+        g_orig[site](c);
+        return;
+    }
+    call_as(site, c, tmpl);
+    // Item info: cell 0 = sub-category << 32 | key, cell 3 = kit. Hand back the virtual key in both.
+    if ((site == g_fillout_item_info || site == g_fillout_item_by_name) && c->arg_count >= 2 && c->args[1]) {
+        auto* cells = reinterpret_cast<uint64_t*>(c->args[1]);
+        if (low(cells[0]) == tmpl)
+            cells[0] = with_low(cells[0], key);
+        if (site == g_fillout_item_info && low(cells[3]) == tmpl)
+            cells[3] = with_low(cells[3], key);
+    }
+}
+
+template <size_t I>
+void detour(NativeCallContext* c)
+{
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+        on_preview_kit(low(c->args[1]));
+    call_with_alias(I, c);
+    if (I == g_validate_item_list && c->arg_count >= 2 && c->result) {
+        // INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inventory, item list*) -> error code, 0 = fine. Asked right before
+        // a purchase; refuses pack and edition styles and NPC styles.
+        const uint32_t error = low(c->result[0]);
+        if (error != 0 && g_purchase_fix && g_purchase_fix(error))
+            c->result[0] = 0;
+        on_purchase_checked(low(c->result[0]));
+    }
+    if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
+        on_purchase_applied(c->result[0] != 0);
+}
+
+template <size_t... I>
+constexpr auto make_detours(std::index_sequence<I...>)
+{
+    return std::array<Handler, sizeof...(I)>{&detour<I>...};
+}
+
+bool starts_with(const char* s, const char* prefix) { return std::strncmp(s, prefix, std::strlen(prefix)) == 0; }
+
+} // namespace
+
+int install_alias_hooks(uintptr_t base, std::string& details)
+{
+    static const auto detours = make_detours(std::make_index_sequence<kSites>{});
+    int hooked = 0;
+    for (size_t i = 0; i < kSites; ++i) {
+        const char* name = kAliasSites[i].name;
+        g_alias[i] = starts_with(name, "ITEMDATABASE::") || starts_with(name, "INVENTORY::") ||
+                     starts_with(name, "UNLOCK::");
+        if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO") == 0)
+            g_fillout_item_info = i;
+        else if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_BY_NAME") == 0)
+            g_fillout_item_by_name = i;
+        else if (std::strcmp(name, "MISC::_INSERT_OUTFIT_COLLECTION_ITEM") == 0)
+            g_insert_outfit_item = i;
+        else if (std::strcmp(name, "MISC::_GET_KIT_PROPERTY_VALUES") == 0)
+            g_kit_props = i;
+        else if (std::strcmp(name, "INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST") == 0)
+            g_validate_item_list = i;
+        else if (std::strcmp(name, "INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION") == 0)
+            g_apply_item_collection = i;
+        const uintptr_t target = base + kAliasSites[i].rva;
+        if (!is_native_handler(target, kAliasSites[i].hash))
+            continue;
+        void* trampoline = nullptr;
+        if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(detours[i]), &trampoline) != MH_OK)
+            continue;
+        g_orig[i] = reinterpret_cast<Handler>(trampoline);
+        if (MH_QueueEnableHook(reinterpret_cast<void*>(target)) == MH_OK)
+            ++hooked;
+    }
+    details += "item natives: " + std::to_string(hooked) + " of " + std::to_string(kSites) + " hooked\n";
+    return hooked;
+}
+
+void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
+
+} // namespace extshops

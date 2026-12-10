@@ -1,0 +1,171 @@
+#include "game_calls.hpp"
+
+#include "game_image.hpp"
+
+#include <cstring>
+#include <iterator>
+#include <mutex>
+#include <unordered_map>
+
+namespace extshops {
+namespace {
+
+enum Call : size_t {
+    kKitCategory,
+    kRequestCollection,
+    kCopyAppearance,
+    kInsertItem,
+    kRemoveItem,
+    kGetAppearance,
+    kRequestLoaded,
+    kApplyRequest,
+    kReleaseCollection,
+    kCallCount
+};
+
+constexpr NativeSite kSites[kCallCount] = {
+    {"MISC::_GET_KIT_CATEGORY", 0xDD880D8F2B9452E2ull, 0x03E862D0u},
+    {"MISC::_REQUEST_OUTFIT_COLLECTION", 0xF3C87E2F9F2FF6B1ull, 0x03E8F4A0u},
+    {"MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION", 0xC4A66B60B1AB2291ull, 0x03E835F0u},
+    {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", 0x702229C7017811F7ull, 0x03E82810u},
+    {"MISC::_REMOVE_OUTFIT_COLLECTION_ITEM", 0x015459341C6A1F83ull, 0x03E8F0B0u},
+    {"MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION", 0xAFA09F8BEEEE7FB7ull, 0x03E84BB0u},
+    {"MISC::_HAS_OUTFIT_REQUEST_LOADED", 0xFCB8DFE9665755DBull, 0x03E89020u},
+    {"INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED", 0x33E80177B03DA5B6ull, 0x03E82A30u},
+    {"MISC::_RELEASE_OUTFIT_COLLECTION", 0x8D7FC24751107432ull, 0x03E8EE50u},
+};
+Handler g_handlers[kCallCount] = {};
+
+// The game function its own scripts' outfit loads end in: (collection, owner, on loaded, on failed) -> taken. The
+// two callbacks are 32-byte delegates the game copies (all zero = none); owner 6 is what the game's scripts pass.
+// Found and documented by the VISE project (VISE::_LOAD_OUTFIT_COLLECTION, MIT); checked by its code here.
+constexpr uint32_t kCollectionLoadRva = 0x027993D0u;
+constexpr uint8_t kCollectionLoadCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC,
+                                           0x98, 0x00, 0x00, 0x00, 0x89, 0xCE, 0x48, 0x8D, 0x0D};
+constexpr uint8_t kCollectionLoadOwner = 6;
+using CollectionLoadFn = bool (*)(uint32_t collection, uint8_t owner, const void* on_loaded, const void* on_failed);
+CollectionLoadFn g_collection_load = nullptr;
+
+std::mutex g_category_mutex;
+std::unordered_map<uint32_t, uint32_t> g_kit_categories;
+
+// Calls a handler with up to 6 argument cells; the result cells are returned in `res`.
+bool call(Call which, std::initializer_list<uint64_t> args, uint64_t (&res)[4])
+{
+    const Handler h = g_handlers[which];
+    std::memset(res, 0, sizeof res);
+    if (!h || args.size() > 6)
+        return false;
+    uint64_t a[6] = {};
+    std::copy(args.begin(), args.end(), a);
+    NativeCallContext c{a, res, static_cast<int32_t>(args.size()), 0};
+    h(&c);
+    return true;
+}
+
+bool call_bool(Call which, std::initializer_list<uint64_t> args)
+{
+    uint64_t res[4];
+    return call(which, args, res) && (res[0] & 0xFF) != 0;
+}
+
+} // namespace
+
+bool resolve_game_calls(uintptr_t image_base, std::string& details)
+{
+    bool all = true;
+    for (size_t i = 0; i < kCallCount; ++i) {
+        const uintptr_t at = image_base + kSites[i].rva;
+        if (is_native_handler(at, kSites[i].hash)) {
+            g_handlers[i] = reinterpret_cast<Handler>(at);
+        } else {
+            details += std::string(kSites[i].name) + ": handler does not match this game build\n";
+            all = false;
+        }
+    }
+    const void* load = reinterpret_cast<const void*>(image_base + kCollectionLoadRva);
+    if (std::memcmp(load, kCollectionLoadCode, sizeof kCollectionLoadCode) == 0) {
+        g_collection_load = reinterpret_cast<CollectionLoadFn>(image_base + kCollectionLoadRva);
+    } else {
+        details += "outfit collection load: code does not match this game build\n";
+        all = false;
+    }
+    return all;
+}
+
+uint32_t kit_category(uint32_t kit)
+{
+    {
+        std::lock_guard<std::mutex> g(g_category_mutex);
+        const auto it = g_kit_categories.find(kit);
+        if (it != g_kit_categories.end())
+            return it->second;
+    }
+    uint64_t res[4];
+    if (!call(kKitCategory, {kit}, res))
+        return 0;
+    const uint32_t cat = static_cast<uint32_t>(res[0]);
+    if (!cat)
+        return 0; // not remembered: the kit store may not have it yet
+    std::lock_guard<std::mutex> g(g_category_mutex);
+    g_kit_categories.emplace(kit, cat);
+    return cat;
+}
+
+uint32_t request_outfit_collection()
+{
+    uint64_t res[4];
+    return call(kRequestCollection, {}, res) ? static_cast<uint32_t>(res[0]) : 0;
+}
+
+bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll)
+{
+    return call_bool(kCopyAppearance, {ped.lo, ped.hi, coll});
+}
+
+bool insert_kit(uint32_t coll, uint32_t kit)
+{
+    return kit && call_bool(kInsertItem, {coll, (uint64_t(kKitRefTag) << 32) | kit});
+}
+
+bool remove_collection_item(uint32_t coll, uint32_t item) { return call_bool(kRemoveItem, {coll, item}); }
+
+bool load_outfit_collection(uint32_t coll)
+{
+    if (!g_collection_load)
+        return false;
+    alignas(32) const unsigned char on_loaded[32]{};
+    alignas(32) const unsigned char on_failed[32]{};
+    return g_collection_load(coll, kCollectionLoadOwner, on_loaded, on_failed);
+}
+
+OutfitRequest outfit_request(uint32_t coll)
+{
+    uint64_t res[4];
+    if (!call(kGetAppearance, {coll}, res))
+        return {};
+    return {res[0], res[1] & 0xFFFFFFFFull};
+}
+
+bool outfit_request_loaded(const OutfitRequest& r) { return call_bool(kRequestLoaded, {r.lo, r.hi}); }
+
+bool apply_outfit_request(EntityHandle ped, const OutfitRequest& r)
+{
+    return call_bool(kApplyRequest, {ped.lo, ped.hi, r.lo, r.hi, 0});
+}
+
+void release_outfit_collection(uint32_t coll)
+{
+    uint64_t res[4];
+    call(kReleaseCollection, {coll}, res);
+}
+
+bool outfit_calls_ready()
+{
+    for (size_t i = kRequestCollection; i < kCallCount; ++i)
+        if (!g_handlers[i])
+            return false;
+    return g_collection_load != nullptr;
+}
+
+} // namespace extshops

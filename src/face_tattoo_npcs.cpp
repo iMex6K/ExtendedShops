@@ -1,7 +1,6 @@
 #include "face_tattoo_npcs.hpp"
 
 #include <windows.h>
-#include <intrin.h>
 
 #include <atomic>
 #include <cstdio>
@@ -9,10 +8,10 @@
 #include <iterator>
 
 // How a script creates a ped in this game (script task token, task pin, strong handles and the offsets below) was
-// worked out by the VISE project (github.com/letilav0/VISE, MIT; vise-menu "Spawn Any NPC"). This is AllStyles'
+// worked out by the VISE project (github.com/letilav0/VISE, MIT; vise-menu "Spawn Any NPC"). This is ExtendedShops'
 // own implementation of that route for game build 1.0.2.1.
 
-namespace allstyles {
+namespace extshops {
 namespace {
 
 // Smallest set of NPCs whose character kits together hold all 30 Z-ROX "Tattoos/Face" kits (found by scanning
@@ -95,7 +94,8 @@ bool executable(uintptr_t p)
 // This thread's TLS block of the given slot.
 uintptr_t tls_block(int slot)
 {
-    const uintptr_t tls = static_cast<uintptr_t>(__readgsqword(0x58));
+    uintptr_t tls = 0;
+    __asm__("movq %%gs:0x58, %0" : "=r"(tls)); // TEB ThreadLocalStoragePointer
     uintptr_t blk = 0;
     return read(tls + uintptr_t(slot) * 8, blk) ? blk : 0;
 }
@@ -423,4 +423,4 @@ void face_npcs_tick(const vise::Host& host, uintptr_t base, double dt, bool enab
     }
 }
 
-} // namespace allstyles
+} // namespace extshops

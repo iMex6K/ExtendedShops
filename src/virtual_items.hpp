@@ -1,8 +1,8 @@
-// AllStyles - virtual shop items for NPC styles.
+// ExtendedShops - virtual shop items for NPC styles.
 //
 // Hundreds of style kits (hairstyles, tattoos, beards, make-up ...) exist in the game without a shop item: NPCs
 // wear them. A shop previews and applies a style by its kit, and an item's kit hash is its item key. So a virtual
-// item whose key is such a kit hash shows the NPC style, if the item database accepts the key. AllStyles makes it
+// item whose key is such a kit hash shows the NPC style, if the item database accepts the key. ExtendedShops makes it
 // accept it: every item database and inventory native that gets a virtual key is asked about a real item of the
 // same shop and kind (the template) instead, and the answer is given back with the virtual key in it. Kit natives
 // see the real kit.
@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace allstyles {
+namespace extshops {
 
 bool is_virtual_hair(uint32_t key);  // NPC hairstyle (virtual_hair.hpp)
 bool is_virtual_item(uint32_t key);  // any NPC style
@@ -37,10 +37,8 @@ struct VirtualPair {
     uint32_t tmpl;
 };
 std::vector<VirtualPair> known_virtual_pairs();
-// The other styles' templates, for keeping them between game sessions: {style kit, template}.
-std::vector<VirtualPair> known_style_templates();
 void set_style_template_by_kit(uint32_t kit, uint32_t real_item);
 // Overrides an earlier template (the one worked out from the game data at start wins over remembered ones).
 void force_style_template(size_t index, uint32_t real_item);
 
-} // namespace allstyles
+} // namespace extshops

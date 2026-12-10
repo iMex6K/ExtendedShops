@@ -8,7 +8,7 @@
 #include <cstdio>
 #include <iterator>
 
-namespace allstyles {
+namespace extshops {
 namespace {
 
 constexpr uint64_t kIsKeyValid = 0x77CCC02E92A2AE4Eull;     // (u32 key, i32) -> bool
@@ -80,4 +80,4 @@ void dump_style_data(const vise::Host& host, const std::wstring& path)
     CloseHandle(f);
 }
 
-} // namespace allstyles
+} // namespace extshops

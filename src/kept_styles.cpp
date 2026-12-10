@@ -1,0 +1,417 @@
+#include "kept_styles.hpp"
+
+#include "appearance_items.hpp"
+#include "game_calls.hpp"
+#include "virtual_hair.hpp"
+#include "virtual_items.hpp"
+#include "virtual_styles.hpp"
+
+#include <vise.hpp>
+#include <windows.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <iterator>
+#include <map>
+#include <mutex>
+#include <vector>
+
+namespace extshops {
+namespace {
+
+constexpr uint64_t kPurchaseWindowMs = 120000; // a purchase belongs to the preview at most this long before it
+constexpr double kSettleSeconds = 4.0;         // after a load, the game dresses the player from the inventory first
+constexpr double kLoadGiveUpSeconds = 5.0;
+constexpr double kRetrySeconds = 15.0; // a kit that was not streamed in yet (face tattoos come with their NPCs)
+constexpr int kMaxRetries = 3;
+constexpr size_t kMaxKeptPerCharacter = 64;
+
+// Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
+constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;   // PLAYER::PLAYER_PED_ID() -> Ped
+constexpr uint64_t kGetEntityModel = 0x6DEF2C9A2589560Cull; // ENTITY::GET_ENTITY_MODEL(Entity) -> u32
+constexpr uint64_t kLoadingScreen = 0x6F9A64F38E2B40A7ull;  // DLC::GET_IS_LOADING_SCREEN_ACTIVE() -> bool
+
+KeptStylesOptions g_options;
+std::wstring g_file;
+void (*g_log)(const std::string&) = nullptr;
+
+std::atomic<uint32_t> g_last_kit{0};
+std::atomic<uint64_t> g_last_kit_ms{0};
+std::atomic<bool> g_dressing{false}; // our own collection calls are running (the preview observer ignores them)
+
+std::mutex g_mutex;
+std::map<uint32_t, std::vector<uint32_t>> g_kept; // ped model -> bought NPC style kits, oldest first
+uint32_t g_pending_kit = 0;                       // passed the purchase check, waiting for the apply
+uint64_t g_pending_ms = 0;
+std::atomic<uint32_t> g_player_model{0};
+bool g_dirty = false;
+
+template <typename... A>
+void log(const char* fmt, A... a)
+{
+    if (!g_log)
+        return;
+    char line[200];
+    std::snprintf(line, sizeof line, fmt, a...);
+    g_log(line);
+}
+
+// ---- what a style replaces --------------------------------------------------------------------------------------
+
+const AppearanceItem* find_in(const AppearanceItem* begin, const AppearanceItem* end, uint32_t kit)
+{
+    const auto* it = std::lower_bound(begin, end, kit, [](const AppearanceItem& a, uint32_t k) { return a.hash < k; });
+    return it != end && it->hash == kit ? it : nullptr;
+}
+
+// Group and Z-ROX page of a style, nullptr when unknown.
+bool describe(uint32_t kit, AppearanceItem& out)
+{
+    if (is_virtual_hair(kit)) {
+        out = {kit, StyleGroup::Hair, 0};
+        return true;
+    }
+    if (const AppearanceItem* a = find_in(std::begin(kVirtualStyleKits), std::end(kVirtualStyleKits), kit)) {
+        out = *a;
+        return true;
+    }
+    if (const AppearanceItem* a = find_in(std::begin(kAppearanceItems), std::end(kAppearanceItems), kit)) {
+        out = *a;
+        return true;
+    }
+    return false;
+}
+
+// Styles that sit in the same place on the body replace each other: one hairstyle, one beard, one hair colour ...
+// Tattoos and piercings go by their kit category (the exact body position), the rest by Z-ROX group and page.
+uint64_t slot_of(uint32_t kit)
+{
+    AppearanceItem a{};
+    if (!describe(kit, a))
+        return 0;
+    if (a.group == StyleGroup::Tattoos || a.group == StyleGroup::Piercings) {
+        const uint32_t cat = kit_category(kit);
+        return cat ? (1ull << 40) | cat : 0;
+    }
+    return (2ull << 40) | (uint64_t(a.group) << 8) | a.sub_page;
+}
+
+void save_locked()
+{
+    std::string text = "; ExtendedShops: NPC styles bought per character (ped model, then style kit). Written by the mod.\n"
+                       "; Delete the file (or use \"Forget kept NPC styles\" in the menu) to start over.\n";
+    char line[32];
+    for (const auto& [model, kits] : g_kept)
+        for (uint32_t k : kits) {
+            std::snprintf(line, sizeof line, "%08X %08X\n", model, k);
+            text += line;
+        }
+    const std::wstring tmp = g_file + L".tmp";
+    HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE)
+        return;
+    DWORD written = 0;
+    const BOOL ok = WriteFile(f, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
+    CloseHandle(f);
+    if (ok)
+        MoveFileExW(tmp.c_str(), g_file.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+
+void load_locked()
+{
+    g_kept.clear();
+    FILE* f = _wfopen(g_file.c_str(), L"r");
+    if (!f)
+        return;
+    char line[128];
+    while (std::fgets(line, sizeof line, f)) {
+        unsigned model = 0, kit = 0;
+        if (line[0] != ';' && std::sscanf(line, "%x %x", &model, &kit) == 2 && model && is_virtual_item(kit)) {
+            auto& kits = g_kept[model];
+            if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
+                kits.push_back(kit);
+        }
+    }
+    std::fclose(f);
+}
+
+// A style was bought for the character: it replaces kept NPC styles of its slot, and is kept if it is one itself.
+void note_bought(uint32_t model, uint32_t kit)
+{
+    const uint64_t slot = slot_of(kit);
+    const bool npc = is_virtual_item(kit);
+    std::lock_guard<std::mutex> g(g_mutex);
+    auto& kits = g_kept[model];
+    const size_t before = kits.size();
+    if (slot)
+        kits.erase(std::remove_if(kits.begin(), kits.end(),
+                                  [&](uint32_t k) { return k != kit && slot_of(k) == slot; }),
+                   kits.end());
+    if (npc && std::find(kits.begin(), kits.end(), kit) == kits.end() && kits.size() < kMaxKeptPerCharacter)
+        kits.push_back(kit);
+    if (kits.size() != before || npc) {
+        g_dirty = true;
+        log("bought %s style %08X for model %08X: %zu NPC styles kept", npc ? "NPC" : "real", kit, model, kits.size());
+    }
+    if (kits.empty())
+        g_kept.erase(model);
+}
+
+EntityHandle player_ped(const vise::Host& host)
+{
+    vise::NativeCall c;
+    if (host.invoke_native(kPlayerPedId, c) != VISE_OK)
+        return {};
+    const vise::NativeHandle h = c.return_handle();
+    return {h.lo, h.hi};
+}
+
+uint32_t entity_model(const vise::Host& host, EntityHandle e)
+{
+    vise::NativeCall c;
+    c.push_handle({e.lo, e.hi});
+    return host.invoke_native(kGetEntityModel, c) == VISE_OK ? static_cast<uint32_t>(c.return_u64()) : 0;
+}
+
+bool loading_screen_active(const vise::Host& host)
+{
+    vise::NativeCall c;
+    return host.invoke_native(kLoadingScreen, c) == VISE_OK && c.return_bool();
+}
+
+// ---- dressing the player ----------------------------------------------------------------------------------------
+
+// Every style of the slot of a non-tattoo style (the real ones the game may have put on, other NPC ones).
+void remove_slot_rivals(uint32_t coll, uint32_t kit)
+{
+    AppearanceItem a{};
+    if (!describe(kit, a) || a.group == StyleGroup::Tattoos || a.group == StyleGroup::Piercings)
+        return;
+    auto rival = [&](const AppearanceItem& b) {
+        if (b.hash != kit && b.group == a.group && b.sub_page == a.sub_page)
+            remove_collection_item(coll, b.hash);
+    };
+    for (const AppearanceItem& b : kAppearanceItems)
+        rival(b);
+    for (const AppearanceItem& b : kVirtualStyleKits)
+        rival(b);
+    if (a.group == StyleGroup::Hair && a.sub_page == 0)
+        for (uint32_t h : kVirtualHairKits)
+            if (h != kit)
+                remove_collection_item(coll, h);
+}
+
+enum class Dress { Idle, Settling, Loading };
+Dress g_state = Dress::Idle;
+double g_waited = 0.0;
+uint32_t g_coll = 0;
+OutfitRequest g_request{};
+bool g_have_request = false;
+EntityHandle g_dress_ped{};
+EntityHandle g_last_ped{};
+double g_since_watch = 0.0;
+double g_since_save = 0.0;
+std::atomic<bool> g_redress_asked{false};
+int g_retries_left = 0;  // more tries after a dressing that could not take every kept style
+double g_retry_at = 0.0; // seconds until that try, 0 = none
+
+void finish_dressing()
+{
+    if (g_coll)
+        release_outfit_collection(g_coll);
+    g_coll = 0;
+    g_have_request = false;
+    g_state = Dress::Idle;
+}
+
+// Puts the kept styles of the player's character into a copy of their look and asks the game to load it.
+void start_dressing(EntityHandle ped, uint32_t model)
+{
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        const auto it = g_kept.find(model);
+        if (it != g_kept.end())
+            kits = it->second;
+    }
+    if (kits.empty() || !outfit_calls_ready())
+        return;
+    g_dressing = true;
+    const uint32_t coll = request_outfit_collection();
+    size_t inserted = 0;
+    if (coll && copy_appearance_to_collection(ped, coll)) {
+        for (uint32_t kit : kits) {
+            remove_slot_rivals(coll, kit);
+            inserted += insert_kit(coll, kit) ? 1 : 0;
+        }
+    }
+    const bool taken = inserted && load_outfit_collection(coll);
+    g_dressing = false;
+    // Kits the game has not streamed in yet cannot be inserted: try again a little later.
+    if (inserted < kits.size() && g_retries_left > 0) {
+        --g_retries_left;
+        g_retry_at = kRetrySeconds;
+    }
+    if (!taken) {
+        if (coll)
+            release_outfit_collection(coll);
+        log("dressing again after loading: %zu of %zu kept styles taken, %s", inserted, kits.size(),
+            coll ? "the game did not load the look" : "no outfit collection");
+        return;
+    }
+    g_coll = coll;
+    g_dress_ped = ped;
+    g_waited = 0.0;
+    g_state = Dress::Loading;
+    log("dressing again after loading: %zu kept NPC styles for model %08X", inserted, model);
+}
+
+void poll_dressing(double dt)
+{
+    g_waited += dt;
+    if (!g_have_request) {
+        g_request = outfit_request(g_coll);
+        g_have_request = g_request.lo != 0 || g_request.hi != 0;
+    }
+    if (g_have_request && outfit_request_loaded(g_request)) {
+        g_dressing = true;
+        const bool ok = apply_outfit_request(g_dress_ped, g_request);
+        g_dressing = false;
+        log("kept NPC styles %s", ok ? "put back on" : "could not be put on");
+        finish_dressing();
+        return;
+    }
+    if (g_waited > kLoadGiveUpSeconds) {
+        log("kept NPC styles: the look did not load in time");
+        finish_dressing();
+    }
+}
+
+} // namespace
+
+void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log_fn)(const std::string&))
+{
+    std::lock_guard<std::mutex> g(g_mutex);
+    g_options = o;
+    g_file = file;
+    g_log = log_fn;
+    load_locked();
+    size_t n = 0;
+    for (const auto& [model, kits] : g_kept)
+        n += kits.size();
+    if (g_log)
+        g_log("kept NPC styles: " + std::to_string(n) + " for " + std::to_string(g_kept.size()) + " characters");
+}
+
+void kept_styles_set_options(const KeptStylesOptions& o)
+{
+    std::lock_guard<std::mutex> g(g_mutex);
+    g_options = o;
+}
+
+void on_preview_kit(uint32_t kit)
+{
+    if (g_dressing.load(std::memory_order_relaxed) || !kit)
+        return;
+    g_last_kit.store(kit, std::memory_order_relaxed);
+    g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
+}
+
+uint32_t last_previewed_kit() { return g_last_kit.load(std::memory_order_relaxed); }
+
+uint64_t ms_since_last_preview()
+{
+    const uint64_t at = g_last_kit_ms.load(std::memory_order_relaxed);
+    return at ? GetTickCount64() - at : UINT64_MAX;
+}
+
+void on_purchase_checked(uint32_t error)
+{
+    std::lock_guard<std::mutex> g(g_mutex);
+    g_pending_kit = error == 0 && ms_since_last_preview() <= kPurchaseWindowMs ? last_previewed_kit() : 0;
+    g_pending_ms = GetTickCount64();
+}
+
+void on_purchase_applied(bool ok)
+{
+    uint32_t kit = 0;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        if (g_pending_kit && GetTickCount64() - g_pending_ms < 10000)
+            kit = g_pending_kit;
+        g_pending_kit = 0;
+    }
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    if (ok && kit && model && g_options.remember)
+        note_bought(model, kit);
+}
+
+void kept_styles_tick(const vise::Host& host, double dt)
+{
+    if (g_state == Dress::Loading) {
+        poll_dressing(dt);
+        return;
+    }
+    g_since_save += dt;
+    if (g_since_save >= 2.0) {
+        g_since_save = 0.0;
+        std::lock_guard<std::mutex> g(g_mutex);
+        if (g_dirty) {
+            g_dirty = false;
+            save_locked();
+        }
+    }
+    g_since_watch += dt;
+    if (g_state == Dress::Settling)
+        g_waited += dt;
+    if (g_since_watch < 0.5)
+        return;
+    g_since_watch = 0.0;
+
+    // A loading screen or a new player ped means a save was loaded (or the game started): dress again once the
+    // game has dressed the player from the inventory and things have been quiet for a few seconds.
+    const EntityHandle ped = player_ped(host);
+    const bool loading = loading_screen_active(host);
+    const uint32_t model = ped.valid() ? entity_model(host, ped) : 0;
+    if (model)
+        g_player_model.store(model, std::memory_order_relaxed);
+    if (loading || !ped.valid() || !(ped == g_last_ped)) {
+        g_last_ped = ped;
+        g_retry_at = 0.0;
+        if (g_options.redress_after_load) {
+            g_state = Dress::Settling;
+            g_waited = 0.0;
+            g_retries_left = kMaxRetries;
+        }
+        return;
+    }
+    if (g_retry_at > 0.0) {
+        g_retry_at -= 0.5;
+        if (g_retry_at <= 0.0) {
+            g_retry_at = 0.0;
+            start_dressing(ped, model);
+            return;
+        }
+    }
+    if (g_redress_asked.exchange(false)) {
+        start_dressing(ped, model);
+        return;
+    }
+    if (g_state == Dress::Settling && g_waited >= kSettleSeconds) {
+        g_state = Dress::Idle;
+        start_dressing(ped, model);
+    }
+}
+
+void kept_styles_redress_now() { g_redress_asked = true; }
+
+void kept_styles_forget()
+{
+    std::lock_guard<std::mutex> g(g_mutex);
+    g_kept.clear();
+    g_dirty = true;
+    log("kept NPC styles forgotten");
+}
+
+} // namespace extshops

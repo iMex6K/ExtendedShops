@@ -1,8 +1,12 @@
-// AllStyles - detours on three native handlers of the game.
+// ExtendedShops - hooks on the shop natives and on a few engine functions.
 //
-// A native handler is `void handler(NativeCallContext*)`. Script code calls it; we let the
-// game answer first and then, for appearance items, turn a "no" into a "yes" or hand back a
-// longer shop list.
+//   GET_ITEM_SOURCE_LIST / IS_SOURCE_LIST_ITEM   which items a shop sells (longer lists, "yes" for every style)
+//   GET_ITEM_SET_ENTRIES                         a shop menu node's items (+ other character's, + NPC styles)
+//   UNLOCK_IS_* natives                          locked styles count as unlocked
+//   transaction unlock check, unlock flag test   pack, edition and NPC styles can be bought and stay
+//   item database lookup                         NPC styles borrow their template's record until the tables have it
+// A native handler is `void handler(NativeCallContext*)`: the detours let the game answer first and then change
+// the answer for style items.
 #pragma once
 
 #include "style_rules.hpp"
@@ -10,25 +14,17 @@
 #include <cstdint>
 #include <string>
 
-namespace allstyles {
+namespace extshops {
 
 struct HookReport {
-    int installed = 0;
+    int installed = 0; // shop and engine hooks
     int wanted = 0;
+    int aliases = 0;   // item natives (native_aliases.cpp)
     std::string details;
 };
 
-// Installs the detours. `rules` must outlive them; `log` writes a line to AllStyles.log.
+// Installs the detours. `rules` must outlive them; `log` writes a line to the mod's log.
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&));
 void remove_hooks();
 
-// Gives every NPC hairstyle its own entries in the game's item database tables (copies of the template
-// hairstyle's entries), so the inventory can book them. Call from the game tick; cheap once done.
-void extend_item_database(uintptr_t image_base);
-// Research: where to write the kit store dump (once, after the templates are worked out).
-void set_kit_dump_path(const wchar_t* path);
-// Extends the item tables from a thread right at start, before a saved game's inventory is checked.
-void start_early_extension(uintptr_t image_base);
-void stop_early_extension();
-
-} // namespace allstyles
+} // namespace extshops

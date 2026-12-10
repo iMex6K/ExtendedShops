@@ -1,0 +1,43 @@
+// ExtendedShops - remembers bought NPC styles and puts them back on after a saved game was loaded.
+//
+// A bought NPC style is booked into the inventory like a real one (item_tables.cpp), and while the game runs it
+// stays on. After loading a save it can be gone again (seen in 1.0.2.1; the cause is still being looked for). As
+// a fallback the mod keeps its own list: every NPC style the player buys is written to KeptStyles.txt, per
+// character (ped model). When a save has been loaded (loading screen, or a new player ped), the mod copies the
+// player's current look into an outfit collection, puts the kept styles into it and dresses the player with it,
+// the way the game's own shops apply a look. Buying a real style of the same kind (another hairstyle ...) drops
+// the kept NPC style of that kind.
+#pragma once
+
+#include <vise.hpp>
+
+#include <cstdint>
+#include <string>
+
+namespace extshops {
+
+struct KeptStylesOptions {
+    bool remember = true;      // note bought NPC styles
+    bool redress_after_load = true;
+};
+
+// Reads the kept styles from `file` (KeptStyles.txt).
+void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log)(const std::string&));
+void kept_styles_set_options(const KeptStylesOptions& o);
+
+// Observers on the game's natives (native_aliases.cpp).
+void on_preview_kit(uint32_t kit);       // a shop put a kit into a preview collection
+void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
+void on_purchase_applied(bool ok);        // _INVENTORY_APPLY_ITEM_COLLECTION ran
+
+// The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
+uint32_t last_previewed_kit();
+uint64_t ms_since_last_preview();
+
+// VISE tick (game script thread): watches for a loaded save and dresses the player again.
+void kept_styles_tick(const vise::Host& host, double dt);
+// Menu actions.
+void kept_styles_redress_now();
+void kept_styles_forget();
+
+} // namespace extshops

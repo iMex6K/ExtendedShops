@@ -1,0 +1,64 @@
+// ExtendedShops - calling the game's native handlers directly.
+//
+// A native handler is `void handler(NativeCallContext*)`. Script code calls it through the native table; this
+// module calls a few of them straight from our hooks and from the VISE tick (both run on the game's script thread),
+// after checking that the code at the address really is that native's handler.
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace extshops {
+
+// What the game hands every native handler (as VISE's core defines it).
+struct NativeCallContext {
+    uint64_t* args;
+    uint64_t* result;
+    int32_t arg_count; // negative: the caller only asks for the native's hash
+    int32_t reserved;
+};
+using Handler = void (*)(NativeCallContext*);
+
+// A native of build 1.0.2.1: hash and handler RVA from VISE's natives.1.0.2.1.json.
+struct NativeSite {
+    const char* name;
+    uint64_t hash;
+    uint32_t rva;
+};
+
+// Finds the handlers below; returns false (and says why in `details`) for any that does not match the build.
+bool resolve_game_calls(uintptr_t image_base, std::string& details);
+
+// A ped or other entity: 16 bytes in this game.
+struct EntityHandle {
+    uint64_t lo = 0;
+    uint64_t hi = 0;
+    bool valid() const { return lo != 0 || hi != 0; }
+    bool operator==(const EntityHandle& o) const { return lo == o.lo && hi == o.hi; }
+};
+
+// An outfit request (MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION): 12 bytes in two cells.
+struct OutfitRequest {
+    uint64_t lo = 0;
+    uint64_t hi = 0;
+};
+
+constexpr uint32_t kKitRefTag = 0x44E21C90u; // high half of an outfit collection item that names a kit
+
+uint32_t kit_category(uint32_t kit); // MISC::_GET_KIT_CATEGORY, 0 while the kit is not loaded
+
+// Outfit collections (see kept_styles.cpp for the order they are used in).
+uint32_t request_outfit_collection();                                     // MISC::_REQUEST_OUTFIT_COLLECTION
+bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll);      // MISC::_COPY_APPEARANCE_OF_PED_TO_...
+bool insert_kit(uint32_t coll, uint32_t kit);                             // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
+bool remove_collection_item(uint32_t coll, uint32_t item);                // MISC::_REMOVE_OUTFIT_COLLECTION_ITEM
+bool load_outfit_collection(uint32_t coll);                               // the game's own collection load
+OutfitRequest outfit_request(uint32_t coll);                              // MISC::_GET_APPEARANCE_OF_OUTFIT_...
+bool outfit_request_loaded(const OutfitRequest& r);                       // MISC::_HAS_OUTFIT_REQUEST_LOADED
+bool apply_outfit_request(EntityHandle ped, const OutfitRequest& r);      // INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED
+void release_outfit_collection(uint32_t coll);                            // MISC::_RELEASE_OUTFIT_COLLECTION
+
+// True when every outfit call above was found (the re-dress after loading needs them all).
+bool outfit_calls_ready();
+
+} // namespace extshops

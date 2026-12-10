@@ -1,4 +1,4 @@
-// AllStyles - the learned catalog on disk: plugins\AllStyles\catalog.txt.
+// ExtendedShops - the learned catalog on disk: plugins\ExtendedShops\catalog.txt.
 //
 //   list 3C360116      a shop list that sells styles
 //   item 0703E410      an item such a shop asked about
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace allstyles {
+namespace extshops {
 
 struct Catalog {
     std::vector<uint32_t> lists;
@@ -21,4 +21,4 @@ struct Catalog {
 Catalog load_catalog_file(const std::wstring& path);
 bool save_catalog_file(const std::wstring& path, const Catalog& c);
 
-} // namespace allstyles
+} // namespace extshops

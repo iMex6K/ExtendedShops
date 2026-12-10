@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <iterator>
 
-namespace allstyles {
+namespace extshops {
 namespace {
 
 std::string read_all(const std::wstring& path)
@@ -62,7 +62,7 @@ Catalog load_catalog_file(const std::wstring& path)
 
 bool save_catalog_file(const std::wstring& path, const Catalog& c)
 {
-    std::string text = "; AllStyles catalog: shop lists that sell styles and the items they asked about.\r\n"
+    std::string text = "; ExtendedShops catalog: shop lists that sell styles and the items they asked about.\r\n"
                        "; Written by the plugin. Delete the file to start over.\r\n";
     char line[32];
     for (uint32_t l : c.lists) {
@@ -83,4 +83,4 @@ bool save_catalog_file(const std::wstring& path, const Catalog& c)
     return ok && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
-} // namespace allstyles
+} // namespace extshops

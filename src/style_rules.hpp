@@ -1,4 +1,4 @@
-// AllStyles - the decisions, free of game code.
+// ExtendedShops - the decisions, free of game code.
 //
 // What the shops do (decompiled scripts of 1.0.2.1, program "shared"):
 //   ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SOURCE_LIST(list)          the items a shop list holds
@@ -24,18 +24,18 @@
 #include <unordered_set>
 #include <vector>
 
-namespace allstyles {
+namespace extshops {
 
 struct RuleSettings {
     bool enabled = true;
-    bool unlock_locked_styles = true;  // magazine, chapter and edition styles
+    bool unlock_locked_styles = true;  // magazine, chapter, edition and pack styles
     bool whole_shop_lists = true;      // items of every shop of the same kind, not only known ones
     bool cross_character = false;      // experiment: Jason's styles in Lucia's shops and the other way round
-    bool npc_hair = true;              // NPC hairstyles as extra items of the barbers' "Special" section
-    bool keep_npc_hair = true;
-    bool book_npc_hair = true;         // book NPC hairstyles as inventory items (item lookup falls back to the template)
-    bool force_npc_purchase = false;   // experiment: let the inventory book NPC styles too
-    bool face_tattoo_npcs = true;      // spawn the NPCs that bring the gang face tattoos, hidden, in tattoo studios
+    bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
+    bool book_npc_styles = true;       // a bought NPC style goes into the inventory (item_tables.cpp)
+    bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)
+    bool face_tattoo_npcs = true;      // keep the NPCs that bring the gang face tattoos spawned, hidden
+    bool developer = false;            // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup
 };
 
@@ -107,4 +107,4 @@ private:
     std::vector<std::unique_ptr<std::vector<ListEntry>>> retired_; // old lists the game may still read
 };
 
-} // namespace allstyles
+} // namespace extshops

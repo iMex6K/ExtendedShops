@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-namespace allstyles {
+namespace extshops {
 
 // barber (Jason): 242 items
 inline constexpr uint32_t kType50D3744E[] = {
@@ -236,4 +236,4 @@ inline constexpr SeedShopType kSeedShopTypes[] = {
     {0x817A7937u, 0x00000000u, kType817A7937, 91}, // nail salon
 };
 
-} // namespace allstyles
+} // namespace extshops

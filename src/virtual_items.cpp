@@ -10,7 +10,7 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace allstyles {
+namespace extshops {
 namespace {
 std::atomic<uint32_t> g_hair_template{0};
 std::atomic<uint32_t> g_style_templates[std::size(kVirtualStyleKits)];
@@ -32,7 +32,7 @@ size_t virtual_style_index(uint32_t key)
 namespace {
 std::mutex g_pose_mutex;
 std::unordered_map<uint64_t, uint32_t> g_pose_stand_ins; // studio << 32 | item -> own item
-uint32_t g_current_studio = 0;
+std::atomic<uint32_t> g_current_studio{0};                // read on every kit property call: no lock when 0
 }
 
 void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item)
@@ -41,18 +41,15 @@ void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item)
     g_pose_stand_ins[(uint64_t(studio) << 32) | item] = own_item;
 }
 
-void set_current_studio(uint32_t studio)
-{
-    std::lock_guard<std::mutex> g(g_pose_mutex);
-    g_current_studio = studio;
-}
+void set_current_studio(uint32_t studio) { g_current_studio.store(studio, std::memory_order_relaxed); }
 
 uint32_t pose_stand_in(uint32_t item)
 {
-    std::lock_guard<std::mutex> g(g_pose_mutex);
-    if (!g_current_studio)
+    const uint32_t studio = g_current_studio.load(std::memory_order_relaxed);
+    if (!studio)
         return 0;
-    const auto it = g_pose_stand_ins.find((uint64_t(g_current_studio) << 32) | item);
+    std::lock_guard<std::mutex> g(g_pose_mutex);
+    const auto it = g_pose_stand_ins.find((uint64_t(studio) << 32) | item);
     return it == g_pose_stand_ins.end() ? 0 : it->second;
 }
 
@@ -74,6 +71,20 @@ uint32_t virtual_template(uint32_t key)
 
 void set_hair_template(uint32_t real_item) { g_hair_template.store(real_item, std::memory_order_relaxed); }
 
+namespace {
+// Every NPC style other than hair whose template is known: {style kit, template}.
+std::vector<VirtualPair> known_style_templates()
+{
+    std::vector<VirtualPair> out;
+    for (size_t i = 0; i < std::size(kVirtualStyleKits); ++i) {
+        const uint32_t t = g_style_templates[i].load(std::memory_order_relaxed);
+        if (t && !is_virtual_hair(kVirtualStyleKits[i].hash))
+            out.push_back({kVirtualStyleKits[i].hash, t});
+    }
+    return out;
+}
+} // namespace
+
 std::vector<VirtualPair> known_virtual_pairs()
 {
     std::vector<VirtualPair> out;
@@ -89,16 +100,6 @@ std::vector<VirtualPair> known_virtual_pairs()
     return out;
 }
 
-std::vector<VirtualPair> known_style_templates()
-{
-    std::vector<VirtualPair> out;
-    for (size_t i = 0; i < std::size(kVirtualStyleKits); ++i) {
-        const uint32_t t = g_style_templates[i].load(std::memory_order_relaxed);
-        if (t && !is_virtual_hair(kVirtualStyleKits[i].hash))
-            out.push_back({kVirtualStyleKits[i].hash, t});
-    }
-    return out;
-}
 
 void set_style_template_by_kit(uint32_t kit, uint32_t real_item)
 {
@@ -121,4 +122,4 @@ void set_style_template(size_t index, uint32_t real_item)
     g_style_templates[index].compare_exchange_strong(none, real_item, std::memory_order_relaxed);
 }
 
-} // namespace allstyles
+} // namespace extshops

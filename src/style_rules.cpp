@@ -8,7 +8,7 @@
 #include <iterator>
 #include <map>
 
-namespace allstyles {
+namespace extshops {
 namespace {
 
 const AppearanceItem* find_item(uint32_t hash)
@@ -58,7 +58,7 @@ int StyleRules::kind_of(uint32_t item) const
 
 bool StyleRules::is_style_item(uint32_t item) const
 {
-    if (kind_of(item) != kNoKind || (settings_.npc_hair && is_virtual_item(item)))
+    if (kind_of(item) != kNoKind || (settings_.npc_styles && is_virtual_item(item)))
         return true;
     SharedGuard g(lock_);
     return catalog_items_.count(item) != 0;
@@ -276,4 +276,4 @@ bool StyleRules::was_opened(uint32_t item) const
     return opened_.count(item) != 0;
 }
 
-} // namespace allstyles
+} // namespace extshops

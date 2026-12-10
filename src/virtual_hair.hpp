@@ -5,7 +5,7 @@
 
 #include <cstdint>
 
-namespace allstyles {
+namespace extshops {
 
 inline constexpr uint32_t kVirtualHairKits[] = {
     0x024914B8u, 0x024CF158u, 0x02B84EE7u, 0x049DFA21u, 0x050C999Fu, 0x05224A81u, 0x0537D43Cu, 0x05575FDBu,
@@ -48,4 +48,4 @@ inline constexpr uint32_t kVirtualHairKits[] = {
     0xFFCBD49Fu,
 };
 
-} // namespace allstyles
+} // namespace extshops

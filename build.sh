@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds AllStyles.asi with MinGW-w64 (Linux, WSL or MSYS2).
+# Builds ExtendedShops.asi with MinGW-w64 (Linux, WSL or MSYS2).
 #   Debian/Ubuntu: sudo apt install g++-mingw-w64-x86-64-posix
-# Output: build/AllStyles.asi (small loader, goes to bin\plugins) and build/AllStyles_core.dll (the plugin,
-# goes to bin\plugins\AllStyles; can be replaced while the game runs)
+# Output: build/ExtendedShops.asi (small loader, goes to bin\plugins) and build/ExtendedShops_core.dll (the plugin,
+# goes to bin\plugins\ExtendedShops; can be replaced while the game runs)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -29,12 +29,12 @@ done
     -Isrc -Ithird_party/vise -Ithird_party/minhook/include \
     -shared -static -static-libgcc -static-libstdc++ \
     src/*.cpp "${MH_OBJ[@]}" \
-    -o build/AllStyles_core.dll \
+    -o build/ExtendedShops_core.dll \
     -Wl,--kill-at
-"$STRIP" build/AllStyles_core.dll
+"$STRIP" build/ExtendedShops_core.dll
 
 "$CXX" -O2 -std=c++20 -Wall -Wextra -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 \
     -Ithird_party/vise -shared -static -static-libgcc -static-libstdc++ \
-    loader/loader.cpp -o build/AllStyles.asi -Wl,--kill-at
-"$STRIP" build/AllStyles.asi
-echo "built build/AllStyles_core.dll and build/AllStyles.asi"
+    loader/loader.cpp -o build/ExtendedShops.asi -Wl,--kill-at
+"$STRIP" build/ExtendedShops.asi
+echo "built build/ExtendedShops_core.dll and build/ExtendedShops.asi"
