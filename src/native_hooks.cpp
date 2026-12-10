@@ -754,6 +754,7 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
         std::snprintf(line, sizeof line, "dev: picture asked for, key %016llX, %s", static_cast<unsigned long long>(key),
                       result ? "found" : "not found");
         g_log(line);
+        developer_find_picture_key(g_game_base, key);
     }
     return result;
 }
