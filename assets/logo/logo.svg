@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>ExtendedShops</title>
+  <defs>
+    <linearGradient id="bag" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#FF4FA3"/>
+      <stop offset="1" stop-color="#7A3CFF"/>
+    </linearGradient>
+  </defs>
+  <!-- handle -->
+  <path d="M92 92 V70 a36 36 0 0 1 72 0 V92" fill="none" stroke="#3EE6E0" stroke-width="16" stroke-linecap="round"/>
+  <!-- bag -->
+  <path d="M56 84 H200 a10 10 0 0 1 10 9.5 L216 222 a14 14 0 0 1 -14 14.5 H54 a14 14 0 0 1 -14 -14.5 L46 93.5 a10 10 0 0 1 10 -9.5 Z"
+        fill="url(#bag)" stroke="#1A0B2E" stroke-width="6" stroke-linejoin="round"/>
+  <!-- handle rivets -->
+  <circle cx="92" cy="104" r="7" fill="#1A0B2E"/>
+  <circle cx="164" cy="104" r="7" fill="#1A0B2E"/>
+  <!-- initials -->
+  <text x="128" y="203.28" text-anchor="middle"
+        font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-weight="900" font-size="92"
+        letter-spacing="-2" fill="#FFFFFF" stroke="#1A0B2E" stroke-width="3" paint-order="stroke">ES</text>
+  <!-- sparkle = "extended" -->
+  <path d="M214 20 L222 44 L246 52 L222 60 L214 84 L206 60 L182 52 L206 44 Z" fill="#3EE6E0" stroke="#1A0B2E" stroke-width="5" stroke-linejoin="round"/>
+</svg>
