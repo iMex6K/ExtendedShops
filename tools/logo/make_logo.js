@@ -11,7 +11,7 @@
 //               {X:alt}      the letter is drawn in the `alt` font/colour (alt: {font, colour, scale, dy, rotate})
 //             Without tokens the line is plain text, so any mod name works.
 //   gradient  colours of the text gradient (top to bottom)
-//   outline   outline colour
+//   outline   outline colour; outlineWidth its thickness (default 4)
 //   icons     "gradient" (symbols in the text gradient) or "contrast" (symbols in `contrast`)
 //
 // Run: node tools/logo/make_logo.js   (needs Node + Playwright with Chromium)
@@ -30,7 +30,7 @@ const alt = cfg.alt || null; // { font: "fonts/<file>.woff2", colour, scale, dy 
 const altFont = alt ? fs.readFileSync(path.join(dir, alt.font)).toString('base64') : '';
 const css = `<style>@font-face{font-family:'LogoFont';src:url(data:font/woff2;base64,${font}) format('woff2');}` +
   (alt ? `@font-face{font-family:'AltFont';src:url(data:font/woff2;base64,${altFont}) format('woff2');}` : '') + `</style>`;
-const W = 256, PAD = 10, GAP = 10, OL = 4;
+const W = 256, OL = cfg.outlineWidth || 4, PAD = 8 + OL / 2, GAP = 8 + OL / 2;
 const ol = cfg.outline;
 const symFill = cfg.icons === 'contrast' ? cfg.contrast : 'url(#sun)';
 const stops = cfg.gradient.map((c, i) => `<stop offset="${(i / (cfg.gradient.length - 1)).toFixed(2)}" stop-color="${c}"/>`).join('');
@@ -115,7 +115,7 @@ const ring = (x, y, w, h) => {
       } else if (s.kind === 'alt') {
         const lw0 = r.ws[si] * r.k, fs2 = size * (alt.scale || 1.2);
         const fill = alt.colour === 'gradient' ? 'url(#sun)' : alt.colour;
-        symFront += `<text x="${(x + lw0 / 2).toFixed(1)}" y="${(base + r.h * (alt.dy || 0)).toFixed(1)}" text-anchor="middle" font-family="AltFont" font-size="${fs2.toFixed(1)}" fill="${fill}" stroke="${ol}" stroke-width="${OL * 1.5}" stroke-linejoin="round" paint-order="stroke"${alt.rotate ? ` transform="rotate(${alt.rotate} ${(x + lw0 / 2).toFixed(1)} ${(base - r.h / 2).toFixed(1)})"` : ''}>${esc(s.letter)}</text>`;
+        symFront += `<text x="${(x + lw0 / 2).toFixed(1)}" y="${(base + r.h * (alt.dy || 0)).toFixed(1)}" text-anchor="middle" font-family="AltFont" font-size="${fs2.toFixed(1)}" fill="${fill}" stroke="${ol}" stroke-width="${OL}" stroke-linejoin="round" paint-order="stroke"${alt.rotate ? ` transform="rotate(${alt.rotate} ${(x + lw0 / 2).toFixed(1)} ${(base - r.h / 2).toFixed(1)})"` : ''}>${esc(s.letter)}</text>`;
       } else {
         body += `<text x="${x.toFixed(1)}" y="${base.toFixed(1)}" font-family="LogoFont" font-size="${size.toFixed(1)}" fill="url(#sun)" stroke="${ol}" stroke-width="${OL}" stroke-linejoin="round" paint-order="stroke">${esc(s.letter)}</text>`;
         if (s.kind === 'ring') symFront += ring(x, top, (await measure([s.letter]))[0].w * r.k, r.h);

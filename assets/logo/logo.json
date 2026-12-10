@@ -18,6 +18,7 @@
     "#8E4BFF"
   ],
   "outline": "#0B0712",
+  "outlineWidth": 9,
   "icons": "gradient",
   "contrast": "#3EE6E0",
   "sizes": [
