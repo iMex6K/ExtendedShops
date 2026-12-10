@@ -429,6 +429,28 @@ bool purchase_check_fix(uint32_t error)
     return allow;
 }
 
+// Developer diagnostics (developer=1): who looks NPC styles up and which unlock tests refuse them, once per
+// (key, caller), to find out why a loaded save can lose bought NPC styles.
+uintptr_t g_game_base = 0;
+
+void log_once(const char* what, uint32_t key, uintptr_t caller, const char* result)
+{
+    static std::mutex m;
+    static std::unordered_set<uint64_t> seen;
+    const uintptr_t rva = caller - g_game_base;
+    {
+        std::lock_guard<std::mutex> g(m);
+        if (seen.size() >= 4000 || !seen.insert((uint64_t(key) << 32) ^ rva ^ (uint64_t(what[0]) << 28)).second)
+            return;
+    }
+    char line[160];
+    std::snprintf(line, sizeof line, "dev: %s %08X from %08llX: %s", what, key, static_cast<unsigned long long>(rva),
+                  result);
+    g_log(line);
+}
+
+bool developer() { return g_log && g_rules && g_rules->settings().developer; }
+
 // Installs a MinHook detour on game code after checking its first bytes.
 template <typename Fn>
 bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_size, Fn detour, Fn* original,
@@ -494,7 +516,11 @@ bool detour_unlock_flag_test(const void* set, uint32_t id, uint8_t flags)
     if (ok || !g_rules || !is_virtual_item(id))
         return ok;
     const RuleSettings& s = g_rules->settings();
-    return s.enabled && s.book_npc_styles;
+    const bool pass = s.enabled && s.book_npc_styles;
+    if (developer())
+        log_once("unlock flag test of NPC style", id, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
+                 pass ? "refused, passed" : "refused");
+    return pass;
 }
 
 // The item database lookup the transaction and inventory code use (database, item key -> record or null). An NPC
@@ -507,13 +533,35 @@ ItemLookupFn g_orig_item_lookup = nullptr;
 const void* detour_item_lookup(const void* db, uint32_t key)
 {
     const void* record = g_orig_item_lookup(db, key);
-    if (record || !db || !g_rules || !is_virtual_item(key))
+    if (record || !db || !g_rules || !is_virtual_item(key)) {
+        if (record && developer() && is_virtual_item(key))
+            log_once("item lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
+                     "found");
         return record;
+    }
     const RuleSettings& s = g_rules->settings();
     if (!s.enabled || !s.npc_styles || !s.book_npc_styles)
         return record;
     const uint32_t tmpl = virtual_template(key);
-    return tmpl && tmpl != key ? g_orig_item_lookup(db, tmpl) : record;
+    record = tmpl && tmpl != key ? g_orig_item_lookup(db, tmpl) : record;
+    if (developer())
+        log_once("item lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
+                 record ? "missing, borrowed the template" : "missing");
+    return record;
+}
+
+// Developer only: the item definitions lookup (object B; database, key -> entry + 8 or null).
+constexpr uint32_t kItemDefLookupRva = 0x00B1ED80u;
+constexpr uint8_t kItemDefLookupCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x89, 0xD6, 0x48, 0x89, 0xCF};
+ItemLookupFn g_orig_item_def_lookup = nullptr;
+
+const void* detour_item_def_lookup(const void* db, uint32_t key)
+{
+    const void* entry = g_orig_item_def_lookup(db, key);
+    if (developer() && is_virtual_item(key))
+        log_once("definition lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
+                 entry ? "found" : "missing");
+    return entry;
 }
 
 bool hook(uintptr_t base, const NativeSite& site, void* detour, Handler* original, std::string& details)
@@ -579,6 +627,13 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.installed += hook_code(image_base, kItemLookupRva, kItemLookupCode, sizeof kItemLookupCode,
                              &detour_item_lookup, &g_orig_item_lookup, "item database lookup", r.details);
     r.wanted = static_cast<int>(std::size(native_hooks)) + 3;
+    g_game_base = image_base;
+    if (rules.settings().developer) {
+        r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
+                                 &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup (developer)",
+                                 r.details);
+        ++r.wanted;
+    }
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
     const MH_STATUS applied = MH_ApplyQueued();

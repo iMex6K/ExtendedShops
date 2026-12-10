@@ -46,7 +46,8 @@ constexpr Switch kSwitches[] = {
      "1: nine hidden NPCs stay spawned below the player. The game has the gang face tattoos only while NPCs that\n"
      ";    wear them exist (for the studio list and for a bought face tattoo)."},
     {L"developer", nullptr, &RuleSettings::developer,
-     "1: adds a menu action that writes the data the generators in the source's tools folder read."},
+     "1 (for development): extra diagnostic lines in the log, and a menu action that writes the data the\n"
+     ";    generators in the source's tools folder read."},
 };
 
 bool read_bool(const std::wstring& ini, const wchar_t* section, const wchar_t* key, bool def)

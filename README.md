@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.10.0** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
+Version **0.10.1** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
 
 ## Screenshots
 
@@ -53,7 +53,7 @@ Version **0.10.0** · Game build **1.0.2.1** · Tested with **VISE 0.3.2**
    bin\plugins\ExtendedShops\ExtendedShops_core.dll   the mod
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.10.0`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.10.1`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -82,7 +82,7 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | Bought NPC styles are put back on after loading a save |
 | `face_tattoo_npcs` | 1 | Keeps nine hidden NPCs spawned so the game has the gang face tattoos |
-| `developer` | 0 | Adds a menu action that writes the data the generators in `tools/` read |
+| `developer` | 0 | For development: extra diagnostic lines in the log and a menu action that writes the data the generators in `tools/` read |
 | `groups` | all | Kinds of styles to open: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
 
 Menu actions: **Put kept NPC styles on now** dresses you with the NPC styles you bought, **Forget kept NPC styles**
