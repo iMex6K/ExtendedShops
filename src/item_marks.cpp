@@ -190,7 +190,7 @@ constexpr ptrdiff_t kLineInItemModel = 0x70;
 constexpr uint64_t kBadgePathStep = 0x6E3C5C6BC5E4FF4Cull;
 constexpr size_t kSourceBytes = 0x80;
 
-bool is_badge_source(const void* source)
+bool is_badge_source(const void* source, uint64_t* next_step = nullptr)
 {
     // The source is a live object (its getters were just called); only a read across a page border is checked.
     const bool one_page = (reinterpret_cast<uintptr_t>(source) & 0xFFF) + kSourceBytes <= 0x1000;
@@ -198,8 +198,11 @@ bool is_badge_source(const void* source)
         return false;
     const auto* q = static_cast<const uint64_t*>(source);
     for (size_t i = 1; i < kSourceBytes / 8; ++i)
-        if (q[i] == kBadgePathStep)
+        if (q[i] == kBadgePathStep) {
+            if (next_step)
+                *next_step = i + 1 < kSourceBytes / 8 ? q[i + 1] : 0;
             return true;
+        }
     return false;
 }
 
@@ -252,16 +255,17 @@ void mark_bound_value(void* value, const void* source, bool developer, void (*lo
     const bool game_badge = one_of(kBadges, v);
     if (!game_badge && v != 0 && v != badge_label())
         return;
-    if (!is_badge_source(source))
+    uint64_t next_step = 0;
+    if (!is_badge_source(source, &next_step))
         return;
     uint32_t name = 0;
     const bool mod_item = highlighted_item_is_mods(&name);
     if (developer && log) {
         static std::atomic<int> shown{0};
         if (shown.fetch_add(1) < 200) {
-            char text[160];
-            std::snprintf(text, sizeof text, "dev: badge %08X bound for the item named %08X (%s)", v, name,
-                          mod_item ? "mod item" : "game item");
+            char text[200];
+            std::snprintf(text, sizeof text, "dev: badge %08X bound for the item named %08X (%s), next path step %llX",
+                          v, name, mod_item ? "mod item" : "game item", static_cast<unsigned long long>(next_step));
             log(text);
         }
     }

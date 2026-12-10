@@ -730,6 +730,34 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
     return g_orig_bind_value(binding, source, flags, a4, a5, a6);
 }
 
+// Research (developer mode): which picture keys the menus ask the game's asset lookup for. An item's UI data holds
+// three 64-bit values per picture; this shows which of them is the asset's key.
+constexpr uint32_t kAssetLookupRva = 0x04037A10u;
+constexpr uint8_t kAssetLookupCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
+                                        0x58, 0x48, 0x89, 0xCF, 0x4C, 0x89, 0xC1};
+using AssetLookupFn = void* (*)(void* context, void* data, uint64_t key, void* place);
+AssetLookupFn g_orig_asset_lookup = nullptr;
+
+void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
+{
+    void* result = g_orig_asset_lookup(context, data, key, place);
+    static std::mutex mutex;
+    static uint64_t seen[400] = {};
+    static size_t count = 0;
+    std::lock_guard<std::mutex> g(mutex);
+    bool known = false;
+    for (size_t i = 0; i < count && !known; ++i)
+        known = seen[i] == key;
+    if (!known && count < std::size(seen)) {
+        seen[count++] = key;
+        char line[120];
+        std::snprintf(line, sizeof line, "dev: picture asked for, key %016llX, %s", static_cast<unsigned long long>(key),
+                      result ? "found" : "not found");
+        g_log(line);
+    }
+    return result;
+}
+
 } // namespace
 
 bool is_other_characters_style_here(uint32_t item)
@@ -802,6 +830,9 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
                                  &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup (developer)",
                                  r.details);
+        ++r.wanted;
+        r.installed += hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode,
+                                 &detour_asset_lookup, &g_orig_asset_lookup, "picture lookup (developer)", r.details);
         ++r.wanted;
     }
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
