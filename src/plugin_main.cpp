@@ -27,7 +27,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.10.6";
+constexpr const char* kVersion = "0.10.7";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -185,7 +185,7 @@ void try_register_menu(double dt)
                          &on_toggle<&S::redress_after_load>, nullptr, next_handle());
     ext->register_toggle(page, "Other character's styles", "Experiment: Jason's styles for Lucia and the other way round",
                          s.cross_character, &on_toggle<&S::cross_character>, nullptr, next_handle());
-    ext->register_action(page, "Put kept NPC styles on now", "Dresses the player with the NPC styles bought for them",
+    ext->register_action(page, "Load the player's look again", "Loads the look again and puts on kept NPC styles that are missing",
                          &on_redress_now, nullptr, next_handle());
     ext->register_action(page, "Forget kept NPC styles", "Empties the list of bought NPC styles (KeptStyles.txt)",
                          &on_forget_kept, nullptr, next_handle());
