@@ -135,6 +135,9 @@ RuleSettings load_settings(const std::wstring& ini_path, const std::wstring& old
             GetPrivateProfileStringW(kOldSection, L"groups", kAllGroups, groups, static_cast<DWORD>(std::size(groups)),
                                      old_ini.c_str());
             s.group_mask = parse_groups(groups);
+            // Piercings came after the other groups: an ini written before then (all seven listed) gets them too.
+            if (_wcsicmp(groups, L"Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills") == 0)
+                s.group_mask |= 1u << static_cast<uint32_t>(StyleGroup::Piercings);
             hair = read_hex(old_ini, L"KeptHair", L"template");
         }
         write_ini(ini_path, s);
