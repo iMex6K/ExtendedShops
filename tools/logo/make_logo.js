@@ -1,84 +1,143 @@
 // Builds the ExtendedShops logo from assets/logo/logo.json:
 //   assets/logo/logo.svg            (source, font embedded)
 //   assets/logo/logo_<size>.png     (transparent PNGs)
-// Change the text lines / colours in logo.json and run:  node tools/logo/make_logo.js
-// Each line is scaled to the full width, so any mod name fits.
+//
+// logo.json:
+//   lines     text lines, each scaled to the full width. A token {L:kind} puts a
+//             symbol into the lettering at letter L:
+//               {T:machine}  the letter is replaced by a tattoo machine (T-shaped)
+//               {O:head}     the letter is replaced by a barber-head profile
+//               {S:ring}     the letter stays and gets a piercing ring through it
+//               {X:alt}      the letter is drawn in the `alt` font/colour (alt: {font, colour, scale, dy, rotate})
+//             Without tokens the line is plain text, so any mod name works.
+//   gradient  colours of the text gradient (top to bottom)
+//   outline   outline colour
+//   icons     "gradient" (symbols in the text gradient) or "contrast" (symbols in `contrast`)
+//
+// Run: node tools/logo/make_logo.js   (needs Node + Playwright with Chromium)
 // For hand-made artwork just replace the PNG files; the mod only needs the PNG.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
-
 const icons = require('./icons.js');
+
 const dir = path.join(__dirname, '..', '..', 'assets', 'logo');
 const cfg = JSON.parse(fs.readFileSync(process.env.LOGO_CONFIG || path.join(dir, 'logo.json'), 'utf8'));
 const outDir = process.env.LOGO_OUT || dir;
-// icons: "gradient" (same colours as the text), "contrast" (cfg.contrast colour) or "none"
-const iconMode = cfg.icons || 'none';
-const iconFill = iconMode === 'contrast' ? cfg.contrast : 'url(#sun)';
 const font = fs.readFileSync(path.join(dir, 'fonts', 'Anton-Regular.woff2')).toString('base64');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const css = `<style>@font-face{font-family:'LogoFont';src:url(data:font/woff2;base64,${font}) format('woff2');}</style>`;
-
-const W = 256, PAD = 10;
+const alt = cfg.alt || null; // { font: "fonts/<file>.woff2", colour, scale, dy } for {L:alt} letters
+const altFont = alt ? fs.readFileSync(path.join(dir, alt.font)).toString('base64') : '';
+const css = `<style>@font-face{font-family:'LogoFont';src:url(data:font/woff2;base64,${font}) format('woff2');}` +
+  (alt ? `@font-face{font-family:'AltFont';src:url(data:font/woff2;base64,${altFont}) format('woff2');}` : '') + `</style>`;
+const W = 256, PAD = 10, GAP = 10, OL = 4;
+const ol = cfg.outline;
+const symFill = cfg.icons === 'contrast' ? cfg.contrast : 'url(#sun)';
 const stops = cfg.gradient.map((c, i) => `<stop offset="${(i / (cfg.gradient.length - 1)).toFixed(2)}" stop-color="${c}"/>`).join('');
+
+// "EX{T:machine}ENDED" -> [{text:'EX'}, {letter:'T', kind:'machine'}, {text:'ENDED'}]
+const parse = line => {
+  const out = []; const re = /\{(.):(\w+)\}/g; let last = 0, m;
+  while ((m = re.exec(line))) { if (m.index > last) out.push({ text: line.slice(last, m.index) }); out.push({ letter: m[1], kind: m[2] }); last = re.lastIndex; }
+  if (last < line.length) out.push({ text: line.slice(last) });
+  return out;
+};
+
+// Symbols, drawn into a letter box (x, y = top, w, h = cap height).
+const machine = (x, y, w, h) => {
+  const bar = h * 0.2, cw = w * 0.3, gw = w * 0.34, cx = x + w / 2;
+  return [
+    `<rect x="${x}" y="${y}" width="${w}" height="${bar}" rx="${bar * 0.25}"/>`,                       // frame = T bar
+    `<rect x="${cx - cw - w * 0.02}" y="${y + bar * 0.8}" width="${cw}" height="${h * 0.36}" rx="${cw * 0.4}"/>`, // coil left
+    `<rect x="${cx + w * 0.02}" y="${y + bar * 0.8}" width="${cw}" height="${h * 0.36}" rx="${cw * 0.4}"/>`,      // coil right
+    `<rect x="${cx - gw / 2}" y="${y + h * 0.52}" width="${gw}" height="${h * 0.34}" rx="${gw * 0.2}"/>`,          // grip
+    `<path d="M${cx - gw * 0.35} ${y + h * 0.85} H${cx + gw * 0.35} L${cx + gw * 0.06} ${y + h} H${cx - gw * 0.06} Z"/>`, // tip
+  ].join('');
+};
+const machineLines = (x, y, w, h) => { const gw = w * 0.34, cx = x + w / 2, s = Math.max(1.2, h * 0.025);
+  return [0.6, 0.67, 0.74].map(f => `<line x1="${cx - gw / 2}" x2="${cx + gw / 2}" y1="${y + h * f}" y2="${y + h * f}" stroke="${ol}" stroke-width="${s}"/>`).join(''); };
+const headSym = (x, y, w, h) => {
+  // the letter itself becomes the barber-head profile (head box 66x88, squeezed to the letter box)
+  const sx = w / 60, sy = h / 86, t = `translate(${x - 4 * sx} ${y - 1 * sy}) scale(${sx} ${sy})`;
+  return `<g transform="${t}" fill="none" stroke="${ol}" stroke-width="${OL * 2 / Math.min(sx, sy)}" stroke-linejoin="round">${icons.head}</g>` +
+         `<mask id="headmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${W}"><g transform="${t}" fill="#fff">${icons.head}</g></mask>` +
+         `<rect width="${W}" height="${W}" fill="${symFill}" mask="url(#headmask)"/>` +
+         `<g transform="${t}" fill="none" stroke="${ol}">${icons.headLines.replace(/stroke-width="2.5"/g, `stroke-width="${(2.2 / Math.min(sx, sy) * (h / 88)).toFixed(2)}"`)}</g>`;
+};
+const ring = (x, y, w, h) => {
+  const r = h * 0.16, cx = x + w * 0.62, cy = y + h * 0.02, t = Math.max(3, h * 0.06);
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${ol}" stroke-width="${t + OL}"/>` +
+         `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${symFill}" stroke-width="${t}"/>` +
+         `<circle cx="${cx}" cy="${cy + r}" r="${t * 1.05}" fill="${symFill}" stroke="${ol}" stroke-width="${OL / 2}"/>`;
+};
 
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: W, height: W } });
   await page.setContent(`<html><head>${css}</head><body></body></html>`);
-  await page.evaluate(() => document.fonts.load('100px LogoFont'));
+  await page.evaluate(() => Promise.all([document.fonts.load('100px LogoFont'), document.fonts.load('100px AltFont')]));
+  const measure = (strs, fam = 'LogoFont') => page.evaluate(([list, fam]) => { const c = document.createElement('canvas').getContext('2d'); c.font = `100px ${fam}`;
+    return list.map(t => { const m = c.measureText(t); return { w: m.width, asc: m.actualBoundingBoxAscent }; }); }, [strs, fam]);
+  // width of each segment at 100 px; alt letters take their own (scaled) width
+  const segWidths = async segs => { const out = [];
+    for (const s of segs) {
+      if (s.text) out.push((await measure([s.text]))[0].w);
+      else if (s.kind === 'alt') out.push((await measure([s.letter], 'AltFont'))[0].w * (alt.scale || 1.2) * (alt.squeeze || 0.85));
+      else out.push((await measure([s.letter]))[0].w);
+    } return out; };
 
-  // Measure every line at 100 px, then scale it to the usable width.
-  const metrics = await page.evaluate(lines => {
-    const c = document.createElement('canvas').getContext('2d');
-    c.font = '100px LogoFont';
-    return lines.map(t => { const m = c.measureText(t); return { w: m.width, asc: m.actualBoundingBoxAscent, desc: m.actualBoundingBoxDescent }; });
-  }, cfg.lines);
   const usable = W - 2 * PAD;
-  // With icons, a row with the barber head and the tattoo machine sits above the text.
-  const ICON_H = iconMode === 'none' ? 0 : 66, ICON_GAP = 8;
-  let rows = metrics.map((m, i) => {
-    const k = usable / m.w;
-    return { text: cfg.lines[i], size: 100 * k, h: (m.asc + m.desc) * k, asc: m.asc * k, w: usable };
-  });
-  const gap = 8, room = usable - (ICON_H ? ICON_H + ICON_GAP : 0), total = rows.reduce((a, r) => a + r.h, 0) + gap * (rows.length - 1);
-  if (total > room) { const k = room / total; rows = rows.map(r => ({ ...r, size: r.size * k, h: r.h * k, asc: r.asc * k, w: r.w * k })); }
-  const totalH = rows.reduce((a, r) => a + r.h, 0) + gap * (rows.length - 1);
-  let y = (W - totalH - (ICON_H ? ICON_H + ICON_GAP : 0)) / 2 + (ICON_H ? ICON_H + ICON_GAP : 0);
-  const iconTop = y - ICON_H - ICON_GAP;
-  const ol = cfg.outline;
-  // Icons get the text gradient by filling a masked full-size rect, so the colours line up with the letters.
-  const iconRow = () => {
-    if (!ICON_H) return '';
-    const sc = ICON_H / 88, hw = 66 * sc, mw = 70 * sc, between = 26;
-    const x0 = (W - (hw + between + mw)) / 2, mx = x0 + hw + between;
-    const place = (x, inner) => `<g transform="translate(${x.toFixed(1)} ${iconTop.toFixed(1)}) scale(${sc.toFixed(4)})">${inner}</g>`;
-    const ringShape = `<path fill-rule="evenodd" d="M54 58 a12 12 0 1 0 0.01 0 Z M54 63 a7 7 0 1 1 -0.01 0 Z"/><circle cx="54" cy="58" r="5.5"/>`;
-    const shapes = place(x0, icons.head) + place(mx, `<g transform="rotate(-18 30 46)">${icons.machine}</g>` + ringShape);
-    const lw = (8 / sc).toFixed(2);
-    const outline = `<g fill="none" stroke="${ol}" stroke-width="${lw}" stroke-linejoin="round">${shapes}</g>`;
-    const fill = iconMode === 'contrast'
-      ? `<g fill="${cfg.contrast}">${shapes}</g>`
-      : `<mask id="iconmask" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${W}"><g fill="#fff">${shapes}</g></mask><rect width="${W}" height="${W}" fill="url(#sun)" mask="url(#iconmask)"/>`;
-    const lines = place(x0, `<g stroke="${ol}" fill="none">${icons.headLines}</g>`);
-    return outline + fill + lines;
-  };
-  const texts = rows.map(r => { const top = y, base = y + r.asc; y += r.h + gap;
-    return `<text x="${W / 2}" y="${base.toFixed(1)}" text-anchor="middle" font-family="LogoFont" font-size="${r.size.toFixed(1)}" fill="url(#sun)" stroke="${cfg.outline}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${esc(r.text)}</text>`; }).join('\n  ');
+  const lines = cfg.lines.map(parse);
+  const plain = lines.map(segs => segs.map(s => s.text ?? s.letter).join(''));
+  const capH = (await measure(['H']))[0].asc;
+  const widths = []; for (const segs of lines) widths.push(await segWidths(segs));
+  let rows = lines.map((segs, i) => { const tw = widths[i].reduce((a, b) => a + b, 0), k = usable / tw; return { segs, ws: widths[i], tw, plain: plain[i], k, h: capH * k }; });
+  const total = rows.reduce((a, r) => a + r.h, 0) + GAP * (rows.length - 1);
+  if (total > usable) { const f = usable / total; rows = rows.map(r => ({ ...r, k: r.k * f, h: r.h * f })); }
+  const totalH = rows.reduce((a, r) => a + r.h, 0) + GAP * (rows.length - 1);
 
-  const svg = s => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${W}" width="${s}" height="${s}">
+  let y = (W - totalH) / 2, body = '', symFront = '', defs = '', n = 0;
+  for (const r of rows) {
+    const size = 100 * r.k, lineW = r.tw * r.k, x0 = (W - lineW) / 2, top = y, base = y + r.h;
+    let prefix = '', cx = x0;
+    for (const [si, s] of r.segs.entries()) {
+      const x = cx; cx += r.ws[si] * r.k;
+      if (s.text) {
+        body += `<text x="${x.toFixed(1)}" y="${base.toFixed(1)}" font-family="LogoFont" font-size="${size.toFixed(1)}" fill="url(#sun)" stroke="${ol}" stroke-width="${OL}" stroke-linejoin="round" paint-order="stroke">${esc(s.text)}</text>`;
+        prefix += s.text; continue;
+      }
+      const lw = (await measure([s.letter]))[0].w * r.k * 0.92, lx = x + lw * 0.04;
+      if (s.kind === 'machine') {
+        const shapes = machine(lx, top, lw, r.h);
+        body += `<g fill="none" stroke="${ol}" stroke-width="${OL * 2}" stroke-linejoin="round">${shapes}</g><g fill="${symFill}">${shapes}</g>` + machineLines(lx, top, lw, r.h);
+      } else if (s.kind === 'head') {
+        body += headSym(x, top, (await measure([s.letter]))[0].w * r.k * 1.15, r.h);
+      } else if (s.kind === 'alt') {
+        const lw0 = r.ws[si] * r.k, fs2 = size * (alt.scale || 1.2);
+        const fill = alt.colour === 'gradient' ? 'url(#sun)' : alt.colour;
+        symFront += `<text x="${(x + lw0 / 2).toFixed(1)}" y="${(base + r.h * (alt.dy || 0)).toFixed(1)}" text-anchor="middle" font-family="AltFont" font-size="${fs2.toFixed(1)}" fill="${fill}" stroke="${ol}" stroke-width="${OL * 1.5}" stroke-linejoin="round" paint-order="stroke"${alt.rotate ? ` transform="rotate(${alt.rotate} ${(x + lw0 / 2).toFixed(1)} ${(base - r.h / 2).toFixed(1)})"` : ''}>${esc(s.letter)}</text>`;
+      } else {
+        body += `<text x="${x.toFixed(1)}" y="${base.toFixed(1)}" font-family="LogoFont" font-size="${size.toFixed(1)}" fill="url(#sun)" stroke="${ol}" stroke-width="${OL}" stroke-linejoin="round" paint-order="stroke">${esc(s.letter)}</text>`;
+        if (s.kind === 'ring') symFront += ring(x, top, (await measure([s.letter]))[0].w * r.k, r.h);
+      }
+      prefix += s.letter;
+    }
+    y += r.h + GAP;
+  }
+
+  const svg = sz => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${W}" width="${sz}" height="${sz}">
   <title>${esc(cfg.name)}</title>
   ${css}
-  <defs><linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="0" y1="${PAD}" x2="60" y2="${W - PAD}">${stops}</linearGradient></defs>
-  ${iconRow()}
-  ${texts}
+  <defs><linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="0" y1="${(W - totalH) / 2}" x2="40" y2="${(W + totalH) / 2}">${stops}</linearGradient>${defs}</defs>
+  ${body}
+  ${symFront}
 </svg>
 `;
   fs.writeFileSync(path.join(outDir, 'logo.svg'), svg(W));
   for (const size of cfg.sizes) {
     await page.setViewportSize({ width: size, height: size });
     await page.setContent(`<html><head>${css}</head><body style="margin:0;background:transparent">${svg(size)}</body></html>`);
-    await page.evaluate(() => document.fonts.load('100px LogoFont'));
+    await page.evaluate(() => Promise.all([document.fonts.load('100px LogoFont'), document.fonts.load('100px AltFont')]));
     await page.waitForTimeout(50);
     await page.screenshot({ path: path.join(outDir, `logo_${size}.png`), omitBackground: true });
   }

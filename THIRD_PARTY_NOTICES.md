@@ -20,3 +20,7 @@ Methods, hashes and offsets were found with help from:
 ## Anton font
 
 `assets/logo/fonts/Anton-Regular.woff2`, Copyright 2020 The Anton Project Authors, SIL Open Font License 1.1 (`assets/logo/fonts/Anton-OFL.txt`). Used only to draw the logo.
+
+## Optional logo fonts
+
+`assets/logo/fonts/alt_Sedgwick.woff2` (Sedgwick Ave Display, The Sedgwick Ave Project Authors), `alt_Yellowtail.woff2` (Yellowtail, Astigmatic), `alt_RubikSprayPaint.woff2` (Rubik Spray Paint, The Rubik Filtered Project Authors): SIL Open Font License 1.1. Used only for the `{L:alt}` letters in the logo generator.
