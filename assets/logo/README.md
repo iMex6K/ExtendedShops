@@ -4,10 +4,11 @@ Shown in the barber and tattoo shop menus for NPC style items instead of the emp
 
 | File | Use |
 |---|---|
-| `logo.json` | Name, initials, colours, PNG sizes |
-| `logo.svg` | Source, generated from `logo.json` |
+| `logo.json` | Text lines, gradient colours, outline colour, PNG sizes |
+| `logo.svg` | Source, generated from `logo.json` (font embedded) |
 | `logo_256.png`, `logo_128.png`, `logo_64.png` | Transparent PNGs |
+| `fonts/Anton-Regular.woff2` | Font (Anton, SIL Open Font License, see `fonts/Anton-OFL.txt`) |
 
-**Rename or recolour:** edit `logo.json` and run `node tools/logo/make_logo.js` (needs Node + Playwright with Chromium).
+**Rename the mod:** change `lines` (and `name`) in `logo.json` and run `node tools/logo/make_logo.js` (needs Node + Playwright with Chromium). Every line is scaled to the full width, so longer or shorter names fit.
 
 **Own artwork:** replace the PNG files (keep the names and a transparent, square image). The mod only uses the PNGs.

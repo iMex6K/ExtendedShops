@@ -1,9 +1,7 @@
 {
   "name": "ExtendedShops",
-  "initials": "ES",
-  "colorTop": "#FF4FA3",
-  "colorBottom": "#7A3CFF",
-  "accent": "#3EE6E0",
-  "text": "#FFFFFF",
+  "lines": ["EXTENDED", "SHOPS"],
+  "gradient": ["#FFC27A", "#FF7E7E", "#F0559C", "#8E4BFF"],
+  "outline": "#0B0712",
   "sizes": [256, 128, 64]
 }
