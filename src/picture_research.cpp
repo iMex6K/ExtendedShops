@@ -174,4 +174,48 @@ void research_bound_picture(const void* value, size_t size, const void* source, 
     log(line);
 }
 
+void research_tile_key(void* value, const void* source, void (*log)(const char*))
+{
+    constexpr uint32_t kStandIn = 0x1D013211u; // a Signature hairstyle of Lucia's barber, has a picture
+    static thread_local uintptr_t page = 0;
+    const auto at = reinterpret_cast<uintptr_t>(value);
+    if (at < 0x10000 || (at & 3))
+        return;
+    if ((at & ~uintptr_t(0xFFF)) != page) {
+        if (!readable(value, 4))
+            return;
+        page = at & ~uintptr_t(0xFFF);
+    }
+    auto* cell = static_cast<uint32_t*>(value);
+    const uint32_t key = *cell;
+    if (!is_virtual_item(key))
+        return;
+    const bool whole = readable(cell, 0x28);
+    const bool tile = whole && cell[1] == 0 && *(reinterpret_cast<const uint8_t*>(cell) + 0x24) == 1;
+    bool replaced = false;
+    if (tile) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (VirtualQuery(cell, &mbi, sizeof mbi) && (mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) {
+            *cell = kStandIn;
+            replaced = true;
+        }
+    }
+    static int lines = 0;
+    std::lock_guard<std::mutex> g(g_mutex);
+    if (lines >= 60)
+        return;
+    ++lines;
+    char line[420];
+    int n = std::snprintf(line, sizeof line, "dev: NPC style key %08X bound (%s), source", key,
+                          replaced ? "tile key, replaced by a real hairstyle's" : tile ? "tile key" : "other use");
+    const auto* src = static_cast<const uint64_t*>(source);
+    if (readable(src, 0x50))
+        for (int i = 3; i < 10 && n < 380; ++i)
+            n += std::snprintf(line + n, sizeof line - n, " %llX", static_cast<unsigned long long>(src[i]));
+    n += std::snprintf(line + n, sizeof line - n, "; after it");
+    for (int i = 1; whole && i < 10 && n < 400; ++i)
+        n += std::snprintf(line + n, sizeof line - n, " %08X", cell[i]);
+    log(line);
+}
+
 } // namespace extshops
