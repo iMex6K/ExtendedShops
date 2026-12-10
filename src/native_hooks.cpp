@@ -686,7 +686,18 @@ UiDataCopyFn g_orig_ui_data_copy = nullptr;
 
 void* detour_ui_data_copy(void* out, const void* block, void* a3, void* a4)
 {
-    return g_orig_ui_data_copy(out, marked_ui_block(block), a3, a4);
+    const void* marked = marked_ui_block(block);
+    if (developer() && marked != block) {
+        static std::atomic<uint32_t> logged{0};
+        const uint32_t n = marked_item_count();
+        if (n != logged.exchange(n) && n <= 5) {
+            char line[96];
+            std::snprintf(line, sizeof line, "dev: UI data of item %08X handed out with the mod's labels",
+                          *static_cast<const uint32_t*>(block));
+            g_log(line);
+        }
+    }
+    return g_orig_ui_data_copy(out, marked, a3, a4);
 }
 
 // One step of the menu's data binding: copies one value of a model into one property of a widget. The source

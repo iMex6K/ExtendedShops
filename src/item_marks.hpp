@@ -20,6 +20,8 @@ namespace extshops {
 // key, labels, images. Returns `block`, or a copy with the mod's labels for a style of the other character.
 const void* marked_ui_block(const void* block);
 
+uint32_t marked_item_count(); // styles of the other character that got labels of the mod's own
+
 // The game's label behind one of the labels handed out by marked_ui_block, 0 for any other label.
 uint32_t game_label_of(uint32_t label);
 

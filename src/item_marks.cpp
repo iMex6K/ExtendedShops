@@ -68,6 +68,7 @@ struct Shadow {
 };
 
 std::shared_mutex g_mutex;
+std::atomic<uint32_t> g_shadow_count{0};
 std::unordered_map<uint32_t, uint32_t> g_game_labels;         // the mod's label -> the game's
 std::unordered_map<uint32_t, std::unique_ptr<Shadow>> g_shadows; // item -> its UI data with the mod's labels
 
@@ -116,10 +117,13 @@ const void* marked_ui_block(const void* block)
         l.values = own.data();
     }
     shadow->block.labels = shadow->labels.data();
+    g_shadow_count.fetch_add(1, std::memory_order_relaxed);
     const UiBlock* out = &shadow->block;
     g_shadows.emplace(real->key, std::move(shadow));
     return out;
 }
+
+uint32_t marked_item_count() { return g_shadow_count.load(std::memory_order_relaxed); }
 
 uint32_t game_label_of(uint32_t label)
 {
@@ -209,6 +213,22 @@ void mark_bound_value(void* value, bool developer, void (*log)(const char*))
         }
     }
     if (developer && log) {
+        // Research: the model around the first few labels, to see where the item's name lies.
+        static std::atomic<int> dumped{0};
+        if (!mod_item && dumped.fetch_add(1) < 8) {
+            char dump[1024];
+            int n = std::snprintf(dump, sizeof dump, "dev: model around bound label %08X (-0x80..+0x7C):", *cell);
+            for (ptrdiff_t off = -0x80; off < 0x80; off += 4) {
+                const uintptr_t a = at + off;
+                if ((a & ~uintptr_t(0xFFF)) != page_ok && !readable(reinterpret_cast<const void*>(a), 4)) {
+                    n += std::snprintf(dump + n, sizeof dump - n, " ????????");
+                    continue;
+                }
+                n += std::snprintf(dump + n, sizeof dump - n, off == 0 ? " [%08X]" : " %08X",
+                                   *reinterpret_cast<const uint32_t*>(a));
+            }
+            log(dump);
+        }
         static std::atomic<int> shown{0};
         if (shown.fetch_add(1) < 120) {
             char line[160];
