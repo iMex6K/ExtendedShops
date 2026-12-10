@@ -311,7 +311,8 @@ void detour_set_entries(NativeCallContext* c)
     const uint32_t type = arg_u32(c, 0);
     const uint32_t node = arg_u32(c, 1);
     const uint32_t partner = g_rules->partner_type(type);
-    g_list_type.store(type, std::memory_order_relaxed);
+    if (partner) // other lists (clothes, a shop without a partner ...) do not change whose shop the player is in
+        g_list_type.store(type, std::memory_order_relaxed);
     const bool barber = type == kBarberJason || type == kBarberLucia;
     const bool tattoo_studio = type == kTattooLucia || type == kTattooJason;
     const bool style_shop = std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) !=

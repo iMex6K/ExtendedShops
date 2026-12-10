@@ -91,7 +91,7 @@ void call_with_alias(size_t site, NativeCallContext* c)
             char line[160];
             std::snprintf(line, sizeof line, "dev: %s asked of %08X (%s), %d arguments, argument 1 = %016llX",
                           site == g_has_tag ? "exclusive tag" : "any tag", key,
-                          is_virtual_item(key) ? "NPC style" : "game item", static_cast<int>(c->arg_count),
+                          is_virtual_item(key) ? "NPC style" : is_other_characters_style_here(key) ? "other character's" : "game item", static_cast<int>(c->arg_count),
                           c->arg_count >= 2 ? static_cast<unsigned long long>(c->args[1]) : 0ull);
             g_dev_log(line);
         }
