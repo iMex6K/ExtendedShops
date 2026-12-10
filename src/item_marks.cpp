@@ -91,13 +91,14 @@ uint32_t shadow_label(uint32_t item, uint32_t game_label)
 const void* marked_ui_block(const void* block)
 {
     const auto* real = static_cast<const UiBlock*>(block);
-    if (real && is_virtual_item(real->key)) {
-        // Experiment: an NPC style gets a picture mixed from two real items, to see which half the tile shows:
-        // the first two values of hairstyle 1D013211, dictionary and texture of hairstyle E2796878.
-        static const uint32_t kMixed[6] = {0x74B5A7FBu, 0xD295B12Cu, 0xA85D69CEu, 0xDACCC566u, 0x7AB787F1u, 0x7AFDA43Cu};
+    if (real && (is_virtual_item(real->key) || real->key == 0x1D013211u)) {
+        // Experiment: an NPC style gets the whole picture of the real hairstyle 1D013211, and that hairstyle the
+        // picture of the real hairstyle E2796878, to see whether the tiles take their picture from here at all.
+        static const uint32_t kFirst[6] = {0x74B5A7FBu, 0xD295B12Cu, 0xA85D69CEu, 0xDACCC566u, 0x9A1703D6u, 0x7AFDA43Cu};
+        static const uint32_t kSecond[6] = {0x36BEA5D5u, 0x0BDE7B8Au, 0xA85D69CEu, 0xDACCC566u, 0x7AB787F1u, 0x7AFDA43Cu};
         static thread_local UiBlock copy;
         copy = *real;
-        copy.images = kMixed;
+        copy.images = real->key == 0x1D013211u ? kSecond : kFirst;
         copy.image_count = copy.image_capacity = 1;
         return &copy;
     }
