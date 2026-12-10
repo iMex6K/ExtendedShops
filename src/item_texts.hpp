@@ -25,5 +25,6 @@ uint32_t mod_name_label();
 
 // The entry for one of our labels, nullptr for any other label (or before the vtable is known).
 TextEntry* own_text_entry(uint32_t label);
+bool is_own_text_label(uint32_t label);
 
 } // namespace extshops

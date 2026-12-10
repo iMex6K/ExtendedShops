@@ -271,12 +271,8 @@ std::vector<uint32_t> loaded_face_tattoos()
     return out;
 }
 
-// The studio's camera for a face tattoo: that of a real nose ring, which looks at the face from the front (the
-// list's own tattoos sit on the neck and the side of the head).
-constexpr uint32_t kFacePoseItem = 0x01C26B79u;
-
-// Adds the loaded face tattoos to a Head & Neck list; each borrows the list's first item (price, list place) and
-// the nose ring's pose.
+// Adds the loaded face tattoos to a Head & Neck list; each borrows the list's first item (pose, camera, price). The real
+// nose ring's camera (item 01C26B79) was tried instead: from the front, but too close.
 size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have,
                         const std::vector<uint32_t>& faces)
 {
@@ -288,7 +284,7 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
         if (!have.insert(kit).second)
             continue;
         set_style_template_by_kit(kit, model.item);
-        set_pose_stand_in(studio, kit, kFacePoseItem);
+        set_pose_stand_in(studio, kit, model.item);
         SetEntry e = model;
         e.item = kit;
         merged.push_back(e);
@@ -632,6 +628,20 @@ TextLookupFn g_orig_text_lookup = nullptr;
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
 {
     TextEntry* e = g_orig_text_lookup(selector, label, is_hash, unused);
+    if (developer()) {
+        static std::atomic<int> calls{0}, ours{0};
+        if (calls.fetch_add(1) == 0)
+            g_log("dev: text lookup hook is being called");
+        if (is_own_text_label(label) && ours.fetch_add(1) < 12) {
+            char line[200];
+            std::snprintf(line, sizeof line, "dev: text lookup of own label %08X: selector %016llX, is_hash %d, game %s, from %08llX",
+                          label, selector ? static_cast<unsigned long long>(*selector) : 0ull, is_hash ? 1 : 0,
+                          e ? "has an entry" : "has none",
+                          static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(__builtin_return_address(0)) -
+                                                          g_game_base));
+            g_log(line);
+        }
+    }
     return e || !is_hash ? e : own_text_entry(label);
 }
 

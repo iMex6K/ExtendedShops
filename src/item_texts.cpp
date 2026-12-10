@@ -97,6 +97,15 @@ void item_texts_configure(const std::string& mod_name)
 
 void item_texts_set_vtable(const void* plain_text_vtable) { g_vtable = plain_text_vtable; }
 
+bool is_own_text_label(uint32_t label)
+{
+    if (!g_ready.load(std::memory_order_relaxed))
+        return false;
+    const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
+                                     [](const OwnText& t, uint32_t l) { return t.label < l; });
+    return it != g_texts.end() && it->label == label;
+}
+
 TextEntry* own_text_entry(uint32_t label)
 {
     const void* vtable = g_vtable.load(std::memory_order_relaxed);
