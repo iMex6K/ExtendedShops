@@ -28,7 +28,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.12.7";
+constexpr const char* kVersion = "0.12.8";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -292,8 +292,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
     g_rules.set_logger(&log_line);
-    extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
-                                   extshops::load_text(g_ini, L"badge", L"MOD"));
+    extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"));
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     if (g_saved_hair_template)
         extshops::set_hair_template(g_saved_hair_template);

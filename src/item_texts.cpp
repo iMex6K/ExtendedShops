@@ -70,7 +70,7 @@ uint32_t badge_label() { return kBadgeLabel; }
 uint32_t part_of_label() { return kPartOfLabel; }
 uint32_t free_with_label() { return kFreeWithLabel; }
 
-void item_texts_configure(const std::string& mod_name, const std::string& badge)
+void item_texts_configure(const std::string& mod_name)
 {
     if (g_ready.load())
         return; // the game may hold our entries: they stay as they are for the session
@@ -80,7 +80,10 @@ void item_texts_configure(const std::string& mod_name, const std::string& badge)
     texts.push_back({kModNameLabel, mod, {}});
     texts.push_back({kPartOfLabel, "Part of " + mod, {}});
     texts.push_back({kFreeWithLabel, "Free with " + mod, {}});
-    texts.push_back({kBadgeLabel, badge.empty() ? "MOD" : badge, {}});
+    std::string badge = mod; // the game writes its badges in capitals
+    for (char& c : badge)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    texts.push_back({kBadgeLabel, badge, {}});
     char name[48];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
     size_t n = 0;

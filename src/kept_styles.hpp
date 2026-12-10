@@ -28,7 +28,8 @@ void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file,
 void kept_styles_set_options(const KeptStylesOptions& o);
 
 // Observers on the game's natives (native_aliases.cpp).
-void on_preview_kit(uint32_t kit);       // a shop put a kit into a preview collection
+void on_preview_kit(uint32_t kit); // a shop put a kit into a preview collection
+void on_preview_collection(uint32_t collection, uint32_t kit); // after the game put the previewed kit in
 void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
 void on_purchase_applied(bool ok);        // _INVENTORY_APPLY_ITEM_COLLECTION ran
 void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NPC style up

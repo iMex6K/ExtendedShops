@@ -435,6 +435,37 @@ void on_preview_kit(uint32_t kit)
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
+// The shop builds the look for a preview from the items the game holds as worn, which leaves the kept NPC styles
+// out: the hair colour and the face tattoos would vanish while another style is tried on. They are put into the
+// same collection, except those the previewed style replaces. Once per collection.
+void on_preview_collection(uint32_t coll, uint32_t kit)
+{
+    static std::atomic<uint32_t> last_coll{0};
+    if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
+        return;
+    if (last_coll.exchange(coll) == coll)
+        return;
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        if (!g_options.redress_after_load)
+            return;
+        const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed));
+        if (it != g_kept.end())
+            kits = it->second;
+    }
+    const uint64_t previewed = slot_of(kit);
+    g_dressing = true;
+    for (uint32_t kept : kits) {
+        if (kept == kit || (previewed && slot_of(kept) == previewed))
+            continue;
+        if (!remove_collection_item(coll, kept))
+            remove_slot_rivals(coll, kept);
+        insert_kit(coll, kept);
+    }
+    g_dressing = false;
+}
+
 uint32_t last_previewed_kit() { return g_last_kit.load(std::memory_order_relaxed); }
 
 uint64_t ms_since_last_preview()

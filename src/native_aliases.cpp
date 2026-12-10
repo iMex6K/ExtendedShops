@@ -111,6 +111,8 @@ void detour(NativeCallContext* c)
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_kit(low(c->args[1]));
     call_with_alias(I, c);
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+        on_preview_collection(low(c->args[0]), low(c->args[1]));
     if (I == g_validate_item_list && c->arg_count >= 2 && c->result) {
         // INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inventory, item list*) -> error code, 0 = fine. Asked right before
         // a purchase; refuses pack and edition styles and NPC styles.
