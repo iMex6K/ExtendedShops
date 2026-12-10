@@ -20,6 +20,7 @@ namespace extshops {
 struct KeptStylesOptions {
     bool remember = true;      // note bought NPC styles
     bool redress_after_load = true;
+    bool developer = false;    // log what the inventory holds of the kept styles
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).

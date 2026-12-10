@@ -27,7 +27,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.10.4";
+constexpr const char* kVersion = "0.10.5";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -97,7 +97,7 @@ void apply_settings(const extshops::RuleSettings& s)
 {
     g_rules.configure(s);
     extshops::save_switches(g_ini, s);
-    extshops::kept_styles_set_options({s.enabled && s.npc_styles, s.enabled && s.redress_after_load});
+    extshops::kept_styles_set_options({s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer});
 }
 
 template <bool extshops::RuleSettings::*Field>
@@ -282,7 +282,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     if (g_saved_hair_template)
         extshops::set_hair_template(g_saved_hair_template);
-    extshops::kept_styles_configure({s.enabled && s.npc_styles, s.enabled && s.redress_after_load},
+    extshops::kept_styles_configure({s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer},
                                     g_dir + L"KeptStyles.txt", &log_line);
     {
         const extshops::Catalog c = extshops::load_catalog_file(g_dir + L"catalog.txt");

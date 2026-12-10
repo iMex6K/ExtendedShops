@@ -27,4 +27,7 @@ struct HookReport {
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&));
 void remove_hooks();
 
+// Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
+void developer_log_again();
+
 } // namespace extshops

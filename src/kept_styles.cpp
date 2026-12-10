@@ -1,4 +1,5 @@
 #include "kept_styles.hpp"
+#include "native_hooks.hpp"
 
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
@@ -35,6 +36,8 @@ constexpr size_t kMaxKeptPerCharacter = 64;
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;   // PLAYER::PLAYER_PED_ID() -> Ped
 constexpr uint64_t kGetEntityModel = 0x6DEF2C9A2589560Cull; // ENTITY::GET_ENTITY_MODEL(Entity) -> u32
 constexpr uint64_t kLoadingScreen = 0x6F9A64F38E2B40A7ull;  // DLC::GET_IS_LOADING_SCREEN_ACTIVE() -> bool
+constexpr uint64_t kInventoryOfPed = 0x5C09919CEC2DCB5Dull; // INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(Ped) -> i32
+constexpr uint64_t kItemQuantity = 0x0368842118780FA2ull;   // INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID(inv, item, bool) -> i32
 
 KeptStylesOptions g_options;
 std::wstring g_file;
@@ -186,6 +189,55 @@ bool loading_screen_active(const vise::Host& host)
 {
     vise::NativeCall c;
     return host.invoke_native(kLoadingScreen, c) == VISE_OK && c.return_bool();
+}
+
+// Developer diagnostics: how many of each kept style the player's inventory holds, logged when it changes. Shows
+// whether a bought NPC style is in the inventory before saving and after loading.
+void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading)
+{
+    static std::map<uint32_t, int64_t> last;
+    static int64_t last_inventory = -1;
+    static bool was_loading = false;
+    if (loading != was_loading) {
+        was_loading = loading;
+        log("dev: loading screen %s", loading ? "on" : "off");
+        if (loading)
+            developer_log_again();
+    }
+    if (!ped.valid() || !model)
+        return;
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        const auto it = g_kept.find(model);
+        if (it != g_kept.end())
+            kits = it->second;
+    }
+    vise::NativeCall inv;
+    inv.push_handle({ped.lo, ped.hi});
+    if (host.invoke_native(kInventoryOfPed, inv) != VISE_OK)
+        return;
+    const int64_t inventory = inv.return_i32();
+    if (inventory != last_inventory) {
+        last_inventory = inventory;
+        last.clear();
+        log("dev: player inventory id %lld", static_cast<long long>(inventory));
+    }
+    for (uint32_t kit : kits) {
+        vise::NativeCall q;
+        q.push_i32(static_cast<int32_t>(inventory));
+        q.push_u32(kit);
+        q.push_bool(false);
+        if (host.invoke_native(kItemQuantity, q) != VISE_OK)
+            continue;
+        const int64_t n = q.return_i32();
+        const auto it = last.find(kit);
+        if (it == last.end() || it->second != n) {
+            last[kit] = n;
+            log("dev: inventory %lld holds %lld of kept NPC style %08X", static_cast<long long>(inventory),
+                static_cast<long long>(n), kit);
+        }
+    }
 }
 
 // ---- dressing the player ----------------------------------------------------------------------------------------
@@ -449,6 +501,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_model.store(model, std::memory_order_relaxed);
     g_player_lo.store(ped.lo, std::memory_order_relaxed);
     g_player_hi.store(ped.hi, std::memory_order_relaxed);
+    if (g_options.developer)
+        developer_watch_inventory(host, ped, model, loading);
     if (loading || !ped.valid() || !(ped == g_last_ped)) {
         g_last_ped = ped;
         g_retry_at = 0.0;

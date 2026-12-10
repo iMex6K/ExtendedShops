@@ -433,10 +433,13 @@ bool purchase_check_fix(uint32_t error)
 // (key, caller), to find out why a loaded save can lose bought NPC styles.
 uintptr_t g_game_base = 0;
 
+std::mutex g_seen_mutex;
+std::unordered_set<uint64_t> g_seen;
+
 void log_once(const char* what, uint32_t key, uintptr_t caller, const char* result)
 {
-    static std::mutex m;
-    static std::unordered_set<uint64_t> seen;
+    std::mutex& m = g_seen_mutex;
+    std::unordered_set<uint64_t>& seen = g_seen;
     const uintptr_t rva = caller - g_game_base;
     {
         std::lock_guard<std::mutex> g(m);
@@ -450,6 +453,16 @@ void log_once(const char* what, uint32_t key, uintptr_t caller, const char* resu
 }
 
 bool developer() { return g_log && g_rules && g_rules->settings().developer; }
+
+} // namespace
+
+void developer_log_again()
+{
+    std::lock_guard<std::mutex> g(g_seen_mutex);
+    g_seen.clear();
+}
+
+namespace {
 
 // Installs a MinHook detour on game code after checking its first bytes.
 template <typename Fn>
