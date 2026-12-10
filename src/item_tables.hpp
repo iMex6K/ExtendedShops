@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -23,6 +24,11 @@ void item_tables_tick(uintptr_t image_base);
 void set_kit_dump_path(const std::wstring& path);
 
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: an item's UI data as hex
+
+// The text labels of an item's UI data (name, line, material ...), appended to `out`.
+void ui_labels_of(uintptr_t image_base, uint32_t key, std::vector<uint32_t>& out);
+// True for a label some item's UI data names (the set is read from the game's table once).
+bool is_item_ui_label(uintptr_t image_base, uint32_t label);
 
 // True when this NPC style has UI data (name, image) of its own in the game's table.
 bool npc_style_has_own_ui_data(uint32_t key);

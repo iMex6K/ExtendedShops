@@ -1,4 +1,5 @@
 #include "native_hooks.hpp"
+#include "item_tables.hpp"
 #include "item_texts.hpp"
 
 #include "game_calls.hpp"
@@ -131,11 +132,13 @@ struct SetEntrySpan {
 };
 
 // Merged nodes stay alive for the whole session: scripts copy the entries but may keep the view a while.
+uintptr_t g_game_base = 0;
 std::mutex g_merged_mutex;
 // Styles of the other character per shop type, and the shop type a list was asked for last.
 std::mutex g_partner_mutex;
 std::unordered_map<uint32_t, std::unordered_set<uint32_t>> g_partner_items;
 std::atomic<uint32_t> g_list_type{0};
+std::unordered_map<uint32_t, std::unordered_set<uint32_t>> g_partner_labels; // their names' text labels
 std::unordered_map<uint64_t, std::vector<SetEntry>> g_merged;
 std::unordered_set<uint64_t> g_incomplete_lists;          // built while kit categories were missing
 std::vector<std::vector<SetEntry>> g_retired_lists;        // replaced lists, kept alive for the game's spans
@@ -375,6 +378,9 @@ void detour_set_entries(NativeCallContext* c)
                         {
                             std::lock_guard<std::mutex> g(g_partner_mutex);
                             g_partner_items[type].insert(other->entries[i].item);
+                            std::vector<uint32_t> labels;
+                            ui_labels_of(g_game_base, other->entries[i].item, labels);
+                            g_partner_labels[type].insert(labels.begin(), labels.end());
                         }
                         if (tattoo_studio && span->entries && span->count > 0) {
                             // Pose: an own tattoo of the same position if there is one, else the list's first.
@@ -446,7 +452,6 @@ bool purchase_check_fix(uint32_t error)
 
 // Developer diagnostics (developer=1): who looks NPC styles up and which unlock tests refuse them, once per
 // (key, caller), to find out why a loaded save can lose bought NPC styles.
-uintptr_t g_game_base = 0;
 
 std::mutex g_seen_mutex;
 std::unordered_set<uint64_t> g_seen;
@@ -678,21 +683,18 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
                           : label == kPartOfUltimateLabel   ? part_of_label()
                           : label == kFreeWithUltimateLabel ? free_with_label()
                                                             : 0;
-    static std::atomic<uint32_t> last_own{0}; // lookups since the last name of an NPC style
+    // The lines that name the edition are asked for right after the name of the item they belong to, and the game's
+    // own Ultimate Edition items ask for them too. They read as the mod's only after a name the mod put there: an
+    // NPC style's or one of the other character's styles. The badge is looked up too rarely to tell.
+    static std::atomic<bool> after_mod_name{false};
     if (own)
-        last_own = 0;
-    else if (!ours)
-        last_own.fetch_add(1);
-    if (ours) {
-        if (developer()) {
-            static std::atomic<int> shown{0};
-            if (shown.fetch_add(1) < 60) {
-                char line[128];
-                std::snprintf(line, sizeof line, "dev: edition text %08X asked for, %u lookups after an NPC style's name",
-                              label, last_own.load());
-                g_log(line);
-            }
-        }
+        after_mod_name = true;
+    else if (!ours && is_item_ui_label(g_game_base, label)) {
+        std::lock_guard<std::mutex> g(g_partner_mutex);
+        const auto it = g_partner_labels.find(g_list_type.load(std::memory_order_relaxed));
+        after_mod_name = it != g_partner_labels.end() && it->second.count(label) != 0;
+    }
+    if (ours && (label == kUltimateEditionLabel || after_mod_name.load())) {
         if (TextEntry* entry = own_text_entry(ours))
             return entry;
     }
