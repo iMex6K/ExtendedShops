@@ -176,73 +176,50 @@ bool is_mod_item_name(uint32_t label)
 
 // Research: the line's object holds the item's name (object + 8) and the line (object + 0x70); the badge lies in
 // an object of its own. Which object points to the badge's, and in which order are name, line and badge bound?
-void research_bound_value(const void* value, void (*log)(const char*))
+namespace {
+
+// The highlighted item's model, as last seen when its name or line was bound: its address and its first 8 bytes
+// (the same for every such model). The badge of that item is bound right after them, from a model of its own that
+// does not hold the name, so the name is read from here.
+std::atomic<uintptr_t> g_item_model{0};
+std::atomic<uint64_t> g_item_model_header{0};
+
+constexpr ptrdiff_t kNameInItemModel = 0x08;
+constexpr ptrdiff_t kLineInItemModel = 0x70;
+// A binding source holds the path of its value as hashes; this pair names the badge inside the highlighted item.
+constexpr uint64_t kBadgePathStep = 0x6E3C5C6BC5E4FF4Cull;
+constexpr size_t kSourceBytes = 0x80;
+
+bool is_badge_source(const void* source)
 {
-    static std::mutex mutex;
-    static uint64_t item_header = 0;
-    static uintptr_t items[64] = {};
-    static unsigned next = 0, seq = 0;
-    static int item_lines = 0, badge_lines = 0;
-    const auto at = reinterpret_cast<uintptr_t>(value);
-    if (at < 0x10000 || (at & 3) || IsBadReadPtr(value, 4))
-        return;
-    const uint32_t v = *static_cast<const uint32_t*>(value);
-    const bool line = one_of(kPartOf, v) || one_of(kFreeWith, v) || v == part_of_label() || v == free_with_label();
-    const bool badge = one_of(kBadges, v) || v == badge_label();
-    std::lock_guard<std::mutex> g(mutex);
-    ++seq;
-    char text[900];
-    if (line && !IsBadReadPtr(reinterpret_cast<const void*>(at - 0x70), 0x70))
-        item_header = *reinterpret_cast<const uint64_t*>(at - 0x70);
-    const bool name = !line && !badge && item_header && !IsBadReadPtr(reinterpret_cast<const void*>(at - 8), 8) &&
-                      *reinterpret_cast<const uint64_t*>(at - 8) == item_header;
-    if (line || name) {
-        const uintptr_t base = line ? at - 0x70 : at - 8;
-        bool known = false;
-        for (uintptr_t b : items)
-            known = known || b == base;
-        if (!known)
-            items[next++ % 64] = base;
-        if (item_lines++ < 60) {
-            const uint32_t label = *reinterpret_cast<const uint32_t*>(base + 8);
-            std::snprintf(text, sizeof text, "dev: #%u %s bound, item object %llX, name %08X (%s)", seq,
-                          line ? "line" : "name", static_cast<unsigned long long>(base), label,
-                          is_mod_item_name(label) ? "mod item" : "game item");
-            log(text);
-        }
-        return;
-    }
-    if (!badge || badge_lines++ >= 40)
-        return;
-    int n = std::snprintf(text, sizeof text, "dev: #%u badge %08X bound at %llX;", seq, v,
-                          static_cast<unsigned long long>(at));
-    bool found = false;
-    for (uintptr_t base : items) {
-        if (!base || IsBadReadPtr(reinterpret_cast<const void*>(base), 0x200))
-            continue;
-        for (uintptr_t off = 0; off < 0x200; off += 8) {
-            const uint64_t q = *reinterpret_cast<const uint64_t*>(base + off);
-            if (q + 0x40 >= at && q <= at) {
-                n += std::snprintf(text + n, sizeof text - n, " item object %llX +0x%llX points %lld bytes before it;",
-                                   static_cast<unsigned long long>(base), static_cast<unsigned long long>(off),
-                                   static_cast<long long>(at - q));
-                found = true;
-            }
-        }
-    }
-    if (!found)
-        n += std::snprintf(text + n, sizeof text - n, " no known item object points to it;");
-    n += std::snprintf(text + n, sizeof text - n, " around it (-0x40..+0x38):");
-    for (ptrdiff_t off = -0x40; off < 0x40; off += 8) {
-        const auto* q = reinterpret_cast<const uint64_t*>(at - 4 + off); // the badge sits 4 bytes into a qword
-        if (IsBadReadPtr(q, 8))
-            break;
-        n += std::snprintf(text + n, sizeof text - n, " %llX", static_cast<unsigned long long>(*q));
-    }
-    log(text);
+    // The source is a live object (its getters were just called); only a read across a page border is checked.
+    const bool one_page = (reinterpret_cast<uintptr_t>(source) & 0xFFF) + kSourceBytes <= 0x1000;
+    if (!source || (!one_page && !readable(source, kSourceBytes)))
+        return false;
+    const auto* q = static_cast<const uint64_t*>(source);
+    for (size_t i = 1; i < kSourceBytes / 8; ++i)
+        if (q[i] == kBadgePathStep)
+            return true;
+    return false;
 }
 
-void mark_bound_value(void* value, bool developer, void (*log)(const char*))
+// Whether the highlighted item is one of the mod's, and its name label.
+bool highlighted_item_is_mods(uint32_t* name_out)
+{
+    const uintptr_t base = g_item_model.load(std::memory_order_relaxed);
+    if (!base || !readable(reinterpret_cast<const void*>(base), 0x10))
+        return false;
+    if (*reinterpret_cast<const uint64_t*>(base) != g_item_model_header.load(std::memory_order_relaxed))
+        return false;
+    const uint32_t name = *reinterpret_cast<const uint32_t*>(base + kNameInItemModel);
+    if (name_out)
+        *name_out = name;
+    return is_mod_item_name(name);
+}
+
+} // namespace
+
+void mark_bound_value(void* value, const void* source, bool developer, void (*log)(const char*))
 {
     // Most bound values are not labels at all: one cheap look decides.
     static thread_local uintptr_t pages[16] = {}; // pages known to be readable
@@ -257,58 +234,39 @@ void mark_bound_value(void* value, bool developer, void (*log)(const char*))
         known = page_ok;
     }
     auto* cell = static_cast<uint32_t*>(value);
-    const uint32_t ours = replacement_for(*cell);
-    if (!ours)
+    const uint32_t v = *cell;
+    const bool line = one_of(kPartOf, v) || one_of(kFreeWith, v) || v == part_of_label() || v == free_with_label();
+    if (line) {
+        // The line lies in the item's model, 0x68 bytes after the label of the item's name.
+        const uintptr_t base = at - kLineInItemModel;
+        if ((base & ~uintptr_t(0xFFF)) != page_ok && !readable(reinterpret_cast<const void*>(base), 0x10))
+            return;
+        g_item_model_header.store(*reinterpret_cast<const uint64_t*>(base), std::memory_order_relaxed);
+        g_item_model.store(base, std::memory_order_relaxed);
+        const uint32_t ours = replacement_for(v);
+        if (ours && is_mod_item_name(*reinterpret_cast<const uint32_t*>(base + kNameInItemModel)) &&
+            readable(value, 4, true))
+            *cell = ours;
         return;
-    // The model's other fields lie around the value; one of them is the label of the item's name.
-    ptrdiff_t found = 0;
-    bool mod_item = false;
-    // Where the label of the item's name lies, seen from the value (read from the models in a running game): the
-    // line's model has it 0x68 bytes before the line, the two models with a badge 0x34 and 0x3C bytes before it.
-    static constexpr ptrdiff_t kNameFromBadge[] = {-0x34, -0x3C};
-    static constexpr ptrdiff_t kNameFromLine[] = {-0x68};
-    const bool badge = one_of(kBadges, *cell);
-    const ptrdiff_t* offsets = badge ? kNameFromBadge : kNameFromLine;
-    const size_t count = badge ? std::size(kNameFromBadge) : std::size(kNameFromLine);
-    for (size_t i = 0; i < count && !mod_item; ++i) {
-        const auto* name = reinterpret_cast<const uint32_t*>(at + offsets[i]);
-        if ((reinterpret_cast<uintptr_t>(name) & ~uintptr_t(0xFFF)) != page_ok && !readable(name, 4))
-            continue;
-        if (is_mod_item_name(*name)) {
-            mod_item = true;
-            found = offsets[i];
-        }
     }
+    const bool game_badge = one_of(kBadges, v);
+    if (!game_badge && v != 0 && v != badge_label())
+        return;
+    if (!is_badge_source(source))
+        return;
+    uint32_t name = 0;
+    const bool mod_item = highlighted_item_is_mods(&name);
     if (developer && log) {
-        // Research: the model around the first few labels, to see where the item's name lies.
-        static std::atomic<int> dumped{0};
-        if (!mod_item && dumped.fetch_add(1) < 8) {
-            char dump[1024];
-            int n = std::snprintf(dump, sizeof dump, "dev: model around bound label %08X (-0x80..+0x7C):", *cell);
-            for (ptrdiff_t off = -0x80; off < 0x80; off += 4) {
-                const uintptr_t a = at + off;
-                if ((a & ~uintptr_t(0xFFF)) != page_ok && !readable(reinterpret_cast<const void*>(a), 4)) {
-                    n += std::snprintf(dump + n, sizeof dump - n, " ????????");
-                    continue;
-                }
-                n += std::snprintf(dump + n, sizeof dump - n, off == 0 ? " [%08X]" : " %08X",
-                                   *reinterpret_cast<const uint32_t*>(a));
-            }
-            log(dump);
-        }
         static std::atomic<int> shown{0};
-        if (shown.fetch_add(1) < 120) {
-            char line[160];
-            if (mod_item)
-                std::snprintf(line, sizeof line, "dev: bound label %08X is a mod item's (name label %+lld bytes away)",
-                              *cell, static_cast<long long>(found));
-            else
-                std::snprintf(line, sizeof line, "dev: bound label %08X is a game item's", *cell);
-            log(line);
+        if (shown.fetch_add(1) < 200) {
+            char text[160];
+            std::snprintf(text, sizeof text, "dev: badge %08X bound for the item named %08X (%s)", v, name,
+                          mod_item ? "mod item" : "game item");
+            log(text);
         }
     }
-    if (mod_item && readable(value, 4, true))
-        *cell = ours;
+    if (mod_item && v != badge_label() && readable(value, 4, true))
+        *cell = badge_label();
 }
 
 } // namespace extshops

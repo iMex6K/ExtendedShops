@@ -723,9 +723,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             using Getter = uintptr_t (*)(void*);
             if (reinterpret_cast<Getter>(vtable[kSizeSlot])(source) == sizeof(uint32_t)) { // a label is 4 bytes
                 auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
-                if (developer())
-                    research_bound_value(value, [](const char* line) { g_log(line); });
-                mark_bound_value(value, developer(), [](const char* line) { g_log(line); });
+                mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
             }
         }
     }
