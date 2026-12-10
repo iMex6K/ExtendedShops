@@ -1,5 +1,5 @@
 #include "native_hooks.hpp"
-#include "item_tables.hpp"
+#include "item_marks.hpp"
 #include "item_texts.hpp"
 
 #include "game_calls.hpp"
@@ -640,20 +640,11 @@ constexpr uint32_t kPlainTextWordsRva = 0x03756770u; // slot 1 of that vtable
 using TextLookupFn = TextEntry* (*)(uint64_t* selector, uint32_t label, bool is_hash, void* unused);
 TextLookupFn g_orig_text_lookup = nullptr;
 
-// The shop looks a badge's text up only when the badge changes, so one label cannot read differently per item.
-// NPC styles carry the "Ultimate Edition" tag instead (native_aliases.cpp), and the three texts the shop shows for
-// that tag are answered with the mod's badge and name.
-constexpr uint32_t kUltimateEditionLabel = 0xAF7F9342u;     // badge "ULTIMATE EDITION"
-constexpr uint32_t kPartOfUltimateLabel = 0xC73C7691u;      // "Part of the Ultimate Edition"
-constexpr uint32_t kFreeWithUltimateLabel = 0xA2E1C211u;    // "Free with the Ultimate Edition"
-std::atomic<uint64_t> g_own_name_ms{0};
 
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
 {
     TextEntry* e = g_orig_text_lookup(selector, label, is_hash, unused);
     const bool own = !e && is_own_text_label(label);
-    if (own)
-        g_own_name_ms.store(GetTickCount64(), std::memory_order_relaxed);
     if (developer()) {
         // The labels looked up around an NPC style's name, to see what the menu asks for and in which order.
         static std::atomic<int> after{0}, shown{0};
@@ -675,38 +666,53 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
         }
         before[at.fetch_add(1) % 4].store(label);
     }
-    const uint32_t ours = label == kUltimateEditionLabel    ? badge_label()
-                          : label == kPartOfUltimateLabel   ? part_of_label()
-                          : label == kFreeWithUltimateLabel ? free_with_label()
-                                                            : 0;
-    if (developer() && (ours || own || label == 0x5E8EF73Cu)) {
-        // Research: who asks. The return addresses into the game's code that lie on the stack above this call.
-        static std::atomic<int> shown{0};
-        if (shown.fetch_add(1) < 40) {
-            char line[512];
-            int at = std::snprintf(line, sizeof line, "dev: stack at text %08X:", label);
-            const auto* sp = reinterpret_cast<const uintptr_t*>(__builtin_frame_address(0));
-            int found = 0;
-            const auto* top = reinterpret_cast<const uintptr_t*>(reinterpret_cast<NT_TIB*>(NtCurrentTeb())->StackBase);
-            for (int i = 0; i < 1024 && sp + i + 1 < top && found < 28; ++i) {
-                const uintptr_t v = sp[i];
-                if (v > g_game_base + 0x1000 && v < g_game_base + 0x06000000u) {
-                    at += std::snprintf(line + at, sizeof line - at, " %08llX",
-                                        static_cast<unsigned long long>(v - g_game_base));
-                    ++found;
-                }
-            }
-            g_log(line);
-        }
-    }
-    // The menu asks for each of these texts once and shows the answer for every item, so they cannot read
-    // differently per item: the game's own Ultimate Edition items show the mod's texts too.
-    if (ours)
-        if (TextEntry* entry = own_text_entry(ours))
-            return entry;
+    // A style of the other character carries labels of the mod's own that read like the game's (item_marks.cpp).
+    if (!e && !own)
+        if (const uint32_t game_label = game_label_of(label))
+            return g_orig_text_lookup(selector, game_label, is_hash, unused);
     if (own)
         return own_text_entry(label);
     return e;
+}
+
+// ---- the mod's mark on its items (item_marks.cpp) ---------------------------------------------------------------
+
+// Copies one item's UI data (key, labels, images) into the lists the script gets from
+// ITEMDATABASE::_ITEMDATABASE_FILLOUT_UI_DATA: (out, block, list type, list type).
+constexpr uint32_t kUiDataCopyRva = 0x01A87D70u;
+constexpr uint8_t kUiDataCopyCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x8B, 0x02, 0x48, 0x89, 0xCE};
+using UiDataCopyFn = void* (*)(void* out, const void* block, void* a3, void* a4);
+UiDataCopyFn g_orig_ui_data_copy = nullptr;
+
+void* detour_ui_data_copy(void* out, const void* block, void* a3, void* a4)
+{
+    return g_orig_ui_data_copy(out, marked_ui_block(block), a3, a4);
+}
+
+// One step of the menu's data binding: copies one value of a model into one property of a widget. The source
+// object answers where the value lies through its 12th virtual function.
+constexpr uint32_t kBindValueRva = 0x0100B0C0u;
+constexpr uint8_t kBindValueCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57,
+                                      0x55, 0x53, 0x48, 0x81, 0xEC, 0x88, 0x00, 0x00, 0x00};
+constexpr size_t kValueSlot = 11;
+using BindValueFn = uint64_t (*)(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6);
+BindValueFn g_orig_bind_value = nullptr;
+
+uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6)
+{
+    if (source) {
+        const auto* vtable = *reinterpret_cast<const uintptr_t* const*>(source);
+        const auto v = reinterpret_cast<uintptr_t>(vtable);
+        // Only sources whose virtual table and getter lie in the game's own code and data.
+        if (v > g_game_base + 0x05F41000u && v < g_game_base + 0x0ABCF000u) {
+            const uintptr_t getter = vtable[kValueSlot];
+            if (getter > g_game_base + 0x1000u && getter < g_game_base + 0x05F41000u) {
+                void* value = reinterpret_cast<void* (*)(void*)>(getter)(source);
+                mark_bound_value(value, developer(), [](const char* line) { g_log(line); });
+            }
+        }
+    }
+    return g_orig_bind_value(binding, source, flags, a4, a5, a6);
 }
 
 } // namespace
@@ -767,9 +773,15 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
             r.details += "text lookup: left alone, NPC styles keep their template's name\n";
         }
     }
+    const bool marks =
+        hook_code(image_base, kUiDataCopyRva, kUiDataCopyCode, sizeof kUiDataCopyCode, &detour_ui_data_copy,
+                  &g_orig_ui_data_copy, "item UI data copy", r.details) &&
+        hook_code(image_base, kBindValueRva, kBindValueCode, sizeof kBindValueCode, &detour_bind_value,
+                  &g_orig_bind_value, "menu data binding", r.details);
+    r.installed += marks ? 2 : 0;
     r.installed += hook_code(image_base, kItemLookupRva, kItemLookupCode, sizeof kItemLookupCode,
                              &detour_item_lookup, &g_orig_item_lookup, "item database lookup", r.details);
-    r.wanted = static_cast<int>(std::size(native_hooks)) + 4;
+    r.wanted = static_cast<int>(std::size(native_hooks)) + 6;
     g_game_base = image_base;
     if (rules.settings().developer) {
         r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,

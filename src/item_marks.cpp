@@ -1,0 +1,227 @@
+#include "item_marks.hpp"
+
+#include "item_texts.hpp"
+#include "virtual_items.hpp"
+
+#include <windows.h>
+
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <shared_mutex>
+#include <unordered_map>
+#include <vector>
+
+namespace extshops {
+namespace {
+
+// A text label list of the UI data, as the game lays it out (24 bytes).
+struct UiLabel {
+    uint32_t type;
+    uint32_t pad;
+    const uint32_t* values;
+    uint16_t count;
+    uint16_t capacity;
+    uint32_t pad2;
+};
+static_assert(sizeof(UiLabel) == 24);
+
+// The block the game's code reads: key, labels, images (0x28 bytes).
+struct UiBlock {
+    uint32_t key;
+    uint32_t pad;
+    const UiLabel* labels;
+    uint16_t label_count;
+    uint16_t label_capacity;
+    uint32_t pad2;
+    const void* images;
+    uint16_t image_count;
+    uint16_t image_capacity;
+    uint32_t pad3;
+};
+static_assert(sizeof(UiBlock) == 0x28);
+
+constexpr uint16_t kMostLabels = 8;
+
+bool readable(const void* p, size_t n, bool writable = false)
+{
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!p || !VirtualQuery(p, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT)
+        return false;
+    if (!mbi.Protect || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
+        return false;
+    if (writable && !(mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE | PAGE_WRITECOPY)))
+        return false;
+    const auto end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return reinterpret_cast<uintptr_t>(p) + n <= end;
+}
+
+// ---- labels of the other character's styles ---------------------------------------------------------------------
+
+struct Shadow {
+    UiBlock block;
+    std::vector<UiLabel> labels;
+    std::deque<std::vector<uint32_t>> values;
+};
+
+std::shared_mutex g_mutex;
+std::unordered_map<uint32_t, uint32_t> g_game_labels;         // the mod's label -> the game's
+std::unordered_map<uint32_t, std::unique_ptr<Shadow>> g_shadows; // item -> its UI data with the mod's labels
+
+// A label for one text of one item: mixed from both, and never one the mod's fixed texts use.
+uint32_t shadow_label(uint32_t item, uint32_t game_label)
+{
+    uint64_t h = (uint64_t(item) << 32 | game_label) ^ 0x45585348'4D41524Bull; // "EXSH" "MARK"
+    h ^= h >> 33;
+    h *= 0xFF51AFD7ED558CCDull;
+    h ^= h >> 33;
+    h *= 0xC4CEB9FE1A85EC53ull;
+    h ^= h >> 33;
+    const auto label = static_cast<uint32_t>(h);
+    return label && !is_own_text_label(label) ? label : label + 1;
+}
+
+} // namespace
+
+const void* marked_ui_block(const void* block)
+{
+    const auto* real = static_cast<const UiBlock*>(block);
+    if (!real || !is_other_characters_style_here(real->key))
+        return block;
+    {
+        std::shared_lock<std::shared_mutex> g(g_mutex);
+        const auto it = g_shadows.find(real->key);
+        if (it != g_shadows.end())
+            return &it->second->block;
+    }
+    if (!real->labels || !real->label_count || real->label_count > kMostLabels ||
+        !readable(real->labels, real->label_count * sizeof(UiLabel)))
+        return block;
+    auto shadow = std::make_unique<Shadow>();
+    shadow->block = *real;
+    shadow->labels.assign(real->labels, real->labels + real->label_count);
+    std::unique_lock<std::shared_mutex> g(g_mutex);
+    for (UiLabel& l : shadow->labels) {
+        if (!l.values || !l.count || l.count > kMostLabels || !readable(l.values, l.count * sizeof(uint32_t)))
+            continue;
+        std::vector<uint32_t>& own = shadow->values.emplace_back(l.values, l.values + l.count);
+        for (uint32_t& v : own) {
+            const uint32_t label = shadow_label(real->key, v);
+            g_game_labels.emplace(label, v);
+            v = label;
+        }
+        l.values = own.data();
+    }
+    shadow->block.labels = shadow->labels.data();
+    const UiBlock* out = &shadow->block;
+    g_shadows.emplace(real->key, std::move(shadow));
+    return out;
+}
+
+uint32_t game_label_of(uint32_t label)
+{
+    std::shared_lock<std::shared_mutex> g(g_mutex);
+    const auto it = g_game_labels.find(label);
+    return it == g_game_labels.end() ? 0 : it->second;
+}
+
+// ---- badge and line of a model ----------------------------------------------------------------------------------
+
+namespace {
+
+// The labels the shop script picks for the badge and for the line below the name.
+constexpr uint32_t kBadges[] = {0x5E8EF73Cu,  // "EXCLUSIVE"
+                                0xAF7F9342u,  // "ULTIMATE EDITION"
+                                0x93FBBC42u}; // "VINTAGE VICE CITY PACK"
+constexpr uint32_t kPartOf[] = {0xC73C7691u,  // "Part of the Ultimate Edition"
+                                0x3FEFAEDEu}; // "Part of the Vintage Vice City Pack"
+constexpr uint32_t kFreeWith[] = {0xA2E1C211u,  // "Free with the Ultimate Edition"
+                                  0xE1CDF8DDu}; // "Free with the Vintage Vice City Pack"
+constexpr ptrdiff_t kModelReach = 0x60; // how far from the value the item's name label may lie
+
+template <size_t N>
+bool one_of(const uint32_t (&list)[N], uint32_t v)
+{
+    for (uint32_t x : list)
+        if (x == v)
+            return true;
+    return false;
+}
+
+uint32_t replacement_for(uint32_t label)
+{
+    return one_of(kBadges, label) ? badge_label()
+           : one_of(kPartOf, label) ? part_of_label()
+           : one_of(kFreeWith, label) ? free_with_label()
+                                      : 0;
+}
+
+bool is_mod_item_name(uint32_t label)
+{
+    if (!label)
+        return false;
+    if (label == badge_label() || label == part_of_label() || label == free_with_label() || label == mod_name_label())
+        return false;
+    return is_own_text_label(label) || game_label_of(label) != 0;
+}
+
+} // namespace
+
+void mark_bound_value(void* value, bool developer, void (*log)(const char*))
+{
+    // Most bound values are not labels at all: one cheap look decides.
+    static thread_local uintptr_t pages[16] = {}; // pages known to be readable
+    const auto at = reinterpret_cast<uintptr_t>(value);
+    if (!value || (at & 3))
+        return;
+    const uintptr_t page_ok = at & ~uintptr_t(0xFFF);
+    uintptr_t& known = pages[(at >> 12) & 15];
+    if (known != page_ok) {
+        if (!readable(value, 4))
+            return;
+        known = page_ok;
+    }
+    auto* cell = static_cast<uint32_t*>(value);
+    const uint32_t ours = replacement_for(*cell);
+    if (!ours)
+        return;
+    // The model's other fields lie around the value; one of them is the label of the item's name.
+    ptrdiff_t found = 0;
+    bool mod_item = false;
+    const ptrdiff_t reach = one_of(kBadges, *cell) ? 0 : kModelReach;
+    if (!reach) { // a row's model: name label at +0x10, badge at +0x44
+        const uint32_t* name = reinterpret_cast<const uint32_t*>(at - 0x34);
+        if ((reinterpret_cast<uintptr_t>(name) & ~uintptr_t(0xFFF)) == page_ok || readable(name, 4)) {
+            mod_item = is_mod_item_name(*name);
+            found = -0x34;
+        }
+    }
+    for (ptrdiff_t off = -reach; off <= reach && reach && !mod_item; off += 4) {
+        const uint32_t* p = reinterpret_cast<const uint32_t*>(at + off);
+        if (off == 0 || (reinterpret_cast<uintptr_t>(p) & ~uintptr_t(0xFFF)) != page_ok)
+            continue; // stays on the page that was checked
+        if (is_mod_item_name(*p)) {
+            mod_item = true;
+            found = off;
+        }
+    }
+    if (developer && log) {
+        static std::atomic<int> shown{0};
+        if (shown.fetch_add(1) < 120) {
+            char line[160];
+            if (mod_item)
+                std::snprintf(line, sizeof line, "dev: bound label %08X is a mod item's (name label %+lld bytes away)",
+                              *cell, static_cast<long long>(found));
+            else
+                std::snprintf(line, sizeof line, "dev: bound label %08X is a game item's", *cell);
+            log(line);
+        }
+    }
+    if (mod_item && readable(value, 4, true))
+        *cell = ours;
+}
+
+} // namespace extshops

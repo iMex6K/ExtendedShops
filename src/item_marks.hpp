@@ -1,0 +1,29 @@
+// ExtendedShops - marking the items the mod puts into a shop.
+//
+// The shop's menu shows a badge next to an item's name ("EXCLUSIVE", a pack's name) and a line below it ("Part of
+// the Ultimate Edition"). The script picks these as text labels that are the same for every item, and the menu
+// asks for a label's words only when a widget's label changes, so the words cannot differ per item. The labels can:
+// the script puts them into a small model per item, next to the label of the item's name, and the menu's data
+// binding copies them from there into the widgets. Right before a value is copied, a badge or line label that sits
+// next to the name of one of the mod's items is replaced by a label of the mod's own.
+//
+// An NPC style has a name label of its own (item_texts.cpp). A style of the other character has the game's label,
+// which the same style of the own character may share, so its UI data is handed out with labels of the mod's own
+// that read the same.
+#pragma once
+
+#include <cstdint>
+
+namespace extshops {
+
+// One item's UI data as the game hands it to its script (the block that starts 8 bytes into a table entry):
+// key, labels, images. Returns `block`, or a copy with the mod's labels for a style of the other character.
+const void* marked_ui_block(const void* block);
+
+// The game's label behind one of the labels handed out by marked_ui_block, 0 for any other label.
+uint32_t game_label_of(uint32_t label);
+
+// Called before the menu's data binding copies the 32-bit value at `value` into a widget.
+void mark_bound_value(void* value, bool developer, void (*log)(const char*));
+
+} // namespace extshops
