@@ -53,7 +53,7 @@ using RequestLoadFn = Request* (*)(Request* out, const Request* request, uint8_t
 constexpr double kCheckSeconds = 5.0;
 constexpr double kAskAgainSeconds = 30.0; // the store lost a model's kits (or never got them): ask again, this far apart
 constexpr int kMostAsksPerModel = 5;      // then its kits are taken as not loadable this session
-constexpr size_t kMostAsksPerCheck = 6;   // spreads the loading over some seconds
+constexpr size_t kMostAsksPerCheck = 24;  // spreads the loading over some seconds
 
 bool code_matches(uintptr_t base, uint32_t rva, const uint8_t* code, size_t size)
 {
