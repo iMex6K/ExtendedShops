@@ -5,7 +5,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
+#include <string>
 #include <thread>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace extshops {
@@ -98,7 +102,69 @@ void scan(std::wstring folder, std::wstring report, void (*log)(const std::strin
         " files written to ExtendedShops_character_kits.txt");
 }
 
+// Every place a wanted key stands in a file, whatever the bytes around it look like: "KEY offset K|V|?" (kit record,
+// variant record, something else), with the bytes around the first few places of the last kind.
+void search(std::wstring folder, std::wstring report, std::vector<uint32_t> keys, void (*log)(const std::string&))
+{
+    if (folder.empty() || keys.empty())
+        return;
+    if (folder.back() != L'\\' && folder.back() != L'/')
+        folder += L'\\';
+    WIN32_FIND_DATAW found{};
+    const HANDLE search = FindFirstFileW((folder + L"*").c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE)
+        return;
+    FILE* out = _wfopen(report.c_str(), L"w");
+    if (!out) {
+        FindClose(search);
+        return;
+    }
+    const std::unordered_set<uint32_t> wanted(keys.begin(), keys.end());
+    std::unordered_map<uint32_t, int> shown;
+    size_t files = 0, places = 0;
+    std::vector<uint8_t> bytes;
+    do {
+        if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            continue;
+        if (!read_file(folder + found.cFileName, bytes))
+            continue;
+        ++files;
+        bool named = false;
+        for (size_t at = 0; at + 4 <= bytes.size(); at += 4) {
+            uint32_t key;
+            std::memcpy(&key, bytes.data() + at, 4);
+            if (!wanted.count(key))
+                continue;
+            const bool room = at + kRecordSize <= bytes.size();
+            const char shape = room && looks_like_kit(bytes.data() + at) ? 'K' : room && looks_like_variant(bytes.data() + at) ? 'V' : '?';
+            if (!named) {
+                std::fprintf(out, "@ %ls\n", found.cFileName);
+                named = true;
+            }
+            std::fprintf(out, "%08X %zX %c\n", key, at, shape);
+            ++places;
+            if (shape == '?' && shown[key]++ < 3) {
+                const size_t from = at >= 0x20 ? at - 0x20 : 0, to = std::min(bytes.size(), at + 0x60);
+                std::fprintf(out, "  ");
+                for (size_t i = from; i < to; ++i)
+                    std::fprintf(out, "%02X%s", bytes[i], (i + 1 - from) % 4 == 0 ? " " : "");
+                std::fprintf(out, "\n");
+            }
+        }
+    } while (FindNextFileW(search, &found));
+    FindClose(search);
+    std::fclose(out);
+    log("character kits: " + std::to_string(places) + " places of the mod's styles in " + std::to_string(files) +
+        " files written to ExtendedShops_character_kit_places.txt");
+}
+
 } // namespace
+
+void search_character_kits(const std::wstring& folder, const std::wstring& report, std::vector<uint32_t> keys,
+                           void (*log)(const std::string&))
+{
+    std::thread(&search, folder, report, std::move(keys), log).detach();
+}
 
 void scan_character_kits(const std::wstring& folder, const std::wstring& report, void (*log)(const std::string&))
 {

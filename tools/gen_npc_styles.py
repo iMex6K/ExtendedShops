@@ -15,7 +15,9 @@ Rewrites in src/:
   npc_kit_models.hpp                     a small set of models whose outfits together bring every NPC style that
                                          is in a character kit file, most styles first
 
-usage: gen_npc_styles.py <ExtendedShops_character_kits.txt> <ExtendedShops_kits.txt> <src folder>
+  ExtendedShops_character_kit_places.txt (optional) written by the same developer scan: every place a known
+                                    style's key stands in a model file
+usage: gen_npc_styles.py <ExtendedShops_character_kits.txt> <ExtendedShops_kits.txt> <src folder> [<places.txt>]
 """
 from collections import Counter, defaultdict
 import os
@@ -137,8 +139,18 @@ with open(os.path.join(src, "virtual_hair.hpp"), "w") as f:
     f.write(head + "inline constexpr uint32_t kVirtualHairKits[] = {\n    " + "\n    ".join(rows) + "\n};" +
             rest.split("};", 1)[1])
 
-# The models: greedy cover of every NPC style that is in a character kit file.
+# The models: greedy cover of every NPC style that is in a character kit file. The places file (optional) names
+# every file a style's key stands in, also in records the scan does not read as kit records.
 wanted = {k: set(holders[k]) for k in list(styles) + list(hair) if k in holders}
+if len(sys.argv) > 4:
+    model = None
+    for line in open(sys.argv[4], errors="replace"):
+        if line.startswith("@"):
+            model = line[2:].strip()
+        elif not line.startswith(" "):
+            f = line.split()
+            if len(f) == 3 and (int(f[0], 16) in styles or int(f[0], 16) in hair):
+                wanted.setdefault(int(f[0], 16), set()).add(model)
 total = len(wanted)
 chosen = []
 while wanted:

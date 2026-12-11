@@ -24,6 +24,7 @@
 #include "style_dump.hpp"
 #include "style_rules.hpp"
 #include "virtual_hair.hpp"
+#include "virtual_styles.hpp"
 #include "virtual_items.hpp"
 #include "vise_menu_ext.hpp"
 
@@ -46,7 +47,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.2";
+constexpr const char* kVersion = "0.27.3";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -402,6 +403,13 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         if (folder[0] && GetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_LISTED", nullptr, 0) == 0) {
             SetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_LISTED", L"1");
             extshops::scan_character_kits(folder, g_dir + L"ExtendedShops_character_kits.txt", &log_line);
+        }
+        if (folder[0] && GetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SEARCHED", nullptr, 0) == 0) {
+            SetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SEARCHED", L"1");
+            std::vector<uint32_t> keys(std::begin(extshops::kVirtualHairKits), std::end(extshops::kVirtualHairKits));
+            for (const extshops::AppearanceItem& a : extshops::kVirtualStyleKits)
+                keys.push_back(a.hash);
+            extshops::search_character_kits(folder, g_dir + L"ExtendedShops_character_kit_places.txt", std::move(keys), &log_line);
         }
     }
 

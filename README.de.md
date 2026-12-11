@@ -125,7 +125,7 @@ sie kosten Geld. In den Einstellungen kannst du das ändern:
   Make-up, Tattoos, Piercings, Nägel und Grillz, die das Spiel nur NPCs anzieht. Jeder steht neben den Artikeln
   derselben Art, mit passender Kamera und Pose; die NPC-Frisuren haben einen eigenen Tab (**NPCs**)
 - **Gang-Gesichtstattoos:** die 30 Gesichtstattoos der NPCs im Tattoostudio unter Kopf & Hals
-- **Immer verfügbar:** der Mod hält je ein Outfit von rund 130 NPC-Modellen geladen, damit die NPC-Styles auch im Shop
+- **Immer verfügbar:** der Mod hält je ein Outfit von rund 200 NPC-Modellen geladen, damit die NPC-Styles auch im Shop
   sind, wenn kein NPC damit in der Nähe ist (dafür wird kein NPC erzeugt)
 - **Namen, Logo und Badge:** NPC-Styles bekommen lesbare Namen ("NPC Hairstyle 12"), das ExtendedShops-Logo auf der
   Kachel statt eines leeren Bildes und den Mod-Namen dort, wo das Spiel einen Pack-Namen zeigt
@@ -238,7 +238,7 @@ Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
 | `partner_tab` | 1 | Mit `missing_tabs`: die Styles der anderen Figur kommen in einen eigenen Tab pro Reihe (**Jason** / **Lucia**) statt dazwischen |
 | `npc_styles` | 1 | NPC-Styles als zusätzliche Shop-Artikel |
 | `npc_tab` | 1 | NPC-Frisuren (Friseur) und NPC-Nägel (Nagelstudio) bekommen einen eigenen Tab; `0` packt sie unter *Special* bzw. in die Tabs des Nagelstudios |
-| `npc_outfits` | 1 | Hält je ein Outfit von rund 130 NPC-Modellen geladen, damit jeder NPC-Style verfügbar ist. `0` spart Speicher, dann tauchen viele NPC-Styles aber nur auf, wenn ein NPC damit in der Nähe ist |
+| `npc_outfits` | 1 | Hält je ein Outfit von rund 200 NPC-Modellen geladen, damit jeder NPC-Style verfügbar ist. `0` spart Speicher, dann tauchen viele NPC-Styles aber nur auf, wenn ein NPC damit in der Nähe ist |
 | `face_tattoos` | 1 | Hält die Outfits geladen, in denen die 30 Gang-Gesichtstattoos stecken |
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
@@ -308,8 +308,6 @@ Alle in `bin\plugins\ExtendedShops\`:
 - **Spielstand laden:** der Spielstand behält gekaufte NPC-Styles im Inventar, aber das Spiel zieht beim Laden nicht
   immer alle wieder an (zum Beispiel Gesichtstattoos, weil deren Kits erst etwas später geladen sind). Mit
   `redress_after_load` zieht der Mod sie ein paar Sekunden nach dem Laden an, kurz siehst du deine Figur also ohne sie.
-- **Ein paar NPC-Styles kommen und gehen:** im Spiel sind fast alle NPC-Styles da (rund 1.570 in einem Test); etwa
-  60, meist Frisuren und Bärte, erscheinen erst, wenn das Spiel einen NPC geladen hat, der sie trägt.
 - **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
   erscheinen erst nach einem Neustart.
 - **Remove Mod Styles** ist noch im Test (standardmäßig aus); der Punkt im Nagelstudio hat das Spiel einmal abstürzen
@@ -319,7 +317,7 @@ Alle in `bin\plugins\ExtendedShops\`:
   vorigen Artikels stehen.
 - **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt. Sie
   kommen sich dann aber auch nicht in die Quere.
-- **Speicher:** `npc_outfits` hält rund 130 NPC-Outfits geladen. Bei Rucklern oder Abstürzen in vollen Gegenden
+- **Speicher:** `npc_outfits` hält rund 200 NPC-Outfits geladen. Bei Rucklern oder Abstürzen in vollen Gegenden
   `npc_outfits=0` probieren.
 - **Nur Build 1.0.2.1.** Der Mod prüft jede Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der
   Code nicht passt, auf anderen Builds tut er aber nichts Sinnvolles.

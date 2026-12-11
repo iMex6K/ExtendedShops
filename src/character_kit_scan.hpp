@@ -6,11 +6,17 @@
 // ExtendedShops_character_kits.txt for tools/ (which model carries which kit of which category).
 #pragma once
 
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
 
 // Reads every file in `folder` on a thread of its own and writes `report`; `log` gets one line when it is done.
 void scan_character_kits(const std::wstring& folder, const std::wstring& report, void (*log)(const std::string&));
+
+// Writes every place one of `keys` stands in the files, with what the bytes there look like.
+void search_character_kits(const std::wstring& folder, const std::wstring& report, std::vector<uint32_t> keys,
+                           void (*log)(const std::string&));
 
 } // namespace extshops

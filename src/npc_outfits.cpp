@@ -3,14 +3,20 @@
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
 #include "kept_styles.hpp"
+#include "mod_actions.hpp"
 #include "npc_kit_models.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
 
+#include <windows.h>
+#include <psapi.h>
+
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <vector>
+#include <string>
 
 namespace extshops {
 namespace {
@@ -150,16 +156,47 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     // (they come with NPCs the game loads and may leave with them).
     if (log && wishes.all) {
         static size_t last_total = SIZE_MAX;
-        size_t total = 0, known = std::size(kVirtualHairKits) + std::size(kVirtualStyleKits);
-        for (uint32_t kit : kVirtualHairKits)
-            total += kit_in_store_now(kit) ? 1 : 0;
-        for (const AppearanceItem& a : kVirtualStyleKits)
-            total += kit_in_store_now(a.hash) ? 1 : 0;
-        if (total != last_total) {
-            char all_line[120];
-            std::snprintf(all_line, sizeof all_line, "NPC styles in the game's kit store: %zu of %zu", total, known);
+        static std::vector<uint8_t> was;
+        const size_t hair = std::size(kVirtualHairKits), known = hair + std::size(kVirtualStyleKits);
+        auto key_of = [&](size_t i) { return i < hair ? kVirtualHairKits[i] : kVirtualStyleKits[i - hair].hash; };
+        const bool first = was.empty();
+        if (first)
+            was.assign(known, 0);
+        size_t total = 0;
+        std::string came, left, missing;
+        char word[12];
+        size_t styles = 0;
+        for (size_t i = 0; i < known; ++i) {
+            if (is_reset_item(key_of(i)))
+                continue; // the remove tiles are no styles
+            ++styles;
+            const uint8_t there = kit_in_store_now(key_of(i)) ? 1 : 0;
+            total += there;
+            std::snprintf(word, sizeof word, " %08X", key_of(i));
+            if (first && !there)
+                missing += word;
+            else if (!first && there != was[i])
+                (there ? came : left) += word;
+            was[i] = there;
+        }
+        if (total != last_total || !came.empty() || !left.empty()) {
+            char all_line[200];
+            PROCESS_MEMORY_COUNTERS_EX mem{};
+            mem.cb = sizeof mem;
+            GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&mem), sizeof mem);
+            std::snprintf(all_line, sizeof all_line,
+                          "NPC styles in the game's kit store: %zu of %zu (game memory %.0f MB, in use %.0f MB)", total,
+                          styles, static_cast<double>(mem.PrivateUsage) / 1048576.0,
+                          static_cast<double>(mem.WorkingSetSize) / 1048576.0);
             log(all_line);
             last_total = total;
+            auto lines = [&](const char* what, const std::string& keys) {
+                for (size_t at = 0; at < keys.size() && at < 9 * 180; at += 180)
+                    log(std::string("NPC styles ") + what + ":" + keys.substr(at, 180));
+            };
+            lines("not in the kit store", missing);
+            lines("that came", came);
+            lines("that left", left);
         }
     }
     if (!log || (count == last_count && !asked))
