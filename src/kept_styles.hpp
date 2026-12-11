@@ -33,6 +33,7 @@ struct KeptStylesOptions {
     bool per_save = false;                   // [Developer] per_save: a kept style this save's inventory lacks is not put on
     bool applied_fix = true;                 // [Developer] applied_fix: NPC styles not worn do not read "Applied"
     bool companion_look = true;              // [Developer] companion_look: the other character's ped gets its own kept styles
+    bool wheel_look = true;                  // [Developer] wheel_look: kept styles go into the character's stored outfit
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).

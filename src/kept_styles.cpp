@@ -370,6 +370,89 @@ void finish_dressing()
 bool wears(const std::vector<uint32_t>& on, const std::vector<uint32_t>& parts, uint32_t kit);
 std::vector<uint32_t> g_test_styles; // developer self-test: put on like kept styles while it runs
 
+// The list of kept styles is one per model, not per save: a style this save's inventory does not hold is another
+// save's and is left out ([Developer] per_save=1). What the inventory says about each style is logged whenever it
+// changes (`tell`). Everything that asks "which kept styles should the ped wear" goes through here, the look check
+// too: it took a left-out style for one "taken off" and raised a false "another mod" alarm (2026-12-11 20:31).
+void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
+{
+    const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+    if (!inv || kits.empty())
+        return;
+    static std::string last;
+    std::string line;
+    std::vector<uint32_t> held;
+    for (uint32_t kit : kits) {
+        const uint32_t n = inventory_item_count(inv, kit);
+        if (tell) {
+            char part[40];
+            std::snprintf(part, sizeof part, " %08X:%u%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "");
+            line += part;
+        }
+        if (n)
+            held.push_back(kit);
+    }
+    if (tell && line != last) {
+        last = line;
+        log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
+            inv, line.c_str(), g_options.per_save ? " -- styles with count 0 are not put on" : "");
+    }
+    if (g_options.per_save)
+        kits = held;
+}
+
+// The character wheel draws its portraits from the outfit the game stores per character (PERSCHAR), and the game
+// dresses a character standing by from it. That outfit never holds the NPC styles (the game fills it from the
+// inventory's own items), so the wheel showed Lucia bald and Jason without his beard. The character's kept styles go
+// into it, the other character's come out (builds before 0.27.36 put them there). Done once per character and
+// list of styles in a game session; the stored outfit is part of the save. [Developer] wheel_look=0 switches it off.
+void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
+{
+    constexpr uint32_t kCharacters[] = {0x072B3FF4u, 0xD058819Fu};
+    constexpr uint32_t kJason = 0x1545B75Du, kLucia = 0x3F959856u;
+    if (!g_options.wheel_look || (model != kJason && model != kLucia))
+        return;
+    static std::unordered_map<uint32_t, std::vector<uint32_t>> done;
+    if (const auto it = done.find(model); it != done.end() && it->second == kits)
+        return;
+    uint32_t who = 0;
+    if (!stored_outfit_of_player(&who) || (who != kCharacters[0] && who != kCharacters[1]))
+        return; // not known yet: tried again at the next dressing
+    const uint32_t players = g_player_model.load(std::memory_order_relaxed);
+    if (players != kJason && players != kLucia)
+        return;
+    const uint32_t character = model == players ? who : who == kCharacters[0] ? kCharacters[1] : kCharacters[0];
+    uint32_t outfit = 0;
+    const uint32_t stored = stored_outfit_of(character, &outfit);
+    if (!stored) {
+        log("stored outfit of character %08X (model %08X, outfit %08X) is not known: the wheel's portrait stays as it is",
+            character, model, outfit);
+        return;
+    }
+    done[model] = kits;
+    std::vector<uint32_t> others;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        for (const auto& [m, list] : g_kept)
+            if (m != model)
+                for (uint32_t kit : list)
+                    if (std::find(kits.begin(), kits.end(), kit) == kits.end())
+                        others.push_back(kit);
+    }
+    const bool was_dressing = g_dressing.exchange(true);
+    size_t out = 0, in = 0;
+    for (uint32_t kit : others)
+        out += remove_collection_item(stored, kit) ? 1 : 0;
+    for (uint32_t kit : kits) {
+        if (!remove_collection_item(stored, kit))
+            remove_slot_rivals(stored, kit);
+        in += insert_kit(stored, kit) ? 1 : 0;
+    }
+    g_dressing = was_dressing;
+    log("stored outfit of character %08X (model %08X, outfit %08X, collection %08X): %zu of %zu kept styles put in, "
+        "%zu of the other character's asked out", character, model, outfit, stored, in, kits.size(), out);
+}
+
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
 {
     std::vector<uint32_t> kits;
@@ -379,28 +462,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         if (it != g_kept.end())
             kits = it->second;
     }
-    // The list of kept styles is one per model, not per save: what this save's inventory says about each style is
-    // logged whenever it changes, and with [Developer] per_save=1 a style this save does not hold is not put on.
-    if (const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0; inv && !kits.empty()) {
-        static std::string last;
-        std::string line;
-        std::vector<uint32_t> held;
-        for (uint32_t kit : kits) {
-            const uint32_t n = inventory_item_count(inv, kit);
-            char part[40];
-            std::snprintf(part, sizeof part, " %08X:%u%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "");
-            line += part;
-            if (n)
-                held.push_back(kit);
-        }
-        if (line != last) {
-            last = line;
-            log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
-                inv, line.c_str(), g_options.per_save ? " -- styles with count 0 are not put on" : "");
-        }
-        if (g_options.per_save)
-            kits = held;
-    }
+    filter_by_save(model, kits, true);
+    if (outfit_calls_ready())
+        sync_stored_outfit(model, kits);
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
     if ((kits.empty() && !refresh) || !outfit_calls_ready())
         return;
@@ -471,6 +535,7 @@ uint32_t missing_kept_style(EntityHandle ped, uint32_t model)
         if (it != g_kept.end())
             kits = it->second;
     }
+    filter_by_save(model, kits, false);
     std::vector<uint32_t> on, parts;
     if (kits.empty() || !ped_worn_kits(ped, on, parts))
         return 0;
@@ -1110,6 +1175,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         if (it != g_kept.end())
             kits = it->second;
     }
+    filter_by_save(g_player_model.load(std::memory_order_relaxed), kits, false);
     if (kits.empty())
         return;
     const uint64_t previewed = slot_of(kit);
