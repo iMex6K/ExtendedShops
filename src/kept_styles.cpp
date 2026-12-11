@@ -374,6 +374,9 @@ std::vector<uint32_t> g_test_styles; // developer self-test: put on like kept st
 // save's and is left out ([Developer] per_save=1). What the inventory says about each style is logged whenever it
 // changes (`tell`). Everything that asks "which kept styles should the ped wear" goes through here, the look check
 // too: it took a left-out style for one "taken off" and raised a false "another mod" alarm (2026-12-11 20:31).
+std::mutex g_not_held_mutex;
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_not_held; // per model: kept styles this save does not hold
+
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
 {
     const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
@@ -397,8 +400,29 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
             inv, line.c_str(), g_options.per_save ? " -- styles with count 0 are not put on" : "");
     }
+    {
+        std::lock_guard<std::mutex> g(g_not_held_mutex);
+        std::vector<uint32_t>& gone = g_not_held[model];
+        gone.clear();
+        for (uint32_t kit : kits)
+            if (std::find(held.begin(), held.end(), kit) == held.end())
+                gone.push_back(kit);
+    }
     if (g_options.per_save)
         kits = held;
+}
+
+// The same from what the last look check found, without asking the game: for places inside one of the game's own
+// calls (a collection being filled), where another call into the game can wait for ever (freeze of 21:02, 0.27.48).
+void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits)
+{
+    if (!g_options.per_save)
+        return;
+    std::lock_guard<std::mutex> g(g_not_held_mutex);
+    const auto it = g_not_held.find(model);
+    if (it == g_not_held.end())
+        return;
+    std::erase_if(kits, [&](uint32_t kit) { return std::find(it->second.begin(), it->second.end(), kit) != it->second.end(); });
 }
 
 // The character wheel draws its portraits from the outfit the game stores per character (PERSCHAR). The game's
@@ -442,6 +466,18 @@ void store_players_look(EntityHandle ped, uint32_t model)
         outfit, written ? "written into it, for the wheel's portrait" : copied ? "could not be written" : "could not be copied");
 }
 
+// Developer trace of the dressing, one line per step: after a freeze the last line names the step that never
+// came back (freeze of 21:02 on 2026-12-11, right after a shop's menu closed).
+template <typename... A>
+void step(const char* fmt, A... a)
+{
+    if (!g_options.developer)
+        return;
+    char text[160];
+    std::snprintf(text, sizeof text, fmt, a...);
+    log("dev: dressing step: %s", text);
+}
+
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
 {
     std::vector<uint32_t> kits;
@@ -451,7 +487,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         if (it != g_kept.end())
             kits = it->second;
     }
+    step("start (model %08X)", model);
     filter_by_save(model, kits, true);
+    step("inventory asked, %zu styles", kits.size());
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
@@ -462,6 +500,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
     size_t taken_off = 0;
     g_dressing = true;
     const uint32_t coll = request_outfit_collection();
+    step("collection %08X", coll);
     size_t put_on = 0; // kept styles the player did not wear
     size_t worn = 0;
     bool copied = false;
@@ -470,11 +509,14 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
     // was taken off the ped.
     std::vector<uint32_t> on_ped, ped_parts;
     const bool ped_read = ped_worn_kits(ped, on_ped, ped_parts);
+    step("ped read (%d)", int(ped_read));
     if (coll && copy_ped_to_collection(ped, coll)) {
         copied = true;
+        step("ped copied");
         for (uint32_t kit : take_off)
             taken_off += remove_collection_item(coll, kit) ? 1 : 0;
         for (uint32_t kit : kits) {
+            step("style %08X", kit);
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
             const bool was_on = remove_collection_item(coll, kit) && (!ped_read || wears(on_ped, ped_parts, kit));
             if (!was_on)
@@ -487,7 +529,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
                 ++put_on;
         }
     }
+    step("styles in, load asked");
     const bool taken = (put_on || (refresh && copied)) && load_outfit_collection(coll);
+    step("load %s", taken ? "taken" : "not needed or refused");
     g_dressing = false;
     // Kits the game has not streamed in yet cannot be inserted: try again a little later.
     if (!g_not_streamed.empty() && g_retries_left > 0) {
@@ -1164,7 +1208,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         if (it != g_kept.end())
             kits = it->second;
     }
-    filter_by_save(g_player_model.load(std::memory_order_relaxed), kits, false);
+    filter_by_last_check(g_player_model.load(std::memory_order_relaxed), kits);
     if (kits.empty())
         return;
     const uint64_t previewed = slot_of(kit);
