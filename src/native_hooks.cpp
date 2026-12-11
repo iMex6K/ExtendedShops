@@ -806,6 +806,29 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
     return result;
 }
 
+// The game's list of picture assets, asked by key from some forty places (request, size, layout, drawing). The mod's
+// picture is not in that list, and a tile whose key is unknown there draws nothing even when the picture lookup
+// below answers. So the mod's key reads as a picture of the game's own that the shop menus have loaded anyway; what
+// is drawn is still decided by the picture lookup.
+constexpr uint32_t kAssetEntryRva = 0x04F66960u;
+constexpr uint8_t kAssetEntryCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x65, 0x48, 0x8B, 0x04,
+                                       0x25, 0x58, 0x00, 0x00, 0x00, 0x48, 0x89, 0xCE};
+constexpr uint64_t kStandInPictureKey = 0x0A8BC6139C4FB713ull;
+using AssetEntryFn = void* (*)(uint64_t key);
+AssetEntryFn g_orig_asset_entry = nullptr;
+
+void* detour_asset_entry(uint64_t key)
+{
+    if (key != kModPictureKey || !mod_picture_key())
+        return g_orig_asset_entry(key);
+    void* const entry = g_orig_asset_entry(kStandInPictureKey);
+    static std::atomic<int> lines{0};
+    if (developer() && lines.fetch_add(1) < 3)
+        g_log(entry ? "dev: logo asked for in the asset list, stand-in entry given" :
+                      "dev: logo asked for in the asset list, the stand-in picture is NOT there");
+    return entry;
+}
+
 // Research (developer mode): which picture keys the menus ask the game's asset lookup for. An item's UI data holds
 // three 64-bit values per picture; this shows which of them is the asset's key.
 constexpr uint32_t kAssetLookupRva = 0x04037A10u;
@@ -817,10 +840,7 @@ AssetLookupFn g_orig_asset_lookup = nullptr;
 void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 {
     if (key == kModPictureKey && mod_picture_key()) {
-        // Experiment (0.16.1): answer with a picture of the game's own, to see whether the way from the tile to the
-        // lookup works and only the mod's own texture fails.
-        void* const answer = developer() ? g_orig_asset_lookup(context, data, 0x0A8BC6139C4FB713ull, place)
-                                         : mod_picture_asset(context, data, place);
+        void* const answer = mod_picture_asset(context, data, place);
         static std::atomic<int> lines{0};
         if (developer() && lines.fetch_add(1) < 5)
             g_log(answer ? "dev: logo asked for at the picture lookup, answered" :
@@ -960,9 +980,11 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.installed += marks ? 2 : 0;
     r.installed += hook_code(image_base, kItemLookupRva, kItemLookupCode, sizeof kItemLookupCode,
                              &detour_item_lookup, &g_orig_item_lookup, "item database lookup", r.details);
-    // The logo: all three or none (a tile must not be promised a picture that cannot be answered).
+    // The logo: all four or none (a tile must not be promised a picture that cannot be answered).
     if (rules.settings().logo || developer()) {
         const bool logo =
+            hook_code(image_base, kAssetEntryRva, kAssetEntryCode, sizeof kAssetEntryCode, &detour_asset_entry,
+                      &g_orig_asset_entry, "picture asset list", r.details) &&
             hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode, &detour_asset_lookup,
                       &g_orig_asset_lookup, "picture lookup", r.details) &&
             hook_code(image_base, kPictureReadyRva, kPictureReadyCode, sizeof kPictureReadyCode, &detour_picture_ready,
