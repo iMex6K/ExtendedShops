@@ -817,7 +817,10 @@ AssetLookupFn g_orig_asset_lookup = nullptr;
 void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 {
     if (key == kModPictureKey && mod_picture_key()) {
-        void* const answer = mod_picture_asset(context, data, place);
+        // Experiment (0.16.1): answer with a picture of the game's own, to see whether the way from the tile to the
+        // lookup works and only the mod's own texture fails.
+        void* const answer = developer() ? g_orig_asset_lookup(context, data, 0x0A8BC6139C4FB713ull, place)
+                                         : mod_picture_asset(context, data, place);
         static std::atomic<int> lines{0};
         if (developer() && lines.fetch_add(1) < 5)
             g_log(answer ? "dev: logo asked for at the picture lookup, answered" :
