@@ -121,7 +121,7 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
                   void (*log)(const std::string&))
 {
     static const uintptr_t image_base = find_game_image();
-    if (mod_picture_key() && image_base) {
+    if (mod_picture_held() && image_base) {
         const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, log);
         if (log)
             log(id ? "message shown as a card with the logo (message id " + std::to_string(id) + ")"
@@ -156,7 +156,7 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
     since_check = 0.0;
     if (quiet < kQuietSeconds)
         return;
-    if (mod_picture_key() && image_base) {
+    if (mod_picture_held() && image_base) {
         const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), kShownSeconds, log);
         if (id) {
             done = true;

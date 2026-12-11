@@ -47,7 +47,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.4";
+constexpr const char* kVersion = "0.27.5";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -267,6 +267,35 @@ void VISE_CALL on_tick(void*, double dt)
                 loaded = true;
                 extshops::load_logo();
             }
+        }
+    }
+    if (s.enabled && s.logo) {
+        static double since = 0.0;
+        static int last = INT32_MIN;
+        static bool last_there = true;
+        since += dt;
+        if (since >= 1.0 && extshops::mod_picture_key()) {
+            since = 0.0;
+            bool there = true;
+            const int holders = extshops::mod_picture_watch(&there);
+            if (!there && last_there)
+                log_line("logo: no longer in the game's texture store, tiles and messages go without it");
+            else if (s.developer && holders != last)
+                log_line("dev: logo dictionary holders " + std::to_string(holders));
+            last = holders;
+            last_there = there;
+        }
+    }
+    if (g_self_test == 7 && s.developer) {
+        // A message card with the logo every 12 s, three times: the holders line above shows what a card does.
+        static double since = 8.0;
+        static int shown = 0;
+        since += dt;
+        if (shown < 3 && since >= 12.0 && extshops::mod_picture_held() && extshops::player_in_game(vise::Host(g_host))) {
+            since = 0.0;
+            ++shown;
+            log_line("self-test 7: card " + std::to_string(shown));
+            extshops::show_message(vise::Host(g_host), g_start_title, "Self-test card " + std::to_string(shown), 4.0f, &log_line);
         }
     }
     if (s.enabled && s.start_message)

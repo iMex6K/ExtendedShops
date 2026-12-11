@@ -52,6 +52,9 @@ constexpr uint32_t kLargest = 512; // larger pictures crash the game's image cod
 
 uintptr_t g_base = 0;
 std::atomic<bool> g_loaded{false};
+uint8_t* g_dictionary = nullptr; // the logo's texture dictionary (kept over a reload of the mod by kDictionaryMark)
+constexpr wchar_t kDictionaryMark[] = L"EXTENDEDSHOPS_LOGO_DICTIONARY";
+constexpr LONG kOwnHolds = 0x4000;
 
 bool matches(const GameFn& f)
 {
@@ -223,6 +226,9 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
         return;
     }
     if (game_fn<bool (*)(void*, uint64_t)>(kKeyExists.rva)(store, kModPictureKey)) {
+        wchar_t kept[32] = {};
+        if (GetEnvironmentVariableW(kDictionaryMark, kept, 32))
+            g_dictionary = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(wcstoull(kept, nullptr, 16)));
         g_loaded.store(true);
         log("logo: still in the texture store from before the mod was loaded again (a changed logo.png needs a "
             "game restart)");
@@ -262,12 +268,37 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
         log("logo: the texture store refused the dictionary");
         return;
     }
+    // The mod's own hold on the dictionary, many times over: whatever shows the logo and lets go of it afterwards
+    // (a message card) must never be the last holder, or the game frees a picture the menus still draw.
+    InterlockedExchangeAdd(reinterpret_cast<volatile LONG*>(dictionary + 0x18), kOwnHolds);
+    g_dictionary = dictionary;
+    wchar_t mark[32];
+    swprintf(mark, 32, L"%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(dictionary)));
+    SetEnvironmentVariableW(kDictionaryMark, mark);
     g_loaded.store(true);
     char line[120];
     std::snprintf(line, sizeof line, "logo: logo.png (%u x %u%s) is in the texture store", width, height,
                   with_symbol ? ", with symbol.png" : "");
     log(line);
 }
+
+int mod_picture_watch(bool* in_store)
+{
+    if (!g_loaded.load() || !g_base)
+        return -1;
+    void* const store = reinterpret_cast<void*>(g_base + kStoreRva);
+    const bool there = *reinterpret_cast<const uintptr_t*>(store) == g_base + kStoreVtableRva &&
+                       game_fn<bool (*)(void*, uint64_t)>(kKeyExists.rva)(store, kModPictureKey);
+    if (in_store)
+        *in_store = there;
+    if (!there) {
+        g_loaded.store(false); // nothing hands the key out any more: tiles and cards go without the logo
+        return -1;
+    }
+    return g_dictionary ? static_cast<int>(*reinterpret_cast<volatile LONG*>(g_dictionary + 0x18)) : -2;
+}
+
+bool mod_picture_held() { return g_loaded.load(std::memory_order_relaxed) && g_dictionary != nullptr; }
 
 uint64_t mod_picture_key() { return g_loaded.load(std::memory_order_relaxed) ? kModPictureKey : 0; }
 uint32_t mod_picture_texture() { return g_loaded.load(std::memory_order_relaxed) ? kTextureName : 0; }

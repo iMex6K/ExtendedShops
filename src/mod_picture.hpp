@@ -24,6 +24,11 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
                       void (*log)(const std::string&));
 
 // kModPictureKey once the logo is in the store, else 0.
+// Script thread, now and then: whether the logo is still in the texture store (when not, the key is no longer
+// handed out) and how many holders its dictionary has (-1 no logo, -2 unknown after a reload of an older build).
+int mod_picture_watch(bool* in_store);
+// Whether the mod holds the logo itself, so that a message card may show it and let go of it again.
+bool mod_picture_held();
 uint64_t mod_picture_key();
 // The texture's name hash inside the dictionary stored under that key (0 while not loaded).
 uint32_t mod_picture_texture();
