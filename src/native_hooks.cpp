@@ -365,8 +365,24 @@ void add_reset_entry()
     if (tried || !g_game_base)
         return;
     const RuleSettings& s = g_rules->settings();
-    if (!s.enabled || !s.npc_styles || !s.remove_entry)
+    const bool wanted = s.enabled && s.npc_styles && s.remove_entry;
+    // Nodes an earlier load of the mod in this game session left behind: the 0.22.0 entry beside Creative Styles
+    // (the barber's menu does not show it), and everything when the entry is switched off.
+    int removed = 0;
+    for (uint32_t type : {kBarberJason, kBarberLucia}) {
+        removed += remove_node(g_game_base, type, kResetNode) ? 1 : 0;
+        if (!wanted)
+            removed += remove_node(g_game_base, type, kResetTabNode) ? 1 : 0;
+    }
+    if (!wanted)
+        for (uint32_t type : {kTattooJason, kTattooLucia})
+            removed += remove_node(g_game_base, type, kResetNode) ? 1 : 0;
+    if (removed && g_log)
+        g_log("menu entry to take the mod's styles off: " + std::to_string(removed) + " nodes taken out of the shops' menus again");
+    if (!wanted) {
+        tried = true;
         return;
+    }
     bool ready = true;
     for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
         const bool barber = type == kBarberJason || type == kBarberLucia;

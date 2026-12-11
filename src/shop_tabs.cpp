@@ -438,4 +438,24 @@ TabResult add_child_tab(uintptr_t image_base, uint32_t shop_type, uint32_t paren
     return TabResult::Added;
 }
 
+bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return false;
+    NodeList list{};
+    uint16_t at = 0;
+    if (!find_list_of(roots, key, 0, list, at))
+        return false;
+    auto** nodes = reinterpret_cast<uint8_t**>(*list.nodes);
+    const uint16_t count = *list.count;
+    if (!readable(nodes, count * sizeof(void*), true) || !readable(list.count, 2, true))
+        return false;
+    // The node itself stays allocated: a script may still hold it.
+    std::memmove(nodes + at, nodes + at + 1, (count - at - 1u) * sizeof(void*));
+    list.count[0] = static_cast<uint16_t>(count - 1);
+    return true;
+}
+
 } // namespace extshops

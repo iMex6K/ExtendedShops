@@ -24,6 +24,8 @@ enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 // `tab`. The tree is the game's own data: call it on the script thread. A tab that is
 // there already is only moved behind `sibling` if it is somewhere else among the same tabs.
 TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab);
+// Takes a node the mod added out of its list again (the tree keeps its other nodes in order). Script thread.
+bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key);
 // Gives the node `parent`, which has no child nodes, one child: the node `tab`, of the same kind as the node
 // `model` (a tab elsewhere in this shop's tree). For a menu entry of the mod's own with a tab below it.
 TabResult add_child_tab(uintptr_t image_base, uint32_t shop_type, uint32_t parent, uint32_t model, uint32_t tab);
