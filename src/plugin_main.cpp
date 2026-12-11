@@ -49,7 +49,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.29";
+constexpr const char* kVersion = "0.27.30";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -445,6 +445,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             extshops::item_texts_add(a.node, title);
             extshops::item_texts_add(extshops::name_label_of(a.item),
                                      a.shop == extshops::ResetShop::Barber ? extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles") : title);
+            if (a.all_item)
+                extshops::item_texts_add(extshops::name_label_of(a.all_item),
+                                         a.item == 0xE57D5A32u ? extshops::load_text(g_ini, L"remove_all_tattoos", L"Remove All Tattoos")
+                                                               : extshops::load_text(g_ini, L"remove_all_piercings", L"Remove All Piercings"));
             ++i;
         }
     }

@@ -22,6 +22,7 @@
 #include <MinHook.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstring>
 #include <cstdio>
@@ -248,7 +249,7 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         model_of.emplace(style_slot(cat, a ? a : zone_item), merged[i]);
         model_of.emplace(style_slot(cat, nullptr), merged[i]); // for nodes whose zone is not known
     }
-    if (model_of.empty() && page_model.empty())
+    if (model_of.empty() && page_model.empty() && !(whole_group >= 0 && own))
         return 0;
     size_t added = 0;
     for (size_t i = 0; i < std::size(kVirtualStyleKits); ++i) {
@@ -553,12 +554,11 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
         return false;
     static std::mutex mutex;
     // By shop type and entry; the game keeps the address it is given.
-    static std::unordered_map<uint64_t, SetEntry> tiles;
+    static std::unordered_map<uint64_t, std::array<SetEntry, 2>> tiles;
     std::lock_guard<std::mutex> g(mutex);
     const uint64_t slot = (uint64_t(type) << 32) | node;
     auto it = tiles.find(slot);
     if (it == tiles.end()) {
-        const uint32_t key = action->item;
         const uint64_t asked = c->args[1];
         c->args[1] = shop == ResetShop::Barber ? kCreativeTabNode : shop == ResetShop::Studio ? kGrillzNode : kNailsFirstTab;
         g_orig_set_entries(c);
@@ -566,22 +566,28 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
         const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
         if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
             return true; // answered like the list beside it would be: empty
-        SetEntry tile = span->entries[0];
-        const size_t index = virtual_style_index(key);
-        if (index != SIZE_MAX)
-            force_style_template(index, tile.item);
-        if (g_log) {
-            char line[160];
-            std::snprintf(line, sizeof line, "tile %08X to take the mod's styles off in shop %08X: stands on item %08X",
-                          key, type, tile.item);
-            g_log(line);
+        std::array<SetEntry, 2> made{span->entries[0], span->entries[0]};
+        for (uint32_t key : {action->item, action->all_item}) {
+            if (!key)
+                continue;
+            const size_t index = virtual_style_index(key);
+            if (index != SIZE_MAX)
+                force_style_template(index, made[0].item);
+            if (g_log) {
+                char line[160];
+                std::snprintf(line, sizeof line, "tile %08X to take styles off in shop %08X: stands on item %08X", key,
+                              type, made[0].item);
+                g_log(line);
+            }
         }
-        tile.item = key;
-        it = tiles.emplace(slot, tile).first;
+        made[0].item = action->item;
+        made[1].item = action->all_item;
+        it = tiles.emplace(slot, made).first;
     }
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
-    span->entries = &it->second;
-    span->count = 1;
+    span->entries = it->second.data();
+    // The second tile only in a game session whose item tables hold it (they are extended at the game's start).
+    span->count = action->all_item && g_rules->settings().remove_all_tiles && npc_style_has_own_ui_data(action->all_item) ? 2 : 1;
     span->stride = sizeof(SetEntry);
     return true;
 }

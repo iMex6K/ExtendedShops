@@ -58,6 +58,9 @@ constexpr Switch kSwitches[] = {
     {L"npc_kind_tabs", nullptr, &RuleSettings::npc_kind_tabs,
      "1: NPC hair colours and NPC make-up (barbers), NPC tattoos of each body zone and NPC piercings (tattoo\n"
      ";    studios) are in a tab of their own beside the game's tabs; 0: they are mixed into the game's tabs."},
+    {L"remove_all_tiles", nullptr, &RuleSettings::remove_all_tiles,
+     "1: the studios' entries Remove Mod Tattoos and Remove Mod Piercings hold a second tile that takes every\n"
+     ";    tattoo / every piercing off, the game's own included (they stay owned)."},
     {L"book_npc_styles", L"book_npc_hair", &RuleSettings::book_npc_styles,
      "1: a bought NPC style goes into the inventory like a real one, so the game keeps it on."},
     {L"redress_after_load", nullptr, &RuleSettings::redress_after_load,

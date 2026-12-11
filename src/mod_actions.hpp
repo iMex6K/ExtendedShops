@@ -28,6 +28,7 @@ struct ResetAction {
     uint32_t item;    // its tile
     uint32_t groups;  // bit per StyleGroup: the kinds of styles it takes off
     ResetShop shop;
+    uint32_t all_item = 0; // a second tile that takes every style of those kinds off, the game's own included
 };
 
 constexpr uint32_t group_bit(StyleGroup g) { return 1u << static_cast<unsigned>(g); }
@@ -37,8 +38,8 @@ inline constexpr ResetAction kResetActions[] = {
      group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) | group_bit(StyleGroup::Brows) |
          group_bit(StyleGroup::Makeup),
      ResetShop::Barber},
-    {0xE57D5A38u, 0xE57D5A32u, group_bit(StyleGroup::Tattoos), ResetShop::Studio},
-    {0xE57D5A39u, 0xE57D5A33u, group_bit(StyleGroup::Piercings), ResetShop::Studio},
+    {0xE57D5A38u, 0xE57D5A32u, group_bit(StyleGroup::Tattoos), ResetShop::Studio, 0xE57D5A3Cu},
+    {0xE57D5A39u, 0xE57D5A33u, group_bit(StyleGroup::Piercings), ResetShop::Studio, 0xE57D5A3Du},
     {0xE57D5A3Au, 0xE57D5A36u, group_bit(StyleGroup::Grills), ResetShop::Studio},
     {0xE57D5A3Bu, 0xE57D5A37u, group_bit(StyleGroup::Nails), ResetShop::NailSalon},
 };
@@ -49,9 +50,15 @@ inline constexpr uint32_t kResetLegacyTab = 0xE57D5A35u;
 constexpr const ResetAction* reset_action_of_item(uint32_t key)
 {
     for (const ResetAction& a : kResetActions)
-        if (a.item == key)
+        if (a.item == key || (a.all_item && a.all_item == key))
             return &a;
     return nullptr;
+}
+// Whether the tile takes the game's own styles off as well.
+constexpr bool reset_item_takes_all(uint32_t key)
+{
+    const ResetAction* a = reset_action_of_item(key);
+    return a && a->all_item == key;
 }
 constexpr bool is_reset_item(uint32_t key) { return reset_action_of_item(key) != nullptr; }
 

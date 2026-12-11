@@ -1186,6 +1186,8 @@ inline constexpr AppearanceItem kVirtualStyleKits[] = {
     {0xE57D5A33u, StyleGroup::Piercings, 0},
     {0xE57D5A36u, StyleGroup::Grills, 45},
     {0xE57D5A37u, StyleGroup::Nails, 18},
+    {0xE57D5A3Cu, StyleGroup::Tattoos, 20},   // the tiles that take every tattoo / every piercing off
+    {0xE57D5A3Du, StyleGroup::Piercings, 0},
     {0xE5899B0Au, StyleGroup::Makeup, 14},
     {0xE5AB8ABDu, StyleGroup::Makeup, 13},
     {0xE5DD3663u, StyleGroup::Piercings, 0},

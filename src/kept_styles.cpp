@@ -1414,6 +1414,17 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
                     look(a.hash, "NPC style of the tile's kinds");
             log("dev: remove tile: %zu styles of the other character listed by this kind of shop", partner.size());
         }
+        // The tile for every style of its kinds: the character's own styles of the game as well. They stay owned and
+        // are not put on the off list (the game itself no longer wears what it unequipped).
+        std::unordered_set<uint32_t> own_styles;
+        if (reset_item_takes_all(tile)) {
+            std::unordered_set<uint32_t> listed(items.begin(), items.end());
+            for (const AppearanceItem& a : kAppearanceItems)
+                if ((action->groups & group_bit(a.group)) && listed.insert(a.hash).second) {
+                    items.push_back(a.hash);
+                    own_styles.insert(a.hash);
+                }
+        }
         const size_t others = items.size();
         // NPC styles of the tile's kinds: those on the mod's list, and any other the inventory still holds from an
         // earlier purchase (booked like a real item, so the game keeps wearing it).
@@ -1447,7 +1458,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             const TakeOff step = take_off_inventory_item(inventory, item, &answer);
             // The game unequips an item by a request it works off later (its answer is the request's number).
             log("the mod's styles removed in a shop: %s %08X: %s (request %lld)",
-                i < others ? "the other character's style" : item == tile ? "the tile" : "booked NPC style", item,
+                own_styles.count(item) ? "the game's own style" : i < others ? "the other character's style" : item == tile ? "the tile" : "booked NPC style", item,
                 step == TakeOff::Asked ? "worn, the game was asked to take it off" :
                 step == TakeOff::NotWorn ? "in the inventory, not worn" :
                 step == TakeOff::NotFound ? "not found in the inventory" : "inventory calls missing",
@@ -1462,7 +1473,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
                     g_removal_check.push_back({item, now, now, 1});
             }
             g_take_off.push_back(item); // an item's kit has the item's key
-            if (item != tile) {
+            if (item != tile && !own_styles.count(item)) {
                 std::lock_guard<std::mutex> g(g_mutex);
                 auto& off = g_off[model];
                 if (std::find(off.begin(), off.end(), item) == off.end()) {
@@ -1622,6 +1633,10 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         for (const AppearanceItem& a : kVirtualStyleKits)
             if (action->groups & group_bit(a.group))
                 look(a.hash);
+        if (reset_item_takes_all(tile))
+            for (const AppearanceItem& a : kAppearanceItems)
+                if (action->groups & group_bit(a.group))
+                    look(a.hash);
         if (g_options.developer)
             log("dev: remove tile: preview without %zu styles the inventory holds", held.size());
     }
