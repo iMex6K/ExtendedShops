@@ -216,12 +216,22 @@ void note_bought(uint32_t model, uint32_t kit)
             g_mark_ms = GetTickCount64() + 1500;
             g_mark_pass = 0;
         }
+        // One make-up, one set of nails at a time (Nico, 2026-12-11): the kept ones of the KIND go, whatever slot
+        // their kits name. They stayed on the kept list before, so every look check put all of them back on
+        // (log 22:17:41: four make-ups dressed again, and the shop's tick jumped back).
+        const StyleGroup kind = a.group;
         for (uint32_t k : kits)
-            if (k != kit && slot_of(k) == slot) {
+            if (AppearanceItem o{}; k != kit && (slot_of(k) == slot || (describe(k, o) && o.group == kind))) {
                 g_use_up.push_back(k);
                 g_use_up_model = model;
                 g_use_up_ms = GetTickCount64() + 1500;
             }
+        kits.erase(std::remove_if(kits.begin(), kits.end(),
+                                  [&](uint32_t k) {
+                                      AppearanceItem o{};
+                                      return k != kit && describe(k, o) && o.group == kind;
+                                  }),
+                   kits.end());
     }
     if (slot)
         kits.erase(std::remove_if(kits.begin(), kits.end(),
