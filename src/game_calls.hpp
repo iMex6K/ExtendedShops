@@ -66,6 +66,10 @@ uint32_t stored_outfit_of_player(uint32_t* character = nullptr, uint32_t* outfit
 uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit = nullptr);
 // MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT: what the game's scripts do after a look changed.
 bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_t outfit);
+// MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION: hair, tattoos ... without the clothes. The game keeps that
+// per character in the stored outfit kAppearanceOutfit.
+bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll);
+constexpr uint32_t kAppearanceOutfit = 0x3DB5F65Au;
 bool load_outfit_collection(uint32_t coll);                               // the game's own collection load
 OutfitRequest outfit_request(uint32_t coll);                              // MISC::_GET_APPEARANCE_OF_OUTFIT_...
 bool outfit_request_loaded(const OutfitRequest& r);                       // MISC::_HAS_OUTFIT_REQUEST_LOADED

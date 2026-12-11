@@ -438,10 +438,17 @@ void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
 {
     if (!g_options.wheel_look || model != g_player_model.load(std::memory_order_relaxed))
         return;
-    static std::unordered_map<uint32_t, std::vector<uint32_t>> done;
-    if (const auto it = done.find(model); it != done.end() && it->second == kits)
+    // Again whenever the list or the character changed, else once a minute at most (the game's scripts overwrite
+    // the stored appearance after a switch of characters).
+    static std::vector<uint32_t> last_kits;
+    static uint32_t last_model = 0;
+    static uint64_t last_ms = 0;
+    const uint64_t now = GetTickCount64();
+    if (model == last_model && kits == last_kits && now - last_ms < 60000)
         return;
-    done[model] = kits;
+    last_kits = kits;
+    last_model = model;
+    last_ms = now;
     g_store_model = model;
     g_store_due = GetTickCount64() + 3000;
 }
@@ -461,9 +468,18 @@ void store_players_look(EntityHandle ped, uint32_t model)
     const bool written = copied && copy_collection_to_stored_outfit(who, coll, outfit);
     if (coll)
         release_outfit_collection(coll);
+    // The appearance (hair, beard, tattoos ...) has a stored outfit of its own: after a switch of characters the
+    // game's scripts fill it the same way (wheel trace of 2026-12-11 21:17:24), which is before the mod has put
+    // the kept styles back on.
+    const uint32_t looks = request_outfit_collection();
+    const bool looks_copied = looks && copy_appearance_to_collection(ped, looks);
+    const bool looks_written = looks_copied && copy_collection_to_stored_outfit(who, looks, kAppearanceOutfit);
+    if (looks)
+        release_outfit_collection(looks);
     g_dressing = was_dressing;
-    log("stored outfit of character %08X (model %08X, outfit %08X): the player's look as worn now %s", who, model,
-        outfit, written ? "written into it, for the wheel's portrait" : copied ? "could not be written" : "could not be copied");
+    log("stored outfit of character %08X (model %08X, outfit %08X): the player's look as worn now %s; appearance %s",
+        who, model, outfit, written ? "written into it, for the wheel's portrait" : copied ? "could not be written" : "could not be copied",
+        looks_written ? "written" : looks_copied ? "could not be written" : "could not be copied");
 }
 
 // Developer trace of the dressing, one line per step: after a freeze the last line names the step that never
