@@ -127,6 +127,80 @@ Five seconds later `MISC::_HAS_OUTFIT_REQUEST_LOADED` is true and the model's ki
 the id without step 3 loads nothing, and `MISC::_REQUEST_OUTFIT_PRELOAD` with a model name or kit hash hands out a
 request that never loads.
 
+## Item names, badges and texts
+
+- **Text lookup** `0x037580D0(table selector, u32 label, bool flag, unused)` → text entry or null. The flag is 1 for
+  "does this label exist" and 0 for the lookup the shop menus use, so answer both. A plain text entry is
+  `{vtable 0x06501A20, words}`; slot 1 of that vtable (`0x03756770`) hands out the words. Answering labels the game
+  does not know gives any number of own texts. `VISE::_SET_TEXT_LABEL` only overrides existing labels (at most 64),
+  too few for 1,600 item names. VISE 0.4.0 detours this function itself with an `FF 25` jump: chain after it.
+- **UI data** (names and pictures of an item): object B (`0xABB75A0`) `+0x110` entries (48 bytes, sorted by key),
+  `+0x118` count (u16). Entry: `{labels*, u16 count, u16 cap}` at `+0x10`, `{images*, count}` at `+0x20`. A label is
+  24 bytes `{u32 type, 0, u32* values, u16 count, u16 cap}`; type `1E32A1BB` is always the name, `73186832` /
+  `00DCA6E6` the detail line (tattoo Colored/Shaded, piercing material). `_ITEMDATABASE_FILLOUT_UI_DATA` (handler
+  `0x03E8CF70` → `0x01A87A70`) finds the entry and `0x01A87D70(out, block, type, type)` copies it into script lists.
+  The same data is static in the game files: `catalog_sp.zmt`, texts in `idb_cosmetic.json`.
+- **Badge and bottom line** ("EXCLUSIVE" `5E8EF73C`, "Part of the Ultimate Edition" `C73C7691`, "Free with the
+  Ultimate Edition" `A2E1C211`) are labels shared by every item, and the menu looks a label's words up only when a
+  widget's label changes. So no rule in the text lookup can make them read differently per item. What works is the
+  menu's **data binding** step `0x0100B0C0(binding, source, ...)`: the source's 11th virtual function gives the
+  address of the value, the 12th its size. The bottom line's model has the item's name label 0x68 bytes before the
+  line. The badge lives in a small model of its own for the highlighted item (binding path step
+  `6E3C5C6BC5E4FF4C`). Overwrite the label in the model right before it is bound.
+
+## Pictures and message cards
+
+- Menus name a picture by a 64-bit key and ask the **asset lookup** `0x04037A10` for it. The tile picture of an
+  item does **not** come from its UI data entry at tile time: changing those entries changed nothing.
+- An own picture: decode a PNG, put it into the texture store as a dictionary of its own (the route of VISE's
+  `picture_load`, see `src/mod_picture.cpp`) and answer its key in the asset lookup. The game's list of picture
+  assets (inner function `0x04F66AC0`; the outer `0x04F66960` starts with a thread-local read that LarpCity rewrites)
+  must see the key as one of its own, already loaded pictures: own answers for size and loaded state drew nothing.
+- The game's message card (HUD message type 12: picture, title, line) can be posted from a plugin, as VISE documents
+  in `docs/ui/hud.md`; `src/hud_card.cpp` has the functions for this build.
+
+## Own menu entries and action tiles
+
+- **Own tab:** allocate a node, copy the first 0x18 bytes of a sibling (key, kind, flags), set your key, and give the
+  parent a new, longer child array. Answer its items in the `_ITEMDATABASE_GET_ITEM_SET_ENTRIES` hook and its title
+  in the text lookup (label = node key). At the barber a new entry of its own next to *Creative Styles* was asked
+  for its items but never shown; new tabs are shown.
+- **A tile that does something instead of selling something:** let it preview what it will do, then refuse the
+  purchase: answer `_INVENTORY_VALIDATE_ITEM_LIST` with 1 (the script then skips the apply) and return null from the
+  purchase's item lookup. Nothing is booked or paid, and the plugin does the action itself.
+
+## Inventory and saved games
+
+- A saved game **keeps** bought NPC styles in the inventory, as long as the item tables hold them when the save
+  loads. At load the game equips only what it can dress right away: styles whose kits are streamed later (face
+  tattoos) are owned but not worn, so they have to be put on again afterwards.
+- `INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(ped)` → i32; the shops' inventory id is also the first argument of
+  `_INVENTORY_VALIDATE_ITEM_LIST`. `_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID(inv, item, true)` → i32 (handler
+  `0x03E8A820`), `_INVENTORY_FIND_GUID_FROM_ITEMID(inv, item)` → 16-byte GUID (`0x03E89E90`),
+  `_REMOVE_INVENTORY_ITEM_BY_GUID(inv, guid*)` (`0x04A8BFA0`). Signatures read from the handlers.
+- **Who dressed the player?** The return address of `_ADD_INVENTORY_ITEM_TO_PED` / `_APPLY_INVENTORY_ITEM_TO_PED`
+  lies in the game, in your own module or in another mod's module (`GetModuleHandleExW` with
+  `FROM_ADDRESS`). That is enough to step back when a character editor dresses the player.
+
+## Character kit files
+
+`packs.rpf/packs/base/data/character_kits_streamed.rpf` holds one file per ped model (file name = model name, or 16
+hex digits = model hash): the kits the model's outfits can use. Records are 0x58 bytes: kit hash at `+0`, a count
+twice at `+8` / `+0xC`, kit category at `+0x18`. A second kind of record is a **variant** `{kit, base kit, 24 zero
+bytes, ...}` with no category of its own (it takes the base kit's). Loading a model's first outfit (see above) brings
+all of its kits into the kit store. `tools/gen_npc_styles.py` turns a scan of these files into the mod's tables.
+
+## Menu colours and layout (research, unfinished)
+
+- **Colour table:** `platform:/data/ui/loose/main_colortable` (in `data.rpf`), loaded by `0x01B19640`. Store object
+  pointer at `0x09E24DB8`: entries at `+0x28`, count (u16) at `+0x30`. An entry is 20 bytes: `joaat` of the colour's
+  name (`COLOR_RED` ...) and four ARGB values; 1,010 entries. Changing an entry would recolour every user of that
+  name, not one menu.
+- **Layout source:** `0x04062610(parser, element, destination)` turns layout elements into widgets (VISE detours it
+  too). Element: `+8` attributes (24 bytes: `char* name`, value, kind at `+0x10`, 0 = string), `+0x10` count (u16),
+  `+0x30` next sibling, `+0x48` first child, `+0x50` / `+0x58` child array and count. **-1 is used as an empty
+  pointer**: check for it before following a child.
+
 ## Things that did not work
 
 - Keeping hidden NPCs spawned for their kits (worked, but nine extra peds; replaced by the outfit requests above).
@@ -137,3 +211,6 @@ request that never loads.
 - Z-ROX tattoo zones (sub pages) for NPC tattoos: they do not match the studio's zones; the kit category does.
 - Unloading a hot-reloaded plugin while game threads may still be in its detours: pin the module and only disable
   the hooks.
+- Per-item texts through the text lookup, decided by the order of lookups: the menu looks a shared label up once and
+  shows that answer on every row.
+- Changing the picture entries in an item's UI data to give a tile a picture.

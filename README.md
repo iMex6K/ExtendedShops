@@ -314,6 +314,12 @@ Everything we learned on the way, with the exact hashes and offsets, is in
   inserting while the game runs froze it.
 - **NPC-only kits** (face tattoos and more) are only in the kit store while an outfit that holds them is loaded.
   `REQUEST_MODEL` alone does not load character kits; requesting the model's first outfit does.
+- **Own texts** for any number of items: answer unknown labels in the game's text lookup (RVA `0x37580D0`).
+  `VISE::_SET_TEXT_LABEL` only overrides up to 64 existing labels.
+- **Badges and edition lines** are labels shared by all items; to change them per item, swap the label in the menu's
+  data binding step (RVA `0x100B0C0`), not in the text lookup.
+- **Saved games keep NPC items** that are in the item tables, but the game only equips at load what it can dress right
+  away.
 
 ## Building
 
