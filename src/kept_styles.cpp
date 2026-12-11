@@ -1047,12 +1047,42 @@ std::atomic<uint64_t> g_script_dress_ms{0}; // the game's scripts (or a mod thro
 std::atomic<bool> g_shop_visited{false};
 char g_other_mod_name[64] = ""; // written once, before g_other_mod is set
 
+// A ped the game's scripts dress that is not the player: a shop may show its menu's look on a ped of its own. A
+// removal has to take its styles off that ped too, or the menu keeps showing them.
+std::atomic<uint64_t> g_other_ped_lo{0}, g_other_ped_hi{0}, g_other_ped_ms{0};
+
+EntityHandle shop_ped()
+{
+    constexpr uint64_t kSeenWithinMs = 10 * 60 * 1000;
+    const uint64_t at = g_other_ped_ms.load(std::memory_order_relaxed);
+    if (!at || GetTickCount64() - at > kSeenWithinMs)
+        return {};
+    return {g_other_ped_lo.load(std::memory_order_relaxed), g_other_ped_hi.load(std::memory_order_relaxed)};
+}
+
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
 {
     if (g_dressing.load(std::memory_order_relaxed))
         return;
     const bool player = ped_lo == g_player_lo.load(std::memory_order_relaxed) &&
                         ped_hi == g_player_hi.load(std::memory_order_relaxed);
+    {
+        static std::atomic<int> lines{0};
+        if (!player && (ped_lo || ped_hi)) {
+            const bool fresh = g_other_ped_lo.exchange(ped_lo) != ped_lo;
+            g_other_ped_hi.store(ped_hi, std::memory_order_relaxed);
+            g_other_ped_ms.store(GetTickCount64(), std::memory_order_relaxed);
+            if (fresh && lines.fetch_add(1) < 20)
+                log("the game's scripts dress a ped that is not the player (%016llX %016llX; the player is %016llX %016llX)",
+                    static_cast<unsigned long long>(ped_lo), static_cast<unsigned long long>(ped_hi),
+                    static_cast<unsigned long long>(g_player_lo.load(std::memory_order_relaxed)),
+                    static_cast<unsigned long long>(g_player_hi.load(std::memory_order_relaxed)));
+        } else if (player && lines.load() < 20 && ms_since_last_preview() < kShopQuietMs) {
+            static std::atomic<int> player_lines{0};
+            if (player_lines.fetch_add(1) < 5)
+                log("the game's scripts dress the player in a shop menu");
+        }
+    }
     if (other_mod && player && !g_other_mod.load(std::memory_order_relaxed)) {
         std::snprintf(g_other_mod_name, sizeof g_other_mod_name, "%s", other_mod);
         g_other_mod.store(true, std::memory_order_release);
@@ -1417,6 +1447,11 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     g_dressing = true;
     for (uint32_t kit : g_take_off)
         take_style_off_ped(ped, kit);
+    if (const EntityHandle other = shop_ped(); g_options.menu_look_fix && other.valid() && !(other == ped)) {
+        for (uint32_t kit : g_take_off)
+            take_style_off_ped(other, kit);
+        log("the mod's styles removed in a shop: taken off the shop's own ped too");
+    }
     g_dressing = false;
     g_removed_styles = g_take_off;
     trace_item_natives(45000);
@@ -1699,6 +1734,15 @@ void kept_styles_tick(const vise::Host& host, double dt)
         const bool in_shop = ms_since_last_preview() < kShopQuietMs;
         const uint32_t previewed = in_shop ? last_previewed_kit() : 0;
         g_dressing = true;
+        if (const EntityHandle other = shop_ped();
+            g_options.menu_look_fix && in_shop && other.valid() && !(other == ped))
+            for (uint32_t kit : off_styles_worn(other, model)) {
+                if (kit == previewed)
+                    continue;
+                take_style_off_ped(other, kit);
+                if (logged < 40 && ++logged)
+                    log("style %08X taken off by a remove tile was on the shop's own ped again: taken off", kit);
+            }
         for (uint32_t kit : off_styles_worn(ped, model)) {
             if (kit == previewed)
                 continue;
