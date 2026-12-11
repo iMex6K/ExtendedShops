@@ -251,7 +251,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `face_tattoos` | 1 | Keeps the outfits loaded that hold the 30 gang face tattoos |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
-| `all_styles_everywhere` | 0 | 0: like in the game itself, every shop has its own range. Each shop sells a fixed part (about 40 %) of the styles the mod adds, chosen by where the shop is, the same in every session. 1: every shop sells all of them. The game's own styles are not changed |
+| `all_styles_everywhere` | 1 | 0: like in the game itself, every shop has its own range. Each shop sells a fixed part (about 40 %) of the styles the mod adds, chosen by where the shop is, the same in every session. 1: every shop sells all of them. The game's own styles are not changed |
 | `prices` | 1 | An NPC style costs what the shop item it stands on costs. 0: NPC styles are free. The game's own styles keep their prices |
 | `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ. In a test the shop then showed the styles as sold out |
 | `remove_entry` | 0 | In test: menu entries that take the mod's styles off the current character again, one at the barbers (hair, beards, brows, make-up) and three in the tattoo studios (tattoos, piercings, grillz) |
