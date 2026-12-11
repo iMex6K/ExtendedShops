@@ -2,9 +2,9 @@
 """Generates src/alias_sites.hpp: the natives ExtendedShops watches to make NPC styles work as shop items.
 
 Every ITEMDATABASE, INVENTORY and UNLOCK native may get an item key as its first argument; for an NPC style the
-key is swapped for its template item while the game's handler runs (native_aliases.cpp). Two MISC natives are
+key is swapped for its template item while the game's handler runs (native_aliases.cpp). Three MISC natives are
 watched as well: the shop's preview (_INSERT_OUTFIT_COLLECTION_ITEM) and the kit properties that hold a tattoo's
-pose (_GET_KIT_PROPERTY_VALUES). Hashes and handler addresses come from VISE's natives json (MIT).
+pose (_GET_KIT_PROPERTY_VALUES), and _DOES_KIT_EXIST, which the shops ask before they list an item. Hashes and handler addresses come from VISE's natives json (MIT).
 
 usage: gen_alias_sites.py <natives.1.0.2.1.json> <out header>
 """
@@ -17,7 +17,7 @@ SKIP = {  # hooked on their own in native_hooks.cpp
     "UNLOCK::UNLOCK_IS_UNLOCKED", "UNLOCK::UNLOCK_IS_VISIBLE", "UNLOCK::UNLOCK_IS_UNLOCK_FLAG_SET",
     "UNLOCK::_UNLOCK_IS_LOOTABLE", "ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SET_ENTRIES",
 }
-EXTRA = {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "MISC::_GET_KIT_PROPERTY_VALUES"}
+EXTRA = {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "MISC::_GET_KIT_PROPERTY_VALUES", "MISC::_DOES_KIT_EXIST"}
 WANT = re.compile(r"^(ITEMDATABASE|INVENTORY|UNLOCK)::")
 
 natives = json.load(open(sys.argv[1]))["natives"]

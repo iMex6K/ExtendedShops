@@ -35,6 +35,7 @@ size_t g_insert_outfit_item = SIZE_MAX;
 size_t g_validate_item_list = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
+size_t g_kit_exists = SIZE_MAX;
 size_t g_fillout_ui_data = SIZE_MAX;
 size_t g_add_to_ped = SIZE_MAX;
 size_t g_apply_to_ped = SIZE_MAX;
@@ -191,6 +192,19 @@ void detour(NativeCallContext* c)
             c->result[0] = 1;
         return;
     }
+    // MISC::_DOES_KIT_EXIST(0, kit) -> bool. The shops list an item only when its kit (or an outfit of that name)
+    // exists (shop script, item part of the menu's tree walk). The tile that takes the mod's styles off has none.
+    if (I == g_kit_exists) {
+        if (c->arg_count >= 2 && c->args && c->result && is_reset_item(low(c->args[1]))) {
+            c->result[0] = 1;
+            static std::atomic<int> lines{0};
+            if (g_dev_log && lines.fetch_add(1) < 10)
+                g_dev_log("dev: remove tile: its kit was asked for and answered as there");
+            return;
+        }
+        g_orig[I](c);
+        return;
+    }
     if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
         on_inventory_seen(low(c->args[0]));
     if (I == g_validate_item_list && c->arg_count >= 2 && c->result && is_reset_item(last_previewed_kit()) &&
@@ -251,6 +265,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_insert_outfit_item = i;
         else if (std::strcmp(name, "MISC::_GET_KIT_PROPERTY_VALUES") == 0)
             g_kit_props = i;
+        else if (std::strcmp(name, "MISC::_DOES_KIT_EXIST") == 0)
+            g_kit_exists = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST") == 0)
             g_validate_item_list = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION") == 0)
