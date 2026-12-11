@@ -1,4 +1,5 @@
 #include "native_hooks.hpp"
+#include "mod_actions.hpp"
 #include "ui_research.hpp"
 
 #include "hook_times.hpp"
@@ -249,6 +250,8 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
     size_t added = 0;
     for (size_t i = 0; i < std::size(kVirtualStyleKits); ++i) {
         const uint32_t kit = kVirtualStyleKits[i].hash;
+        if (is_reset_item(kit))
+            continue; // only in the mod's own menu entry
         const uint32_t cat = kit_category(kit);
         // The appearance table's zones of NPC tattoos do not match the shop's (no NPC tattoo has the back's
         // zone), so NPC styles go by kind only.
@@ -348,6 +351,81 @@ void add_npc_tab()
         return; // the shop catalog is not loaded yet
     tried = true;
     g_npc_tab.store(added);
+}
+
+// The menu entry that takes the mod's styles off again (mod_actions.hpp): beside Creative Styles at the barbers,
+// with one tab like Creative Styles' own; beside Grillz in the tattoo studios, a list without tabs like Grillz.
+constexpr uint32_t kCreativeStylesNode = 0xCDD02A5Du;
+constexpr uint32_t kCreativeTabNode = 0xE21B90DEu; // Creative Styles' first tab, with items at both barbers
+constexpr uint32_t kGrillzNode = 0x0AC93C74u;
+
+void add_reset_entry()
+{
+    static bool tried = false;
+    if (tried || !g_game_base)
+        return;
+    const RuleSettings& s = g_rules->settings();
+    if (!s.enabled || !s.npc_styles || !s.remove_entry)
+        return;
+    bool ready = true;
+    for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
+        const bool barber = type == kBarberJason || type == kBarberLucia;
+        TabResult r = add_tab_after(g_game_base, type, barber ? kCreativeStylesNode : kGrillzNode, kResetNode);
+        if (barber && (r == TabResult::Added || r == TabResult::AlreadyThere || r == TabResult::Moved)) {
+            const TabResult child = add_child_tab(g_game_base, type, kResetNode, kCreativeTabNode, kResetTabNode);
+            if (child == TabResult::NotFound || child == TabResult::NotReady)
+                r = child;
+        }
+        ready = ready && r != TabResult::NotReady;
+        if (g_log && r != TabResult::NotReady) {
+            char line[120];
+            std::snprintf(line, sizeof line, "menu entry to take the mod's styles off, shop %08X: %s", type,
+                          r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already");
+            g_log(line);
+        }
+    }
+    if (ready)
+        tried = true;
+}
+
+// The entry's one tile: an item entry like the shop's own next to it, under the tile's key.
+bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
+{
+    const bool barber = type == kBarberJason || type == kBarberLucia;
+    const bool studio = type == kTattooJason || type == kTattooLucia;
+    if (!(barber && node == kResetTabNode) && !(studio && node == kResetNode))
+        return false;
+    static std::mutex mutex;
+    static std::unordered_map<uint32_t, SetEntry> tiles; // by shop type; the game keeps the address it is given
+    std::lock_guard<std::mutex> g(mutex);
+    auto it = tiles.find(type);
+    if (it == tiles.end()) {
+        const uint32_t key = barber ? kResetItemBarber : kResetItemStudio;
+        const uint64_t asked = c->args[1];
+        c->args[1] = barber ? kCreativeTabNode : kGrillzNode;
+        g_orig_set_entries(c);
+        c->args[1] = asked;
+        const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
+        if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
+            return true; // answered like the list beside it would be: empty
+        SetEntry tile = span->entries[0];
+        const size_t index = virtual_style_index(key);
+        if (index != SIZE_MAX)
+            force_style_template(index, tile.item);
+        if (g_log) {
+            char line[140];
+            std::snprintf(line, sizeof line, "tile to take the mod's styles off in shop %08X: stands on item %08X",
+                          type, tile.item);
+            g_log(line);
+        }
+        tile.item = key;
+        it = tiles.emplace(type, tile).first;
+    }
+    auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
+    span->entries = &it->second;
+    span->count = 1;
+    span->stride = sizeof(SetEntry);
+    return true;
 }
 
 // The tabs for the other character's styles ("Jason" at Lucia's shops, "Lucia" at Jason's), by shop type and node.
@@ -477,6 +555,7 @@ void detour_subsets(NativeCallContext* c)
     // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     add_npc_tab();
     add_missing_tabs();
+    add_reset_entry();
     load_logo_now();
     g_orig_subsets(c);
     if (g_rules->settings().developer)
@@ -492,6 +571,8 @@ void detour_set_entries(NativeCallContext* c)
     const uint32_t node = arg_u32(c, 1);
     // The mod's own tab has no items in the game's tree: the barber's Special tab is asked instead, whose first
     // hairstyle stands in for the NPC hairstyles (they are added to the answer below).
+    if (answer_reset_entry(c, type, node))
+        return;
     const bool npc_tab = node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia);
     if (npc_tab) {
         const uint64_t asked = c->args[1];
@@ -830,6 +911,11 @@ const void* detour_item_lookup(const void* db, uint32_t key)
 {
     const HookTimer timer(Timed::ItemLookup);
     const void* record = g_orig_item_lookup(db, key);
+    if (is_reset_item(key) &&
+        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller) {
+        kept_styles_remove_all(); // the purchase ends here: nothing is booked
+        return nullptr;
+    }
     if (is_virtual_item(key) &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
         on_purchase_item_lookup(key);

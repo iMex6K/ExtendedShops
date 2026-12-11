@@ -16,6 +16,7 @@
 #include "kept_styles.hpp"
 #include "mod_picture.hpp"
 #include "native_hooks.hpp"
+#include "mod_actions.hpp"
 #include "start_message.hpp"
 #include "ui_research.hpp"
 #include "style_dump.hpp"
@@ -33,16 +34,16 @@
 
 namespace {
 
-std::string g_mod_name = "ExtendedShops", g_other_mod_text;
+std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 {
     return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
-            g_other_mod_text};
+            g_other_mod_text, g_removed_text};
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.21.2";
+constexpr const char* kVersion = "0.22.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -346,6 +347,13 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_other_mod_text = extshops::load_text(
         g_ini, L"other_mod_message",
         L"Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.");
+    // The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
+    g_removed_text = extshops::load_text(g_ini, L"removed_message", L"The mod's styles were taken off this character.");
+    extshops::item_texts_add(extshops::kResetNode, extshops::load_text(g_ini, L"remove_entry", L"Remove Mod Styles"));
+    extshops::item_texts_add(extshops::kResetTabNode, extshops::load_text(g_ini, L"remove_tab", L"Reset"));
+    for (uint32_t tile : {extshops::kResetItemBarber, extshops::kResetItemStudio})
+        extshops::item_texts_add(extshops::name_label_of(tile),
+                                 extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles"));
     // The title carries the version, so the text in the ini never goes out of date.
     g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops") + " " + kVersion;
     g_start_text = extshops::load_text(g_ini, L"start_message",

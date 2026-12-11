@@ -1,4 +1,5 @@
 #include "kept_styles.hpp"
+#include "mod_actions.hpp"
 #include "native_hooks.hpp"
 #include "start_message.hpp"
 
@@ -285,6 +286,10 @@ bool g_just_dressed = false; // the next look check follows our own dressing
 int g_look_strikes = 0;
 bool g_look_check_off = false;
 
+// Styles the next dressing takes out of the look (the shops' "remove the mod's styles" tile). Script thread only.
+std::vector<uint32_t> g_take_off;
+std::atomic<bool> g_remove_all_asked{false};
+
 void finish_dressing()
 {
     if (g_coll)
@@ -306,6 +311,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
     }
     if ((kits.empty() && !refresh) || !outfit_calls_ready())
         return;
+    const std::vector<uint32_t> take_off = std::move(g_take_off);
+    g_take_off.clear();
+    size_t taken_off = 0;
     g_dressing = true;
     const uint32_t coll = request_outfit_collection();
     size_t put_on = 0; // kept styles the player did not wear
@@ -314,6 +322,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
     g_not_streamed.clear();
     if (coll && copy_ped_to_collection(ped, coll)) {
         copied = true;
+        for (uint32_t kit : take_off)
+            taken_off += remove_collection_item(coll, kit) ? 1 : 0;
         for (uint32_t kit : kits) {
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
             const bool was_on = remove_collection_item(coll, kit);
@@ -491,6 +501,8 @@ void on_purchase_checked(uint32_t error)
 // studios do not, so the purchase is noted from here: by the tick, not inside the game's lookup.
 void on_purchase_item_lookup(uint32_t kit)
 {
+    if (is_reset_item(kit))
+        return;
     g_booked_kit.store(kit, std::memory_order_relaxed);
     g_booked_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
@@ -517,7 +529,7 @@ void on_purchase_applied(bool ok)
     if (GetTickCount64() - g_booked_ms.load(std::memory_order_relaxed) < 10000)
         kit = 0;
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
-    if (ok && kit && model && g_options.remember)
+    if (ok && kit && model && g_options.remember && !is_reset_item(kit))
         note_bought(model, kit);
 }
 
@@ -550,6 +562,56 @@ void on_style_shop_visit()
 {
     if (other_mod_changes_look())
         g_shop_visited.store(true, std::memory_order_relaxed);
+}
+
+// The shops' tile "remove the mod's styles" was bought: the character's list is emptied and the player dressed
+// again without those styles. Their real styles (the hair the inventory holds ...) come back when the game next
+// dresses the player, at the latest on leaving the shop.
+void remove_all(const vise::Host& host, EntityHandle ped, uint32_t model)
+{
+    size_t count = 0;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        const auto it = g_kept.find(model);
+        if (it != g_kept.end()) {
+            g_take_off = it->second;
+            count = it->second.size();
+            g_kept.erase(it);
+            g_dirty = true;
+        }
+    }
+    log("the mod's styles removed in a shop: %zu kept NPC styles of model %08X taken off", count, model);
+    if (count)
+        start_dressing(ped, model, true);
+    if (!g_options.removed_text.empty())
+        show_hint(host, g_options.mod_name, g_options.removed_text, 6.0f);
+}
+
+void kept_styles_remove_all()
+{
+    // A purchase is seen at more than one place within a moment: once is enough.
+    static std::atomic<uint64_t> last{0};
+    const uint64_t now = GetTickCount64();
+    if (now - last.exchange(now) < 3000)
+        return;
+    g_remove_all_asked = true;
+}
+
+void on_preview_without_kept(uint32_t coll)
+{
+    if (g_dressing.load(std::memory_order_relaxed) || !coll || !outfit_calls_ready())
+        return;
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed));
+        if (it != g_kept.end())
+            kits = it->second;
+    }
+    g_dressing = true;
+    for (uint32_t kit : kits)
+        remove_collection_item(coll, kit);
+    g_dressing = false;
 }
 
 void kept_styles_tick(const vise::Host& host, double dt)
@@ -597,7 +659,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_state = Dress::Idle;
         g_retry_at = g_refresh_at = 0.0;
         g_player_dressed = false;
-        if (g_redress_asked.exchange(false) && ped.valid() && !loading)
+        if (g_remove_all_asked.exchange(false) && ped.valid() && !loading)
+            remove_all(host, ped, model);
+        else if (g_redress_asked.exchange(false) && ped.valid() && !loading)
             start_dressing(ped, model, true);
         return;
     }
@@ -628,6 +692,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
             start_dressing(ped, model, true);
             return;
         }
+    }
+    if (g_remove_all_asked.exchange(false)) {
+        remove_all(host, ped, model);
+        return;
     }
     if (g_redress_asked.exchange(false)) {
         start_dressing(ped, model, true);

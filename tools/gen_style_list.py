@@ -131,6 +131,8 @@ def main():
     body = (src / "virtual_styles.hpp").read_text().split("kVirtualStyleKits[] = {\n", 1)[1].split("};", 1)[0]
     styles = [(int(k, 16), g, int(p)) for k, g, p in
               re.findall(r"\{0x([0-9A-F]{8})u, StyleGroup::(\w+), (\d+)\}", body)]
+    # The tiles of the mod's own menu entry (src/mod_actions.hpp) are no NPC styles.
+    styles = [s for s in styles if s[0] not in (0xE57D5A31, 0xE57D5A32)]
     npc = []
     numbers = Counter()
     for kit, group, page in [(k, "Hair", 0) for k in hair] + styles:  # the order item_texts.cpp numbers them in

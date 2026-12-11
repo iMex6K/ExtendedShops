@@ -30,7 +30,7 @@ struct RuleSettings {
     bool enabled = true;
     bool unlock_locked_styles = true;  // magazine, chapter, edition and pack styles
     bool whole_shop_lists = true;      // items of every shop of the same kind, not only known ones
-    bool cross_character = false;      // experiment: Jason's styles in Lucia's shops and the other way round
+    bool cross_character = true;       // Jason's styles in Lucia's shops and the other way round
     bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
     bool mod_symbol = false;           // NPC style tiles: symbol.png laid over the logo (bottom right corner)
     bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder
@@ -42,6 +42,7 @@ struct RuleSettings {
     bool start_message = true;         // hint box after the game has loaded: the mod is loaded
     bool missing_tabs = true;          // tabs only the other character's shop has (needs cross_character)
     bool partner_tab = true;           // the other character's styles in a tab of their own ("Jason", "Lucia")
+    bool remove_entry = true;          // the shops' menu entry that takes the mod's styles off again
     bool other_look_mods = true;       // yield to another mod that dresses the player (kept_styles.cpp)
     bool developer = false;            // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup

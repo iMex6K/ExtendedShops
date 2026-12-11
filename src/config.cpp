@@ -32,8 +32,8 @@ constexpr Switch kSwitches[] = {
     {L"whole_shop_lists", L"whole_shop_lists", &RuleSettings::whole_shop_lists,
      "1: a shop also offers every style its lists know, not only the known hair and tattoo items."},
     {L"cross_character", L"cross_character", &RuleSettings::cross_character,
-     "1 (experiment): Jason's styles in Lucia's shops and the other way round. The game makes most styles for\n"
-     ";    one body only, so many will look wrong or not show at all."},
+     "1: Jason's styles in Lucia's shops and the other way round. The game makes some styles for one body\n"
+     ";    only, so a few can look wrong or not show at all."},
     {L"npc_styles", L"npc_hair", &RuleSettings::npc_styles,
      "1: NPC styles (kits no shop sells) as extra shop items: hairstyles in the barbers' Special section, tattoos,\n"
      ";    beards, make-up, brows, nails, piercings, grillz and hair colours next to the items of the same kind."},
@@ -66,6 +66,9 @@ constexpr Switch kSwitches[] = {
     {L"partner_tab", nullptr, &RuleSettings::partner_tab,
      "1: with missing_tabs on, the other character's styles are not mixed into a shop's own tabs: every row of\n"
      ";    tabs gets one more tab for them, named after that character ([Texts] jason_tab, lucia_tab)."},
+    {L"remove_entry", nullptr, &RuleSettings::remove_entry,
+     "1: barbers and tattoo studios get a menu entry of the mod's own with one tile that takes every NPC style\n"
+     ";    the mod keeps on this character off again ([Texts] remove_entry, remove_tab, remove_tile, removed_message)."},
     {L"other_look_mods", nullptr, &RuleSettings::other_look_mods,
      "1: when another mod puts a look on the player (a character editor, a trainer's wardrobe), the mod stops\n"
      ";    putting bought NPC styles back on for the rest of the game session and says so in the shops."},

@@ -1,4 +1,5 @@
 #include "item_texts.hpp"
+#include "mod_actions.hpp"
 
 #include "appearance_items.hpp"
 #include "shop_tabs.hpp"
@@ -116,6 +117,8 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     };
     std::vector<Counter> counters;
     for (const AppearanceItem& v : kVirtualStyleKits) {
+        if (is_reset_item(v.hash))
+            continue; // named by the caller (item_texts_add)
         const char* kind = kind_name(v.group, v.sub_page);
         auto it = std::find_if(counters.begin(), counters.end(), [&](const Counter& c) { return c.kind == kind; });
         if (it == counters.end())

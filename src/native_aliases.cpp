@@ -1,4 +1,5 @@
 #include "native_aliases.hpp"
+#include "mod_actions.hpp"
 
 #include "hook_times.hpp"
 #include "item_tables.hpp"
@@ -160,6 +161,22 @@ void detour(NativeCallContext* c)
     const HookTimer timer(Timed::ItemNatives);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_kit(low(c->args[1]));
+    // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
+        is_reset_item(low(c->args[1]))) {
+        on_preview_without_kept(low(c->args[0]));
+        if (c->result)
+            c->result[0] = 1;
+        return;
+    }
+    if (I == g_validate_item_list && c->arg_count >= 2 && c->result && is_reset_item(last_previewed_kit()) &&
+        ms_since_last_preview() < 120000) {
+        // Buying it: the mod does the work, the game books and charges nothing (any error ends the purchase).
+        kept_styles_remove_all();
+        c->result[0] = 1;
+        on_purchase_checked(1);
+        return;
+    }
     call_with_alias(I, c);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_collection(low(c->args[0]), low(c->args[1]));

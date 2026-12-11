@@ -24,6 +24,7 @@ struct KeptStylesOptions {
     bool yield_to_other_mods = true; // stop putting styles back on once another mod dresses the player
     std::string mod_name = "ExtendedShops"; // title of the hint shown in a shop then
     std::string other_mod_text;              // its text
+    std::string removed_text;                // hint after the shops' tile took the mod's styles off
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).
@@ -53,5 +54,9 @@ void kept_styles_tick(const vise::Host& host, double dt);
 // Menu actions.
 void kept_styles_redress_now();
 void kept_styles_forget();
+// The shops' tile that takes the mod's styles off (mod_actions.hpp): its preview shows the look without the kept
+// styles, buying it empties the character's list and dresses the player without them (done by the next tick).
+void on_preview_without_kept(uint32_t collection);
+void kept_styles_remove_all();
 
 } // namespace extshops

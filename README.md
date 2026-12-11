@@ -83,7 +83,7 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `enabled` | 1 | 0 switches the whole mod off |
 | `unlock_locked_styles` | 1 | Magazine, chapter, edition and pack styles can be bought |
 | `whole_shop_lists` | 1 | A shop offers every style its lists know, not only the known hair and tattoo items |
-| `cross_character` | 0 | *Experiment:* the other character's styles (most are made for one body and look wrong) |
+| `cross_character` | 1 | The other character's styles, in a tab of their own named after that character (some are made for one body and can look wrong on the other) |
 | `npc_styles` | 1 | NPC styles as extra shop items |
 | `logo` | 1 | Tiles of NPC styles, which have no picture in the game, show `logo.png` from the mod's folder (PNG, at most 512 x 512; your own picture works too) |
 | `mod_symbol` | 0 | With the logo: `symbol.png` from the mod's folder is laid over the logo's bottom right corner. The game's yellow tag is still drawn at the same place. |
@@ -95,6 +95,7 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `face_tattoos` | 1 | With `npc_outfits=0`: keeps at least the outfits loaded that hold the gang face tattoos |
 | `missing_tabs` | 1 | With `cross_character=1`: a shop also gets the menu tabs only the other character's shop has (Lucia's barber: Facial Hair Style, Facial Hair Color; Jason's: Makeup) |
 | `partner_tab` | 1 | With `missing_tabs=1`: the other character's styles are not mixed into a shop's own tabs; every row of tabs gets one more tab for them, named after that character (`jason_tab`, `lucia_tab` in `[Texts]`) |
+| `remove_entry` | 1 | Barbers and tattoo studios get one more menu entry, "Remove Mod Styles", with one tile that takes every bought NPC style off the character again; nothing is charged (texts: `remove_entry`, `remove_tab`, `remove_tile`, `removed_message` in `[Texts]`) |
 | `other_look_mods` | 1 | When another mod puts a look on the player (a character editor, a trainer's wardrobe), the mod stops putting bought NPC styles back on for the rest of the game session and says so in the shops (text: `other_mod_message` in `[Texts]`) |
 | `start_message` | 1 | A few seconds after the game has loaded, one of the game's message cards with the logo says the mod is loaded (text: `start_message` in `[Texts]`); without the logo it is the game's hint box |
 | `developer` | 0 | For development: extra diagnostic lines in the log and a menu action that writes the data the generators in `tools/` read |
