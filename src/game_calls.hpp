@@ -5,6 +5,8 @@
 // after checking that the code at the address really is that native's handler.
 #pragma once
 
+#include <vise.h>
+
 #include <cstdint>
 #include <string>
 
@@ -28,6 +30,8 @@ struct NativeSite {
 
 // Finds the handlers below; returns false (and says why in `details`) for any that does not match the build.
 bool resolve_game_calls(uintptr_t image_base, std::string& details);
+// The VISE host, for VISE::_LOAD_OUTFIT_COLLECTION. Set before resolve_game_calls.
+void set_game_calls_host(const vise_host_api_v1* host);
 
 // A ped or other entity: 16 bytes in this game.
 struct EntityHandle {

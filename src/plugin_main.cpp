@@ -7,6 +7,7 @@
 #include "catalog_file.hpp"
 #include "config.hpp"
 #include "face_tattoo_kits.hpp"
+#include "game_calls.hpp"
 #include "game_image.hpp"
 #include "item_tables.hpp"
 #include "item_texts.hpp"
@@ -28,7 +29,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.16.3";
+constexpr const char* kVersion = "0.17.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -66,10 +67,13 @@ void host_log(vise_log_level_t level, const std::string& text)
     log_line(text);
 }
 
-// A new log per game session; a version swapped in by the loader while the game runs appends to it.
+// A new log per game session; a version VISE swaps in while the game runs (enable_plugin_watch) appends to it.
+// The mark is an environment variable: it lives as long as the game's process and is seen by every copy of the mod.
 void open_log()
 {
-    const bool reloaded = GetEnvironmentVariableW(L"EXTENDEDSHOPS_RELOADED", nullptr, 0) > 0;
+    static constexpr wchar_t kLoadedMark[] = L"EXTENDEDSHOPS_LOADED";
+    const bool reloaded = GetEnvironmentVariableW(kLoadedMark, nullptr, 0) > 0;
+    SetEnvironmentVariableW(kLoadedMark, L"1");
     const std::wstring path = g_dir + L"ExtendedShops.log";
     if (!reloaded) // keep the last session's log
         MoveFileExW(path.c_str(), (g_dir + L"ExtendedShops.previous.log").c_str(), MOVEFILE_REPLACE_EXISTING);
@@ -79,16 +83,17 @@ void open_log()
         SetFilePointer(g_log, 0, nullptr, FILE_END);
 }
 
-// The data folder. The loader (loader/loader.cpp) runs a copy of this DLL from plugins\ExtendedShops\live\.
+// The data folder, plugins\ExtendedShops\. With enable_plugin_watch VISE runs a copy of the .asi from
+// plugins\.vise-hot\, so that folder is stepped out of first.
 std::wstring plugin_directory()
 {
     wchar_t path[MAX_PATH] = {};
     GetModuleFileNameW(g_module, path, MAX_PATH);
     std::wstring dir(path);
     dir.resize(dir.find_last_of(L"\\/") + 1);
-    const std::wstring live = L"\\ExtendedShops\\live\\";
-    if (dir.size() >= live.size() && _wcsicmp(dir.c_str() + dir.size() - live.size(), live.c_str()) == 0)
-        return dir.substr(0, dir.size() - 5);
+    const std::wstring hot = L"\\.vise-hot\\";
+    if (dir.size() >= hot.size() && _wcsicmp(dir.c_str() + dir.size() - hot.size(), hot.c_str()) == 0)
+        dir.resize(dir.size() - hot.size() + 1);
     return dir + L"ExtendedShops\\";
 }
 
@@ -263,7 +268,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
     if (reason == DLL_PROCESS_ATTACH) {
         g_module = instance;
         DisableThreadLibraryCalls(instance);
-        // Never unloaded, also when the loader swaps in a new version: game threads can still return into our
+        // Never unloaded, also when VISE swaps in a new version: game threads can still return into our
         // hook code for a moment after the hooks are disabled.
         HMODULE pinned = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
@@ -306,6 +311,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (s.developer)
         extshops::set_kit_dump_path(g_dir + L"ExtendedShops_kits.txt");
 
+    extshops::set_game_calls_host(host);
     g_image_base = extshops::find_game_image();
     if (!g_image_base) {
         host_log(VISE_LOG_ERROR, "game image 1.0.2.1 not found - plugin disabled");

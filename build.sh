@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds ExtendedShops.asi with MinGW-w64 (Linux, WSL or MSYS2).
 #   Debian/Ubuntu: sudo apt install g++-mingw-w64-x86-64-posix
-# Output: build/ExtendedShops.asi (small loader, goes to bin\plugins) and build/ExtendedShops_core.dll (the plugin,
-# goes to bin\plugins\ExtendedShops; can be replaced while the game runs)
+# Output: build/ExtendedShops.asi (goes to bin\plugins; with enable_plugin_watch = true in vise.ini it can be
+# replaced while the game runs)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -29,12 +29,7 @@ done
     -Isrc -Ithird_party/vise -Ithird_party/minhook/include \
     -shared -static -static-libgcc -static-libstdc++ \
     src/*.cpp "${MH_OBJ[@]}" \
-    -o build/ExtendedShops_core.dll -lwindowscodecs -lole32 -luuid \
+    -o build/ExtendedShops.asi -lwindowscodecs -lole32 -luuid \
     -Wl,--kill-at
-"$STRIP" build/ExtendedShops_core.dll
-
-"$CXX" -O2 -std=c++20 -Wall -Wextra -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 \
-    -Ithird_party/vise -shared -static -static-libgcc -static-libstdc++ \
-    loader/loader.cpp -o build/ExtendedShops.asi -Wl,--kill-at
 "$STRIP" build/ExtendedShops.asi
-echo "built build/ExtendedShops_core.dll and build/ExtendedShops.asi"
+echo "built build/ExtendedShops.asi"

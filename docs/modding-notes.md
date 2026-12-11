@@ -102,8 +102,9 @@ The route VISE documents for `VISE::_LOAD_OUTFIT_COLLECTION` works from a native
    mode 1 (`_COPY_PED_BASE_OUTFIT_TO_COLLECTION`) only the rest. A look applied from an appearance-only copy leaves
    the ped naked.
 3. `MISC::_INSERT_OUTFIT_COLLECTION_ITEM(coll, 0x44E21C90 << 32 | kit)` / `MISC::_REMOVE_OUTFIT_COLLECTION_ITEM`
-4. the game's collection load `0x27993D0(u32 coll, u8 owner = 6, delegate* on_loaded, delegate* on_failed)` with
-   two zeroed 32-byte delegates
+4. `VISE::_LOAD_OUTFIT_COLLECTION(coll)` (VISE 0.4.0); underneath it is the game's collection load
+   `0x27993D0(u32 coll, u8 owner = 6, delegate* on_loaded, delegate* on_failed)` with two zeroed 32-byte delegates,
+   which the mod still calls itself on an older VISE
 5. `MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION(coll)` → 12-byte request (two cells), poll
    `MISC::_HAS_OUTFIT_REQUEST_LOADED(request)`
 6. `INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED(ped, request, false)`, then `MISC::_RELEASE_OUTFIT_COLLECTION`

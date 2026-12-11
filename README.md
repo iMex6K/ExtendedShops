@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.16.3** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
+Version **0.17.0** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
 
 ## Screenshots
 
@@ -35,13 +35,14 @@ Version **0.16.3** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
 - **Put back on after loading:** the mod also remembers what you bought and dresses you again after a save is
   loaded (can be switched off)
 - **Settings in the F4 menu** (vise-menu) and in an ini file
-- **Updates without restarting:** a new `ExtendedShops_core.dll` can be copied in while the game runs
+- **Updates without restarting:** with VISE's plugin watch a new `ExtendedShops.asi` can be copied in while the
+  game runs
 - *(Experiment)* Jason's styles in Lucia's shops and the other way round
 
 ## Requirements
 
 - GTA VI, Xbox Series build **1.0.2.1**, running on a LarpCity-based emulator (tested with CNF / LarpCity v1.2.6)
-- [VISE](https://github.com/letilav0/VISE) **0.3.1** or newer, with `vise-menu.asi` for the F4 menu page (optional)
+- [VISE](https://github.com/letilav0/VISE) **0.4.0** or newer, with `vise-menu.asi` for the F4 menu page (optional)
 
 ## Installation
 
@@ -49,17 +50,20 @@ Version **0.16.3** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
 2. Copy the contents of the `bin` folder into your emulator's `bin` folder (the folder with `vise.ini`):
 
    ```
-   bin\plugins\ExtendedShops.asi                      small loader, loaded by VISE
-   bin\plugins\ExtendedShops\ExtendedShops_core.dll   the mod
+   bin\plugins\ExtendedShops.asi   the mod
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.16.3`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.17.0`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
-**Updating:** copy the new `ExtendedShops_core.dll` over the old one, even while the game runs. The loader notices
-the change within a second and swaps the new version in. The item tables are only extended once per game session,
-so changes to them need a game restart.
+**Updating:** close the game and copy the new `ExtendedShops.asi` over the old one. With `enable_plugin_watch = true`
+in `vise.ini` this also works while the game runs: VISE notices the change and swaps the new version in. The item
+tables are only extended once per game session, so changes to them need a game restart.
+
+**Coming from 0.16 or older:** the mod is a single file now. Close the game and delete
+`bin\plugins\ExtendedShops\ExtendedShops_core.dll` and the folder `bin\plugins\ExtendedShops\live\`; your settings
+and bought styles in `bin\plugins\ExtendedShops\` stay.
 
 **Coming from AllStyles** (the mod's earlier name): close the game, delete `bin\plugins\AllStyles.asi`, install as
 above. Your settings are taken over from `plugins\AllStyles\AllStyles.ini` on the first start; the old folder can be
@@ -98,7 +102,6 @@ empties that list.
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session. Please attach it to bug reports. |
 | `KeptStyles.txt` | NPC styles you bought, per character (for putting them back on after loading) |
 | `catalog.txt` | Shop lists and items the mod learned while you played |
-| `live\` | Working copy of the core DLL for updates while the game runs |
 
 ## Known limitations
 
@@ -154,7 +157,6 @@ outfit collection, put the kept styles into it, let the game load it and apply i
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp` | Developer data for the generators |
 | `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp` | Generated tables (see `tools/`) |
-| `loader/loader.cpp` | The small `ExtendedShops.asi` that runs and swaps the core DLL |
 
 ## Notes for other modders
 
@@ -181,7 +183,7 @@ With MinGW-w64 (Linux, WSL or MSYS2):
 
 ```bash
 sudo apt install g++-mingw-w64-x86-64-posix   # Debian/Ubuntu
-./build.sh       # -> build/ExtendedShops.asi and build/ExtendedShops_core.dll
+./build.sh       # -> build/ExtendedShops.asi
 ```
 
 GitHub Actions builds every push and pull request and uploads a ready-to-copy `bin` folder as an artifact.

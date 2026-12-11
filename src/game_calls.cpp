@@ -2,6 +2,8 @@
 
 #include "game_image.hpp"
 
+#include <vise.hpp>
+
 #include <cstring>
 #include <iterator>
 #include <mutex>
@@ -36,9 +38,14 @@ constexpr NativeSite kSites[kCallCount] = {
 };
 Handler g_handlers[kCallCount] = {};
 
-// The game function its own scripts' outfit loads end in: (collection, owner, on loaded, on failed) -> taken. The
+// Loading an outfit collection's look: VISE::_LOAD_OUTFIT_COLLECTION (VISE 0.4.0 and newer), which finds the game's
+// function by its code and switches itself off after a fault.
+// On an older VISE the mod calls that game function itself: (collection, owner, on loaded, on failed) -> taken. The
 // two callbacks are 32-byte delegates the game copies (all zero = none); owner 6 is what the game's scripts pass.
-// Found and documented by the VISE project (VISE::_LOAD_OUTFIT_COLLECTION, MIT); checked by its code here.
+// Found and documented by the VISE project (MIT); checked by its code here.
+constexpr char kViseCollectionLoad[] = "VISE::_LOAD_OUTFIT_COLLECTION";
+const vise_host_api_v1* g_host = nullptr;
+uint64_t g_vise_collection_load = 0;
 constexpr uint32_t kCollectionLoadRva = 0x027993D0u;
 constexpr uint8_t kCollectionLoadCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC,
                                            0x98, 0x00, 0x00, 0x00, 0x89, 0xCE, 0x48, 0x8D, 0x0D};
@@ -83,11 +90,18 @@ bool resolve_game_calls(uintptr_t image_base, std::string& details)
             all = false;
         }
     }
+    g_vise_collection_load = 0;
+    if (g_host && vise::Host(g_host).resolve_native_name(kViseCollectionLoad, &g_vise_collection_load) != VISE_OK)
+        g_vise_collection_load = 0;
     const void* load = reinterpret_cast<const void*>(image_base + kCollectionLoadRva);
-    if (std::memcmp(load, kCollectionLoadCode, sizeof kCollectionLoadCode) == 0) {
+    if (std::memcmp(load, kCollectionLoadCode, sizeof kCollectionLoadCode) == 0)
         g_collection_load = reinterpret_cast<CollectionLoadFn>(image_base + kCollectionLoadRva);
+    if (g_vise_collection_load) {
+        details += "outfit collection load: VISE::_LOAD_OUTFIT_COLLECTION\n";
+    } else if (g_collection_load) {
+        details += "outfit collection load: the game's function (this VISE has no VISE::_LOAD_OUTFIT_COLLECTION)\n";
     } else {
-        details += "outfit collection load: code does not match this game build\n";
+        details += "outfit collection load: not offered by VISE, and the code does not match this game build\n";
         all = false;
     }
     return all;
@@ -130,8 +144,19 @@ bool insert_kit(uint32_t coll, uint32_t kit)
 
 bool remove_collection_item(uint32_t coll, uint32_t item) { return call_bool(kRemoveItem, {coll, item}); }
 
+void set_game_calls_host(const vise_host_api_v1* host) { g_host = host; }
+
 bool load_outfit_collection(uint32_t coll)
 {
+    if (g_vise_collection_load) {
+        vise_native_ctx_v1 c{};
+        c.size = sizeof c;
+        c.arg_count = 1;
+        c.args[0] = coll;
+        if (vise::Host(g_host).invoke_native(g_vise_collection_load, &c) == VISE_OK)
+            return (c.returns[0] & 0xFF) != 0;
+        // Not callable right now (no script thread): the game's function below needs none.
+    }
     if (!g_collection_load)
         return false;
     alignas(32) const unsigned char on_loaded[32]{};
@@ -171,7 +196,7 @@ bool outfit_calls_ready()
     for (size_t i = kRequestCollection; i < kCallCount; ++i)
         if (!g_handlers[i])
             return false;
-    return g_collection_load != nullptr;
+    return g_vise_collection_load || g_collection_load != nullptr;
 }
 
 } // namespace extshops
