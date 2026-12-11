@@ -795,6 +795,17 @@ void kept_styles_set_options(const KeptStylesOptions& o)
 std::mutex g_preview_mutex;
 std::string g_preview_line;
 uint64_t g_preview_line_ms = 0;
+bool g_preview_line_has_tile = false;
+// When a remove tile was last part of the shop's preview; 0 once a preview without one followed. While it is
+// shown the tile's preview keeps the kept styles off the player, so the look check must not put them back on.
+std::atomic<uint64_t> g_tile_shown_ms{0};
+constexpr uint64_t kTileShownLongestMs = 10 * 60 * 1000;
+
+bool remove_tile_shown()
+{
+    const uint64_t at = g_tile_shown_ms.load(std::memory_order_relaxed);
+    return at && GetTickCount64() - at < kTileShownLongestMs;
+}
 
 void on_preview_kit(uint32_t kit)
 {
@@ -810,6 +821,11 @@ void on_preview_kit(uint32_t kit)
         if (g_preview_line.size() < 900)
             g_preview_line += word;
         g_preview_line_ms = GetTickCount64();
+        if (is_reset_item(kit)) {
+            g_preview_line_has_tile = true;
+            if (!g_tile_shown_ms.exchange(GetTickCount64(), std::memory_order_relaxed))
+                log("a remove tile is shown: the look check waits until the shop previews something else");
+        }
     }
     g_last_kit.store(kit, std::memory_order_relaxed);
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
@@ -823,6 +839,9 @@ void flush_preview_line()
         if (g_preview_line.empty() || GetTickCount64() - g_preview_line_ms < 100)
             return;
         line.swap(g_preview_line);
+        if (!g_preview_line_has_tile && g_tile_shown_ms.exchange(0, std::memory_order_relaxed))
+            log("the remove tile is no longer shown: the look check runs again");
+        g_preview_line_has_tile = false;
     }
     log("shop preview (+ = the mod's style, last = looked at):%s", line.c_str());
 }
@@ -1541,7 +1560,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_dressing = false;
     }
     if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || !g_options.redress_after_load ||
-        g_since_look_check < kLookCheckSeconds || ms_since_last_preview() < kShopQuietMs)
+        g_since_look_check < kLookCheckSeconds || ms_since_last_preview() < kShopQuietMs || remove_tile_shown())
         return;
     g_since_look_check = 0.0;
     SlowPart t("look check");
