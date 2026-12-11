@@ -585,24 +585,31 @@ void remove_all(const vise::Host& host, EntityHandle ped, uint32_t model)
     size_t owned = 0, removed = 0;
     const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
     if (inventory && inventory_calls_ready()) {
-        for (uint32_t item : other_characters_styles_of_this_character()) {
+        // The same goes for NPC styles the mod booked into the inventory (book_npc_styles).
+        std::vector<uint32_t> items = other_characters_styles_of_this_character();
+        items.insert(items.end(), g_take_off.begin(), g_take_off.end());
+        const size_t kept_from = items.size() - g_take_off.size();
+        for (size_t i = 0; i < items.size(); ++i) {
+            const uint32_t item = items[i];
             if (inventory_item_count(inventory, item) == 0)
                 continue;
             ++owned;
             int64_t answer = -1;
             const int step = remove_inventory_item(inventory, item, &answer);
             const bool gone = step == 2 && inventory_item_count(inventory, item) == 0;
-            log("the mod's styles removed in a shop: the other character's style %08X: %s (the game answered %lld)", item,
+            log("the mod's styles removed in a shop: %s %08X: %s (the game answered %lld)",
+                i < kept_from ? "the other character's style" : "booked NPC style", item,
                 gone ? "taken out of the inventory" : step == 1 ? "not found in the inventory" :
                 step == 2 ? "still in the inventory" : "inventory calls missing",
                 static_cast<long long>(answer));
             if (gone)
                 ++removed;
-            g_take_off.push_back(item); // an item's kit has the item's key
+            if (i < kept_from)
+                g_take_off.push_back(item); // an item's kit has the item's key
         }
     }
-    log("the mod's styles removed in a shop: %zu kept NPC styles of model %08X taken off; the other character's "
-        "styles: %zu of %zu taken out of inventory %08X%s",
+    log("the mod's styles removed in a shop: %zu kept NPC styles of model %08X taken off; items of the mod "
+        "(the other character's styles, booked NPC styles): %zu of %zu taken out of inventory %08X%s",
         count, model, removed, owned, inventory,
         !inventory ? " (no purchase seen yet, inventory not known)" : inventory_calls_ready() ? "" : " (inventory calls missing)");
     if (count || removed)
