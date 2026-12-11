@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.17.4** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
+Version **0.17.5** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
 
 ## Screenshots
 
@@ -55,7 +55,7 @@ Version **0.17.4** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
    bin\plugins\ExtendedShops\symbol.png the small mark on those tiles
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.17.4`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.17.5`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -86,7 +86,7 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `cross_character` | 0 | *Experiment:* the other character's styles (most are made for one body and look wrong) |
 | `npc_styles` | 1 | NPC styles as extra shop items |
 | `logo` | 1 | Tiles of NPC styles, which have no picture in the game, show `logo.png` from the mod's folder (PNG, at most 512 x 512; your own picture works too) |
-| `mod_symbol` | 1 | With the logo: tiles of NPC styles show `symbol.png` from the mod's folder in their top left corner and not the game's yellow tag |
+| `mod_symbol` | 1 | With the logo: tiles of NPC styles show `symbol.png` from the mod's folder in their bottom right corner in place of the game's yellow tag |
 | `logo_size` | 75 | How much of the tile the logo fills, in percent (20 to 100). Takes effect after a game restart. |
 | `npc_tab` | 1 | The barbers get a tab of their own for the NPC hairstyles (title: `npc_tab` in `[Texts]`); 0: they are in "Special" |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |

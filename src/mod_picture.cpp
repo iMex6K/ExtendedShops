@@ -62,8 +62,9 @@ template <typename Fn> Fn game_fn(uint32_t rva) { return reinterpret_cast<Fn>(g_
 
 // How much of the tile the logo fills, in percent; the rest is a clear margin around it.
 std::atomic<int> g_fill_percent{100};
-// The symbol's width in percent of the tile's, and its distance from the tile's top left corner.
-constexpr uint32_t kSymbolPercent = 34, kSymbolMarginPercent = 3;
+// The symbol's width in percent of the tile's, and its distance from the tile's bottom right corner: where the game
+// shows its own tag symbol.
+constexpr uint32_t kSymbolPercent = 24, kSymbolMarginPercent = 11;
 
 // A PNG as rows of red, green, blue, alpha bytes, top row first: in its own size (`width` and `height` 0, set here;
 // at most kLargest each way) or scaled to the given size.
@@ -130,8 +131,8 @@ void lay_over(std::vector<uint8_t>& picture, uint32_t width, uint32_t height, co
         }
 }
 
-// The tile picture: the logo in the middle, scaled to the fill, and the symbol (if that file is there) in the top
-// left corner. The picture has the logo file's size.
+// The tile picture: the logo in the middle, scaled to the fill, and the symbol (if that file is there) in the
+// bottom right corner. The picture has the logo file's size.
 bool tile_picture(const std::wstring& logo_file, const std::wstring& symbol_file, std::vector<uint8_t>& pixels,
                   uint32_t& width, uint32_t& height, bool& with_symbol)
 {
@@ -155,8 +156,9 @@ bool tile_picture(const std::wstring& logo_file, const std::wstring& symbol_file
         sw = tw;
         sh = th;
         if (decode(symbol_file, symbol, sw, sh)) {
-            lay_over(pixels, width, height, symbol, sw, sh, width * kSymbolMarginPercent / 100,
-                     height * kSymbolMarginPercent / 100);
+            const uint32_t right = width * kSymbolMarginPercent / 100 + sw, down = height * kSymbolMarginPercent / 100 + sh;
+            lay_over(pixels, width, height, symbol, sw, sh, width > right ? width - right : 0,
+                     height > down ? height - down : 0);
             with_symbol = true;
         }
     }

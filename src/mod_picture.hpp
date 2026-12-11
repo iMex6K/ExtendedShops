@@ -19,7 +19,7 @@ constexpr uint64_t kModPictureKey = 0xE57D5A00E57D5A01ull;
 // Decodes `file` (PNG, at most 512 x 512) and puts it into the game's texture store. Call on the script thread;
 // later calls do nothing. After a reload of the mod in a running game the picture is still in the store and is
 // used as it is.
-// `symbol_file` (may be empty or missing): a small picture laid over the logo's top left corner.
+// `symbol_file` (may be empty or missing): a small picture laid over the logo's bottom right corner.
 void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std::wstring& symbol_file,
                       void (*log)(const std::string&));
 
