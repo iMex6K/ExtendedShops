@@ -623,12 +623,13 @@ void detour(NativeCallContext* c)
                     call_as(I, c, stand_in);
                 else if (worn == 0)
                     c->result[0] = 1;
-                static std::atomic<int> lines{0};
-                if (g_dev_log && worn >= 0 && lines.fetch_add(1) < 12) {
+                static std::atomic<int> lines{0}, after_purchase{0};
+                if (g_dev_log && (makeup_bought_just_now() ? after_purchase.fetch_add(1) < 400
+                                                           : worn >= 0 && lines.fetch_add(1) < 12)) {
                     char line[200];
                     std::snprintf(line, sizeof line, "dev: the kits of %s %08X were asked for a model: none; %s -> %lld",
                                   asked ? "NPC style" : "outfit 0, last kit asked for", key,
-                                  worn ? "worn, left as it is (applied)" : "answered as found (not applied)",
+                                  worn < 0 ? "look not readable, left as it is" : worn ? "worn, left as it is (applied)" : "answered as found (not applied)",
                                   static_cast<long long>(c->result[0]));
                     g_dev_log(line);
                 }

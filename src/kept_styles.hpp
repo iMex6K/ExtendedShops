@@ -68,6 +68,8 @@ void kept_styles_tick(const vise::Host& host, double dt);
 void kept_styles_redress_now();
 // Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
 std::vector<uint32_t> kept_style_kits();
+// Research: an NPC make-up or NPC nails were bought within the last seconds.
+bool makeup_bought_just_now();
 void kept_styles_forget();
 // The shops' tile that takes the mod's styles off (mod_actions.hpp): its preview shows the look without the kept
 // styles, buying it empties the character's list and dresses the player without them (done by the next tick).

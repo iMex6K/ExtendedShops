@@ -56,6 +56,7 @@ std::atomic<uint64_t> g_last_kit_ms{0};
 // The NPC make-up and the NPC nails bought last in the open shop menu: the menu builds its tiles again at the
 // purchase, before the shop's ped wears the new style, so its tick would stay one purchase behind.
 std::atomic<uint32_t> g_bought_makeup{0}, g_bought_nails{0};
+std::atomic<uint64_t> g_bought_look_ms{0}; // when one of them was bought last (research: what the menu asks then)
 std::atomic<bool> g_dressing{false}; // our own collection calls are running (the preview observer ignores them)
 
 std::mutex g_mutex;
@@ -202,6 +203,7 @@ void note_bought(uint32_t model, uint32_t kit)
     {
         // A game style bought after an NPC one: no NPC tile of that kind keeps the tick.
         (a.group == StyleGroup::Makeup ? g_bought_makeup : g_bought_nails).store(npc ? kit : 0xFFFFFFFFu);
+        g_bought_look_ms = GetTickCount64();
         for (uint32_t k : kits)
             if (k != kit && slot_of(k) == slot) {
                 g_use_up.push_back(k);
@@ -1900,6 +1902,12 @@ void read_shop_look()
 
 // Whether that look wears an NPC style: 1 yes, 0 no, -1 when the answer is switched off ([Developer]
 // applied_fix=0) or the ped cannot be read.
+bool makeup_bought_just_now()
+{
+    const uint64_t at = g_bought_look_ms.load();
+    return at && GetTickCount64() - at < 8000;
+}
+
 int npc_style_applied(uint32_t kit)
 {
     if (!g_options.applied_fix)
