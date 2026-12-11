@@ -39,6 +39,10 @@ chapters, editions and packs, the selection of every other branch, and the other
 - 🤝 **Made to live next to other mods:** when a character editor or trainer dresses your character, ExtendedShops
   notices it and steps back instead of fighting it. Hooks that other mods already placed are chained, not replaced.
 
+<p align="center">
+  <a href="#install">Install</a> · <a href="#your-choice">Your choice</a> · <a href="#settings">Settings</a> · <a href="#known-issues">Known issues</a> · <a href="#found-a-bug">Report a bug</a> · <a href="#for-modders">For modders</a>
+</p>
+
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
 ## Contents
@@ -61,6 +65,7 @@ chapters, editions and packs, the selection of every other branch, and the other
   - [Files](#files)
 - [Other mods](#other-mods)
 - [Known issues](#known-issues)
+- [Found a bug?](#found-a-bug)
 - [All styles at a glance](#all-styles-at-a-glance)
 - [For modders](#for-modders)
   - [How it works](#how-it-works)
@@ -102,20 +107,20 @@ money. The settings let you change that:
 | **Jason ↔ Lucia** | The other character's styles are in your shops, in a tab of their own | `partner_tab=0`: mixed into your own tabs; `cross_character=0`: kept separate |
 | **Remove Mod Styles** | Off while in test | `remove_entry=1`: take the mod's styles off again in one go, right in the shop (see [below](#removing-the-mods-styles-again)) |
 
-Change these in the F4 menu (*Extensions & Custom Menus* → *ExtendedShops*) or in `ExtendedShops.ini`; every switch is listed under [Settings](#settings).
+Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *ExtendedShops*) or in `ExtendedShops.ini`; every switch is listed under [Settings](#settings).
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/screenshots/shop-3.jpg" alt="NPC hairstyle in the hair salon" width="49%">
-  <img src="docs/screenshots/shop-4.jpg" alt="Another NPC hairstyle" width="49%">
-</p>
-<p align="center">
-  <img src="docs/screenshots/shop-2.jpg" alt="Hair salon menu" width="49%">
-  <img src="docs/screenshots/shop-1.jpg" alt="Back tattoo in the tattoo studio" width="49%">
-  <br>
-  <sub>NPC hairstyles in the hair salon, over 200 hairstyles instead of the usual selection, and the extended tattoo lists.</sub>
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/shop-3.jpg" alt="NPC hairstyle in the hair salon"><br><sub>An NPC hairstyle in the hair salon</sub></td>
+    <td width="50%"><img src="docs/screenshots/shop-4.jpg" alt="Another NPC hairstyle"><br><sub>Another NPC hairstyle</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/shop-2.jpg" alt="Hair salon menu"><br><sub>Over 200 hairstyles instead of the usual selection</sub></td>
+    <td width="50%"><img src="docs/screenshots/shop-1.jpg" alt="Back tattoo in the tattoo studio"><br><sub>The extended tattoo lists</sub></td>
+  </tr>
+</table>
 
 <!-- More screenshots to add: the NPCs tab with the logo tiles, a gang face tattoo, the "Remove Mod Styles" entry,
      the Jason / Lucia partner tab, the F4 menu page. -->
@@ -169,11 +174,16 @@ Change these in the F4 menu (*Extensions & Custom Menus* → *ExtendedShops*) or
    ```
 
 3. Start the game. A few seconds after loading, the game's hint box says that ExtendedShops is loaded, and
-   `bin\plugins\ExtendedShops\ExtendedShops.log` starts with the version number.
+   `bin\plugins\ExtendedShops\ExtendedShops.log` starts with the version number. If neither happens, check
+   `bin\vise.log`: it lists the plugins VISE loaded, so you can see whether `ExtendedShops.asi` was among them.
 4. Visit a barber, hair salon, nail salon or tattoo studio. The NPC styles are complete about a minute after the game
    has loaded; if a list looks short, leave the menu and open it again.
 
 The mod writes `ExtendedShops.ini` with comments into `bin\plugins\ExtendedShops\` on the first start.
+
+> [!TIP]
+> Something not working? `ExtendedShops.log` in the same folder says what the mod did and why. See
+> [Found a bug?](#found-a-bug) for what to send.
 
 ### Updating
 
@@ -217,7 +227,7 @@ deletes a style it sold you). Real shop items of your own character are not touc
 
 ## Settings
 
-In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The page has the main switches and two actions:
+In game: <kbd>F4</kbd> → *Extensions & Custom Menus* → *ExtendedShops*. The page has the main switches and two actions:
 **Load the player's look again** (puts kept NPC styles back on now) and **Forget kept NPC styles** (empties the list).
 
 Everything else is in `bin\plugins\ExtendedShops\ExtendedShops.ini`. Changes in the ini are read at the next game
@@ -257,6 +267,9 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 Section `[Texts]`. Every text the mod shows in the game can be changed here, for example to translate it or to give
 the mod another name.
 
+<details>
+<summary>All texts and their defaults</summary>
+
 | Key | Default |
 |---|---|
 | `mod_name` | `ExtendedShops` (badge and source line of NPC styles, title of the start message) |
@@ -269,6 +282,8 @@ the mod another name.
 | `start_message` | `Version {version} loaded` (`{version}` = the mod's version) |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
 
+</details>
+
 ### Logo and symbol
 
 `logo.png` and `symbol.png` in `bin\plugins\ExtendedShops\` can be replaced with your own pictures (PNG, square,
@@ -279,6 +294,9 @@ in [`assets/logo`](assets/logo).
 
 All in `bin\plugins\ExtendedShops\`:
 
+<details>
+<summary>All files</summary>
+
 | File | Purpose |
 |---|---|
 | `ExtendedShops.ini` | Settings |
@@ -286,6 +304,8 @@ All in `bin\plugins\ExtendedShops\`:
 | `KeptStyles.txt` | NPC styles you bought, per character (for putting them back on after loading) |
 | `catalog.txt` | Shop lists and items the mod learned while you played |
 | `logo.png`, `symbol.png` | Tile picture and symbol |
+
+</details>
 
 ## Other mods
 
@@ -317,6 +337,17 @@ All in `bin\plugins\ExtendedShops\`:
   `npc_outfits=0`.
 - **Game build 1.0.2.1 only.** The mod checks every address it touches and switches the affected feature off when the
   code does not match, but it will not do anything useful on other builds.
+
+## Found a bug?
+
+[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new) and add:
+
+1. `ExtendedShops.log` from `bin\plugins\ExtendedShops\` (after a crash also `ExtendedShops.previous.log`, since the
+   next start begins a new log) and `bin\vise.log`.
+2. The mod's version (first line of the log) and the other mods and scripts you use.
+3. What you did, what you expected, and a screenshot if it is about something you see.
+
+Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
 
 ## All styles at a glance
 

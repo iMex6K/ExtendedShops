@@ -41,6 +41,10 @@ und Packs, die Auswahl aller anderen Filialen und die Hälfte der Styles, die so
   ExtendedShops das und hält sich zurück, statt dagegen zu arbeiten. Hooks, die andere Mods schon gesetzt haben, werden
   verkettet, nicht ersetzt.
 
+<p align="center">
+  <a href="#installieren">Installieren</a> · <a href="#deine-wahl">Deine Wahl</a> · <a href="#einstellungen">Einstellungen</a> · <a href="#bekannte-probleme">Bekannte Probleme</a> · <a href="#fehler-gefunden">Fehler melden</a> · <a href="#für-modder">Für Modder</a>
+</p>
+
 > Singleplayer-Mod. Nicht mit Rockstar Games oder Take-Two verbunden oder von ihnen unterstützt.
 
 ## Inhalt
@@ -63,6 +67,7 @@ und Packs, die Auswahl aller anderen Filialen und die Hälfte der Styles, die so
   - [Dateien](#dateien)
 - [Andere Mods](#andere-mods)
 - [Bekannte Probleme](#bekannte-probleme)
+- [Fehler gefunden?](#fehler-gefunden)
 - [Alle Styles im Überblick](#alle-styles-im-überblick)
 - [Für Modder](#für-modder)
   - [Wie es funktioniert](#wie-es-funktioniert)
@@ -104,20 +109,20 @@ sie kosten Geld. In den Einstellungen kannst du das ändern:
 | **Jason ↔ Lucia** | Die Styles der anderen Figur sind in deinen Shops, in einem eigenen Tab | `partner_tab=0`: zwischen deinen eigenen; `cross_character=0`: getrennt |
 | **Remove Mod Styles** | Aus, solange im Test | `remove_entry=1`: die Styles des Mods mit einem Klick wieder abnehmen, direkt im Shop (siehe [unten](#mod-styles-wieder-entfernen)) |
 
-Ändern kannst du das im F4-Menü (*Extensions & Custom Menus* → *ExtendedShops*) oder in der `ExtendedShops.ini`; alle Schalter stehen unter [Einstellungen](#einstellungen).
+Ändern kannst du das im <kbd>F4</kbd>-Menü (*Extensions & Custom Menus* → *ExtendedShops*) oder in der `ExtendedShops.ini`; alle Schalter stehen unter [Einstellungen](#einstellungen).
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/screenshots/shop-3.jpg" alt="NPC-Frisur im Haarsalon" width="49%">
-  <img src="docs/screenshots/shop-4.jpg" alt="Noch eine NPC-Frisur" width="49%">
-</p>
-<p align="center">
-  <img src="docs/screenshots/shop-2.jpg" alt="Menü des Haarsalons" width="49%">
-  <img src="docs/screenshots/shop-1.jpg" alt="Rücken-Tattoo im Tattoostudio" width="49%">
-  <br>
-  <sub>NPC-Frisuren im Haarsalon, über 200 Frisuren statt der üblichen Auswahl und die erweiterten Tattoo-Listen.</sub>
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/shop-3.jpg" alt="NPC-Frisur im Haarsalon"><br><sub>Eine NPC-Frisur im Haarsalon</sub></td>
+    <td width="50%"><img src="docs/screenshots/shop-4.jpg" alt="Noch eine NPC-Frisur"><br><sub>Noch eine NPC-Frisur</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/shop-2.jpg" alt="Menü des Haarsalons"><br><sub>Über 200 Frisuren statt der üblichen Auswahl</sub></td>
+    <td width="50%"><img src="docs/screenshots/shop-1.jpg" alt="Rücken-Tattoo im Tattoostudio"><br><sub>Die erweiterten Tattoo-Listen</sub></td>
+  </tr>
+</table>
 
 ## Funktionen
 
@@ -169,11 +174,16 @@ sie kosten Geld. In den Einstellungen kannst du das ändern:
    ```
 
 3. Spiel starten. Ein paar Sekunden nach dem Laden meldet die Hinweisbox des Spiels, dass ExtendedShops geladen ist,
-   und `bin\plugins\ExtendedShops\ExtendedShops.log` beginnt mit der Versionsnummer.
+   und `bin\plugins\ExtendedShops\ExtendedShops.log` beginnt mit der Versionsnummer. Passiert beides nicht, hilft
+   `bin\vise.log`: dort stehen die Plugins, die VISE geladen hat, also auch, ob `ExtendedShops.asi` dabei war.
 4. Zu einem Friseur, Haarsalon, Nagelstudio oder Tattoostudio gehen. Die NPC-Styles sind etwa eine Minute nach dem
    Laden vollständig; wirkt eine Liste zu kurz, Menü schließen und neu öffnen.
 
 Beim ersten Start legt der Mod eine kommentierte `ExtendedShops.ini` in `bin\plugins\ExtendedShops\` an.
+
+> [!TIP]
+> Etwas klappt nicht? `ExtendedShops.log` im selben Ordner sagt, was der Mod getan hat und warum. Was du uns
+> schicken kannst, steht unter [Fehler gefunden?](#fehler-gefunden).
 
 ### Aktualisieren
 
@@ -217,7 +227,7 @@ der Liste des Mods für diese Figur; die Styles der anderen Figur bleiben in dei
 
 ## Einstellungen
 
-Im Spiel: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. Dort sind die wichtigsten Schalter und zwei
+Im Spiel: <kbd>F4</kbd> → *Extensions & Custom Menus* → *ExtendedShops*. Dort sind die wichtigsten Schalter und zwei
 Aktionen: **Load the player's look again** (behaltene NPC-Styles sofort wieder anziehen) und
 **Forget kept NPC styles** (Liste leeren).
 
@@ -258,6 +268,9 @@ Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
 Abschnitt `[Texts]`. Jeder Text, den der Mod im Spiel zeigt, lässt sich hier ändern, zum Beispiel zum Übersetzen
 oder um dem Mod einen anderen Namen zu geben.
 
+<details>
+<summary>Alle Texte und ihre Standardwerte</summary>
+
 | Schlüssel | Standard |
 |---|---|
 | `mod_name` | `ExtendedShops` (Badge und Herkunftszeile der NPC-Styles, Titel der Startmeldung) |
@@ -270,6 +283,8 @@ oder um dem Mod einen anderen Namen zu geben.
 | `start_message` | `Version {version} loaded` (`{version}` = Version des Mods) |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
 
+</details>
+
 ### Logo und Symbol
 
 `logo.png` und `symbol.png` in `bin\plugins\ExtendedShops\` lassen sich durch eigene Bilder ersetzen (PNG, quadratisch,
@@ -280,6 +295,9 @@ liegen in [`assets/logo`](assets/logo).
 
 Alle in `bin\plugins\ExtendedShops\`:
 
+<details>
+<summary>Alle Dateien</summary>
+
 | Datei | Zweck |
 |---|---|
 | `ExtendedShops.ini` | Einstellungen |
@@ -287,6 +305,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 | `KeptStyles.txt` | Gekaufte NPC-Styles pro Figur (zum Wiederanziehen nach dem Laden) |
 | `catalog.txt` | Shop-Listen und Artikel, die der Mod beim Spielen gelernt hat |
 | `logo.png`, `symbol.png` | Kachelbild und Symbol |
+
+</details>
 
 ## Andere Mods
 
@@ -321,6 +341,18 @@ Alle in `bin\plugins\ExtendedShops\`:
   `npc_outfits=0` probieren.
 - **Nur Build 1.0.2.1.** Der Mod prüft jede Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der
   Code nicht passt, auf anderen Builds tut er aber nichts Sinnvolles.
+
+## Fehler gefunden?
+
+[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new) und dazulegen:
+
+1. `ExtendedShops.log` aus `bin\plugins\ExtendedShops\` (nach einem Absturz auch `ExtendedShops.previous.log`, weil
+   der nächste Start ein neues Log beginnt) und `bin\vise.log`.
+2. Die Version des Mods (erste Zeile im Log) und welche anderen Mods und Skripte du nutzt.
+3. Was du gemacht hast, was du erwartet hast, und einen Screenshot, wenn es um etwas Sichtbares geht.
+
+Schau vorher in die [Bekannten Probleme](#bekannte-probleme); schwebende Haare oder falsch sitzende Grillz sind
+bekannt und hängen vom Style ab.
 
 ## Alle Styles im Überblick
 
