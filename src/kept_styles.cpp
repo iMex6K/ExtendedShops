@@ -657,7 +657,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     if (!g_take_off.empty())
         start_dressing(ped, model, true);
     if (!g_options.removed_text.empty())
-        show_hint(host, g_options.mod_name, g_options.removed_text, 4.0f);
+        show_message(host, g_options.mod_name, g_options.removed_text, 5.0f);
 }
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }

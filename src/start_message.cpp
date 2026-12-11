@@ -1,5 +1,6 @@
 #include "start_message.hpp"
 
+#include "game_image.hpp"
 #include "hud_card.hpp"
 #include "mod_picture.hpp"
 
@@ -12,6 +13,7 @@ namespace {
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;   // PLAYER::PLAYER_PED_ID() -> Ped
 constexpr uint64_t kLoadingScreen = 0x6F9A64F38E2B40A7ull; // DLC::GET_IS_LOADING_SCREEN_ACTIVE() -> bool
 constexpr char kShowHint[] = "VISE::_SHOW_HINT";           // (title, body, seconds, 0, 0, 0, 0) -> message id
+constexpr char kShowObjective[] = "VISE::_SHOW_OBJECTIVE"; // (words, ms) -> id, 0 = the line is taken
 constexpr double kQuietSeconds = 6.0;   // the player has been in the game this long without a loading screen
 constexpr float kShownSeconds = 7.0f;
 constexpr int kMostTries = 5;           // the game turns a hint down while another message is up
@@ -43,6 +45,24 @@ bool show_hint(const vise::Host& host, const std::string& title, const std::stri
     for (int i = 0; i < 4; ++i)
         c.push_u32(0);
     return host.invoke_native(show, c) == VISE_OK && c.return_i32() != 0;
+}
+
+bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds)
+{
+    static const uintptr_t image_base = find_game_image();
+    if (mod_picture_key() && image_base &&
+        show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, nullptr))
+        return true;
+    uint64_t objective = 0;
+    if (host.resolve_native_name(kShowObjective, &objective) == VISE_OK && objective) {
+        const std::string line = title + ": " + body;
+        vise::NativeCall c;
+        c.push_u64(reinterpret_cast<uint64_t>(line.c_str()));
+        c.push_u32(static_cast<uint32_t>(seconds * 1000.0f));
+        if (host.invoke_native(objective, c) == VISE_OK && c.return_i32() != 0)
+            return true;
+    }
+    return show_hint(host, title, body, seconds);
 }
 
 void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
