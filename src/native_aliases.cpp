@@ -221,7 +221,7 @@ void detour(NativeCallContext* c)
     // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
         is_reset_item(low(c->args[1]))) {
-        on_preview_without_kept(low(c->args[0]));
+        on_preview_without_kept(low(c->args[0]), low(c->args[1]));
         if (c->result)
             c->result[0] = 1;
         return;
@@ -241,26 +241,11 @@ void detour(NativeCallContext* c)
     }
     if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
         on_inventory_seen(low(c->args[0]));
-    const bool tile_shown = I == g_validate_item_list && c->arg_count >= 2 && c->result &&
+    // The menu validates the highlighted item's list the moment it is highlighted, the tile's too, so a validated
+    // list says nothing about a purchase: the tile is validated like an NPC style, and its purchase is seen where
+    // the game looks the bought item up (native_hooks.cpp).
+    const bool tile_shown = (I == g_validate_item_list || I == g_apply_item_collection) && c->result &&
                             is_reset_item(last_previewed_kit()) && ms_since_last_preview() < 120000;
-    const bool tile_listed = tile_shown && list_holds_reset_item(c->args[1]);
-    if (tile_shown && g_dev_log) {
-        static std::atomic<int> lines{0};
-        if (lines.fetch_add(1) < 30)
-            g_dev_log(std::string("dev: remove tile: a list was checked ") + std::to_string(ms_since_last_preview()) +
-                      " ms after its preview, " + (tile_listed ? "it holds the tile" : "without the tile"));
-    }
-    // A check within a moment of the highlighting is the menu's own, nobody buys that fast.
-    if (tile_listed && ms_since_last_preview() >= 700) {
-        // Buying it: the mod does the work, the game books and charges nothing (any error ends the purchase). The
-        // game validates other lists too while the tile is highlighted, so the list has to hold the tile.
-        if (g_dev_log)
-            g_dev_log("dev: remove tile: a list that holds it was handed in for a purchase");
-        kept_styles_remove_all();
-        c->result[0] = 1;
-        on_purchase_checked(1);
-        return;
-    }
     call_with_alias(I, c);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_collection(low(c->args[0]), low(c->args[1]));
@@ -271,6 +256,14 @@ void detour(NativeCallContext* c)
         if (error != 0 && g_purchase_fix && g_purchase_fix(error))
             c->result[0] = 0;
         on_purchase_checked(low(c->result[0]));
+    }
+    if (tile_shown && g_dev_log) {
+        static std::atomic<int> lines{0};
+        if (lines.fetch_add(1) < 40)
+            g_dev_log(std::string("dev: remove tile: ") + kAliasSites[I].name + " " +
+                      std::to_string(ms_since_last_preview()) + " ms after its preview -> " +
+                      std::to_string(static_cast<long long>(c->result[0])) +
+                      (I == g_validate_item_list ? (list_holds_reset_item(c->args[1]) ? ", list holds the tile" : ", list without the tile") : ""));
     }
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
         on_purchase_applied(c->result[0] != 0);

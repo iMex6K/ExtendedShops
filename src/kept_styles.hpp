@@ -56,8 +56,8 @@ void kept_styles_redress_now();
 void kept_styles_forget();
 // The shops' tile that takes the mod's styles off (mod_actions.hpp): its preview shows the look without the kept
 // styles, buying it empties the character's list and dresses the player without them (done by the next tick).
-void on_preview_without_kept(uint32_t collection);
-void kept_styles_remove_all();
+void on_preview_without_kept(uint32_t collection, uint32_t tile);
+void kept_styles_remove_all(uint32_t tile);
 void on_inventory_seen(uint32_t inventory); // the inventory a shop's purchase goes to
 
 } // namespace extshops

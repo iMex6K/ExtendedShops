@@ -212,7 +212,7 @@ Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
 | `face_tattoos` | 1 | Hält die Outfits geladen, in denen die 30 Gang-Gesichtstattoos stecken |
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
-| `remove_entry` | 0 | Unfertig: die Kachel **Remove Mod Styles** bei Friseuren und Tattoostudios (die Menüs zeigen sie noch nicht) |
+| `remove_entry` | 0 | Im Test: Menüpunkte, die die Styles des Mods von der aktuellen Figur wieder entfernen, einer beim Friseur (Haare, Bärte, Brauen, Make-up) und drei im Tattoostudio (Tattoos, Piercings, Grillz) |
 | `other_look_mods` | 1 | Hält sich zurück, wenn ein anderer Mod die Figur umzieht (siehe [Andere Mods](#andere-mods)) |
 | `logo` | 1 | Kacheln von NPC-Styles zeigen `logo.png` |
 | `mod_symbol` | 0 | Legt `symbol.png` über die untere rechte Ecke des Logos |
@@ -230,7 +230,8 @@ oder um dem Mod einen anderen Namen zu geben.
 | `mod_name` | `ExtendedShops` (Badge und Herkunftszeile der NPC-Styles, Titel der Startmeldung) |
 | `npc_tab` | `NPCs` |
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
-| `remove_entry`, `remove_tile` | `Remove Mod Styles` (Menüpunkt), `Remove all mod styles` (Kachel) |
+| `remove_entry`, `remove_tile` | `Remove Mod Styles` (Menüpunkt beim Friseur), `Remove all mod styles` (seine Kachel) |
+| `remove_tattoos`, `remove_piercings`, `remove_grillz` | `Remove Mod Tattoos`, `Remove Mod Piercings`, `Remove Mod Grillz` (Menüpunkte im Tattoostudio) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Loaded. Barbers, tattoo parlours and nail salons offer every style.` |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |

@@ -1181,8 +1181,10 @@ inline constexpr AppearanceItem kVirtualStyleKits[] = {
     {0xE53A65ADu, StyleGroup::Piercings, 0},
     {0xE53EB5A5u, StyleGroup::Piercings, 0},
     {0xE57251C0u, StyleGroup::Hair, 1},
-    {0xE57D5A31u, StyleGroup::Hair, 1},     // mod_actions.hpp: the tile that takes the mod's styles off
+    {0xE57D5A31u, StyleGroup::Hair, 1},     // mod_actions.hpp: the four tiles that take the mod's styles off
     {0xE57D5A32u, StyleGroup::Tattoos, 20},
+    {0xE57D5A33u, StyleGroup::Piercings, 0},
+    {0xE57D5A36u, StyleGroup::Grills, 45},
     {0xE5899B0Au, StyleGroup::Makeup, 14},
     {0xE5AB8ABDu, StyleGroup::Makeup, 13},
     {0xE5DD3663u, StyleGroup::Piercings, 0},

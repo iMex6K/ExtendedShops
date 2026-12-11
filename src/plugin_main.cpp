@@ -43,7 +43,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.22.11";
+constexpr const char* kVersion = "0.23.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -349,10 +349,24 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         L"Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.");
     // The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
     g_removed_text = extshops::load_text(g_ini, L"removed_message", L"The mod's styles were taken off this character.");
-    extshops::item_texts_add(extshops::kResetNode, extshops::load_text(g_ini, L"remove_entry", L"Remove Mod Styles"));
-    for (uint32_t tile : {extshops::kResetItemBarber, extshops::kResetItemStudio})
-        extshops::item_texts_add(extshops::name_label_of(tile),
-                                 extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles"));
+    {
+        // Each entry's title; its tile reads the same, the barbers' has a text of its own.
+        const struct {
+            const wchar_t* key;
+            const wchar_t* text;
+        } titles[] = {{L"remove_entry", L"Remove Mod Styles"},
+                      {L"remove_tattoos", L"Remove Mod Tattoos"},
+                      {L"remove_piercings", L"Remove Mod Piercings"},
+                      {L"remove_grillz", L"Remove Mod Grillz"}};
+        size_t i = 0;
+        for (const extshops::ResetAction& a : extshops::kResetActions) {
+            const auto title = extshops::load_text(g_ini, titles[i].key, titles[i].text);
+            extshops::item_texts_add(a.node, title);
+            extshops::item_texts_add(extshops::name_label_of(a.item),
+                                     a.barber ? extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles") : title);
+            ++i;
+        }
+    }
     // The title carries the version, so the text in the ini never goes out of date.
     g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops") + " " + kVersion;
     g_start_text = extshops::load_text(g_ini, L"start_message",

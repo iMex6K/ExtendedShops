@@ -59,6 +59,25 @@ bool is_virtual_tattoo(uint32_t key)
     return i != SIZE_MAX && kVirtualStyleKits[i].group == StyleGroup::Tattoos;
 }
 
+bool style_group_of(uint32_t key, StyleGroup& group)
+{
+    if (is_virtual_hair(key)) {
+        group = StyleGroup::Hair;
+        return true;
+    }
+    const size_t i = virtual_style_index(key);
+    if (i != SIZE_MAX) {
+        group = kVirtualStyleKits[i].group;
+        return true;
+    }
+    const auto it = std::lower_bound(std::begin(kAppearanceItems), std::end(kAppearanceItems), key,
+                                     [](const AppearanceItem& a, uint32_t k) { return a.hash < k; });
+    if (it == std::end(kAppearanceItems) || it->hash != key)
+        return false;
+    group = it->group;
+    return true;
+}
+
 bool is_virtual_item(uint32_t key) { return is_virtual_hair(key) || virtual_style_index(key) != SIZE_MAX; }
 
 uint32_t virtual_template(uint32_t key)

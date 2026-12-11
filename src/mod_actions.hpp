@@ -1,28 +1,54 @@
 // ExtendedShops - the shops' own menu entry that takes the mod's styles off again.
 //
-// The barbers get one more entry in their main list (behind Facial Hair Color), the tattoo studios one beside
-// Grillz. It holds one tile. Highlighting the tile previews the player without the NPC styles the mod keeps on;
-// buying it empties that list for the character, takes the other character's styles out of the inventory and
-// dresses the player without them. Nothing is booked or paid: the purchase itself is refused once the mod has
-// seen it.
+// The barbers get one more entry in their main list (behind Facial Hair Color) for hair, beards, brows and
+// make-up; the tattoo studios three beside Grillz: one each for tattoos, piercings and grillz. Each holds one tile.
+// Highlighting the tile previews the player without the mod's styles of those kinds; buying it takes them off the
+// character for good: NPC styles leave the mod's list and the inventory, the other character's styles the
+// inventory, and the player is dressed without them. Nothing is booked or paid.
 //
 // The shop script walks a shop's menu tree once per game session and shows only entries that hold an item whose
-// kit exists, so the tile's kit is answered as existing (native_aliases.cpp) and a new entry shows only after a
+// kit exists, so a tile's kit is answered as existing (native_aliases.cpp) and a new entry shows only after a
 // game start.
 //
-// The tile is an item like an NPC style (virtual_styles.hpp holds its keys, so the item tables, names and natives
+// A tile is an item like an NPC style (virtual_styles.hpp holds its key, so the item tables, names and natives
 // treat it the same), but no kit exists under its key.
 #pragma once
+
+#include "appearance_items.hpp"
 
 #include <cstdint>
 
 namespace extshops {
 
-inline constexpr uint32_t kResetNode = 0xE57D5A30u;       // the menu entry (its key is the label of its title)
-inline constexpr uint32_t kResetTabNode = 0xE57D5A35u;    // 0.22.2 to 0.22.8: a tab of Creative Styles (only removed now)
-inline constexpr uint32_t kResetItemBarber = 0xE57D5A31u; // listed as a hair colour
-inline constexpr uint32_t kResetItemStudio = 0xE57D5A32u; // listed as a tattoo
+struct ResetAction {
+    uint32_t node;    // the menu entry; its key is the label of its title
+    uint32_t item;    // its tile
+    uint32_t groups;  // bit per StyleGroup: the kinds of styles it takes off
+    bool barber;      // else: tattoo studio
+};
 
-inline constexpr bool is_reset_item(uint32_t key) { return key == kResetItemBarber || key == kResetItemStudio; }
+constexpr uint32_t group_bit(StyleGroup g) { return 1u << static_cast<unsigned>(g); }
+
+inline constexpr ResetAction kResetActions[] = {
+    {0xE57D5A30u, 0xE57D5A31u,
+     group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) | group_bit(StyleGroup::Brows) |
+         group_bit(StyleGroup::Makeup),
+     true},
+    {0xE57D5A38u, 0xE57D5A32u, group_bit(StyleGroup::Tattoos), false},
+    {0xE57D5A39u, 0xE57D5A33u, group_bit(StyleGroup::Piercings), false},
+    {0xE57D5A3Au, 0xE57D5A36u, group_bit(StyleGroup::Grills), false},
+};
+// Nodes of earlier versions, only taken out again: the studios' single entry had the barber's key, 0.22.2 to
+// 0.22.8 had a tab in Creative Styles.
+inline constexpr uint32_t kResetLegacyTab = 0xE57D5A35u;
+
+constexpr const ResetAction* reset_action_of_item(uint32_t key)
+{
+    for (const ResetAction& a : kResetActions)
+        if (a.item == key)
+            return &a;
+    return nullptr;
+}
+constexpr bool is_reset_item(uint32_t key) { return reset_action_of_item(key) != nullptr; }
 
 } // namespace extshops

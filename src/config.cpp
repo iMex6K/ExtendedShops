@@ -67,8 +67,9 @@ constexpr Switch kSwitches[] = {
      "1: with missing_tabs on, the other character's styles are not mixed into a shop's own tabs: every row of\n"
      ";    tabs gets one more tab for them, named after that character ([Texts] jason_tab, lucia_tab)."},
     {L"remove_entry", nullptr, &RuleSettings::remove_entry,
-     "1: barbers and tattoo studios get a menu entry of the mod's own with one tile that takes every NPC style\n"
-     ";    the mod keeps on this character off again ([Texts] remove_entry, remove_tile, removed_message)."},
+     "1 (in test): menu entries that take the mod's styles off this character again: one at the barbers (hair,\n"
+     ";    beards, brows, make-up), three in the tattoo studios (tattoos, piercings, grillz). Titles: [Texts]\n"
+     ";    remove_entry, remove_tile, remove_tattoos, remove_piercings, remove_grillz, removed_message."},
     {L"other_look_mods", nullptr, &RuleSettings::other_look_mods,
      "1: when another mod puts a look on the player (a character editor, a trainer's wardrobe), the mod stops\n"
      ";    putting bought NPC styles back on for the rest of the game session and says so in the shops."},

@@ -353,8 +353,7 @@ void add_npc_tab()
     g_npc_tab.store(added);
 }
 
-// The menu entry that takes the mod's styles off again (mod_actions.hpp): a tab of Creative Styles at the barbers,
-// an entry beside Grillz in the tattoo studios, a list without tabs like Grillz.
+// The menu entries that take the mod's styles off again (mod_actions.hpp).
 constexpr uint32_t kCreativeTabNode = 0xE21B90DEu; // Creative Styles' first tab, with items at both barbers
 constexpr uint32_t kGrillzNode = 0x0AC93C74u;
 constexpr uint32_t kBeardColorNode = 0x3F76EDD7u; // Facial Hair Color, in both barbers' main lists
@@ -366,52 +365,66 @@ void add_reset_entry()
         return;
     const RuleSettings& s = g_rules->settings();
     const bool wanted = s.enabled && s.npc_styles && s.remove_entry;
+    // Nodes an earlier load of the mod in this game session left behind.
+    int removed = 0;
+    for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
+        const bool barber = type == kBarberJason || type == kBarberLucia;
+        removed += remove_node(g_game_base, type, kResetLegacyTab) ? 1 : 0;
+        for (const ResetAction& a : kResetActions)
+            if (!wanted || a.barber != barber)
+                removed += remove_node(g_game_base, type, a.node) ? 1 : 0;
+    }
+    if (removed && g_log)
+        g_log("menu entries to take the mod's styles off: " + std::to_string(removed) +
+              " nodes taken out of the shops' menus again");
     if (!wanted) {
-        // Nodes an earlier load of the mod in this game session left behind.
-        int removed = 0;
-        for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
-            removed += remove_node(g_game_base, type, kResetTabNode) ? 1 : 0;
-            removed += remove_node(g_game_base, type, kResetNode) ? 1 : 0;
-        }
-        if (removed && g_log)
-            g_log("menu entry to take the mod's styles off: " + std::to_string(removed) +
-                  " nodes taken out of the shops' menus again");
         tried = true;
         return;
     }
     bool ready = true;
     for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
         const bool barber = type == kBarberJason || type == kBarberLucia;
-        // An entry that holds the tile itself, like the one it stands behind: Facial Hair Color in the barbers' main
-        // list, Grillz in the studios'.
-        if (barber)
-            remove_node(g_game_base, type, kResetTabNode); // 0.22.2 to 0.22.8 had a tab in Creative Styles
-        const TabResult r = add_tab_after(g_game_base, type, barber ? kBeardColorNode : kGrillzNode, kResetNode);
-        ready = ready && r != TabResult::NotReady;
-        if (g_log && r != TabResult::NotReady) {
-            char line[120];
-            std::snprintf(line, sizeof line, "menu entry to take the mod's styles off, shop %08X: %s", type,
-                          r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already");
-            g_log(line);
+        // Entries that hold their tile themselves, like the one they stand behind: Facial Hair Color in the
+        // barbers' main list, Grillz in the studios'.
+        uint32_t behind = barber ? kBeardColorNode : kGrillzNode;
+        for (const ResetAction& a : kResetActions) {
+            if (a.barber != barber)
+                continue;
+            const TabResult r = add_tab_after(g_game_base, type, behind, a.node);
+            behind = a.node;
+            ready = ready && r != TabResult::NotReady;
+            if (g_log && r != TabResult::NotReady) {
+                char line[140];
+                std::snprintf(line, sizeof line, "menu entry %08X to take the mod's styles off, shop %08X: %s", a.node,
+                              type,
+                              r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already");
+                g_log(line);
+            }
         }
     }
     if (ready)
         tried = true;
 }
 
-// The entry's one tile: an item entry like the shop's own next to it, under the tile's key.
+// An entry's one tile: an item entry like the shop's own next to it, under the tile's key.
 bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
 {
     const bool barber = type == kBarberJason || type == kBarberLucia;
     const bool studio = type == kTattooJason || type == kTattooLucia;
-    if (!((barber || studio) && node == kResetNode))
+    const ResetAction* action = nullptr;
+    for (const ResetAction& a : kResetActions)
+        if (a.node == node && ((barber && a.barber) || (studio && !a.barber)))
+            action = &a;
+    if (!action)
         return false;
     static std::mutex mutex;
-    static std::unordered_map<uint32_t, SetEntry> tiles; // by shop type; the game keeps the address it is given
+    // By shop type and entry; the game keeps the address it is given.
+    static std::unordered_map<uint64_t, SetEntry> tiles;
     std::lock_guard<std::mutex> g(mutex);
-    auto it = tiles.find(type);
+    const uint64_t slot = (uint64_t(type) << 32) | node;
+    auto it = tiles.find(slot);
     if (it == tiles.end()) {
-        const uint32_t key = barber ? kResetItemBarber : kResetItemStudio;
+        const uint32_t key = action->item;
         const uint64_t asked = c->args[1];
         c->args[1] = barber ? kCreativeTabNode : kGrillzNode;
         g_orig_set_entries(c);
@@ -424,25 +437,18 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
         if (index != SIZE_MAX)
             force_style_template(index, tile.item);
         if (g_log) {
-            char line[220];
-            uint32_t f[6];
-            std::memcpy(f, &tile, sizeof f);
-            std::snprintf(line, sizeof line,
-                          "tile to take the mod's styles off in shop %08X: stands on item %08X (entry %08X %08X %08X "
-                          "%08X %08X %08X, %u entries beside it)",
-                          type, tile.item, f[0], f[1], f[2], f[3], f[4], f[5], span->count);
+            char line[160];
+            std::snprintf(line, sizeof line, "tile %08X to take the mod's styles off in shop %08X: stands on item %08X",
+                          key, type, tile.item);
             g_log(line);
         }
         tile.item = key;
-        it = tiles.emplace(type, tile).first;
+        it = tiles.emplace(slot, tile).first;
     }
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
     span->entries = &it->second;
     span->count = 1;
     span->stride = sizeof(SetEntry);
-    static std::atomic<int> asked{0};
-    if (g_log && asked.fetch_add(1) < 20)
-        g_log("dev: the remove tile's list was asked for (shop " + std::to_string(type) + ")");
     return true;
 }
 
@@ -938,7 +944,9 @@ const void* detour_item_lookup(const void* db, uint32_t key)
     const void* record = g_orig_item_lookup(db, key);
     if (is_reset_item(key) &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller) {
-        kept_styles_remove_all(); // the purchase ends here: nothing is booked
+        if (g_log && developer())
+            g_log("dev: remove tile: looked up by the purchase code");
+        kept_styles_remove_all(key); // the purchase ends here: nothing is booked
         return nullptr;
     }
     if (is_virtual_item(key) &&

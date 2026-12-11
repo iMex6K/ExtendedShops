@@ -288,7 +288,7 @@ bool g_look_check_off = false;
 
 // Styles the next dressing takes out of the look (the shops' "remove the mod's styles" tile). Script thread only.
 std::vector<uint32_t> g_take_off;
-std::atomic<bool> g_remove_all_asked{false};
+std::atomic<uint32_t> g_remove_asked{0}; // the tile bought (mod_actions.hpp), 0 = none
 std::atomic<uint32_t> g_inventory{0}; // the inventory id of the last purchase check
 
 void finish_dressing()
@@ -565,30 +565,50 @@ void on_style_shop_visit()
         g_shop_visited.store(true, std::memory_order_relaxed);
 }
 
-// The shops' tile "remove the mod's styles" was bought: the character's list is emptied and the player dressed
-// again without those styles. Their real styles (the hair the inventory holds ...) come back when the game next
-// dresses the player, at the latest on leaving the shop.
-void remove_all(const vise::Host& host, EntityHandle ped, uint32_t model)
+bool style_is_of(uint32_t key, uint32_t groups)
 {
-    size_t count = 0;
+    StyleGroup group{};
+    return style_group_of(key, group) && (groups & group_bit(group)) != 0;
+}
+
+// One of the shops' tiles that take the mod's styles off was bought: the character's styles of the tile's kinds
+// leave the mod's list and the inventory, and the player is dressed again without them. Their real styles (the
+// hair the inventory holds ...) come back when the game next dresses the player, at the latest on leaving the shop.
+void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile)
+{
+    const ResetAction* action = reset_action_of_item(tile);
+    if (!action)
+        return;
+    std::vector<uint32_t> kept; // the NPC styles taken off the list
     {
         std::lock_guard<std::mutex> g(g_mutex);
         const auto it = g_kept.find(model);
         if (it != g_kept.end()) {
-            g_take_off = it->second;
-            count = it->second.size();
-            g_kept.erase(it);
-            g_dirty = true;
+            std::vector<uint32_t> stay;
+            for (uint32_t kit : it->second)
+                (style_is_of(kit, action->groups) ? kept : stay).push_back(kit);
+            if (!kept.empty()) {
+                if (stay.empty())
+                    g_kept.erase(it);
+                else
+                    it->second = std::move(stay);
+                g_dirty = true;
+            }
         }
     }
-    // The other character's styles are real items: they are in the inventory, which would put them back on.
+    g_take_off = kept;
+    // Items in the inventory would be put back on by the game: the other character's styles (real items), NPC
+    // styles the mod booked (book_npc_styles), and the tile itself, should the game have booked it.
     size_t owned = 0, removed = 0;
     const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
     if (inventory && inventory_calls_ready()) {
-        // The same goes for NPC styles the mod booked into the inventory (book_npc_styles).
-        std::vector<uint32_t> items = other_characters_styles_of_this_character();
-        items.insert(items.end(), g_take_off.begin(), g_take_off.end());
-        const size_t kept_from = items.size() - g_take_off.size();
+        std::vector<uint32_t> items;
+        for (uint32_t item : other_characters_styles_of_this_character())
+            if (style_is_of(item, action->groups))
+                items.push_back(item);
+        const size_t others = items.size();
+        items.insert(items.end(), kept.begin(), kept.end());
+        items.push_back(tile);
         for (size_t i = 0; i < items.size(); ++i) {
             const uint32_t item = items[i];
             if (inventory_item_count(inventory, item) == 0)
@@ -598,21 +618,21 @@ void remove_all(const vise::Host& host, EntityHandle ped, uint32_t model)
             const int step = remove_inventory_item(inventory, item, &answer);
             const bool gone = step == 2 && inventory_item_count(inventory, item) == 0;
             log("the mod's styles removed in a shop: %s %08X: %s (the game answered %lld)",
-                i < kept_from ? "the other character's style" : "booked NPC style", item,
+                i < others ? "the other character's style" : item == tile ? "the tile" : "booked NPC style", item,
                 gone ? "taken out of the inventory" : step == 1 ? "not found in the inventory" :
                 step == 2 ? "still in the inventory" : "inventory calls missing",
                 static_cast<long long>(answer));
             if (gone)
                 ++removed;
-            if (i < kept_from)
+            if (i < others)
                 g_take_off.push_back(item); // an item's kit has the item's key
         }
     }
-    log("the mod's styles removed in a shop: %zu kept NPC styles of model %08X taken off; items of the mod "
-        "(the other character's styles, booked NPC styles): %zu of %zu taken out of inventory %08X%s",
-        count, model, removed, owned, inventory,
+    log("the mod's styles removed in a shop (tile %08X): %zu kept NPC styles of model %08X taken off; items of the "
+        "mod: %zu of %zu taken out of inventory %08X%s",
+        tile, kept.size(), model, removed, owned, inventory,
         !inventory ? " (no purchase seen yet, inventory not known)" : inventory_calls_ready() ? "" : " (inventory calls missing)");
-    if (count || removed)
+    if (!g_take_off.empty())
         start_dressing(ped, model, true);
     if (!g_options.removed_text.empty())
         show_hint(host, g_options.mod_name, g_options.removed_text, 6.0f);
@@ -620,19 +640,20 @@ void remove_all(const vise::Host& host, EntityHandle ped, uint32_t model)
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
 
-void kept_styles_remove_all()
+void kept_styles_remove_all(uint32_t tile)
 {
     // A purchase is seen at more than one place within a moment: once is enough.
     static std::atomic<uint64_t> last{0};
     const uint64_t now = GetTickCount64();
     if (now - last.exchange(now) < 3000)
         return;
-    g_remove_all_asked = true;
+    g_remove_asked = tile;
 }
 
-void on_preview_without_kept(uint32_t coll)
+void on_preview_without_kept(uint32_t coll, uint32_t tile)
 {
-    if (g_dressing.load(std::memory_order_relaxed) || !coll || !outfit_calls_ready())
+    const ResetAction* action = reset_action_of_item(tile);
+    if (g_dressing.load(std::memory_order_relaxed) || !coll || !action || !outfit_calls_ready())
         return;
     std::vector<uint32_t> kits;
     {
@@ -643,7 +664,8 @@ void on_preview_without_kept(uint32_t coll)
     }
     g_dressing = true;
     for (uint32_t kit : kits)
-        remove_collection_item(coll, kit);
+        if (style_is_of(kit, action->groups))
+            remove_collection_item(coll, kit);
     g_dressing = false;
 }
 
@@ -692,8 +714,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_state = Dress::Idle;
         g_retry_at = g_refresh_at = 0.0;
         g_player_dressed = false;
-        if (g_remove_all_asked.exchange(false) && ped.valid() && !loading)
-            remove_all(host, ped, model);
+        if (const uint32_t tile = ped.valid() && !loading ? g_remove_asked.exchange(0) : 0)
+            remove_styles(host, ped, model, tile);
         else if (g_redress_asked.exchange(false) && ped.valid() && !loading)
             start_dressing(ped, model, true);
         return;
@@ -726,8 +748,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
             return;
         }
     }
-    if (g_remove_all_asked.exchange(false)) {
-        remove_all(host, ped, model);
+    if (const uint32_t tile = g_remove_asked.exchange(0)) {
+        remove_styles(host, ped, model, tile);
         return;
     }
     if (g_redress_asked.exchange(false)) {

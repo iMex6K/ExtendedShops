@@ -8,6 +8,8 @@
 // see the real kit.
 #pragma once
 
+#include "appearance_items.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -17,6 +19,8 @@ namespace extshops {
 bool is_virtual_hair(uint32_t key);  // NPC hairstyle (virtual_hair.hpp)
 bool is_virtual_item(uint32_t key);  // any NPC style
 bool is_virtual_tattoo(uint32_t key);
+// The kind of a style: an NPC style's or a shop item's. False when the key is neither.
+bool style_group_of(uint32_t key, StyleGroup& group);
 // The other character's tattoos shown in a studio: an own tattoo of the same list whose kit properties (the
 // studio's pose and camera) they borrow. 0 = none.
 // Kept per studio (shop type); the studio last asked for its lists is the one in use.
