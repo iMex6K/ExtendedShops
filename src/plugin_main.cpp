@@ -44,7 +44,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.24.1";
+constexpr const char* kVersion = "0.24.2";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -370,10 +370,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             ++i;
         }
     }
-    // The title carries the version, so the text in the ini never goes out of date.
-    g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops") + " " + kVersion;
-    g_start_text = extshops::load_text(g_ini, L"start_message",
-                                       L"Loaded. Barbers, tattoo parlours and nail salons offer every style.");
+    // "{version}" in the text stands for the mod's version, so the ini never goes out of date.
+    g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
+    g_start_text = extshops::load_text(g_ini, L"start_message", L"Version {version} loaded");
+    if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
+        g_start_text.replace(at, 9, kVersion);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"));
     g_saved_hair_template = extshops::load_hair_template(g_ini);

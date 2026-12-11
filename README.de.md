@@ -233,7 +233,7 @@ oder um dem Mod einen anderen Namen zu geben.
 | `remove_entry`, `remove_tile` | `Remove Mod Styles` (Menüpunkt beim Friseur), `Remove all mod styles` (seine Kachel) |
 | `remove_tattoos`, `remove_piercings`, `remove_grillz` | `Remove Mod Tattoos`, `Remove Mod Piercings`, `Remove Mod Grillz` (Menüpunkte im Tattoostudio) |
 | `removed_message` | `The mod's styles were taken off this character.` |
-| `start_message` | `Loaded. Barbers, tattoo parlours and nail salons offer every style.` |
+| `start_message` | `Version {version} loaded` (`{version}` = Version des Mods) |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
 
 ### Logo und Symbol

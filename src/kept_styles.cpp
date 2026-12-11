@@ -754,7 +754,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         static double since_warning = 1e9;
         since_warning += 0.5;
         if (g_shop_visited.exchange(false) && since_warning > 300.0 && !loading && ped.valid() &&
-            show_hint(host, g_options.mod_name, g_options.other_mod_text, 9.0f))
+            show_message(host, g_options.mod_name, g_options.other_mod_text, 9.0f, g_log))
             since_warning = 0.0;
         g_last_ped = ped;
         g_state = Dress::Idle;
