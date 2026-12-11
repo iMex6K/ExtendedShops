@@ -754,6 +754,7 @@ void watch_item_calls(uint32_t key)
     g_watch_key = key;
 }
 void watch_item_texts() { g_watch_ms = GetTickCount64(); }
+uint32_t watched_item() { return g_watch_key.load(std::memory_order_relaxed); }
 bool item_calls_watched(uint32_t* key)
 {
     if (key)

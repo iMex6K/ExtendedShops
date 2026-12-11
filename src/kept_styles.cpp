@@ -1019,6 +1019,8 @@ void on_preview_kit(uint32_t kit)
     // style is looked at.
     if (kit == kWatchedStyle && g_options.developer && npc_style_price_range_on())
         watch_item_texts();
+    if (g_options.developer && kit == watched_item())
+        watch_item_texts(); // research: the NPC beard colour the tab code watches ("Applied" on every tile)
     g_last_kit.store(kit, std::memory_order_relaxed);
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }

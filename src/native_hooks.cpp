@@ -885,6 +885,19 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
     }
     on_style_shop_visit();
     set_current_studio(studio ? type : 0);
+    // Research (Nico 2026-12-11: every NPC beard colour reads "Applied" at Jason's): the calls and texts about the
+    // tab's first style are written down, anew every 30 s the tab is asked.
+    if (static uint64_t last = 0; g_log && g_rules->settings().developer && node == kNpcBeardColorTabNode && !made.list.empty() &&
+                                  GetTickCount64() - last > 30000) {
+        last = GetTickCount64();
+        watch_item_calls(made.list[0].item);
+        if (g_log) {
+            char line[120];
+            std::snprintf(line, sizeof line, "watch %08X: first NPC beard colour of shop %08X, its calls are written down",
+                          made.list[0].item, type);
+            g_log(line);
+        }
+    }
     if (studio)
         g_last_studio_node.store(node);
     g_list_type.store(type, std::memory_order_relaxed);
