@@ -250,6 +250,25 @@ void call_with_alias(size_t site, NativeCallContext* c)
         g_orig[site](c);
         return;
     }
+    // ITEMDATABASE_FILLOUT_ITEM_BY_NAME hands the menu the item with its costs. Answered for the template it
+    // named the template's costs (free for NPC hair) while every cost native named a cash price: the menu's
+    // purchase check found no cost of the kind it asked for and showed "Sold Out". A style whose own entry holds
+    // its costs is asked as itself; the cells that named the template before still do.
+    if (site == g_fillout_item_by_name && c->arg_count >= 2 && c->args[1] && c->result && !is_reset_item(key) &&
+        is_virtual_item(key) && npc_style_has_own_costs(key)) {
+        g_orig[site](c);
+        if (c->result[0]) {
+            const uint32_t stands_on = virtual_template(key);
+            auto* cells = reinterpret_cast<uint64_t*>(c->args[1]);
+            for (const size_t i : {size_t(3), size_t(8)})
+                if (stands_on && low(cells[i]) == key)
+                    cells[i] = with_low(cells[i], stands_on);
+            return;
+        }
+        static std::atomic<int> lines{0};
+        if (g_dev_log && lines.fetch_add(1) < 10)
+            g_dev_log("dev: the game does not fill out an NPC style by its own key: answered for its template");
+    }
     uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
     // Prices do not need a style to stand on a game item: brows, make-up and grillz of NPCs have none.
     // A style whose own item entry holds its costs (item_tables sync_npc_style_costs) is asked as itself.
