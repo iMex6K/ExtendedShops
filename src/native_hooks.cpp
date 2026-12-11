@@ -386,6 +386,13 @@ void add_missing_tabs()
 
 std::wstring g_logo_file, g_symbol_file;
 
+void load_logo_now()
+{
+    if (g_rules && g_rules->settings().enabled && g_rules->settings().npc_styles && g_rules->settings().logo &&
+        g_game_base && !g_logo_file.empty() && g_log)
+        mod_picture_load(g_game_base, g_logo_file, g_symbol_file, g_log);
+}
+
 // Developer diagnostics: what a style shop's menu asks for as tabs and what the game answers (each different
 // question once). Shows whether the menu reaches the tabs taken over from the other character's shop.
 void log_subsets(const NativeCallContext* c)
@@ -441,9 +448,7 @@ void detour_subsets(NativeCallContext* c)
     // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     add_npc_tab();
     add_missing_tabs();
-    if (g_rules->settings().enabled && g_rules->settings().npc_styles && g_rules->settings().logo &&
-        !g_logo_file.empty() && g_log)
-        mod_picture_load(g_game_base, g_logo_file, g_symbol_file, g_log);
+    load_logo_now();
     g_orig_subsets(c);
     if (g_rules->settings().developer)
         log_subsets(c);
@@ -1073,6 +1078,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     }
     return r;
 }
+
+void load_logo() { load_logo_now(); }
 
 void set_logo_file(const std::wstring& file, const std::wstring& symbol_file)
 {

@@ -14,7 +14,9 @@ constexpr float kShownSeconds = 7.0f;
 constexpr int kMostTries = 5;           // the game turns a hint down while another message is up
 constexpr wchar_t kShownMark[] = L"EXTENDEDSHOPS_GREETED"; // outlives a hot reload of the mod, not the game
 
-bool in_game(const vise::Host& host)
+} // namespace
+
+bool player_in_game(const vise::Host& host)
 {
     vise::NativeCall loading;
     if (host.invoke_native(kLoadingScreen, loading) != VISE_OK || loading.return_bool())
@@ -25,8 +27,6 @@ bool in_game(const vise::Host& host)
     const vise::NativeHandle h = ped.return_handle();
     return h.lo != 0 || h.hi != 0;
 }
-
-} // namespace
 
 void start_message_tick(const vise::Host& host, double dt, const std::string& title, const std::string& body,
                         void (*log)(const std::string&))
@@ -39,7 +39,7 @@ void start_message_tick(const vise::Host& host, double dt, const std::string& ti
     since_check += dt;
     if (since_check < 0.5)
         return;
-    quiet = in_game(host) ? quiet + since_check : 0.0;
+    quiet = player_in_game(host) ? quiet + since_check : 0.0;
     since_check = 0.0;
     if (quiet < kQuietSeconds)
         return;

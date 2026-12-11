@@ -10,6 +10,9 @@
 
 namespace extshops {
 
+// No loading screen, and the player has a character.
+bool player_in_game(const vise::Host& host);
+
 // Call every tick. `log` gets one line when the message was shown or could not be.
 void start_message_tick(const vise::Host& host, double dt, const std::string& title, const std::string& body,
                         void (*log)(const std::string&));

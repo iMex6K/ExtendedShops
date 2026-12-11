@@ -29,6 +29,9 @@ void remove_hooks();
 
 // The PNG shown on tiles of NPC styles (see mod_picture.hpp). Call before install_hooks.
 void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);
+// Puts the logo into the game's picture store if it is not there yet. Script thread (a menu's tab request, or
+// the tick once the player is in the game, so the start message can show it).
+void load_logo();
 
 // Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
 void developer_log_again();

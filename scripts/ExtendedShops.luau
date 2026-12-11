@@ -6,18 +6,18 @@
 -- the game's hint box without a picture. While this file is in bin\scripts, ExtendedShops.asi leaves
 -- the message to it; without the file the plugin shows the hint box itself.
 --
--- Install: this file to bin\scripts\, the logo to bin\scripts\ExtendedShops\logo.png.
+-- Install: this file to bin\scripts\. The logo is the plugin's (bin\plugins\ExtendedShops\logo.png).
 
 local TITLE = "ExtendedShops"
 local TEXT = "Loaded. Barbers, tattoo parlours and nail salons offer every style."
-local LOGO = "ExtendedShops/logo.png" -- inside the scripts folder
+-- The key under which ExtendedShops.asi puts its logo.png into the game's picture store (and answers the game's
+-- picture lookups for it). vise.gameui.picture_load is not used: in the game it made no texture.
+local LOGO_KEY = "0xE57D5A00E57D5A01" -- vise-validate: model-hash (a picture key, not a native)
 local QUIET_SECONDS = 6 -- in the game this long without a loading screen
 local SHOWN_SECONDS = 7
 
 local quiet = 0.0
 local since_check = 0.0
-local picture: string? = nil
-local picture_tried = false
 local done = false
 
 local function in_game(): boolean
@@ -37,10 +37,10 @@ end
 
 local function show_card(): boolean
     local gameui = (vise :: any).gameui
-    if gameui == nil or picture == nil then
+    if gameui == nil or gameui.notice == nil then
         return false
     end
-    local ok, id = pcall(gameui.notice, "card", TITLE, TEXT, picture, SHOWN_SECONDS)
+    local ok, id = pcall(gameui.notice, "card", TITLE, TEXT, LOGO_KEY, SHOWN_SECONDS)
     return ok and type(id) == "number" and id ~= 0
 end
 
@@ -60,19 +60,6 @@ vise.on_tick(function(dt: number)
     end
     quiet = if in_game() then quiet + since_check else 0.0
     since_check = 0.0
-    -- The logo goes into the game's picture store a little before the card needs it.
-    if quiet >= QUIET_SECONDS - 3 and not picture_tried then
-        picture_tried = true
-        local gameui = (vise :: any).gameui
-        if gameui ~= nil and gameui.picture_load ~= nil then
-            local ok, key = pcall(gameui.picture_load, LOGO, "extendedshops_logo")
-            if ok and type(key) == "string" then
-                picture = key
-            else
-                vise.log("ExtendedShops: logo not loaded, the message comes without it")
-            end
-        end
-    end
     if quiet < QUIET_SECONDS then
         return
     end

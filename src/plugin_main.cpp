@@ -33,7 +33,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.19.2";
+constexpr const char* kVersion = "0.19.3";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -238,6 +238,21 @@ void VISE_CALL on_tick(void*, double dt)
     const bool npc_styles = s.enabled && s.npc_styles;
     extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos}, &log_line);
     extshops::kept_styles_tick(vise::Host(g_host), dt);
+    // The logo is in the game's picture store two seconds after the player is in the game: the start message's
+    // card shows it, and the first shop menu need not wait for it.
+    if (s.enabled && s.logo) {
+        static double since = 0.0, in_game = 0.0;
+        static bool loaded = false;
+        since += dt;
+        if (!loaded && since >= 0.5) {
+            in_game = extshops::player_in_game(vise::Host(g_host)) ? in_game + since : 0.0;
+            since = 0.0;
+            if (in_game >= 2.0) {
+                loaded = true;
+                extshops::load_logo();
+            }
+        }
+    }
     // With the mod's script in bin\scripts the message is the script's (a card with the logo).
     static const bool script_shows_it =
         GetFileAttributesW((g_dir + L"..\\..\\scripts\\ExtendedShops.luau").c_str()) != INVALID_FILE_ATTRIBUTES;
