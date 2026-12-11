@@ -357,7 +357,7 @@ void add_npc_tab()
 // an entry beside Grillz in the tattoo studios, a list without tabs like Grillz.
 constexpr uint32_t kCreativeTabNode = 0xE21B90DEu; // Creative Styles' first tab, with items at both barbers
 constexpr uint32_t kGrillzNode = 0x0AC93C74u;
-constexpr uint32_t kCreativeLastTabNode = 0x1BB6FB25u; // the last tab both barbers have there
+constexpr uint32_t kBeardColorNode = 0x3F76EDD7u; // Facial Hair Color, in both barbers' main lists
 
 void add_reset_entry()
 {
@@ -366,28 +366,27 @@ void add_reset_entry()
         return;
     const RuleSettings& s = g_rules->settings();
     const bool wanted = s.enabled && s.npc_styles && s.remove_entry;
-    // Nodes an earlier load of the mod in this game session left behind: the 0.22.0 entry beside Creative Styles
-    // (the barber's menu does not show it), and everything when the entry is switched off.
-    int removed = 0;
-    for (uint32_t type : {kBarberJason, kBarberLucia}) {
-        removed += remove_node(g_game_base, type, kResetNode) ? 1 : 0;
-        if (!wanted)
-            removed += remove_node(g_game_base, type, kResetTabNode) ? 1 : 0;
-    }
-    if (!wanted)
-        for (uint32_t type : {kTattooJason, kTattooLucia})
-            removed += remove_node(g_game_base, type, kResetNode) ? 1 : 0;
-    if (removed && g_log)
-        g_log("menu entry to take the mod's styles off: " + std::to_string(removed) + " nodes taken out of the shops' menus again");
     if (!wanted) {
+        // Nodes an earlier load of the mod in this game session left behind.
+        int removed = 0;
+        for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
+            removed += remove_node(g_game_base, type, kResetTabNode) ? 1 : 0;
+            removed += remove_node(g_game_base, type, kResetNode) ? 1 : 0;
+        }
+        if (removed && g_log)
+            g_log("menu entry to take the mod's styles off: " + std::to_string(removed) +
+                  " nodes taken out of the shops' menus again");
         tried = true;
         return;
     }
     bool ready = true;
     for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
         const bool barber = type == kBarberJason || type == kBarberLucia;
-        const TabResult r = barber ? add_tab_after(g_game_base, type, kCreativeLastTabNode, kResetTabNode)
-                                   : add_tab_after(g_game_base, type, kGrillzNode, kResetNode);
+        // An entry that holds the tile itself, like the one it stands behind: Facial Hair Color in the barbers' main
+        // list, Grillz in the studios'.
+        if (barber)
+            remove_node(g_game_base, type, kResetTabNode); // 0.22.2 to 0.22.8 had a tab in Creative Styles
+        const TabResult r = add_tab_after(g_game_base, type, barber ? kBeardColorNode : kGrillzNode, kResetNode);
         ready = ready && r != TabResult::NotReady;
         if (g_log && r != TabResult::NotReady) {
             char line[120];
@@ -405,7 +404,7 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
 {
     const bool barber = type == kBarberJason || type == kBarberLucia;
     const bool studio = type == kTattooJason || type == kTattooLucia;
-    if (!(barber && node == kResetTabNode) && !(studio && node == kResetNode))
+    if (!((barber || studio) && node == kResetNode))
         return false;
     static std::mutex mutex;
     static std::unordered_map<uint32_t, SetEntry> tiles; // by shop type; the game keeps the address it is given

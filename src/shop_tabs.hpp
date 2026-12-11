@@ -26,9 +26,6 @@ enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab);
 // Takes a node the mod added out of its list again (the tree keeps its other nodes in order). Script thread.
 bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key);
-// Gives the node `parent`, which has no child nodes, one child: the node `tab`, of the same kind as the node
-// `model` (a tab elsewhere in this shop's tree). For a menu entry of the mod's own with a tab below it.
-TabResult add_child_tab(uintptr_t image_base, uint32_t shop_type, uint32_t parent, uint32_t model, uint32_t tab);
 
 // Gives `shop_type` the nodes only `other_type` has (the same shop for the other character): empty nodes of the
 // same key at the same place, behind the shop's own. Lucia's barber gets Facial Hair Style, Facial Hair Color and

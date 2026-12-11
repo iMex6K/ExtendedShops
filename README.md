@@ -227,7 +227,7 @@ the mod another name.
 | `mod_name` | `ExtendedShops` (badge and source line of NPC styles, title of the start message) |
 | `npc_tab` | `NPCs` |
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
-| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles` (menu entry and its tab), `Remove all mod styles` (tile) |
+| `remove_entry`, `remove_tile` | `Remove Mod Styles` (menu entry), `Remove all mod styles` (tile) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Loaded. Barbers, tattoo parlours and nail salons offer every style.` |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |

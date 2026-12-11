@@ -403,41 +403,6 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
     return TabResult::Added;
 }
 
-TabResult add_child_tab(uintptr_t image_base, uint32_t shop_type, uint32_t parent, uint32_t model, uint32_t tab)
-{
-    NodeList roots{};
-    bool ready = false;
-    if (!roots_of(image_base, shop_type, roots, ready))
-        return ready ? TabResult::NotFound : TabResult::NotReady;
-    NodeList list{};
-    uint16_t at = 0;
-    if (find_list_of(roots, tab, 0, list, at))
-        return TabResult::AlreadyThere;
-    NodeList model_list{};
-    uint16_t model_at = 0;
-    if (!find_list_of(roots, parent, 0, list, at) || !find_list_of(roots, model, 0, model_list, model_at))
-        return TabResult::NotFound;
-    uint8_t* const parent_node = node_at(list, at);
-    const uint8_t* const model_node = node_at(model_list, model_at);
-    if (!parent_node || !model_node || !readable(parent_node, kNodeBytes, true) || *children_of(parent_node).count != 0)
-        return TabResult::NotFound;
-    // Neither block is ever freed: the game reads its tree for the whole session.
-    auto* node = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
-    auto** nodes = static_cast<uint8_t**>(std::malloc(sizeof(void*)));
-    if (!node || !nodes) {
-        std::free(node);
-        std::free(nodes);
-        return TabResult::NotReady;
-    }
-    std::memcpy(node, model_node, 0x18);
-    *reinterpret_cast<uint32_t*>(node) = tab;
-    nodes[0] = node;
-    *reinterpret_cast<uint8_t***>(parent_node + 0x18) = nodes;
-    reinterpret_cast<uint16_t*>(parent_node + 0x20)[0] = 1;
-    reinterpret_cast<uint16_t*>(parent_node + 0x20)[1] = 1;
-    return TabResult::Added;
-}
-
 bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key)
 {
     NodeList roots{};
