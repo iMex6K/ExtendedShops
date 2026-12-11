@@ -623,9 +623,9 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         std::vector<uint32_t> items;
         // The barbers' own items are in no table of kinds: there every style of the other character's barber
         // counts. A studio's are sorted by kind.
-        const std::vector<uint32_t> partner = other_characters_styles_of_this_character(action->barber);
+        const std::vector<uint32_t> partner = other_characters_styles_of_this_character(action->shop);
         for (uint32_t item : partner)
-            if (action->barber || style_is_of(item, action->groups))
+            if (action->shop == ResetShop::Barber || style_is_of(item, action->groups))
                 items.push_back(item);
         if (g_options.developer) {
             // What of the tile's kinds the inventory holds at all: the other character's styles the shop lists, and

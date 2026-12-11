@@ -1,7 +1,8 @@
 // ExtendedShops - the shops' own menu entry that takes the mod's styles off again.
 //
 // The barbers get one more entry in their main list (behind Facial Hair Color) for hair, beards, brows and
-// make-up; the tattoo studios three beside Grillz: one each for tattoos, piercings and grillz. Each holds one tile.
+// make-up; the tattoo studios three beside Grillz: one each for tattoos, piercings and grillz; the nail salon, whose
+// menu has tabs only, a tab behind its last. Each holds one tile.
 // Highlighting the tile previews the player without the mod's styles of those kinds; buying it takes them off the
 // character for good: NPC styles leave the mod's list and the inventory, the other character's styles the
 // inventory, and the player is dressed without them. Nothing is booked or paid.
@@ -20,11 +21,13 @@
 
 namespace extshops {
 
+enum class ResetShop : uint8_t { Barber, Studio, NailSalon };
+
 struct ResetAction {
     uint32_t node;    // the menu entry; its key is the label of its title
     uint32_t item;    // its tile
     uint32_t groups;  // bit per StyleGroup: the kinds of styles it takes off
-    bool barber;      // else: tattoo studio
+    ResetShop shop;
 };
 
 constexpr uint32_t group_bit(StyleGroup g) { return 1u << static_cast<unsigned>(g); }
@@ -33,10 +36,11 @@ inline constexpr ResetAction kResetActions[] = {
     {0xE57D5A30u, 0xE57D5A31u,
      group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) | group_bit(StyleGroup::Brows) |
          group_bit(StyleGroup::Makeup),
-     true},
-    {0xE57D5A38u, 0xE57D5A32u, group_bit(StyleGroup::Tattoos), false},
-    {0xE57D5A39u, 0xE57D5A33u, group_bit(StyleGroup::Piercings), false},
-    {0xE57D5A3Au, 0xE57D5A36u, group_bit(StyleGroup::Grills), false},
+     ResetShop::Barber},
+    {0xE57D5A38u, 0xE57D5A32u, group_bit(StyleGroup::Tattoos), ResetShop::Studio},
+    {0xE57D5A39u, 0xE57D5A33u, group_bit(StyleGroup::Piercings), ResetShop::Studio},
+    {0xE57D5A3Au, 0xE57D5A36u, group_bit(StyleGroup::Grills), ResetShop::Studio},
+    {0xE57D5A3Bu, 0xE57D5A37u, group_bit(StyleGroup::Nails), ResetShop::NailSalon},
 };
 // Nodes of earlier versions, only taken out again: the studios' single entry had the barber's key, 0.22.2 to
 // 0.22.8 had a tab in Creative Styles.

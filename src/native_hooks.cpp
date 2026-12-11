@@ -354,10 +354,43 @@ void add_npc_tab()
     g_npc_tab.store(added);
 }
 
+// The nail salon's tab of the mod's own for the NPC nails, behind the salon's three.
+std::atomic<bool> g_npc_nails_tab{false};
+
+void add_npc_nails_tab()
+{
+    static bool tried = false;
+    if (tried || !g_game_base)
+        return;
+    const RuleSettings& s = g_rules->settings();
+    if (!s.enabled || !s.npc_styles || !s.npc_tab) {
+        if (remove_node(g_game_base, kNailSalon, kNpcNailsTabNode) && g_log)
+            g_log("NPC tab of the nail salon: taken out again");
+        tried = true;
+        return;
+    }
+    const TabResult r = add_tab_after(g_game_base, kNailSalon, 0x763AE512u, kNpcNailsTabNode);
+    if (r == TabResult::NotReady)
+        return; // the shop catalog is not loaded yet
+    tried = true;
+    g_npc_nails_tab.store(r != TabResult::NotFound);
+    if (g_log)
+        g_log(std::string("NPC tab of the nail salon: ") +
+              (r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already"));
+}
+
 // The menu entries that take the mod's styles off again (mod_actions.hpp).
 constexpr uint32_t kCreativeTabNode = 0xE21B90DEu; // Creative Styles' first tab, with items at both barbers
 constexpr uint32_t kGrillzNode = 0x0AC93C74u;
 constexpr uint32_t kBeardColorNode = 0x3F76EDD7u; // Facial Hair Color, in both barbers' main lists
+constexpr uint32_t kNailsFirstTab = 0x1A00A9D5u, kNailsSecondTab = 0x5E06E920u, kNailsLastTab = 0x763AE512u;
+constexpr uint32_t kResetShopTypes[] = {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia, kNailSalon};
+
+constexpr ResetShop reset_shop_of(uint32_t type)
+{
+    return type == kBarberJason || type == kBarberLucia ? ResetShop::Barber :
+           type == kNailSalon ? ResetShop::NailSalon : ResetShop::Studio;
+}
 
 void add_reset_entry()
 {
@@ -368,11 +401,11 @@ void add_reset_entry()
     const bool wanted = s.enabled && s.npc_styles && s.remove_entry;
     // Nodes an earlier load of the mod in this game session left behind.
     int removed = 0;
-    for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
-        const bool barber = type == kBarberJason || type == kBarberLucia;
+    for (uint32_t type : kResetShopTypes) {
+        const ResetShop shop = reset_shop_of(type);
         removed += remove_node(g_game_base, type, kResetLegacyTab) ? 1 : 0;
         for (const ResetAction& a : kResetActions)
-            if (!wanted || a.barber != barber)
+            if (!wanted || a.shop != shop)
                 removed += remove_node(g_game_base, type, a.node) ? 1 : 0;
     }
     if (removed && g_log)
@@ -383,13 +416,14 @@ void add_reset_entry()
         return;
     }
     bool ready = true;
-    for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
-        const bool barber = type == kBarberJason || type == kBarberLucia;
+    for (uint32_t type : kResetShopTypes) {
+        const ResetShop shop = reset_shop_of(type);
         // Entries that hold their tile themselves, like the one they stand behind: Facial Hair Color in the
-        // barbers' main list, Grillz in the studios'.
-        uint32_t behind = barber ? kBeardColorNode : kGrillzNode;
+        // barbers' main list, Grillz in the studios', the last tab in the nail salon (or the mod's NPC tab there).
+        uint32_t behind = shop == ResetShop::Barber ? kBeardColorNode : shop == ResetShop::Studio ? kGrillzNode :
+                          g_npc_nails_tab.load() ? kNpcNailsTabNode : kNailsLastTab;
         for (const ResetAction& a : kResetActions) {
-            if (a.barber != barber)
+            if (a.shop != shop)
                 continue;
             const TabResult r = add_tab_after(g_game_base, type, behind, a.node);
             behind = a.node;
@@ -410,11 +444,12 @@ void add_reset_entry()
 // An entry's one tile: an item entry like the shop's own next to it, under the tile's key.
 bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
 {
-    const bool barber = type == kBarberJason || type == kBarberLucia;
-    const bool studio = type == kTattooJason || type == kTattooLucia;
+    if (std::find(std::begin(kResetShopTypes), std::end(kResetShopTypes), type) == std::end(kResetShopTypes))
+        return false;
+    const ResetShop shop = reset_shop_of(type);
     const ResetAction* action = nullptr;
     for (const ResetAction& a : kResetActions)
-        if (a.node == node && ((barber && a.barber) || (studio && !a.barber)))
+        if (a.node == node && a.shop == shop)
             action = &a;
     if (!action)
         return false;
@@ -427,7 +462,7 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
     if (it == tiles.end()) {
         const uint32_t key = action->item;
         const uint64_t asked = c->args[1];
-        c->args[1] = barber ? kCreativeTabNode : kGrillzNode;
+        c->args[1] = shop == ResetShop::Barber ? kCreativeTabNode : shop == ResetShop::Studio ? kGrillzNode : kNailsFirstTab;
         g_orig_set_entries(c);
         c->args[1] = asked;
         const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
@@ -586,11 +621,57 @@ void detour_subsets(NativeCallContext* c)
     // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     add_npc_tab();
     add_missing_tabs();
+    add_npc_nails_tab(); // before the entry that stands behind it
     add_reset_entry();
     load_logo_now();
     g_orig_subsets(c);
     if (g_rules->settings().developer)
         log_subsets(c);
+}
+
+// The nail salon's NPC tab: the NPC nails that fit the salon's own two lists, standing on entries of those. The
+// salon's own nails are not in it.
+void answer_npc_nails(NativeCallContext* c)
+{
+    static std::vector<SetEntry> list;
+    static bool complete = false;
+    static int builds = 0;
+    std::lock_guard<std::mutex> g(g_merged_mutex);
+    if (!complete && builds < 20) {
+        ++builds;
+        std::vector<SetEntry> merged;
+        const uint64_t asked = c->args[1];
+        for (uint32_t tab : {kNailsFirstTab, kNailsSecondTab}) {
+            c->args[1] = tab;
+            g_orig_set_entries(c);
+            const auto* own = reinterpret_cast<const SetEntrySpan*>(c->result);
+            if (own->entries && own->count && own->stride == sizeof(SetEntry))
+                merged.insert(merged.end(), own->entries, own->entries + own->count);
+        }
+        c->args[1] = asked;
+        std::unordered_set<uint32_t> have;
+        for (const SetEntry& e : merged)
+            have.insert(e.item);
+        const size_t own = merged.size();
+        bool incomplete = false;
+        const bool wanted = g_rules->settings().enabled && g_rules->settings().npc_styles;
+        const size_t added = wanted && own ? add_npc_styles(merged, have, own, kNailsFirstTab, 0, incomplete) : 0;
+        complete = own != 0 && !incomplete;
+        g_retired_lists.push_back(std::move(list)); // the game may still read the span it was given
+        list.assign(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end());
+        if (g_log) {
+            char line[160];
+            std::snprintf(line, sizeof line, "NPC tab of the nail salon: %zu NPC nails (the salon's own lists: %zu)%s",
+                          added, own, complete ? "" : ", kit data still missing");
+            g_log(line);
+        }
+    }
+    on_style_shop_visit();
+    set_current_studio(0);
+    auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
+    span->entries = list.empty() ? nullptr : list.data();
+    span->count = static_cast<uint32_t>(list.size());
+    span->stride = sizeof(SetEntry);
 }
 
 void detour_set_entries(NativeCallContext* c)
@@ -605,6 +686,10 @@ void detour_set_entries(NativeCallContext* c)
     // hairstyle stands in for the NPC hairstyles (they are added to the answer below).
     if (answer_reset_entry(c, type, node))
         return;
+    if (type == kNailSalon && node == kNpcNailsTabNode) {
+        answer_npc_nails(c);
+        return;
+    }
     const bool npc_tab = node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia);
     if (npc_tab) {
         const uint64_t asked = c->args[1];
@@ -680,8 +765,9 @@ void detour_set_entries(NativeCallContext* c)
         on_style_shop_visit();
     // A tab taken over from the other character's shop has no items of its own: they come from the partner below.
     const bool has_own = span->entries && span->count > 0;
+    // The nail salon's NPC nails are in the mod's own tab when there is one.
     const bool npc = style_shop && g_rules->settings().enabled && g_rules->settings().npc_styles &&
-                     (has_own || (partner && !npc_tab));
+                     (has_own || (partner && !npc_tab)) && !(type == kNailSalon && g_npc_nails_tab.load());
     // NPC hairstyles: in the mod's own tab, or in the Special tab when there is none.
     const bool npc_hair = npc && has_own && barber && (npc_tab || (node == kHairstyleSpecialNode && !g_npc_tab.load()));
     if (npc_hair)
@@ -1240,8 +1326,11 @@ bool is_other_characters_style_here(uint32_t item)
     return it != g_partner_items.end() && it->second.count(item) != 0;
 }
 
-std::vector<uint32_t> other_characters_styles_of_this_character(bool barber)
+std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop)
 {
+    if (shop == ResetShop::NailSalon)
+        return {}; // one salon for both characters
+    const bool barber = shop == ResetShop::Barber;
     const uint32_t here = g_list_type.load(std::memory_order_relaxed);
     const bool lucia = here == kBarberLucia || here == kTattooLucia;
     const bool jason = here == kBarberJason || here == kTattooJason;

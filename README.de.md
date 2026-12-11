@@ -207,7 +207,7 @@ Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
 | `missing_tabs` | 1 | Mit `cross_character`: ein Shop bekommt auch die Tabs, die nur der Shop der anderen Figur hat |
 | `partner_tab` | 1 | Mit `missing_tabs`: die Styles der anderen Figur kommen in einen eigenen Tab pro Reihe (**Jason** / **Lucia**) statt dazwischen |
 | `npc_styles` | 1 | NPC-Styles als zusätzliche Shop-Artikel |
-| `npc_tab` | 1 | Die NPC-Frisuren bekommen einen eigenen Tab; `0` packt sie unter *Special* |
+| `npc_tab` | 1 | NPC-Frisuren (Friseur) und NPC-Nägel (Nagelstudio) bekommen einen eigenen Tab; `0` packt sie unter *Special* bzw. in die Tabs des Nagelstudios |
 | `npc_outfits` | 1 | Hält je ein Outfit von rund 130 NPC-Modellen geladen, damit jeder NPC-Style verfügbar ist. `0` spart Speicher, dann tauchen viele NPC-Styles aber nur auf, wenn ein NPC damit in der Nähe ist |
 | `face_tattoos` | 1 | Hält die Outfits geladen, in denen die 30 Gang-Gesichtstattoos stecken |
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
@@ -232,6 +232,7 @@ oder um dem Mod einen anderen Namen zu geben.
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
 | `remove_entry`, `remove_tile` | `Remove Mod Styles` (Menüpunkt beim Friseur), `Remove all mod styles` (seine Kachel) |
 | `remove_tattoos`, `remove_piercings`, `remove_grillz` | `Remove Mod Tattoos`, `Remove Mod Piercings`, `Remove Mod Grillz` (Menüpunkte im Tattoostudio) |
+| `remove_nails` | `Remove Mod Nails` (Reiter im Nagelstudio) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Version {version} loaded` (`{version}` = Version des Mods) |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |

@@ -104,6 +104,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     texts.push_back({kBadgeLabel, badge, {}});
     texts.push_back({kNpcTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
+    texts.push_back({kNpcNailsTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     char name[48];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
     size_t n = 0;

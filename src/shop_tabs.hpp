@@ -16,6 +16,8 @@ namespace extshops {
 
 // The node of the tab that holds the NPC hairstyles (both barbers, next to Signature ... Special).
 constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
+// The nail salon's tab that holds the NPC nails (behind the salon's own three tabs).
+constexpr uint32_t kNpcNailsTabNode = 0xE57D5A21u;
 
 enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 

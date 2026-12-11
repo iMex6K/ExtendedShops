@@ -69,7 +69,7 @@ constexpr Switch kSwitches[] = {
     {L"remove_entry", nullptr, &RuleSettings::remove_entry,
      "1 (in test): menu entries that take the mod's styles off this character again: one at the barbers (hair,\n"
      ";    beards, brows, make-up), three in the tattoo studios (tattoos, piercings, grillz). Titles: [Texts]\n"
-     ";    remove_entry, remove_tile, remove_tattoos, remove_piercings, remove_grillz, removed_message."},
+     ";    remove_entry, remove_tile, remove_tattoos, remove_piercings, remove_grillz, remove_nails, removed_message."},
     {L"remove_alert", nullptr, &RuleSettings::remove_alert,
      "1 (in test): the message after such a removal is the game's alert screen, closed with a button. 0: a\n"
      ";    message card that goes away by itself."},
