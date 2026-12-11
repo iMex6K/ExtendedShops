@@ -1728,6 +1728,32 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
 }
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
+// Whether the look a shop menu shows (its own ped, else the player) wears an NPC style: 1 yes, 0 no, -1 when the
+// answer is switched off ([Developer] applied_fix=0) or the ped cannot be read. Asked once per tile: the ped's kits
+// are read at most every 400 ms.
+int npc_style_applied(uint32_t kit)
+{
+    if (!g_options.applied_fix)
+        return -1;
+    static std::mutex mutex;
+    static std::vector<uint32_t> kits;
+    static uint64_t read_ms = 0;
+    static bool ok = false;
+    std::lock_guard<std::mutex> g(mutex);
+    if (const uint64_t now = GetTickCount64(); now - read_ms > 400) {
+        read_ms = now;
+        EntityHandle ped = shop_ped();
+        if (!ped.valid())
+            ped = EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+        std::vector<uint32_t> parts;
+        kits.clear();
+        ok = ped.valid() && ped_worn_kits(ped, kits, parts);
+    }
+    if (!ok)
+        return -1;
+    return std::find(kits.begin(), kits.end(), kit) != kits.end() ? 1 : 0;
+}
+
 uint32_t known_inventory() { return g_inventory.load(std::memory_order_relaxed); }
 
 void kept_styles_remove_all(uint32_t tile)

@@ -43,17 +43,18 @@ int g_self_test = 0; // [Developer] self_test=1
 bool g_price_rows = true; // [Developer] price_rows=0: cost natives answered for another item again
 bool g_menu_look_fix = true; // [Developer] menu_look_fix=0 switches it off
 bool g_companion_look = true; // [Developer] companion_look=0
+bool g_applied_fix = true; // [Developer] applied_fix=0
 bool g_per_save = false; // [Developer] per_save=1
 bool g_outfit_repair = false; // [Developer] outfit_repair=1: see kept_styles repair_other_characters_outfit
 
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 {
     return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
-            g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_companion_look};
+            g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_applied_fix, g_companion_look};
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.42";
+constexpr const char* kVersion = "0.27.43";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -475,6 +476,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_price_rows = GetPrivateProfileIntW(L"Developer", L"price_rows", 1, g_ini.c_str()) != 0;
     g_menu_look_fix = GetPrivateProfileIntW(L"Developer", L"menu_look_fix", 1, g_ini.c_str()) != 0;
     g_companion_look = GetPrivateProfileIntW(L"Developer", L"companion_look", 1, g_ini.c_str()) != 0;
+    g_applied_fix = GetPrivateProfileIntW(L"Developer", L"applied_fix", 1, g_ini.c_str()) != 0;
     g_per_save = GetPrivateProfileIntW(L"Developer", L"per_save", 0, g_ini.c_str()) != 0;
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
     extshops::kept_styles_configure(kept_options(s),

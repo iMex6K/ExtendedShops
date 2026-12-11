@@ -161,6 +161,7 @@ size_t g_is_equipped = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
 size_t g_kit_exists = SIZE_MAX;
+size_t g_included_kits = SIZE_MAX;
 size_t g_fillout_ui_data = SIZE_MAX;
 size_t g_add_to_ped = SIZE_MAX;
 size_t g_apply_to_ped = SIZE_MAX;
@@ -584,6 +585,29 @@ void detour(NativeCallContext* c)
         g_orig[I](c);
         return;
     }
+    // MISC::_GET_INCLUDED_KITS_FOR_MODEL(outfit, model, out) -> bool. A shop tile reads "Applied" when this fails
+    // for the outfit its item names (shared.cs, the tile builder before func_605A5B: no kits for the model = nothing
+    // left to put on). An NPC style names its own kit there and no outfit of that name exists, so every NPC beard
+    // colour read "Applied". Answered as found unless the shop's look really wears the style.
+    if (I == g_included_kits) {
+        g_orig[I](c);
+        if (c->arg_count >= 1 && c->args && c->result && !c->result[0]) {
+            const uint32_t key = low(c->args[0]);
+            if (is_virtual_item(key) && !is_reset_item(key)) {
+                const int worn = npc_style_applied(key);
+                if (worn == 0)
+                    c->result[0] = 1;
+                static std::atomic<int> lines{0};
+                if (g_dev_log && worn >= 0 && lines.fetch_add(1) < 12) {
+                    char line[150];
+                    std::snprintf(line, sizeof line, "dev: the kits of NPC style %08X were asked for a model: none, answered %s",
+                                  key, worn ? "as none (the style is worn: applied)" : "as found (not applied)");
+                    g_dev_log(line);
+                }
+            }
+        }
+        return;
+    }
     if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
         on_inventory_seen(low(c->args[0]));
     // The menu validates the highlighted item's list the moment it is highlighted, the tile's too, so a validated
@@ -703,6 +727,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_kit_props = i;
         else if (std::strcmp(name, "MISC::_DOES_KIT_EXIST") == 0)
             g_kit_exists = i;
+        else if (std::strcmp(name, "MISC::_GET_INCLUDED_KITS_FOR_MODEL") == 0)
+            g_included_kits = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST") == 0)
             g_validate_item_list = i;
         else if (std::strcmp(name, "INVENTORY::INVENTORY_IS_INVENTORY_ITEM_EQUIPPED") == 0)

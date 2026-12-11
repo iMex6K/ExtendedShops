@@ -31,6 +31,7 @@ struct KeptStylesOptions {
     bool menu_look_fix = true;               // [Developer] menu_look_fix: a removed style reads as not equipped at once
     bool outfit_repair = false;              // [Developer] outfit_repair: take the player's styles out of the other character's stored outfit
     bool per_save = false;                   // [Developer] per_save: a kept style this save's inventory lacks is not put on
+    bool applied_fix = true;                 // [Developer] applied_fix: NPC styles not worn do not read "Applied"
     bool companion_look = true;              // [Developer] companion_look: the other character's ped gets its own kept styles
 };
 
@@ -68,6 +69,7 @@ void kept_styles_remove_all(uint32_t tile);
 void on_inventory_seen(uint32_t inventory);
 // The player's inventory as the game last named it, 0 before that.
 uint32_t known_inventory(); // the inventory a shop's purchase goes to
+int npc_style_applied(uint32_t kit); // 1 the shop's look wears it, 0 not, -1 unknown or switched off
 
 // Group and page of a style (the game's own and the mod's), false when unknown.
 struct AppearanceItem;
