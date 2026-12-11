@@ -353,11 +353,11 @@ void add_npc_tab()
     g_npc_tab.store(added);
 }
 
-// The menu entry that takes the mod's styles off again (mod_actions.hpp): beside Creative Styles at the barbers,
-// with one tab like Creative Styles' own; beside Grillz in the tattoo studios, a list without tabs like Grillz.
-constexpr uint32_t kCreativeStylesNode = 0xCDD02A5Du;
+// The menu entry that takes the mod's styles off again (mod_actions.hpp): a tab of Creative Styles at the barbers,
+// an entry beside Grillz in the tattoo studios, a list without tabs like Grillz.
 constexpr uint32_t kCreativeTabNode = 0xE21B90DEu; // Creative Styles' first tab, with items at both barbers
 constexpr uint32_t kGrillzNode = 0x0AC93C74u;
+constexpr uint32_t kCreativeLastTabNode = 0x1BB6FB25u; // the last tab both barbers have there
 
 void add_reset_entry()
 {
@@ -370,12 +370,8 @@ void add_reset_entry()
     bool ready = true;
     for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
         const bool barber = type == kBarberJason || type == kBarberLucia;
-        TabResult r = add_tab_after(g_game_base, type, barber ? kCreativeStylesNode : kGrillzNode, kResetNode);
-        if (barber && (r == TabResult::Added || r == TabResult::AlreadyThere || r == TabResult::Moved)) {
-            const TabResult child = add_child_tab(g_game_base, type, kResetNode, kCreativeTabNode, kResetTabNode);
-            if (child == TabResult::NotFound || child == TabResult::NotReady)
-                r = child;
-        }
+        const TabResult r = barber ? add_tab_after(g_game_base, type, kCreativeLastTabNode, kResetTabNode)
+                                   : add_tab_after(g_game_base, type, kGrillzNode, kResetNode);
         ready = ready && r != TabResult::NotReady;
         if (g_log && r != TabResult::NotReady) {
             char line[120];
