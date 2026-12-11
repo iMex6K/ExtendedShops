@@ -309,7 +309,12 @@ std::vector<uint32_t> loaded_face_tattoos()
     return out;
 }
 
-constexpr uint32_t kFacePoseItem = 0x803DEA88u;
+// The real tattoo whose pose and camera the NPC face tattoos borrow. The game picks a tattoo's camera by a position
+// value in its kit properties (DE05465F); Jason's Head & Neck tattoos have four cameras:
+// 1 Wings F1E7BB75, 2 Double Dollars CBB7F24F, 3 L Script F36C145D, 4 Wasted 803DEA88 (side of the head).
+constexpr uint32_t kFacePoseItems[] = {0xF1E7BB75u, 0xCBB7F24Fu, 0xF36C145Du, 0x803DEA88u};
+std::atomic<uint32_t> g_face_pose_item{0x803DEA88u};
+#define kFacePoseItem (g_face_pose_item.load(std::memory_order_relaxed))
 
 // Adds the loaded face tattoos to a Head & Neck list; each borrows the list's first item (price, list place) and the
 // pose and camera of the real face tattoo 803DEA88. Also tried: the list's first item (neck from the left) and the
@@ -1718,6 +1723,12 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 } // namespace
 
 void logo_research_tick() { log_stand_in_entry(); }
+
+void set_face_camera(int choice)
+{
+    if (choice >= 1 && choice <= static_cast<int>(std::size(kFacePoseItems)))
+        g_face_pose_item = kFacePoseItems[choice - 1];
+}
 
 bool is_other_characters_style_here(uint32_t item)
 {
