@@ -3,6 +3,8 @@
 
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
+#include "mod_actions.hpp"
+#include "native_aliases.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
 
@@ -382,6 +384,105 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
     return by_cat;
 }
 
+// Prices. The game reads an item's costs from its "A item extras" entry ({key, ..., costs* at +0x18, u16 count at
+// +0x20}; lookup 0x1907320, which also searches a second table of the same layout at +0x48/+0x50). An NPC
+// style's entry is a copy of its template's, so natively it costs what the template costs. Answering the cost
+// natives for another item (native_aliases) made script and game disagree: the menu showed "Sold Out". Here the
+// entry itself gets the costs of the item whose price the style shows, so every reader sees the same.
+std::mutex g_cost_mutex;
+std::unordered_map<uint32_t, uint32_t> g_cost_source; // NPC style -> the item whose costs its entry holds now
+uintptr_t g_image_for_costs = 0;
+std::atomic<size_t> g_own_costs{0};
+
+const uint8_t* extras_entry(const uint8_t* db, uint32_t key)
+{
+    for (const size_t off : {size_t(0x30), size_t(0x48)}) {
+        const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + off);
+        const size_t n = *reinterpret_cast<const uint16_t*>(db + off + 8);
+        if (!arr || !n || !readable(arr, n * 40))
+            continue;
+        if (const uint8_t* e = find_entry(arr, n, 40, key))
+            return e;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+bool npc_style_has_own_costs(uint32_t key)
+{
+    if (!g_own_costs.load(std::memory_order_relaxed))
+        return false;
+    std::lock_guard<std::mutex> lock(g_cost_mutex);
+    return g_cost_source.count(key) != 0;
+}
+
+size_t sync_npc_style_costs(bool enabled)
+{
+    const TableState& st = g_tables[1];
+    static bool said = false;
+    const auto not_now = [&](const char* why) {
+        if (g_log && !said)
+            g_log(std::string("prices: the NPC styles' own item entries are not written yet: ") + why);
+        said = true;
+        return size_t(0);
+    };
+    if (!g_image_for_costs)
+        return not_now("the game image is not known");
+    if (st.verified <= 0 || !st.db || !st.array || st.failed)
+        return not_now("the item extras table is not extended");
+    auto* db = *reinterpret_cast<uint8_t**>(g_image_for_costs + kDbTables[1].global_rva);
+    if (db != st.db || !readable(db, 0x58))
+        return not_now("the game rebuilt its item database");
+    size_t changed = 0, missing = 0, entries = 0, same = 0;
+    std::lock_guard<std::mutex> lock(g_cost_mutex);
+    for (const VirtualPair& p : known_virtual_pairs()) {
+        if (is_reset_item(p.key))
+            continue;
+        auto* e = const_cast<uint8_t*>(extras_entry(db, p.key));
+        if (!e)
+            continue;
+        ++entries;
+        // Switched off: back to the template's costs, and the cost natives are answered for another item again.
+        const uint32_t from = enabled ? price_item(p.key, p.tmpl) : p.tmpl;
+        const auto known = g_cost_source.find(p.key);
+        if (known != g_cost_source.end() ? known->second == from : (!enabled || from == p.tmpl)) {
+            if (enabled && known == g_cost_source.end())
+                g_cost_source[p.key] = from;
+            ++same;
+            continue;
+        }
+        const uint8_t* src = from ? extras_entry(db, from) : nullptr;
+        if (!src) {
+            ++missing;
+            continue;
+        }
+        // Count 0 first: a reader in between finds no costs rather than a count that does not fit the array.
+        *reinterpret_cast<uint16_t*>(e + 0x20) = 0;
+        std::memcpy(e + 0x18, src + 0x18, sizeof(void*));
+        std::memcpy(e + 0x20, src + 0x20, 8);
+        if (enabled)
+            g_cost_source[p.key] = from;
+        else
+            g_cost_source.erase(p.key);
+        ++changed;
+    }
+    g_own_costs = g_cost_source.size();
+    static bool first = true;
+    if (g_log && (changed || missing || first)) {
+        char line[260];
+        std::snprintf(line, sizeof line,
+                      "prices: %zu NPC styles got their costs written into their own item entry (%zu of %zu entries "
+                      "hold their own costs now, %zu unchanged, %zu price items without an entry, %s)",
+                      changed, g_cost_source.size(), entries, same, missing, enabled ? "on" : "off");
+        g_log(line);
+    }
+    first = false;
+    return changed;
+}
+
+namespace {
+
 // Copies the NPC styles into the item tables (see extend_table). Called early by the start thread and from the
 // tick; does each table once per session.
 bool g_fresh_session = false; // this copy extended the first table itself (no earlier copy did)
@@ -623,6 +724,7 @@ void item_tables_tick(uintptr_t image_base)
 {
     if (!image_base)
         return;
+    g_image_for_costs = image_base;
     if (!g_templates_worked_out) {
         if (!g_first_try_ms)
             g_first_try_ms = GetTickCount64();

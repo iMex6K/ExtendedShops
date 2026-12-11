@@ -113,6 +113,8 @@ const PriceLists& price_lists()
     return lists;
 }
 
+} // namespace
+
 // The item whose prices an NPC style shows: one of the game's own styles of its kind, picked by the style's key.
 uint32_t price_item(uint32_t key, uint32_t tmpl)
 {
@@ -146,6 +148,8 @@ uint32_t price_item(uint32_t key, uint32_t tmpl)
     std::lock_guard<std::mutex> g(mutex);
     return known[key] = item;
 }
+
+namespace {
 
 // Sites with extra work, found by name.
 size_t g_fillout_item_info = SIZE_MAX;
@@ -247,8 +251,9 @@ void call_with_alias(size_t site, NativeCallContext* c)
     }
     uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
     // Prices do not need a style to stand on a game item: brows, make-up and grillz of NPCs have none.
+    // A style whose own item entry holds its costs (item_tables sync_npc_style_costs) is asked as itself.
     if (g_cost_site[site] && g_alias[site] && !is_reset_item(key) && is_virtual_item(key))
-        tmpl = price_item(key, tmpl);
+        tmpl = npc_style_has_own_costs(key) ? 0 : price_item(key, tmpl);
     if (!tmpl) {
         if (g_dev_log && is_reset_item(key)) {
             static std::atomic<int> lines{0};

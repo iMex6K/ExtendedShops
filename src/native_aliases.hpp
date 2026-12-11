@@ -34,6 +34,8 @@ void watch_item_calls(uint32_t key);      // developer log: every item native ca
 void watch_item_texts();                  // ... and, for 3 s from now, the texts the menus fetch
 bool item_calls_watched(uint32_t* key);   // whether those 3 s are running
 void trace_item_natives(uint64_t ms); // developer log: the inventory and outfit natives called from now on
+// The item whose costs an NPC style shows (0 when none is known); tmpl is the item the style stands on.
+uint32_t price_item(uint32_t key, uint32_t tmpl);
 bool npc_style_prices_on();
 bool npc_style_price_range_on();
 

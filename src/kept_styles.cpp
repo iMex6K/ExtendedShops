@@ -1,4 +1,5 @@
 #include "kept_styles.hpp"
+#include "item_tables.hpp"
 #include "alert_dialog.hpp"
 #include "game_image.hpp"
 #include "mod_actions.hpp"
@@ -1705,6 +1706,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_model.store(model, std::memory_order_relaxed);
     g_player_lo.store(ped.lo, std::memory_order_relaxed);
     g_player_hi.store(ped.hi, std::memory_order_relaxed);
+    if (static int turn = 0; ped.valid() && !loading && ++turn % 4 == 0) {
+        // In game only: the price lists are read from the game's items on first use.
+        SlowPart t("price entries");
+        sync_npc_style_costs(g_options.price_rows);
+    }
     if (ped.valid() && !loading) {
         // The map cell the player is in (150 m): the shops' ranges of the mod's styles go by it.
         constexpr uint64_t kEntityCoords = 0x6C660BB25792A0F9ull; // ENTITY::GET_ENTITY_COORDS(entity, alive) -> vec3

@@ -29,4 +29,11 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 // True when this NPC style has UI data (name, image) of its own in the game's table.
 bool npc_style_has_own_ui_data(uint32_t key);
 
+// Prices: writes into each NPC style's own item entry the costs of the item whose price it shows (see
+// native_aliases price_item), so that the game's own purchase code and the menu's scripts read the same price.
+// Call it in game from the tick; it only writes what changed. With enabled false the entries get the template's
+// costs back. Returns how many entries changed.
+size_t sync_npc_style_costs(bool enabled);
+bool npc_style_has_own_costs(uint32_t key);
+
 } // namespace extshops
