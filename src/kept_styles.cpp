@@ -1,4 +1,6 @@
 #include "kept_styles.hpp"
+#include "alert_dialog.hpp"
+#include "game_image.hpp"
 #include "mod_actions.hpp"
 #include "native_hooks.hpp"
 #include "start_message.hpp"
@@ -621,9 +623,29 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         std::vector<uint32_t> items;
         // The barbers' own items are in no table of kinds: there every style of the other character's barber
         // counts. A studio's are sorted by kind.
-        for (uint32_t item : other_characters_styles_of_this_character(action->barber))
+        const std::vector<uint32_t> partner = other_characters_styles_of_this_character(action->barber);
+        for (uint32_t item : partner)
             if (action->barber || style_is_of(item, action->groups))
                 items.push_back(item);
+        if (g_options.developer) {
+            // What of the tile's kinds the inventory holds at all: the other character's styles the shop lists, and
+            // every style the mod knows a kind of.
+            size_t held = 0;
+            const auto look = [&](uint32_t item, const char* what) {
+                const uint32_t n = inventory_item_count(inventory, item);
+                if (n && held++ < 40)
+                    log("dev: remove tile: inventory holds %u of %08X (%s)", n, item, what);
+            };
+            for (uint32_t item : partner)
+                look(item, "the other character's, listed by this kind of shop");
+            for (const AppearanceItem& a : kAppearanceItems)
+                if (action->groups & group_bit(a.group))
+                    look(a.hash, "shop item of the tile's kinds");
+            for (const AppearanceItem& a : kVirtualStyleKits)
+                if (action->groups & group_bit(a.group))
+                    look(a.hash, "NPC style of the tile's kinds");
+            log("dev: remove tile: %zu styles of the other character listed by this kind of shop", partner.size());
+        }
         const size_t others = items.size();
         items.insert(items.end(), kept.begin(), kept.end());
         items.push_back(tile);
@@ -656,7 +678,8 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         !inventory ? " (no purchase seen yet, inventory not known)" : inventory_calls_ready() ? "" : " (inventory calls missing)");
     if (!g_take_off.empty())
         start_dressing(ped, model, true);
-    if (!g_options.removed_text.empty())
+    if (!g_options.removed_text.empty() &&
+        !(g_options.removed_alert && show_alert(find_game_image(), g_options.removed_text, g_log)))
         show_message(host, g_options.mod_name, g_options.removed_text, 5.0f);
 }
 

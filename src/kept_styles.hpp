@@ -24,7 +24,8 @@ struct KeptStylesOptions {
     bool yield_to_other_mods = true; // stop putting styles back on once another mod dresses the player
     std::string mod_name = "ExtendedShops"; // title of the hint shown in a shop then
     std::string other_mod_text;              // its text
-    std::string removed_text;                // hint after the shops' tile took the mod's styles off
+    std::string removed_text;                // message after a shop's tile took the mod's styles off
+    bool removed_alert = false;              // ... as the game's alert screen with a button, else a message card
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).

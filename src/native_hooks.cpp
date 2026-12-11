@@ -1,4 +1,5 @@
 #include "native_hooks.hpp"
+#include "alert_dialog.hpp"
 #include "mod_actions.hpp"
 #include "ui_research.hpp"
 
@@ -1056,9 +1057,34 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
     if (!e && !own)
         if (const uint32_t game_label = game_label_of(label))
             return g_orig_text_lookup(selector, game_label, is_hash, unused);
-    if (own)
+    if (own) {
+        // The alert screen takes a text only from a table it counts as loaded: the game's "any table" id says so
+        // (VISE's text hook does the same for its pages).
+        if (is_alert_label(label)) {
+            constexpr uint64_t kAnyTable = 0xFFFFFFFEA5B67FD4ull;
+            if (selector)
+                *selector = kAnyTable;
+            if (unused)
+                *static_cast<uint64_t*>(unused) = kAnyTable;
+        }
         return own_text_entry(label);
+    }
     return e;
+}
+
+// ---- the mod's alert (alert_dialog.cpp) ----------------------------------------------------------------------------
+
+// The game's handler of an alert's button events (manager, event). The mod's alert closes on any button.
+constexpr uint32_t kAlertButtonRva = 0x02358620u;
+constexpr uint8_t kAlertButtonCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                        0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x38};
+using AlertButtonFn = void (*)(void* manager, void* event);
+AlertButtonFn g_orig_alert_button = nullptr;
+
+void detour_alert_button(void* manager, void* event)
+{
+    g_orig_alert_button(manager, event);
+    alert_button_pressed(g_game_base, manager, event);
 }
 
 // ---- the mod's mark on its items (item_marks.cpp) ---------------------------------------------------------------
@@ -1274,6 +1300,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     };
     for (const NativeHook& h : native_hooks)
         r.installed += hook(image_base, h.site, h.detour, h.original, r.details);
+    hook_code(image_base, kAlertButtonRva, kAlertButtonCode, sizeof kAlertButtonCode, &detour_alert_button,
+              &g_orig_alert_button, "alert buttons", r.details);
     r.installed += hook_code(image_base, kUnlockCheckRva, kUnlockCheckCode, sizeof kUnlockCheckCode,
                              &detour_unlock_check, &g_orig_unlock_check, "transaction unlock check", r.details);
     r.installed += hook_code(image_base, kUnlockFlagTestRva, kUnlockFlagTestCode, sizeof kUnlockFlagTestCode,

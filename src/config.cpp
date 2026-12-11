@@ -70,6 +70,9 @@ constexpr Switch kSwitches[] = {
      "1 (in test): menu entries that take the mod's styles off this character again: one at the barbers (hair,\n"
      ";    beards, brows, make-up), three in the tattoo studios (tattoos, piercings, grillz). Titles: [Texts]\n"
      ";    remove_entry, remove_tile, remove_tattoos, remove_piercings, remove_grillz, removed_message."},
+    {L"remove_alert", nullptr, &RuleSettings::remove_alert,
+     "1 (in test): the message after such a removal is the game's alert screen, closed with a button. 0: a\n"
+     ";    message card that goes away by itself."},
     {L"other_look_mods", nullptr, &RuleSettings::other_look_mods,
      "1: when another mod puts a look on the player (a character editor, a trainer's wardrobe), the mod stops\n"
      ";    putting bought NPC styles back on for the rest of the game session and says so in the shops."},
