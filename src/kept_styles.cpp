@@ -565,6 +565,113 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         log("self-test 6: %u of %u NPC styles are in the kit store now", there, all);
         return;
     }
+    if (g_options.self_test == 9) {
+        // A purchase and a removal without a shop: an NPC hairstyle the inventory holds is put on and noted the way
+        // a purchase does it, 25 s later the barber's remove tile is "bought". Every 3 s for two minutes: is the
+        // style on the player, does the inventory hold it as worn (from that a barber builds its main menu's look).
+        static uint64_t started = 0, last_line = 0;
+        static uint32_t style = 0;
+        static int phase = 0;
+        const uint64_t now = GetTickCount64();
+        if (!started)
+            started = now;
+        const uint64_t t = (now - started) / 1000;
+        uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+        if (!inventory)
+            inventory = 0xC0000002u; // the player's, as every purchase check so far named it
+        if (phase == 0 && t >= 10) {
+            phase = 1;
+            for (uint32_t s : {0x85A8FB3Cu, 0x15BE4B4Au})
+                if (!style && inventory_item_count(inventory, s))
+                    style = s;
+            if (!style) {
+                log("self-test 9: the inventory holds neither test hairstyle: nothing done");
+                phase = 3;
+                return;
+            }
+            int64_t answer = -1;
+            const bool asked = put_on_inventory_item(inventory, style, &answer);
+            note_bought(model, style);
+            g_redress_asked = true;
+            log("self-test 9: t=%llu s: NPC hairstyle %08X put on like a purchase (inventory %08X, equip %s, request %lld)",
+                static_cast<unsigned long long>(t), style, inventory, asked ? "asked" : "not asked",
+                static_cast<long long>(answer));
+        }
+        if (phase == 1 && t >= 35) {
+            phase = 2;
+            g_inventory.store(inventory, std::memory_order_relaxed);
+            g_remove_asked = kResetActions[0].item;
+            log("self-test 9: t=%llu s: the barber's remove tile %08X bought", static_cast<unsigned long long>(t),
+                kResetActions[0].item);
+        }
+        if (phase >= 1 && phase < 3 && style && now - last_line >= 3000) {
+            last_line = now;
+            constexpr uint32_t kBuzzCut = 0x1D013211u;
+            log("self-test 9: t=%llu s: %08X on the player %s, inventory holds %u, worn %s | buzz cut: on the player %s, inventory holds %u, worn %s",
+                static_cast<unsigned long long>(t), style, style_on_ped(ped, style) ? "YES" : "no",
+                inventory_item_count(inventory, style), inventory_item_worn(inventory, style) ? "YES" : "no",
+                style_on_ped(ped, kBuzzCut) ? "YES" : "no", inventory_item_count(inventory, kBuzzCut),
+                inventory_item_worn(inventory, kBuzzCut) ? "YES" : "no");
+            if (t >= 150) {
+                phase = 3;
+                log("self-test 9: done");
+            }
+        }
+        return;
+    }
+    if (g_options.self_test == 8) {
+        // Research: what else a price carries. Each price's cell 3 names unlocks the shop script wants unlocked
+        // before it counts the price (shared.cs func_378B5E); a style whose only price fails that cannot be bought.
+        static bool done = false;
+        if (done)
+            return;
+        done = true;
+        const bool was_on = npc_style_prices_on(), was_range = npc_style_price_range_on();
+        for (int pass = 0; pass < 2; ++pass) {
+            set_npc_style_prices(true, pass == 0);
+            uint32_t styles = 0, with_unlocks = 0, no_price = 0, shown = 0;
+            auto look = [&](uint32_t key) {
+                ++styles;
+                const int n = item_cost_count(key);
+                if (n <= 0) {
+                    ++no_price;
+                    return;
+                }
+                bool any = false;
+                for (int i = 0; i < n && i < 3; ++i) {
+                    uint64_t c[4] = {};
+                    if (!item_shop_cost(key, i, c))
+                        continue;
+                    uint64_t q[6] = {};
+                    SIZE_T got = 0;
+                    if (c[3] > 0x10000)
+                        ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c[3]), q, sizeof q, &got);
+                    const bool has = c[3] > 0x10000 && static_cast<uint32_t>(q[1]) != 0;
+                    any = any || has;
+                    if ((has && shown < 12) || styles <= 3) {
+                        if (has)
+                            ++shown;
+                        log("self-test 8:   style %08X price %d of %d: %llX %llX %llX %llX | cell 3 -> %llX %llX %llX %llX %llX %llX",
+                            key, i, n, static_cast<unsigned long long>(c[0]), static_cast<unsigned long long>(c[1]),
+                            static_cast<unsigned long long>(c[2]), static_cast<unsigned long long>(c[3]),
+                            static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]),
+                            static_cast<unsigned long long>(q[2]), static_cast<unsigned long long>(q[3]),
+                            static_cast<unsigned long long>(q[4]), static_cast<unsigned long long>(q[5]));
+                    }
+                }
+                if (any)
+                    ++with_unlocks;
+            };
+            for (uint32_t key : kVirtualHairKits)
+                look(key);
+            for (const AppearanceItem& a : kVirtualStyleKits)
+                look(a.hash);
+            log("self-test 8: %s: %u NPC styles, %u without a price, %u whose price names unlocks",
+                pass == 0 ? "prices from the range" : "prices of the style's own item", styles, no_price, with_unlocks);
+        }
+        set_npc_style_prices(was_on, was_range);
+        return;
+    }
     if (g_options.self_test == 5) {
         // What the NPC styles cost, by group: number, lowest, highest, how many different prices, and a few of them.
         static bool done = false;
@@ -1090,21 +1197,40 @@ void watch_removal(EntityHandle ped)
         g_watch_removed_until = now + 120000;
         return;
     }
+    // For two minutes after a removal every change of what the player wears is written down: it names the kit a
+    // shop menu shows again and when.
     static uint64_t checked = 0;
-    if (!g_left_at_removal.empty() && now < g_watch_removed_until && now - checked >= 500) {
-        checked = now;
-        std::vector<uint32_t> on, parts;
-        if (!ped_worn_kits(ped, on, parts))
-            return;
-        for (auto it = g_left_at_removal.begin(); it != g_left_at_removal.end();)
-            if (std::find(on.begin(), on.end(), *it) != on.end()) {
-                log("the mod's styles removed in a shop: kit %08X is back on the player (%s)", *it,
-                    ms_since_last_preview() < kShopQuietMs ? "in a shop menu" : "outside a menu");
-                it = g_left_at_removal.erase(it);
-            } else {
-                ++it;
-            }
+    static std::vector<uint32_t> last;
+    static bool have_last = false;
+    if (now >= g_watch_removed_until) {
+        have_last = false;
+        return;
     }
+    if (now - checked < 300)
+        return;
+    checked = now;
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    if (have_last) {
+        std::string line;
+        char word[12];
+        for (uint32_t kit : on)
+            if (std::find(last.begin(), last.end(), kit) == last.end()) {
+                std::snprintf(word, sizeof word, " +%08X", kit);
+                line += word;
+            }
+        for (uint32_t kit : last)
+            if (std::find(on.begin(), on.end(), kit) == on.end()) {
+                std::snprintf(word, sizeof word, " -%08X", kit);
+                line += word;
+            }
+        if (!line.empty())
+            log("after the removal, the player's kits changed (%s, %zu worn):%s",
+                ms_since_last_preview() < kShopQuietMs ? "in a shop menu" : "outside a menu", on.size(), line.c_str());
+    }
+    last = std::move(on);
+    have_last = true;
 }
 
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile)
@@ -1117,6 +1243,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         std::vector<uint32_t> parts;
         ped_worn_kits(ped, g_worn_at_removal, parts);
         g_compare_removal_at = GetTickCount64() + 2500;
+        g_watch_removed_until = GetTickCount64() + 120000;
     }
     std::vector<uint32_t> kept; // the NPC styles taken off the list
     {

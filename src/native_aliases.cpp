@@ -433,6 +433,8 @@ void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
 void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
 uint32_t shown_cash_price(uint32_t item) { return cash_price_of(item); }
+bool npc_style_prices_on() { return g_npc_prices.load(std::memory_order_relaxed); }
+bool npc_style_price_range_on() { return g_price_range.load(std::memory_order_relaxed); }
 void set_npc_style_prices(bool on, bool range)
 {
     g_npc_prices.store(on, std::memory_order_relaxed);

@@ -28,6 +28,8 @@ void set_alias_developer_log(void (*log)(const std::string&));
 // NPC styles cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
 // range: an NPC style costs what one fixed game style of its kind costs (else: what the item it stands on costs).
 void set_npc_style_prices(bool on, bool range = false);
+bool npc_style_prices_on();
+bool npc_style_price_range_on();
 
 // The one cash price the shops show for an item, 0 when it has none or several.
 uint32_t shown_cash_price(uint32_t item);
