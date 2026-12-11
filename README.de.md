@@ -99,12 +99,12 @@ Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die voll
 
 ## Deine Wahl
 
-Standardmäßig spielt sich der Mod wie das Originalspiel: Jeder Shop hat sein eigenes Sortiment der neuen Styles, und
-sie kosten Geld. In den Einstellungen kannst du das ändern:
+Standardmäßig verkauft jeder Shop alle neuen Styles, und sie kosten Geld wie die des Spiels. In den Einstellungen
+kannst du das ändern, zum Beispiel jedem Shop wie im Originalspiel sein eigenes Sortiment geben:
 
 | | Standard | Deine Wahl |
 |---|---|---|
-| **Verteilung auf die Shops** | Jeder Shop verkauft einen festen Teil (rund 40 %) der Styles des Mods, bestimmt durch den Ort des Shops und immer gleich; es lohnt sich also, andere Shops zu besuchen | `all_styles_everywhere=1`: jeder Style in jedem Shop |
+| **Verteilung auf die Shops** | Jeder Shop verkauft alle Styles des Mods | `all_styles_everywhere=0`: wie im Originalspiel verkauft jeder Shop einen festen Teil (rund 40 %), bestimmt durch den Ort des Shops und immer gleich; es lohnt sich also, andere Shops zu besuchen |
 | **Preise** | Ein NPC-Style kostet so viel wie der spieleigene Style, auf dem er aufsetzt, die Preise bleiben also nah an den Originalen | `prices=0`: NPC-Styles sind kostenlos |
 | **Jason ↔ Lucia** | Die Styles der anderen Figur sind in deinen Shops, in einem eigenen Tab | `partner_tab=0`: zwischen deinen eigenen; `cross_character=0`: getrennt |
 | **Remove Mod Styles** | Ein Menüpunkt im Shop nimmt die Styles des Mods mit einem Klick wieder ab (siehe [unten](#mod-styles-wieder-entfernen)) | `remove_entry=0`: keine zusätzlichen Menüpunkte |
@@ -137,8 +137,8 @@ sie kosten Geld. In den Einstellungen kannst du das ändern:
   Kachel statt eines leeren Bildes und den Mod-Namen dort, wo das Spiel einen Pack-Namen zeigt
 - **Gesperrte Styles offen:** Styles, die ein Magazin, ein Story-Kapitel, eine Edition oder ein Pack brauchen, sind
   sofort kaufbar
-- **Shops mit eigenem Sortiment:** wie im Originalspiel verkauft jeder Shop seinen eigenen, festen Teil der neuen
-  Styles (oder alle, wenn du willst)
+- **Jeder Style in jedem Shop,** oder, wenn du willst, Shops mit eigenem Sortiment wie im Originalspiel: jeder
+  verkauft seinen eigenen, festen Teil der neuen Styles
 - **Echte Preise:** NPC-Styles kosten so viel wie der spieleigene Style, auf dem sie aufsetzen (oder nichts, wenn du willst)
 - **Volle Shop-Listen:** jede Filiale bietet alles, was irgendein Shop dieser Art verkauft
 - **Styles beider Figuren:** Jasons Styles in Lucias Shops und umgekehrt, mit den Tabs, die nur der Shop der anderen
@@ -209,7 +209,8 @@ Es gibt kein neues Menü zu lernen. In den Shop gehen, hinsetzen und stöbern:
 | Nagelstudio | Jeder Nagel-Style, dazu ein Tab **NPCs** mit den NPC-Nägeln |
 
 NPC-Styles zeigen das Logo des Mods auf ihrer Kachel und seinen Namen als Badge, so erkennst du sie immer.
-Mit der Standard-Verteilung hat jeder Shop seinen eigenen Teil davon: eine andere Filiale hat andere.
+Standardmäßig hat jeder Shop alle. Mit `all_styles_everywhere=0` hat jeder Shop seinen eigenen Teil: eine andere
+Filiale hat andere.
 
 ### Mod-Styles wieder entfernen
 

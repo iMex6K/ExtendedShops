@@ -97,12 +97,12 @@ Plus every magazine, chapter, edition and pack style unlocked. The full lists ar
 
 ## Your choice
 
-Out of the box the mod plays like the original game: every shop has its own range of the new styles, and they cost
-money. The settings let you change that:
+Out of the box every shop sells every new style, and they cost money like the game's own. The settings let you change
+that, for example to give every shop its own range like in the original game:
 
 | | Default | Your choice |
 |---|---|---|
-| **Shop spread** | Each shop sells a fixed part (about 40 %) of the mod's styles, chosen by where the shop is and always the same, so it pays to visit other shops | `all_styles_everywhere=1`: every style in every shop |
+| **Shop spread** | Every shop sells every style the mod adds | `all_styles_everywhere=0`: like in the original game, each shop sells a fixed part (about 40 %), chosen by where the shop is and always the same, so it pays to visit other shops |
 | **Prices** | An NPC style costs what the game's own style it is based on costs, so prices stay close to the originals | `prices=0`: NPC styles are free |
 | **Jason ↔ Lucia** | The other character's styles are in your shops, in a tab of their own | `partner_tab=0`: mixed into your own tabs; `cross_character=0`: kept separate |
 | **Remove Mod Styles** | An entry in the shops takes the mod's styles off again in one go (see [below](#removing-the-mods-styles-again)) | `remove_entry=0`: no extra entries |
@@ -137,8 +137,8 @@ Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *Extende
 - **Names, logo and badge:** NPC styles get readable names ("NPC Hairstyle 12"), the ExtendedShops logo on their tile
   instead of an empty picture, and the mod's name where the game shows a pack name
 - **Locked styles open:** styles that need a magazine, a story chapter, an edition or a pack can be bought right away
-- **Shops with their own range:** like in the original game, every shop sells its own fixed part of the new styles
-  (or all of them, if you prefer)
+- **Every style in every shop,** or, if you prefer, shops with their own range like in the original game: each sells
+  its own fixed part of the new styles
 - **Real prices:** NPC styles cost what the game's own style they are based on costs (or nothing, if you prefer)
 - **Whole shop lists:** every branch offers everything any shop of its kind sells
 - **Both characters' styles:** Jason's styles in Lucia's shops and the other way round, with the menu tabs only the
@@ -209,7 +209,8 @@ There is no extra menu to learn. Walk into a shop, sit down and browse:
 | Nail salon | Every nail style, plus an **NPCs** tab with the NPC nails |
 
 NPC styles show the mod's logo on their tile and its name as badge, so you can always tell them from the game's own.
-With the default shop spread every shop has its own part of them: another branch of the same shop has others.
+By default every shop has all of them. With `all_styles_everywhere=0` every shop has its own part: another branch of
+the same shop has others.
 
 ### Removing the mod's styles again
 
