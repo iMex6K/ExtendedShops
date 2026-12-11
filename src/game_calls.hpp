@@ -75,6 +75,9 @@ int remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answe
 // True on the thread that is inside remove_inventory_item's removal call (native_hooks.cpp lifts the game's
 // "this kind of item is never removed" rule for it).
 bool removing_inventory_item();
+// Developer: walks the steps of the game's removal for one item and says where it ends (the inventory object, the
+// item found by its guid, its class, the "never removed" tag).
+std::string describe_inventory_removal(uint32_t inventory, uint32_t item);
 
 // True when every outfit call above was found (the re-dress after loading needs them all).
 bool outfit_calls_ready();

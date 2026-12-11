@@ -654,6 +654,8 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             if (inventory_item_count(inventory, item) == 0)
                 continue;
             ++owned;
+            if (g_options.developer)
+                log("dev: remove tile: item %08X: %s", item, describe_inventory_removal(inventory, item).c_str());
             int64_t answer = -1;
             const int step = remove_inventory_item(inventory, item, &answer);
             // The game takes an item out by a request it works off later (its answer is the request's number).

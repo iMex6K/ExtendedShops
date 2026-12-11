@@ -144,6 +144,55 @@ int remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answe
     return 2;
 }
 
+std::string describe_inventory_removal(uint32_t inventory, uint32_t item)
+{
+    // The steps of 0x4AA6030 (the removal behind _REMOVE_INVENTORY_ITEM_BY_GUID), called one by one.
+    constexpr uintptr_t kManagerPtr = 0x0A922BD8, kInventoryOf = 0x00B44D50, kIdInit = 0x050E1440,
+                        kIdOfGuid = 0x010FF7B0, kItemOfId = 0x054164A0, kNeverRemoved = 0x004E2F30;
+    constexpr uint32_t kRemovableClass = 0x4DD307D3u;
+    const uintptr_t base = find_game_image();
+    char line[320];
+    uint64_t parent[2] = {0, 0}, guid[2] = {0, 0}, res[4];
+    if (!base || !call_inventory(kGuidOfItem,
+                                 {inventory, reinterpret_cast<uint64_t>(&parent[0]), item, kAnySlot,
+                                  reinterpret_cast<uint64_t>(&guid[0])},
+                                 res))
+        return "calls missing";
+    if ((res[0] & 0xFF) == 0)
+        return "no guid for the item";
+    void* manager = *reinterpret_cast<void**>(base + kManagerPtr);
+    auto* inv = reinterpret_cast<uint8_t*(*)(void*, uint32_t)>(base + kInventoryOf)(manager, inventory);
+    if (!inv) {
+        std::snprintf(line, sizeof line, "guid %016llX %016llX, no inventory object",
+                      static_cast<unsigned long long>(guid[0]), static_cast<unsigned long long>(guid[1]));
+        return line;
+    }
+    uint64_t id[2] = {0, 0};
+    reinterpret_cast<void (*)(uint64_t*, uint32_t)>(base + kIdInit)(id, 0);
+    reinterpret_cast<void (*)(const uint64_t*, uint64_t*)>(base + kIdOfGuid)(guid, id);
+    uint8_t* list = *reinterpret_cast<uint8_t**>(inv + 0x10);
+    void** found = list ? reinterpret_cast<void** (*)(uint32_t, void*, const uint64_t*)>(base + kItemOfId)(
+                              *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id) :
+                          nullptr;
+    if (!found) {
+        std::snprintf(line, sizeof line, "guid %016llX %016llX, id %016llX %016llX: no item under that id",
+                      static_cast<unsigned long long>(guid[0]), static_cast<unsigned long long>(guid[1]),
+                      static_cast<unsigned long long>(id[0]), static_cast<unsigned long long>(id[1]));
+        return line;
+    }
+    auto** vtable = *reinterpret_cast<void***>(found);
+    const bool removable_class = reinterpret_cast<bool (*)(void*, uint32_t)>(vtable[0])(found, kRemovableClass);
+    void* definition = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(found) + 0x38);
+    const bool never = reinterpret_cast<bool (*)(void*)>(base + kNeverRemoved)(definition);
+    std::snprintf(line, sizeof line,
+                  "guid %016llX %016llX: item object of class table %llX, %s the class the removal takes, tag 'never "
+                  "removed' %s",
+                  static_cast<unsigned long long>(guid[0]), static_cast<unsigned long long>(guid[1]),
+                  static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(vtable) - base),
+                  removable_class ? "is" : "is NOT", never ? "set" : "not set");
+    return line;
+}
+
 bool resolve_game_calls(uintptr_t image_base, std::string& details)
 {
     for (size_t i = 0; i < kInventoryCallCount; ++i) {
