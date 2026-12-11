@@ -31,6 +31,7 @@ struct RuleSettings {
     bool unlock_locked_styles = true;  // magazine, chapter, edition and pack styles
     bool whole_shop_lists = true;      // items of every shop of the same kind, not only known ones
     bool cross_character = true;       // Jason's styles in Lucia's shops and the other way round
+    bool prices = true;                // NPC styles cost money like the game's own styles; 0: they are free
     bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
     bool mod_symbol = false;           // NPC style tiles: symbol.png laid over the logo (bottom right corner)
     bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder

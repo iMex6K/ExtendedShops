@@ -20,6 +20,8 @@
 #include <atomic>
 #include <cstring>
 #include <iterator>
+#include <mutex>
+#include <unordered_map>
 #include <utility>
 
 namespace extshops {
@@ -28,6 +30,31 @@ namespace {
 constexpr size_t kSites = std::size(kAliasSites);
 Handler g_orig[kSites] = {};
 bool g_alias[kSites] = {}; // the first argument may be an item key
+bool g_cost_site[kSites] = {}; // answers what an item costs
+std::atomic<bool> g_npc_prices{true};
+// A shop item with nothing but one cash price (a beard), and one that costs nothing (salon nails): what an NPC
+// style costs when the item it stands on has no plain price, and when NPC styles are free.
+constexpr uint32_t kPricedItem = 0x52459A07u, kFreeItem = 0x8FFBF352u;
+constexpr uint32_t kCashPriceKind = 0xC96FEC6Bu;
+
+// The item whose prices an NPC style shows: the one it stands on when that has exactly one cash price.
+uint32_t price_item(uint32_t tmpl)
+{
+    if (!g_npc_prices.load(std::memory_order_relaxed))
+        return kFreeItem;
+    static std::mutex mutex;
+    static std::unordered_map<uint32_t, uint32_t> known;
+    {
+        std::lock_guard<std::mutex> g(mutex);
+        const auto it = known.find(tmpl);
+        if (it != known.end())
+            return it->second;
+    }
+    uint64_t cells[4];
+    const bool plain = item_cost_count(tmpl) == 1 && item_shop_cost(tmpl, 0, cells) && static_cast<uint32_t>(cells[0]) == kCashPriceKind;
+    std::lock_guard<std::mutex> g(mutex);
+    return known[tmpl] = plain ? tmpl : kPricedItem;
+}
 
 // Sites with extra work, found by name.
 size_t g_fillout_item_info = SIZE_MAX;
@@ -127,7 +154,9 @@ void call_with_alias(size_t site, NativeCallContext* c)
         g_orig[site](c);
         return;
     }
-    const uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
+    uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
+    if (tmpl && g_cost_site[site] && !is_reset_item(key))
+        tmpl = price_item(tmpl);
     if (!tmpl) {
         if (g_dev_log && is_reset_item(key)) {
             static std::atomic<int> lines{0};
@@ -269,6 +298,7 @@ int install_alias_hooks(uintptr_t base, std::string& details)
         const char* name = kAliasSites[i].name;
         g_alias[i] = starts_with(name, "ITEMDATABASE::") || starts_with(name, "INVENTORY::") ||
                      starts_with(name, "UNLOCK::");
+        g_cost_site[i] = std::strstr(name, "ACQUIRE_COST") != nullptr || std::strstr(name, "SHOP_COST") != nullptr;
         if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO") == 0)
             g_fillout_item_info = i;
         else if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_BY_NAME") == 0)
@@ -311,5 +341,6 @@ void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
 void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
+void set_npc_style_prices(bool on) { g_npc_prices.store(on, std::memory_order_relaxed); }
 
 } // namespace extshops

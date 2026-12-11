@@ -3,6 +3,7 @@
 #include "game_image.hpp"
 #include "mod_actions.hpp"
 #include "native_hooks.hpp"
+#include "native_aliases.hpp"
 #include "start_message.hpp"
 
 #include "appearance_items.hpp"
@@ -253,6 +254,19 @@ void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_
         last.clear();
         log("dev: player inventory id %lld", static_cast<long long>(inventory));
     }
+    {
+        // The player's cash is an inventory item: a line whenever it changes tells what a purchase cost.
+        static int64_t cash = -1;
+        const int64_t now = inventory_item_count(static_cast<uint32_t>(inventory), 0x7C407083u);
+        if (now != cash) {
+            if (cash >= 0)
+                log("dev: cash %lld -> %lld (%+lld)", static_cast<long long>(cash), static_cast<long long>(now),
+                    static_cast<long long>(now - cash));
+            else
+                log("dev: cash %lld", static_cast<long long>(now));
+            cash = now;
+        }
+    }
     for (uint32_t kit : kits) {
         vise::NativeCall q;
         q.push_i32(static_cast<int32_t>(inventory));
@@ -496,8 +510,12 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         if (done)
             return;
         done = true;
-        for (uint32_t item : {0x5A5DFD5Bu, 0x01D2E4C8u, 0x00F9E728u, 0x8B570C29u, 0x8FFBF352u, 0x00186F21u, 0x1D013211u,
-                              0x52459A07u, 0x6B9E2714u}) {
+        for (int pass = 0; pass < 2; ++pass) {
+        if (pass == 1) {
+            set_npc_style_prices(false);
+            log("self-test 3: the same with NPC style prices switched off");
+        }
+        for (uint32_t item : {0x5A5DFD5Bu, 0x01D2E4C8u, 0x00F9E728u, 0x8B570C29u}) {
             const int n = item_cost_count(item);
             log("self-test 3: item %08X has %d prices", item, n);
             for (int i = 0; i < n && i < 3; ++i) {
@@ -518,6 +536,8 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
                 }
             }
         }
+        }
+        set_npc_style_prices(true);
         return;
     }
     if (g_options.self_test == 2) {

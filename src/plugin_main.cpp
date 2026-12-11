@@ -18,6 +18,7 @@
 #include "native_hooks.hpp"
 #include "alert_dialog.hpp"
 #include "mod_actions.hpp"
+#include "native_aliases.hpp"
 #include "start_message.hpp"
 #include "ui_research.hpp"
 #include "style_dump.hpp"
@@ -45,7 +46,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.26.9";
+constexpr const char* kVersion = "0.27.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -120,6 +121,7 @@ void apply_settings(const extshops::RuleSettings& s)
     g_rules.configure(s);
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
+    extshops::set_npc_style_prices(s.prices);
 }
 
 template <bool extshops::RuleSettings::*Field>
@@ -384,6 +386,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     if (g_saved_hair_template)
         extshops::set_hair_template(g_saved_hair_template);
+    extshops::set_npc_style_prices(s.prices);
     g_self_test = GetPrivateProfileIntW(L"Developer", L"self_test", 0, g_ini.c_str());
     extshops::kept_styles_configure(kept_options(s),
                                     g_dir + L"KeptStyles.txt", &log_line);

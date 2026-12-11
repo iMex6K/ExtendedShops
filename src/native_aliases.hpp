@@ -25,5 +25,7 @@ void note_reset_tile_in_purchase(uint32_t tile);
 void set_purchase_check_fix(bool (*fix)(uint32_t error));
 // Developer mode: logs the tag questions the shop asks about items (first 80).
 void set_alias_developer_log(void (*log)(const std::string&));
+// NPC styles cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
+void set_npc_style_prices(bool on);
 
 } // namespace extshops
