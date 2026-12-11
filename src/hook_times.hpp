@@ -1,0 +1,43 @@
+// ExtendedShops - developer: how much time the mod's hooks and its tick take.
+//
+// With developer=1 every timed hook adds its calls and its time (the game's own function included) to a slot. Once
+// a second the tick writes the slots to the log when together they took more than a few milliseconds: that shows
+// whether a stutter comes from the mod and from which part of it.
+#pragma once
+
+#include <string>
+
+namespace extshops {
+
+enum class Timed {
+    Tick,
+    ItemLists,   // GET_ITEM_SET_ENTRIES, GET_ITEM_SUBSETS, source lists
+    ItemLookup,  // item database and definition lookups
+    ItemNatives, // the item natives answered for NPC styles (native_aliases.cpp)
+    UnlockTests,
+    TextLookup,
+    UiData,
+    MenuBinding,
+    Pictures,
+    Count
+};
+
+void hook_times_enable(bool on);
+
+// Times its own lifetime into `slot`; costs one load when the times are off.
+class HookTimer {
+public:
+    explicit HookTimer(Timed slot);
+    ~HookTimer();
+    HookTimer(const HookTimer&) = delete;
+    HookTimer& operator=(const HookTimer&) = delete;
+
+private:
+    Timed slot_;
+    long long start_;
+};
+
+// Called from the tick with the seconds since the last call; logs and clears the slots once a second.
+void hook_times_tick(double dt, void (*log)(const std::string&));
+
+} // namespace extshops

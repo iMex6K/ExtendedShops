@@ -9,6 +9,7 @@
 #include "face_tattoo_kits.hpp"
 #include "game_calls.hpp"
 #include "game_image.hpp"
+#include "hook_times.hpp"
 #include "item_tables.hpp"
 #include "item_texts.hpp"
 #include "kept_styles.hpp"
@@ -30,7 +31,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.17.2";
+constexpr const char* kVersion = "0.17.3";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -226,6 +227,8 @@ double g_since_tables = 0.0;
 void VISE_CALL on_tick(void*, double dt)
 {
     const extshops::RuleSettings& s = g_rules.settings();
+    extshops::hook_times_tick(dt, &log_line); // before the timer below: this tick is in the next second's line
+    const extshops::HookTimer timer(extshops::Timed::Tick);
     if (!g_menu_done)
         try_register_menu(dt);
     save_catalog_if_changed(dt);
@@ -312,6 +315,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (s.developer)
         extshops::set_kit_dump_path(g_dir + L"ExtendedShops_kits.txt");
 
+    extshops::hook_times_enable(s.developer);
     extshops::set_game_calls_host(host);
     g_image_base = extshops::find_game_image();
     if (!g_image_base) {

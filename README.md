@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.17.2** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
+Version **0.17.3** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
 
 ## Screenshots
 
@@ -54,7 +54,7 @@ Version **0.17.2** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
    bin\plugins\ExtendedShops\logo.png   picture for the tiles of NPC styles
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.17.2`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.17.3`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -155,6 +155,7 @@ outfit collection, put the kept styles into it, let the game load it and apply i
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading |
 | `face_tattoo_kits.cpp` | Keeps the NPC outfits loaded that hold the face tattoos |
 | `item_texts.cpp` | Names of the NPC styles ("NPC Hairstyle 17") and the game text lookup that shows them |
+| `hook_times.cpp` | Developer: time spent in the mod's hooks, logged when it is noticeable |
 | `game_calls.cpp`, `game_image.cpp` | Finding the game image, calling native handlers directly |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp` | Developer data for the generators |

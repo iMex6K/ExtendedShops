@@ -1,4 +1,6 @@
 #include "native_hooks.hpp"
+
+#include "hook_times.hpp"
 #include "item_marks.hpp"
 #include "item_tables.hpp"
 #include "item_texts.hpp"
@@ -59,6 +61,7 @@ uint32_t arg_u32(const NativeCallContext* c, int i) { return static_cast<uint32_
 // IS_SOURCE_LIST_ITEM(u32 item, u32 list, u32, u32, u32) -> bool
 void detour_source_list(NativeCallContext* c)
 {
+    const HookTimer timer(Timed::ItemLists);
     g_orig_source_list(c);
     if (c->arg_count < 2)
         return;
@@ -79,6 +82,7 @@ struct SourceListOut {
 // GET_ITEM_SOURCE_LIST(u32 list, SourceListOut* out, u32) -> bool
 void detour_get_list(NativeCallContext* c)
 {
+    const HookTimer timer(Timed::ItemLists);
     g_orig_get_list(c);
     if (c->arg_count < 2 || !answer(c) || !c->args[1])
         return;
@@ -101,12 +105,14 @@ void force_unlock(NativeCallContext* c)
 
 void detour_unlocked(NativeCallContext* c)
 {
+    const HookTimer timer(Timed::UnlockTests);
     g_orig_unlocked(c);
     force_unlock(c);
 }
 
 void detour_visible(NativeCallContext* c)
 {
+    const HookTimer timer(Timed::UnlockTests);
     g_orig_visible(c);
     force_unlock(c);
 }
@@ -115,12 +121,14 @@ void detour_visible(NativeCallContext* c)
 // shop checks (flags 8 and 16 of its lock test).
 void detour_flag_set(NativeCallContext* c)
 {
+    const HookTimer timer(Timed::UnlockTests);
     g_orig_flag_set(c);
     force_unlock(c);
 }
 
 void detour_lootable(NativeCallContext* c)
 {
+    const HookTimer timer(Timed::UnlockTests);
     g_orig_lootable(c);
     force_unlock(c);
 }
@@ -345,6 +353,7 @@ std::wstring g_logo_file;
 
 void detour_subsets(NativeCallContext* c)
 {
+    const HookTimer timer(Timed::ItemLists);
     // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     add_npc_tab();
     if (g_rules->settings().enabled && g_rules->settings().npc_styles && g_rules->settings().logo &&
@@ -355,6 +364,7 @@ void detour_subsets(NativeCallContext* c)
 
 void detour_set_entries(NativeCallContext* c)
 {
+    const HookTimer timer(Timed::ItemLists);
     if (c->arg_count < 2 || !c->result)
         return g_orig_set_entries(c);
     const uint32_t type = arg_u32(c, 0);
@@ -592,6 +602,7 @@ UnlockCheckFn g_orig_unlock_check = nullptr;
 
 bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
 {
+    const HookTimer timer(Timed::UnlockTests);
     const bool ok = g_orig_unlock_check(id, flag, transaction);
     if (ok || !g_rules)
         return ok;
@@ -619,6 +630,7 @@ UnlockFlagTestFn g_orig_unlock_flag_test = nullptr;
 
 bool detour_unlock_flag_test(const void* set, uint32_t id, uint8_t flags)
 {
+    const HookTimer timer(Timed::UnlockTests);
     const bool ok = g_orig_unlock_flag_test(set, id, flags);
     if (ok || !g_rules || !is_virtual_item(id))
         return ok;
@@ -640,6 +652,7 @@ constexpr uintptr_t kPurchaseLookupCaller = 0x03EA879Eu; // return address insid
 
 const void* detour_item_lookup(const void* db, uint32_t key)
 {
+    const HookTimer timer(Timed::ItemLookup);
     const void* record = g_orig_item_lookup(db, key);
     if (is_virtual_item(key) &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
@@ -668,6 +681,7 @@ ItemLookupFn g_orig_item_def_lookup = nullptr;
 
 const void* detour_item_def_lookup(const void* db, uint32_t key)
 {
+    const HookTimer timer(Timed::ItemLookup);
     const void* entry = g_orig_item_def_lookup(db, key);
     if (developer() && is_virtual_item(key))
         log_once("definition lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
@@ -712,6 +726,7 @@ TextLookupFn g_orig_text_lookup = nullptr;
 
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
 {
+    const HookTimer timer(Timed::TextLookup);
     TextEntry* e = g_orig_text_lookup(selector, label, is_hash, unused);
     const bool own = !e && is_own_text_label(label);
     if (developer()) {
@@ -755,6 +770,7 @@ UiDataCopyFn g_orig_ui_data_copy = nullptr;
 
 void* detour_ui_data_copy(void* out, const void* block, void* a3, void* a4)
 {
+    const HookTimer timer(Timed::UiData);
     const void* marked = marked_ui_block(block);
     if (developer() && marked != block) {
         static std::atomic<uint32_t> logged{0};
@@ -783,6 +799,7 @@ bool in_game_code(uintptr_t p) { return p > g_game_base + 0x1000u && p < g_game_
 
 uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6)
 {
+    const HookTimer timer(Timed::MenuBinding);
     void* badge = nullptr;
     if (source) {
         const auto* vtable = *reinterpret_cast<const uintptr_t* const*>(source);
@@ -820,6 +837,7 @@ AssetEntryFn g_orig_asset_entry = nullptr;
 
 void* detour_asset_entry(uint64_t key)
 {
+    const HookTimer timer(Timed::Pictures);
     if (key != kModPictureKey || !mod_picture_key())
         return g_orig_asset_entry(key);
     void* const entry = g_orig_asset_entry(kStandInPictureKey);
@@ -840,6 +858,7 @@ AssetLookupFn g_orig_asset_lookup = nullptr;
 
 void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 {
+    const HookTimer timer(Timed::Pictures);
     if (key == kModPictureKey && mod_picture_key()) {
         void* const answer = mod_picture_asset(context, data, place);
         static std::atomic<int> lines{0};

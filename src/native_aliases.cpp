@@ -1,4 +1,6 @@
 #include "native_aliases.hpp"
+
+#include "hook_times.hpp"
 #include "item_tables.hpp"
 
 #include "alias_sites.hpp"
@@ -129,6 +131,7 @@ void call_with_alias(size_t site, NativeCallContext* c)
 template <size_t I>
 void detour(NativeCallContext* c)
 {
+    const HookTimer timer(Timed::ItemNatives);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_kit(low(c->args[1]));
     call_with_alias(I, c);
