@@ -1016,10 +1016,29 @@ void flush_preview_line()
 // out: the hair colour and the face tattoos would vanish while another style is tried on. After each kit the shop
 // puts into its preview collection, the kept styles are put in as well, and those the previewed style replaces are
 // taken out (the shop keeps one collection for all its previews).
+std::atomic<uint64_t> g_shop_list_ms{0}; // when a style shop last asked for one of its lists
+
+// Whether the player is in a style shop's menu: one of its lists was asked for lately and the shop's own ped has
+// not gone since. Outside, the game fills outfit collections for other things (the portraits of the character
+// wheel, cutscenes), which are not the mod's to change.
+extern std::atomic<uint64_t> g_shop_ped_gone_ms;
+bool in_style_shop()
+{
+    constexpr uint64_t kListWithinMs = 3 * 60 * 1000;
+    const uint64_t at = g_shop_list_ms.load(std::memory_order_relaxed);
+    return at && GetTickCount64() - at < kListWithinMs && g_shop_ped_gone_ms.load(std::memory_order_relaxed) < at;
+}
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
         return;
+    if (!in_style_shop()) {
+        static std::atomic<int> lines{0};
+        if (lines.fetch_add(1) < 10)
+            log("the game fills an outfit collection outside a style shop (collection %08X, item %08X): left as it is", coll, kit);
+        return;
+    }
     std::vector<uint32_t> kits;
     {
         std::lock_guard<std::mutex> g(g_mutex);
@@ -1222,6 +1241,7 @@ bool other_mod_changes_look() { return g_options.yield_to_other_mods && g_other_
 
 void on_style_shop_visit()
 {
+    g_shop_list_ms.store(GetTickCount64(), std::memory_order_relaxed);
     if (other_mod_changes_look())
         g_shop_visited.store(true, std::memory_order_relaxed);
 }
@@ -1903,6 +1923,16 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_dressed = false;
     }
     watch_shop_ped();
+    // A ped the scripts dress that is not the player's own model is not a shop's copy of the player (the other
+    // character standing by, a companion): its look is not the mod's.
+    if (const EntityHandle other = shop_ped(); other.valid() && model) {
+        const uint32_t theirs = entity_model(host, other);
+        if (theirs && theirs != model) {
+            g_other_ped_ms.store(0, std::memory_order_relaxed);
+            log("a ped the scripts dressed has another model than the player (%08X, the player %08X): not a shop's "
+                "copy of the player, left alone", theirs, model);
+        }
+    }
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds && shop_menu_open())
         g_waited = kSettleSeconds - kAfterDressSeconds; // still in a shop: wait until it is quiet
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds) {
