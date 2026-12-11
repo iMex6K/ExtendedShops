@@ -35,6 +35,9 @@ void load_logo();
 // Titles of the tabs for the other character's styles: `jason` is shown in Lucia's shops, `lucia` in Jason's.
 void set_partner_tab_titles(const std::string& jason, const std::string& lucia);
 
+// Developer: watch the game's menu layout parser (ui_research.hpp). Call before the hooks are installed.
+void set_layout_research(bool on);
+
 // Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
 void developer_log_again();
 

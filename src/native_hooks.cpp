@@ -1,4 +1,5 @@
 #include "native_hooks.hpp"
+#include "ui_research.hpp"
 
 #include "hook_times.hpp"
 #include "item_marks.hpp"
@@ -1023,6 +1024,22 @@ void* detour_asset_entry(uint64_t key)
     return entry;
 }
 
+// Research (developer mode, [Developer] layout_dump=1): the game turns a list of layout source elements into
+// widgets here; ui_research.cpp writes each element tree to a file before the game reads it. VISE detours the same
+// function for its pause rows.
+constexpr uint32_t kLayoutParseRva = 0x04062610u;
+constexpr uint8_t kLayoutParseCode[] = {0x55, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56,
+                                        0x57, 0x53, 0x48, 0x81, 0xEC, 0xA8, 0x00, 0x00, 0x00};
+using LayoutParseFn = void (*)(void* parser, void* element, void* destination);
+LayoutParseFn g_orig_layout_parse = nullptr;
+bool g_layout_research = false;
+
+void detour_layout_parse(void* parser, void* element, void* destination)
+{
+    ui_research_layout(element);
+    g_orig_layout_parse(parser, element, destination);
+}
+
 // Research (developer mode): which picture keys the menus ask the game's asset lookup for. An item's UI data holds
 // three 64-bit values per picture; this shows which of them is the asset's key.
 constexpr uint32_t kAssetLookupRva = 0x04037A10u;
@@ -1069,6 +1086,11 @@ bool is_other_characters_style_here(uint32_t item)
     std::lock_guard<std::mutex> g(g_partner_mutex);
     const auto it = g_partner_items.find(g_list_type.load(std::memory_order_relaxed));
     return it != g_partner_items.end() && it->second.count(item) != 0;
+}
+
+void set_layout_research(bool on)
+{
+    g_layout_research = on;
 }
 
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&))
@@ -1141,6 +1163,12 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     }
     r.wanted = static_cast<int>(std::size(native_hooks)) + 6;
     g_game_base = image_base;
+    if (g_layout_research) {
+        r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
+                                 &detour_layout_parse, &g_orig_layout_parse, "menu layout parser (developer)",
+                                 r.details);
+        ++r.wanted;
+    }
     if (rules.settings().developer) {
         r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
                                  &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup (developer)",

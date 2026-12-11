@@ -1,0 +1,23 @@
+// ExtendedShops - developer research: what the game's menus are built from.
+//
+// The game builds every screen from a layout source: a tree of elements, each with a name, named attributes and
+// child elements. One function of the game turns a list of such elements into widgets. With developer=1 and
+// [Developer] layout_dump=1 that function is watched and every element tree it is given is written to
+// ExtendedShops_layout.txt, and the game's table of named colours to ExtendedShops_colors.txt. Nothing is changed.
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace extshops {
+
+// Where the two files go; an empty folder turns the research off.
+void ui_research_configure(const std::wstring& folder, void (*log)(const std::string&));
+
+// Called by the detour on the layout parser before the game reads `element`.
+void ui_research_layout(void* element);
+
+// Writes the colour table once it is there; true when written or not wanted.
+bool ui_research_colors(uintptr_t image_base);
+
+} // namespace extshops

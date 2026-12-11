@@ -17,6 +17,7 @@
 #include "mod_picture.hpp"
 #include "native_hooks.hpp"
 #include "start_message.hpp"
+#include "ui_research.hpp"
 #include "style_dump.hpp"
 #include "style_rules.hpp"
 #include "virtual_hair.hpp"
@@ -41,7 +42,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.21.0";
+constexpr const char* kVersion = "0.21.2";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -264,6 +265,15 @@ void VISE_CALL on_tick(void*, double dt)
     if (s.enabled && s.start_message)
         extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
     if (s.developer) {
+        static double since_colors = 0.0;
+        static bool colors = false;
+        since_colors += dt;
+        if (!colors && since_colors > 5.0) {
+            since_colors = 0.0;
+            colors = extshops::ui_research_colors(g_image_base);
+        }
+    }
+    if (s.developer) {
         static double since_core = 0.0;
         static bool dumped = false;
         since_core += dt;
@@ -362,6 +372,13 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         }
     }
 
+    {
+        // Research into the menus' layout and colours: files only, nothing in the game is changed.
+        const bool research =
+            s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
+        extshops::ui_research_configure(research ? g_dir : std::wstring(), &log_line);
+        extshops::set_layout_research(research);
+    }
     extshops::hook_times_enable(s.developer);
     extshops::set_game_calls_host(host);
     g_image_base = extshops::find_game_image();
