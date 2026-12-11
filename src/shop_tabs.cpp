@@ -3,7 +3,9 @@
 #include <windows.h>
 
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace extshops {
@@ -134,6 +136,8 @@ uint8_t* empty_copy(uint8_t* model, int depth)
 }
 
 // Appends empty copies of the nodes `from` has and `to` lacks; goes down into the nodes both have.
+std::vector<uint32_t>* g_added_keys = nullptr; // filled while share_missing_tabs runs
+
 int add_missing(NodeList to, NodeList from, int depth)
 {
     if (depth > kDeepest || !list_ok(to) || !list_ok(from))
@@ -160,18 +164,52 @@ int add_missing(NodeList to, NodeList from, int depth)
         std::memcpy(nodes, *to.nodes, count * sizeof(void*));
     uint16_t n = count;
     for (uint8_t* theirs : missing)
-        if (uint8_t* copy = empty_copy(theirs, depth))
+        if (uint8_t* copy = empty_copy(theirs, depth)) {
             nodes[n++] = copy;
+            if (g_added_keys)
+                g_added_keys->push_back(key_of(theirs));
+        }
     *to.nodes = reinterpret_cast<uint8_t*>(nodes); // the game's old array stays as it is
     to.count[0] = n;
     to.count[1] = n;
     return added + (n - count);
 }
 
+// One line per node down to the tabs: key, child count, item count.
+void describe(NodeList l, int depth, std::string& out)
+{
+    if (depth > 2 || !list_ok(l))
+        return;
+    for (uint16_t i = 0; i < *l.count; ++i) {
+        uint8_t* node = node_at(l, i);
+        if (!node)
+            continue;
+        char text[64];
+        std::snprintf(text, sizeof text, "%s%08X(%u tabs, %u items)", depth ? " " : " | ", key_of(node),
+                      *reinterpret_cast<const uint16_t*>(node + 0x20), *reinterpret_cast<const uint16_t*>(node + 0x30));
+        out += text;
+        describe(children_of(node), depth + 1, out);
+    }
+}
+
 } // namespace
 
-int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_type)
+std::string describe_shop_tree(uintptr_t image_base, uint32_t shop_type)
 {
+    NodeList roots{};
+    bool ready = false;
+    std::string out;
+    if (roots_of(image_base, shop_type, roots, ready))
+        describe(roots, 0, out);
+    return out;
+}
+
+int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_type, std::vector<uint32_t>* added_keys)
+{
+    g_added_keys = added_keys;
+    struct Reset {
+        ~Reset() { g_added_keys = nullptr; }
+    } reset;
     NodeList ours{}, theirs{};
     bool ready = false;
     if (!roots_of(image_base, shop_type, ours, ready) || !roots_of(image_base, other_type, theirs, ready))

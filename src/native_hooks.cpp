@@ -362,19 +362,78 @@ void add_missing_tabs()
         const uint32_t partner = g_rules->partner_type(type);
         if (!partner)
             return; // other character's styles are off
-        const int added = share_missing_tabs(g_game_base, type, partner);
+        std::vector<uint32_t> keys;
+        const int added = share_missing_tabs(g_game_base, type, partner, &keys);
         if (added < 0)
             return; // the shop catalog is not loaded yet
         if (g_log) {
-            char line[120];
-            std::snprintf(line, sizeof line, "tabs of the other character's shop for %08X: %d added", type, added);
+            char text[64];
+            std::snprintf(text, sizeof text, "tabs of the other character's shop for %08X: %d added", type, added);
+            std::string line = text;
+            for (uint32_t key : keys) {
+                std::snprintf(text, sizeof text, " %08X", key);
+                line += text;
+            }
             g_log(line);
+            if (s.developer) {
+                std::snprintf(text, sizeof text, "dev: tree of %08X", type);
+                g_log(text + describe_shop_tree(g_game_base, type));
+            }
         }
     }
     done = true;
 }
 
 std::wstring g_logo_file, g_symbol_file;
+
+// Developer diagnostics: what a style shop's menu asks for as tabs and what the game answers (each different
+// question once). Shows whether the menu reaches the tabs taken over from the other character's shop.
+void log_subsets(const NativeCallContext* c)
+{
+    if (!g_log || c->arg_count < 2)
+        return;
+    const uint32_t type = arg_u32(c, 0);
+    if (std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) == std::end(kStyleShopTypes))
+        return;
+    // The path: a script array (count, then one 8-byte cell per node key).
+    std::string line;
+    char text[48];
+    uint64_t seen_key = type;
+    const auto* path = reinterpret_cast<const uint64_t*>(c->args[1]);
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (path && VirtualQuery(path, &mbi, sizeof mbi) && mbi.State == MEM_COMMIT &&
+        !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) && path[0] <= 8)
+        for (uint64_t i = 1; i <= path[0]; ++i) {
+            std::snprintf(text, sizeof text, " %08X", static_cast<uint32_t>(path[i]));
+            line += text;
+            seen_key = seen_key * 31 + static_cast<uint32_t>(path[i]);
+        }
+    std::string answer;
+    const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
+    if (span && span->entries && span->count <= 64 && span->stride >= 8 && span->stride <= 64 &&
+        VirtualQuery(span->entries, &mbi, sizeof mbi) && mbi.State == MEM_COMMIT &&
+        !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
+        for (uint32_t i = 0; i < span->count; ++i) {
+            const auto* e = reinterpret_cast<const uint8_t*>(span->entries) + size_t(i) * span->stride;
+            std::snprintf(text, sizeof text, " %08X", *reinterpret_cast<const uint32_t*>(e));
+            answer += text;
+            seen_key = seen_key * 31 + *reinterpret_cast<const uint32_t*>(e);
+        }
+    } else if (c->result) {
+        std::snprintf(text, sizeof text, " (cells %016llX %016llX)", static_cast<unsigned long long>(c->result[0]),
+                      static_cast<unsigned long long>(c->result[1]));
+        answer = text;
+    }
+    static std::mutex m;
+    static std::unordered_set<uint64_t> seen;
+    {
+        std::lock_guard<std::mutex> g(m);
+        if (!seen.insert(seen_key).second || seen.size() > 200)
+            return;
+    }
+    std::snprintf(text, sizeof text, "dev: tabs asked of %08X, path", type);
+    g_log(text + (line.empty() ? std::string(" (none)") : line) + " ->" + (answer.empty() ? " nothing" : answer));
+}
 
 void detour_subsets(NativeCallContext* c)
 {
@@ -386,6 +445,8 @@ void detour_subsets(NativeCallContext* c)
         !g_logo_file.empty() && g_log)
         mod_picture_load(g_game_base, g_logo_file, g_symbol_file, g_log);
     g_orig_subsets(c);
+    if (g_rules->settings().developer)
+        log_subsets(c);
 }
 
 void detour_set_entries(NativeCallContext* c)

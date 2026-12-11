@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.19.1** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
+Version **0.19.2** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
 
 ## Screenshots
 
@@ -55,7 +55,7 @@ Version **0.19.1** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
    bin\plugins\ExtendedShops\symbol.png the small mark on those tiles
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.19.1`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.19.2`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -94,7 +94,7 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `npc_outfits` | 1 | Keeps one outfit of about 130 NPC models loaded: together they hold every NPC style the game only has while such an NPC is around |
 | `face_tattoos` | 1 | With `npc_outfits=0`: keeps at least the outfits loaded that hold the gang face tattoos |
 | `missing_tabs` | 1 | With `cross_character=1`: a shop also gets the menu tabs only the other character's shop has (Lucia's barber: Facial Hair Style, Facial Hair Color, Shaves; Jason's: Makeup; some piercing and tattoo tabs) |
-| `start_message` | 1 | A few seconds after the game has loaded, the game's hint box says the mod is loaded (text: `start_message` in `[Texts]`) |
+| `start_message` | 1 | A few seconds after the game has loaded, the game's hint box says the mod is loaded (text: `start_message` in `[Texts]`). With the optional `scripts\ExtendedShops.luau` installed, the script shows a message card with the logo in its place (text at the top of the script) |
 | `developer` | 0 | For development: extra diagnostic lines in the log and a menu action that writes the data the generators in `tools/` read |
 | `groups` | all | Kinds of styles to open: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
 

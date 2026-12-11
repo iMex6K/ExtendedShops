@@ -33,7 +33,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.19.1";
+constexpr const char* kVersion = "0.19.2";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -238,7 +238,10 @@ void VISE_CALL on_tick(void*, double dt)
     const bool npc_styles = s.enabled && s.npc_styles;
     extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos}, &log_line);
     extshops::kept_styles_tick(vise::Host(g_host), dt);
-    if (s.enabled && s.start_message)
+    // With the mod's script in bin\scripts the message is the script's (a card with the logo).
+    static const bool script_shows_it =
+        GetFileAttributesW((g_dir + L"..\\..\\scripts\\ExtendedShops.luau").c_str()) != INVALID_FILE_ATTRIBUTES;
+    if (s.enabled && s.start_message && !script_shows_it)
         extshops::start_message_tick(vise::Host(g_host), dt, g_start_title, g_start_text, &log_line);
     if (s.developer) {
         static double since_core = 0.0;

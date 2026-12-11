@@ -8,6 +8,8 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -26,6 +28,11 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
 // same key at the same place, behind the shop's own. Lucia's barber gets Facial Hair Style, Facial Hair Color and
 // Shaves this way, Jason's Makeup. Their items are the other character's (GET_ITEM_SET_ENTRIES hook). Script thread.
 // Returns how many nodes were added (0 when they are there already), -1 while the catalog is not loaded.
-int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_type);
+// `added_keys` gets the keys of the added nodes.
+int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_type,
+                       std::vector<uint32_t>* added_keys = nullptr);
+
+// For the log: the shop's tree down to the tabs, "key(child count, item count)" per node.
+std::string describe_shop_tree(uintptr_t image_base, uint32_t shop_type);
 
 } // namespace extshops
