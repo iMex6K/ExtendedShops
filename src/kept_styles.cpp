@@ -2279,12 +2279,14 @@ void kept_styles_tick(const vise::Host& host, double dt)
         const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
         for (uint32_t kit : old_ones) {
             const uint32_t had = inv ? inventory_item_count(inv, kit) : 0;
-            const bool used = had && use_up_inventory_item(inv, kit);
+            // Not used up by the mod: the game's native takes a record, not an instance id, and the call of
+            // 0.27.54 with the wrong argument stopped the game (2026-12-11 21:40).
+            const bool used = false;
             g_dressing = true;
             take_style_off_ped(ped, kit);
             g_dressing = false;
             log("NPC make-up or nails %08X replaced by a newer purchase: inventory held %u, %s (now %u), taken off the player", kit,
-                had, used ? "used up like the barber's remove does" : had ? "could not be used up" : "nothing to use up",
+                had, used ? "used up like the barber's remove does" : had ? "left in the inventory" : "nothing to use up",
                 inv ? inventory_item_count(inv, kit) : 0);
         }
     }

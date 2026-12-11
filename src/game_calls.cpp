@@ -201,12 +201,11 @@ bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[
 bool inventory_item_worn(uint32_t inventory, uint32_t item) { return inventory_item_equipped(inventory, item) == 1; }
 
 // Make-up is a stackable item the game uses up: the barber's "remove" does exactly this call for the make-up worn.
-bool use_up_inventory_item(uint32_t inventory, uint32_t item)
+bool use_up_inventory_item(uint32_t, uint32_t)
 {
-    uint64_t guid[2], res[4];
-    if (!inventory_calls_ready() || !guid_of_item(inventory, item, guid))
-        return false;
-    return call_inventory(kUseStackable, {inventory, reinterpret_cast<uint64_t>(&guid[0])}, res);
+    // The native takes the script's record (item, count, instance, two more cells), not an instance id; a call
+    // with an instance id stopped the game. Not called until the record is known from a trace.
+    return false;
 }
 
 // A style stays in the inventory for good (the game's removal takes other kinds of items only); what the game does
