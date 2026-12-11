@@ -4,7 +4,7 @@
 // the mod's folder, put into the game's texture store as a dictionary of its own, and answered under a key of the
 // mod's own in the hooks of the asset lookup, the "is it loaded" test and the size query (native_hooks.cpp).
 //
-// How a texture gets into the store and how the lookups are answered follows VISE's picture_load and asset override
+// How a texture gets into the store follows VISE's picture_load, the hooked lookups its asset override
 // (https://github.com/letilav0/VISE, MIT, core/src/game_ui.cpp and docs/ui/pictures.md); see THIRD_PARTY_NOTICES.
 #pragma once
 

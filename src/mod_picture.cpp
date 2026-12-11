@@ -31,7 +31,6 @@ constexpr uint8_t kRegisterCode[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0
 constexpr uint8_t kKeyExistsCode[] = {0x44, 0x8B, 0x91, 0x98, 0x00, 0x00, 0x00, 0x49, 0x89, 0xD0, 0x48, 0x89, 0xD0, 0x31, 0xD2};
 constexpr uint8_t kReleaseTextureCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x66, 0xB8, 0xFF,
                                            0xFF, 0x66, 0xF0, 0x0F, 0xC1, 0x41, 0x46};
-constexpr uint8_t kWrapCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x60};
 
 constexpr GameFn kCreateTexture{0x0034BEB0u, kCreateTextureCode, sizeof kCreateTextureCode};
 constexpr GameFn kAllocate{0x04F97130u, kAllocateCode, 0};
@@ -40,8 +39,9 @@ constexpr GameFn kAddTexture{0x05C061F0u, kAddTextureCode, sizeof kAddTextureCod
 constexpr GameFn kRegister{0x01D5A3E0u, kRegisterCode, sizeof kRegisterCode};
 constexpr GameFn kKeyExists{0x01D5A310u, kKeyExistsCode, sizeof kKeyExistsCode};
 constexpr GameFn kReleaseTexture{0x04FB0380u, kReleaseTextureCode, sizeof kReleaseTextureCode};
-constexpr GameFn kWrap{0x04036F20u, kWrapCode, sizeof kWrapCode};
-constexpr uint32_t kStoreLookupRva = 0x01A2FED0u; // hooked by this mod in developer mode: called, not byte-checked
+constexpr uint8_t kStoreLookupCode[] = {0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x60};
+constexpr GameFn kStoreLookup{0x01A2FED0u, kStoreLookupCode, sizeof kStoreLookupCode};
+constexpr uint32_t kStoreLookupRva = kStoreLookup.rva;
 constexpr uint32_t kStoreRva = 0x0AB42E88u;
 constexpr uint32_t kStoreVtableRva = 0x061CF7C0u;
 
@@ -138,7 +138,7 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, void (*log
         return;
     }
     for (const GameFn* f : {&kCreateTexture, &kMakeDictionary, &kAddTexture, &kRegister, &kKeyExists, &kReleaseTexture,
-                            &kWrap})
+                            &kStoreLookup})
         if (!matches(*f)) {
             log("logo: the texture code does not match this game build, left alone");
             return;
@@ -206,14 +206,11 @@ void* mod_picture_asset(void* context, void* data, void* place)
     std::array<uint8_t, 0x40> place_copy{};
     if (place)
         std::memcpy(place_copy.data(), place, place_copy.size());
+    // The store's lookup finds the texture in the mod's dictionary and makes the handle the menu draws with
+    // itself (it ends in the same wrap call as the asset lookup); wrapping its answer again crashes the game.
     using StoreLookup = void* (*)(void*, uint32_t, uint64_t, uint32_t, void*);
-    void* const texture =
-        game_fn<StoreLookup>(kStoreLookupRva)(renderer, 1, kModPictureKey, kTextureName, place_copy.data());
-    if (!texture)
-        return nullptr;
-    using Wrap = void* (*)(void*, void*, uint32_t, uint32_t, uint32_t, uint64_t, void*);
     const uint32_t part = data ? *reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(data) + 0x10) : 0;
-    return game_fn<Wrap>(kWrap.rva)(renderer, texture, 0, part, kRefused, kModPictureKey, place_copy.data());
+    return game_fn<StoreLookup>(kStoreLookupRva)(renderer, part, kModPictureKey, kTextureName, place_copy.data());
 }
 
 void mod_picture_size(uint16_t& width, uint16_t& height)
