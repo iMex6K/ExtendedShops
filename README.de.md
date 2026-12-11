@@ -40,7 +40,6 @@ gehst zum Friseur und die Listen sind einfach länger, mit einem eigenen Tab **N
 - [Voraussetzungen](#voraussetzungen)
 - [Installation](#installation)
   - [Aktualisieren](#aktualisieren)
-  - [Umstieg von AllStyles](#umstieg-von-allstyles)
   - [Deinstallieren](#deinstallieren)
 - [Im Spiel](#im-spiel)
   - [Mod-Styles wieder entfernen](#mod-styles-wieder-entfernen)
@@ -125,15 +124,6 @@ Beim ersten Start legt der Mod eine kommentierte `ExtendedShops.ini` in `bin\plu
 Spiel schließen und die neue `ExtendedShops.asi` über die alte kopieren. Mit `enable_plugin_watch = true` in der
 `vise.ini` geht das auch bei laufendem Spiel; VISE tauscht die Version dann aus. Die Item-Tabellen des Spiels werden
 nur einmal pro Sitzung erweitert, neue Styles brauchen also in jedem Fall einen Neustart.
-
-Wer eine Version vor 0.17 hatte: `bin\plugins\ExtendedShops\ExtendedShops_core.dll` und der Ordner `live` daneben
-werden nicht mehr gebraucht und können gelöscht werden.
-
-### Umstieg von AllStyles
-
-AllStyles ist der frühere Name des Mods. Spiel schließen, `bin\plugins\AllStyles.asi` löschen und wie oben
-installieren. Die Einstellungen werden beim ersten Start aus `plugins\AllStyles\AllStyles.ini` übernommen; der alte
-Ordner kann danach weg.
 
 ### Deinstallieren
 

@@ -40,7 +40,6 @@ you walk into a barber and the lists are simply longer, with an extra **NPCs** t
 - [Requirements](#requirements)
 - [Installation](#installation)
   - [Updating](#updating)
-  - [Coming from AllStyles](#coming-from-allstyles)
   - [Uninstalling](#uninstalling)
 - [Using it in game](#using-it-in-game)
   - [Removing the mod's styles again](#removing-the-mods-styles-again)
@@ -128,15 +127,6 @@ The mod writes `ExtendedShops.ini` with comments into `bin\plugins\ExtendedShops
 Close the game and copy the new `ExtendedShops.asi` over the old one. With `enable_plugin_watch = true` in `vise.ini`
 you can also replace it while the game runs; VISE swaps the new version in. The game's item tables are only extended
 once per session, so new styles need a game restart either way.
-
-If you used a version before 0.17, `bin\plugins\ExtendedShops\ExtendedShops_core.dll` and the `live` folder next to
-it are no longer used and can be deleted.
-
-### Coming from AllStyles
-
-AllStyles is the mod's earlier name. Close the game, delete `bin\plugins\AllStyles.asi` and install as above. Your
-settings are taken over from `plugins\AllStyles\AllStyles.ini` on the first start; the old folder can be deleted
-afterwards.
 
 ### Uninstalling
 
@@ -288,7 +278,7 @@ collection, put the kept styles into it, let the game load it and apply it to th
 | File | Purpose |
 |---|---|
 | `plugin_main.cpp` | Plugin entry, log, vise-menu page, tick |
-| `config.cpp` | The ini, taking over an old `AllStyles.ini` |
+| `config.cpp` | The ini |
 | `style_rules.cpp`, `catalog_file.cpp` | Which lists are style lists and which items they get (no game code) |
 | `native_hooks.cpp` | Hooks on the shop natives, the unlock checks and the item lookup |
 | `native_aliases.cpp` | NPC style keys in the item natives, purchase and preview watch, other look mods |
