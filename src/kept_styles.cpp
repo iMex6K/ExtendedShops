@@ -950,18 +950,23 @@ std::string g_preview_line;
 uint64_t g_preview_line_ms = 0;
 std::unordered_map<uint32_t, uint64_t> g_previewed_ms; // style -> when a shop last put it into a preview
 
+constexpr uint64_t kTileShownLongestMs = 10 * 60 * 1000;
 // The shop is showing this style (or did a moment ago): it is not to be taken off the ped the menu shows.
 bool previewed_lately(uint32_t kit)
 {
     std::lock_guard<std::mutex> g(g_preview_mutex);
     const auto it = g_previewed_ms.find(kit);
-    return it != g_previewed_ms.end() && GetTickCount64() - it->second < kShopQuietMs;
+    if (it == g_previewed_ms.end())
+        return false;
+    // The style the shop put into its preview last is the one being looked at, however long the player stays on
+    // it (the hair went bald in the hairstyle list after 8 s).
+    const uint64_t ago = GetTickCount64() - it->second;
+    return ago < kShopQuietMs || (kit == g_last_kit.load(std::memory_order_relaxed) && ago < kTileShownLongestMs);
 }
 bool g_preview_line_has_tile = false;
 // When a remove tile was last part of the shop's preview; 0 once a preview without one followed. While it is
 // shown the tile's preview keeps the kept styles off the player, so the look check must not put them back on.
 std::atomic<uint64_t> g_tile_shown_ms{0};
-constexpr uint64_t kTileShownLongestMs = 10 * 60 * 1000;
 
 bool remove_tile_shown()
 {

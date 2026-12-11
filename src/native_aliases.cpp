@@ -33,6 +33,7 @@ namespace {
 constexpr size_t kSites = std::size(kAliasSites);
 Handler g_orig[kSites] = {};
 bool g_alias[kSites] = {}; // the first argument may be an item key
+bool g_modifier_site[kSites] = {}; // ..._GET_ITEM_PRICE_MODIFIERS
 bool g_cost_site[kSites] = {}; // answers what an item costs
 std::atomic<bool> g_npc_prices{true};
 std::atomic<bool> g_price_range{false};
@@ -254,6 +255,11 @@ void call_with_alias(size_t site, NativeCallContext* c)
     // A style whose own item entry holds its costs (item_tables sync_npc_style_costs) is asked as itself.
     if (g_cost_site[site] && g_alias[site] && !is_reset_item(key) && is_virtual_item(key))
         tmpl = npc_style_has_own_costs(key) ? 0 : price_item(key, tmpl);
+    // Price modifiers come from a table of their own (object A +0x90, 32-byte entries) in which only items with
+    // a price have an entry. Without one the menu calls a priced style "Sold Out": the template of an NPC
+    // hairstyle is free and has none, so the item the price comes from answers.
+    if (g_modifier_site[site] && !is_reset_item(key) && is_virtual_item(key))
+        tmpl = price_item(key, tmpl);
     if (!tmpl) {
         if (g_dev_log && is_reset_item(key)) {
             static std::atomic<int> lines{0};
@@ -536,6 +542,7 @@ int install_alias_hooks(uintptr_t base, std::string& details)
         g_alias[i] = starts_with(name, "ITEMDATABASE::") || starts_with(name, "INVENTORY::") ||
                      starts_with(name, "UNLOCK::");
         g_cost_site[i] = std::strstr(name, "ACQUIRE_COST") != nullptr || std::strstr(name, "SHOP_COST") != nullptr;
+        g_modifier_site[i] = std::strstr(name, "_GET_ITEM_PRICE_MODIFIERS") != nullptr;
         if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO") == 0)
             g_fillout_item_info = i;
         else if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_BY_NAME") == 0)
