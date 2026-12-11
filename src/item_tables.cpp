@@ -260,6 +260,8 @@ void dump_kit_store(uintptr_t image_base, const wchar_t* path)
     std::fprintf(f, "# store kit category item known group (group = style group of the category, -1 none)\n");
     size_t kits = 0, unknown_style = 0;
     std::string per_store;
+    const uint8_t* region_from = nullptr;
+    const uint8_t* region_to = nullptr;
     for (int st = 0; st < 32; ++st) {
         const uint8_t* store = stores + st * 0x30;
         if (!readable(store, 0x30) || store[0x28] != 1)
@@ -279,8 +281,18 @@ void dump_kit_store(uintptr_t image_base, const wchar_t* path)
                 const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
                 const uint32_t idx = *reinterpret_cast<const uint32_t*>(slot + 4);
                 const uint8_t* rec = records + size_t(idx) * 0x58;
-                if (!readable(rec, 0x58))
-                    continue;
+                // One query per memory region, not per record: tens of thousands of queries held the game's
+                // thread for many seconds.
+                if (rec < region_from || rec + 0x58 > region_to) {
+                    MEMORY_BASIC_INFORMATION mbi{};
+                    region_from = region_to = nullptr;
+                    if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi)) {
+                        region_from = static_cast<const uint8_t*>(mbi.BaseAddress);
+                        region_to = region_from + mbi.RegionSize;
+                    }
+                    if (!region_from)
+                        continue;
+                }
                 const uint32_t cat = *reinterpret_cast<const uint32_t*>(rec + 0x18);
                 const bool item = arr && find_entry(arr, n, t.stride, hash);
                 const bool known = item || is_virtual_item(hash);
