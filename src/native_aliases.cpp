@@ -509,7 +509,9 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
     g_dev_log(line);
     // What the game wrote for the caller (twice per style and native): the cells and what they point to.
     const char* name = kAliasSites[site].name;
-    if (!std::strstr(name, "FILLOUT_") && !std::strstr(name, "COST") && !std::strstr(name, "PRICE_MODIFIERS"))
+    // ITEMS_FOR_SLOT / GUID_FROM_ITEMID: research into "Applied" on every NPC beard colour (what the inventory hands out).
+    if (!std::strstr(name, "FILLOUT_") && !std::strstr(name, "COST") && !std::strstr(name, "PRICE_MODIFIERS") &&
+        !std::strstr(name, "ITEMS_FOR_SLOT") && !std::strstr(name, "GUID_FROM_ITEMID"))
         return;
     {
         static std::mutex mutex;
@@ -519,7 +521,7 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
             return;
     }
     const auto heap = [](uint64_t q) { return q > 0x100000 && !(q >> 40) ; };
-    for (int i = 1; i < n && i < 4; ++i) {
+    for (int i = 1; i < n && i < 6; ++i) {
         uint64_t cells[10] = {};
         SIZE_T got = 0;
         if (!heap(c->args[i]) ||

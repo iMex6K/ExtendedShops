@@ -1891,6 +1891,10 @@ void repair_other_characters_outfit(uint32_t model)
         "kept styles were in it and were taken out%s", other, outfit, stored, n, mine.size(), found.c_str());
 }
 
+EntityHandle g_companion{};
+uint32_t g_companion_model = 0;
+uint64_t g_companion_due = 0;
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
@@ -2050,9 +2054,27 @@ void kept_styles_tick(const vise::Host& host, double dt)
         const uint32_t theirs = entity_model(host, other);
         if (theirs && theirs != model) {
             g_other_ped_ms.store(0, std::memory_order_relaxed);
+            // The other character (standing by, called over): the game dresses them from their inventory like the
+            // player after a load, without the NPC styles. Their own kept styles are put on once per ped.
+            static EntityHandle dressed{};
+            if (g_options.companion_look && (theirs == 0x1545B75Du || theirs == 0x3F959856u) && !(other == dressed)) {
+                dressed = other;
+                g_companion = other;
+                g_companion_model = theirs;
+                g_companion_due = GetTickCount64() + 3000;
+            }
             log("a ped the scripts dressed has another model than the player (%08X, the player %08X): not a shop's "
                 "copy of the player, left alone", theirs, model);
         }
+    }
+    if (g_companion_due && GetTickCount64() >= g_companion_due && g_state == Dress::Idle) {
+        g_companion_due = 0;
+        if (entity_model(host, g_companion) == g_companion_model) {
+            log("the other character's ped (model %08X): their own kept NPC styles are put on", g_companion_model);
+            start_dressing(g_companion, g_companion_model, true);
+            return;
+        }
+        log("the other character's ped (model %08X) is gone: nothing put on", g_companion_model);
     }
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds && shop_menu_open())
         g_waited = kSettleSeconds - kAfterDressSeconds; // still in a shop: wait until it is quiet
