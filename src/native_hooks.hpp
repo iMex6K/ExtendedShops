@@ -56,7 +56,7 @@ size_t styles_listed_at(uint32_t type, uint32_t node, uint32_t location, uint32_
 
 // Research: writes the stand-in picture's asset entry to the log when it changed (call it about once a second).
 void logo_research_tick();
-// Which of Jason's four Head & Neck cameras the NPC face tattoos are shown with (1 to 4, see kFacePoseItems).
+// Which item's camera the NPC face tattoos are shown with in both studios (1 to 5, see kFacePoseItems); 0: by studio.
 void set_face_camera(int choice);
 
 } // namespace extshops

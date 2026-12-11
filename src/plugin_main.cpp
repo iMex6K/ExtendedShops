@@ -50,7 +50,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.33";
+constexpr const char* kVersion = "0.27.34";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -468,7 +468,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         extshops::set_hair_template(g_saved_hair_template);
     extshops::set_npc_style_prices(s.prices, s.price_range);
     g_self_test = GetPrivateProfileIntW(L"Developer", L"self_test", 0, g_ini.c_str());
-    extshops::set_face_camera(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"face_camera", 4, g_ini.c_str())));
+    extshops::set_face_camera(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"face_camera", 0, g_ini.c_str())));
     g_price_rows = GetPrivateProfileIntW(L"Developer", L"price_rows", 1, g_ini.c_str()) != 0;
     g_menu_look_fix = GetPrivateProfileIntW(L"Developer", L"menu_look_fix", 1, g_ini.c_str()) != 0;
     extshops::kept_styles_configure(kept_options(s),
