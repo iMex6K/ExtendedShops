@@ -139,7 +139,7 @@ const ring = (x, y, w, h) => {
   }
   const palmPaths = [];
   if (dec.includes('palms')) { palmPaths.push(decor.palm(PAD + 50, bot0 - 10, totalH * 0.98, 0.16, true)); palmPaths.push(decor.palm(W - PAD - 50, bot0 - 10, totalH * 0.98, 0.16, false)); }
-  if (dec.includes('palm')) palmPaths.push(decor.palm(W - PAD - 52, bot0 - 10, totalH * 1.0, 0.18, false));
+  if (dec.includes('palm')) palmPaths.push(decor.palm(W - PAD - 68, bot0 - 10, totalH * 1.0, 0.18, false));
   if (palmPaths.length) { const d = palmPaths.join(' ');
     // palms only peek out above the lettering (no trunk pieces between letters)
     defs += `<clipPath id="palmclip"><rect x="0" y="0" width="${W}" height="${top0 + totalH * 0.3}"/></clipPath>`;
