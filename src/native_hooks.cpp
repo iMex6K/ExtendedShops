@@ -885,12 +885,23 @@ constexpr uint32_t kUnlockCheckRva = 0x02EC3CA0u;
 constexpr uint8_t kUnlockCheckCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC,
                                         0x98, 0x00, 0x00, 0x00, 0x4C, 0x8B, 0x35};
 constexpr uint64_t kPurchaseWindowMs = 120000;
+constexpr uintptr_t kPurchaseUnlockCheckCaller = 0x02ED2748u; // the check of a purchase's item (seen at purchases only)
 using UnlockCheckFn = bool (*)(uint32_t id, const uint8_t* flag, void* transaction);
 UnlockCheckFn g_orig_unlock_check = nullptr;
 
 bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
 {
     const HookTimer timer(Timed::UnlockTests);
+    // A tile that takes the mod's styles off is checked here when it is bought (the menu's own checks at
+    // highlighting do not come this way): the check that asked for this notes it and refuses the purchase
+    // (native_aliases.cpp), so nothing is booked or paid.
+    if (is_reset_item(id) &&
+        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseUnlockCheckCaller) {
+        note_reset_tile_in_purchase(id);
+        if (developer())
+            g_log("dev: remove tile: checked by the purchase code");
+        return false;
+    }
     const bool ok = g_orig_unlock_check(id, flag, transaction);
     if (ok || !g_rules)
         return ok;
@@ -943,12 +954,8 @@ const void* detour_item_lookup(const void* db, uint32_t key)
     const HookTimer timer(Timed::ItemLookup);
     const void* record = g_orig_item_lookup(db, key);
     if (is_reset_item(key) &&
-        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller) {
-        if (g_log && developer())
-            g_log("dev: remove tile: looked up by the purchase code");
-        kept_styles_remove_all(key); // the purchase ends here: nothing is booked
-        return nullptr;
-    }
+        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
+        return nullptr; // should a tile of the mod's own ever get this far: it is no item to hand out
     if (is_virtual_item(key) &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
         on_purchase_item_lookup(key);

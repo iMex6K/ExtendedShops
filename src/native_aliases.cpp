@@ -52,43 +52,11 @@ constexpr uint32_t kExclusiveTag = 0xE286433Du;
 constexpr uint32_t kUltimateEditionTag = 0x52E8F0C7u;
 constexpr uint32_t kVintagePackTag = 0x400BDAA6u;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
+thread_local uint32_t t_reset_tile_checked = 0; // set while a list check runs (note_reset_tile_in_purchase)
 void (*g_dev_log)(const std::string&) = nullptr;
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
-
-// Whether a script list of items (an array of item entries, or of references to them) holds the tile that takes
-// the mod's styles off. Its layout is the script engine's, so the memory is read through the system (a wrong
-// address fails instead of faulting) and searched for the tile's key.
-bool block_holds_reset_item(uint64_t address, size_t bytes)
-{
-    if (address < 0x10000 || (address >> 47) != 0 || (address & 3) != 0)
-        return false;
-    uint32_t words[128];
-    bytes = std::min(bytes, sizeof words);
-    SIZE_T got = 0;
-    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address), words, bytes, &got))
-        return false;
-    for (size_t i = 0; i < got / 4; ++i)
-        if (is_reset_item(words[i]))
-            return true;
-    return false;
-}
-
-bool list_holds_reset_item(uint64_t list)
-{
-    if (block_holds_reset_item(list, 512))
-        return true;
-    uint64_t cells[32];
-    SIZE_T got = 0;
-    if (list < 0x10000 || (list >> 47) != 0 || (list & 7) != 0 ||
-        !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(list), cells, sizeof cells, &got))
-        return false;
-    for (size_t i = 0; i < got / 8; ++i)
-        if (block_holds_reset_item(cells[i], 128))
-            return true;
-    return false;
-}
 
 // Calls the game's handler with `key` in place of the low half of argument 0.
 void call_as(size_t site, NativeCallContext* c, uint32_t key)
@@ -242,29 +210,32 @@ void detour(NativeCallContext* c)
     if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
         on_inventory_seen(low(c->args[0]));
     // The menu validates the highlighted item's list the moment it is highlighted, the tile's too, so a validated
-    // list says nothing about a purchase: the tile is validated like an NPC style, and its purchase is seen where
-    // the game looks the bought item up (native_hooks.cpp).
-    const bool tile_shown = (I == g_validate_item_list || I == g_apply_item_collection) && c->result &&
-                            is_reset_item(last_previewed_kit()) && ms_since_last_preview() < 120000;
-    call_with_alias(I, c);
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
-        on_preview_collection(low(c->args[0]), low(c->args[1]));
+    // list alone says nothing about a purchase. A purchase's check goes through the game's transaction unlock
+    // check, which notes the tile (native_hooks.cpp): then the mod does the work and the purchase is refused.
     if (I == g_validate_item_list && c->arg_count >= 2 && c->result) {
+        t_reset_tile_checked = 0;
+        call_with_alias(I, c);
+        if (const uint32_t tile = t_reset_tile_checked) {
+            t_reset_tile_checked = 0;
+            if (g_dev_log)
+                g_dev_log("dev: remove tile: its purchase was checked (the game said " +
+                          std::to_string(static_cast<long long>(c->result[0])) + "), refused and done by the mod");
+            kept_styles_remove_all(tile);
+            c->result[0] = 1;
+            on_purchase_checked(1);
+            return;
+        }
         // INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inventory, item list*) -> error code, 0 = fine. Asked right before
         // a purchase; refuses pack and edition styles and NPC styles.
         const uint32_t error = low(c->result[0]);
         if (error != 0 && g_purchase_fix && g_purchase_fix(error))
             c->result[0] = 0;
         on_purchase_checked(low(c->result[0]));
+        return;
     }
-    if (tile_shown && g_dev_log) {
-        static std::atomic<int> lines{0};
-        if (lines.fetch_add(1) < 40)
-            g_dev_log(std::string("dev: remove tile: ") + kAliasSites[I].name + " " +
-                      std::to_string(ms_since_last_preview()) + " ms after its preview -> " +
-                      std::to_string(static_cast<long long>(c->result[0])) +
-                      (I == g_validate_item_list ? (list_holds_reset_item(c->args[1]) ? ", list holds the tile" : ", list without the tile") : ""));
-    }
+    call_with_alias(I, c);
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+        on_preview_collection(low(c->args[0]), low(c->args[1]));
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
         on_purchase_applied(c->result[0] != 0);
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
@@ -333,6 +304,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
     details += "item natives: " + std::to_string(hooked) + " of " + std::to_string(kSites) + " hooked\n";
     return hooked;
 }
+
+void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
 void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }

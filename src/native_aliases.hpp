@@ -19,6 +19,9 @@ namespace extshops {
 int install_alias_hooks(uintptr_t image_base, std::string& details);
 
 // The purchase check refused (`error` != 0): return true to let the purchase go ahead anyway.
+// The purchase code checked one of the tiles that take the mod's styles off (mod_actions.hpp), inside the list
+// check that is running on this thread.
+void note_reset_tile_in_purchase(uint32_t tile);
 void set_purchase_check_fix(bool (*fix)(uint32_t error));
 // Developer mode: logs the tag questions the shop asks about items (first 80).
 void set_alias_developer_log(void (*log)(const std::string&));
