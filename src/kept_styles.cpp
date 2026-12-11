@@ -490,6 +490,36 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         {0x00F9E728u, "NPC nails"},        {0x5A5DFD5Bu, "NPC hairstyle"}, {0x01D2E4C8u, "NPC tattoo"},
         {0x8B570C29u, "Jason's beard item"}, {0x8FFBF352u, "salon nails item"},
     };
+    if (g_options.self_test == 3) {
+        // Research: what the mod's items and the game's own cost.
+        static bool done = false;
+        if (done)
+            return;
+        done = true;
+        for (uint32_t item : {0x5A5DFD5Bu, 0x01D2E4C8u, 0x00F9E728u, 0x8B570C29u, 0x8FFBF352u, 0x00186F21u, 0x1D013211u,
+                              0x52459A07u, 0x6B9E2714u}) {
+            const int n = item_cost_count(item);
+            log("self-test 3: item %08X has %d prices", item, n);
+            for (int i = 0; i < n && i < 3; ++i) {
+                uint64_t c[4];
+                const bool ok = item_shop_cost(item, i, c);
+                log("self-test 3:   price %d %s: %llX %llX %llX %llX", i, ok ? "read" : "not read",
+                    static_cast<unsigned long long>(c[0]), static_cast<unsigned long long>(c[1]),
+                    static_cast<unsigned long long>(c[2]), static_cast<unsigned long long>(c[3]));
+                for (int k = 2; k < 4; ++k) {
+                    uint64_t q[6] = {};
+                    SIZE_T got = 0;
+                    if (c[k] > 0x10000 &&
+                        ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c[k]), q, sizeof q, &got))
+                        log("self-test 3:     cell %d -> %llX %llX %llX %llX %llX %llX", k,
+                            static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]),
+                            static_cast<unsigned long long>(q[2]), static_cast<unsigned long long>(q[3]),
+                            static_cast<unsigned long long>(q[4]), static_cast<unsigned long long>(q[5]));
+                }
+            }
+        }
+        return;
+    }
     if (g_options.self_test == 2) {
         // Plays a mod that wants a kept style gone: takes the first kept style off whenever it is on.
         static uint64_t until = 0, last = 0;

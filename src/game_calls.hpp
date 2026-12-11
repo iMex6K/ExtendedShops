@@ -87,6 +87,8 @@ int kit_known_for_ped(EntityHandle ped, uint32_t kit);
 bool take_kit_off_wearer(EntityHandle ped, uint32_t kit);
 uint32_t kit_of_item(uint32_t item); // the kit a style item puts on the ped (0: no such item, or no kit)
 std::vector<uint32_t> kits_of_item(uint32_t item); // every kit a style item puts on the ped (an item can name an outfit)
+int item_cost_count(uint32_t item);                                  // -1: calls missing
+bool item_shop_cost(uint32_t item, int index, uint64_t (&cells)[4]);  // one price of an item
 bool inventory_mirrors_transactions(); // INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS
 // Asks the game to equip an item the inventory holds and the player does not wear; false: not held, or calls missing.
 bool put_on_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);

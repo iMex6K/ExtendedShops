@@ -80,7 +80,7 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
 
 // The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
 // they do not match only loses that part.
-enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kInventoryCallCount };
+enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kCostCount, kShopCost, kInventoryCallCount };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
     {"INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID", 0xE7A37576779202C1ull, 0x03E8A200u},
@@ -89,6 +89,8 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS", 0x5D62B2105F6B4819ull, 0x03E8AB80u},
     {"PED::_REMOVE_OUTFIT_KIT_FROM_PED", 0xD91AA37E72B91618ull, 0x03E8F1D0u},
     {"ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO", 0x4023EC4D016F5443ull, 0x03E8CF10u},
+    {"ITEMDATABASE::_ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT", 0x6D2FBEBBFE02252Cull, 0x03E8D040u},
+    {"ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SHOP_COST", 0xD69755B93B2427DEull, 0x03E8DA70u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 constexpr uint32_t kAnySlot = 0xA1212100u;
@@ -310,6 +312,21 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
     if (kits.empty())
         kits.push_back(named);
     return kits;
+}
+
+// An item's prices as the shops read them: how many, and the cells of one (currency and amount among them).
+int item_cost_count(uint32_t item)
+{
+    uint64_t res[4];
+    return call_inventory(kCostCount, {item, 0}, res) ? static_cast<int>(static_cast<int32_t>(res[0])) : -1;
+}
+
+bool item_shop_cost(uint32_t item, int index, uint64_t (&cells)[4])
+{
+    uint64_t res[4];
+    std::memset(cells, 0, sizeof cells);
+    return call_inventory(kShopCost, {item, static_cast<uint64_t>(index), reinterpret_cast<uint64_t>(&cells[0]), 0, 1, 0}, res) &&
+           (res[0] & 0xFF) != 0;
 }
 
 bool inventory_mirrors_transactions()
