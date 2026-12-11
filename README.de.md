@@ -41,7 +41,36 @@ und Packs, die Auswahl aller anderen Filialen und die Hälfte der Styles, die so
   ExtendedShops das und hält sich zurück, statt dagegen zu arbeiten. Hooks, die andere Mods schon gesetzt haben, werden
   verkettet, nicht ersetzt.
 
-### Auf einen Blick
+> Singleplayer-Mod. Nicht mit Rockstar Games oder Take-Two verbunden oder von ihnen unterstützt.
+
+## Inhalt
+
+- [In Zahlen](#in-zahlen)
+- [Deine Wahl](#deine-wahl)
+- [Screenshots](#screenshots)
+- [Funktionen](#funktionen)
+- [Installation](#installation)
+  - [Voraussetzungen](#voraussetzungen)
+  - [Installieren](#installieren)
+  - [Aktualisieren](#aktualisieren)
+  - [Deinstallieren](#deinstallieren)
+- [Im Spiel](#im-spiel)
+  - [Mod-Styles wieder entfernen](#mod-styles-wieder-entfernen)
+- [Einstellungen](#einstellungen)
+  - [Schalter](#schalter)
+  - [Texte](#texte)
+  - [Logo und Symbol](#logo-und-symbol)
+  - [Dateien](#dateien)
+- [Andere Mods](#andere-mods)
+- [Bekannte Probleme](#bekannte-probleme)
+- [Alle Styles im Überblick](#alle-styles-im-überblick)
+- [Für Modder](#für-modder)
+  - [Wie es funktioniert](#wie-es-funktioniert)
+  - [Selbst bauen](#selbst-bauen)
+- [Urheberrecht und Hinweise](#urheberrecht-und-hinweise)
+- [Credits und Lizenz](#credits-und-lizenz)
+
+## In Zahlen
 
 | | |
 |---|---:|
@@ -63,31 +92,19 @@ und Packs, die Auswahl aller anderen Filialen und die Hälfte der Styles, die so
 Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die vollständigen Listen stehen in
 [`docs/styles`](docs/styles).
 
-> Singleplayer-Mod. Nicht mit Rockstar Games oder Take-Two verbunden oder von ihnen unterstützt.
+## Deine Wahl
 
-## Inhalt
+Standardmäßig spielt sich der Mod wie das Originalspiel: Jeder Shop hat sein eigenes Sortiment der neuen Styles, und
+sie kosten Geld. In den Einstellungen kannst du das ändern:
 
-- [Screenshots](#screenshots)
-- [Funktionen](#funktionen)
-- [Deine Wahl](#deine-wahl)
-- [Voraussetzungen](#voraussetzungen)
-- [Installation](#installation)
-  - [Aktualisieren](#aktualisieren)
-  - [Deinstallieren](#deinstallieren)
-- [Im Spiel](#im-spiel)
-  - [Mod-Styles wieder entfernen](#mod-styles-wieder-entfernen)
-- [Einstellungen](#einstellungen)
-  - [Schalter](#schalter)
-  - [Texte](#texte)
-  - [Logo und Symbol](#logo-und-symbol)
-  - [Dateien](#dateien)
-- [Andere Mods](#andere-mods)
-- [Bekannte Probleme](#bekannte-probleme)
-- [Alle Styles im Überblick](#alle-styles-im-überblick)
-- [Wie es funktioniert](#wie-es-funktioniert)
-- [Selbst bauen](#selbst-bauen)
-- [Urheberrecht und Hinweise](#urheberrecht-und-hinweise)
-- [Credits und Lizenz](#credits-und-lizenz)
+| | Standard | Deine Wahl |
+|---|---|---|
+| **Verteilung auf die Shops** | Jeder Shop verkauft einen festen Teil (rund 40 %) der Styles des Mods, bestimmt durch den Ort des Shops und immer gleich; es lohnt sich also, andere Shops zu besuchen | `all_styles_everywhere=1`: jeder Style in jedem Shop |
+| **Preise** | Ein NPC-Style kostet so viel wie einer der spieleigenen Styles derselben Art, die Preisspanne passt also zu den Originalen | `prices=0`: NPC-Styles sind kostenlos |
+| **Jason ↔ Lucia** | Die Styles der anderen Figur sind in deinen Shops, in einem eigenen Tab | `partner_tab=0`: zwischen deinen eigenen; `cross_character=0`: getrennt |
+| **Remove Mod Styles** | Aus, solange im Test | `remove_entry=1`: die Styles des Mods mit einem Klick wieder abnehmen, direkt im Shop (siehe [unten](#mod-styles-wieder-entfernen)) |
+
+Ändern kannst du das im F4-Menü (*Extensions & Custom Menus* → *ExtendedShops*) oder in der `ExtendedShops.ini`; alle Schalter stehen unter [Einstellungen](#einstellungen).
 
 ## Screenshots
 
@@ -131,27 +148,15 @@ Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die voll
 - **Einstellungen im F4-Menü** (vise-menu) und in einer kommentierten ini; jeder Text des Mods ist änderbar
 - **Updates bei laufendem Spiel** über VISEs Plugin-Watch
 
-## Deine Wahl
+## Installation
 
-Standardmäßig spielt sich der Mod wie das Originalspiel: Jeder Shop hat sein eigenes Sortiment der neuen Styles, und
-sie kosten Geld. In den Einstellungen kannst du das ändern:
-
-| | Standard | Deine Wahl |
-|---|---|---|
-| **Verteilung auf die Shops** | Jeder Shop verkauft einen festen Teil (rund 40 %) der Styles des Mods, bestimmt durch den Ort des Shops und immer gleich; es lohnt sich also, andere Shops zu besuchen | `all_styles_everywhere=1`: jeder Style in jedem Shop |
-| **Preise** | Ein NPC-Style kostet so viel wie einer der spieleigenen Styles derselben Art, die Preisspanne passt also zu den Originalen | `prices=0`: NPC-Styles sind kostenlos |
-| **Jason ↔ Lucia** | Die Styles der anderen Figur sind in deinen Shops, in einem eigenen Tab | `partner_tab=0`: zwischen deinen eigenen; `cross_character=0`: getrennt |
-| **Remove Mod Styles** | Aus, solange im Test | `remove_entry=1`: die Styles des Mods mit einem Klick wieder abnehmen, direkt im Shop (siehe [unten](#mod-styles-wieder-entfernen)) |
-
-Alles Weitere steht unter [Einstellungen](#einstellungen).
-
-## Voraussetzungen
+### Voraussetzungen
 
 - GTA VI, Xbox-Series-Build **1.0.2.1**, auf einem LarpCity-basierten Emulator (getestet mit CNF / LarpCity v1.2.6)
 - [VISE](https://github.com/letilav0/VISE) **0.4.0** oder neuer
 - Optional: `vise-menu.asi` (gehört zu VISE) für die Einstellungsseite im F4-Menü
 
-## Installation
+### Installieren
 
 1. Das neueste [Release](https://github.com/iMex6K/ExtendedShops/releases/latest) herunterladen (oder selbst bauen,
    siehe [Selbst bauen](#selbst-bauen)).
@@ -325,7 +330,11 @@ Alle in `bin\plugins\ExtendedShops\`:
 Style-Artikel des Spiels (mit den Shops, die sie verkaufen, und denen, die der Mod ergänzt) und 1.630 NPC-Styles
 (Art, Shop und welche NPC-Modelle sie tragen). GitHub zeigt die CSV-Dateien als durchsuchbare Tabellen.
 
-## Wie es funktioniert
+## Für Modder
+
+Wie der Mod innen funktioniert und wie man ihn baut.
+
+### Wie es funktioniert
 
 Die Shops fragen das Spiel über Natives: Welche Artikel hat diese Liste, wird dieser Artikel hier verkauft, ist er
 freigeschaltet. ExtendedShops hookt diese Natives, lässt das Spiel zuerst antworten und macht dann bei Style-Artikeln
@@ -345,7 +354,7 @@ auf die Kacheln gebracht, eigene Tabs gebaut, Namen und Badges ersetzt und NPC-S
 [`docs/styles`](docs/styles) listet jeden Style-Artikel des Spiels
 ([`shop_items.csv`](docs/styles/shop_items.csv)) und jeden NPC-Style ([`npc_styles.csv`](docs/styles/npc_styles.csv)).
 
-## Selbst bauen
+### Selbst bauen
 
 Mit MinGW-w64 (Linux, WSL oder MSYS2):
 
