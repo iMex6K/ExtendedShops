@@ -13,6 +13,7 @@
 #include <MinHook.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <string>
 #include <cstdio>
@@ -55,6 +56,39 @@ void (*g_dev_log)(const std::string&) = nullptr;
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
+
+// Whether a script list of items (an array of item entries, or of references to them) holds the tile that takes
+// the mod's styles off. Its layout is the script engine's, so the memory is read through the system (a wrong
+// address fails instead of faulting) and searched for the tile's key.
+bool block_holds_reset_item(uint64_t address, size_t bytes)
+{
+    if (address < 0x10000 || (address >> 47) != 0 || (address & 3) != 0)
+        return false;
+    uint32_t words[128];
+    bytes = std::min(bytes, sizeof words);
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address), words, bytes, &got))
+        return false;
+    for (size_t i = 0; i < got / 4; ++i)
+        if (is_reset_item(words[i]))
+            return true;
+    return false;
+}
+
+bool list_holds_reset_item(uint64_t list)
+{
+    if (block_holds_reset_item(list, 512))
+        return true;
+    uint64_t cells[32];
+    SIZE_T got = 0;
+    if (list < 0x10000 || (list >> 47) != 0 || (list & 7) != 0 ||
+        !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(list), cells, sizeof cells, &got))
+        return false;
+    for (size_t i = 0; i < got / 8; ++i)
+        if (block_holds_reset_item(cells[i], 128))
+            return true;
+    return false;
+}
 
 // Calls the game's handler with `key` in place of the low half of argument 0.
 void call_as(size_t site, NativeCallContext* c, uint32_t key)
@@ -207,9 +241,21 @@ void detour(NativeCallContext* c)
     }
     if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
         on_inventory_seen(low(c->args[0]));
-    if (I == g_validate_item_list && c->arg_count >= 2 && c->result && is_reset_item(last_previewed_kit()) &&
-        ms_since_last_preview() < 120000) {
-        // Buying it: the mod does the work, the game books and charges nothing (any error ends the purchase).
+    const bool tile_shown = I == g_validate_item_list && c->arg_count >= 2 && c->result &&
+                            is_reset_item(last_previewed_kit()) && ms_since_last_preview() < 120000;
+    const bool tile_listed = tile_shown && list_holds_reset_item(c->args[1]);
+    if (tile_shown && g_dev_log) {
+        static std::atomic<int> lines{0};
+        if (lines.fetch_add(1) < 30)
+            g_dev_log(std::string("dev: remove tile: a list was checked ") + std::to_string(ms_since_last_preview()) +
+                      " ms after its preview, " + (tile_listed ? "it holds the tile" : "without the tile"));
+    }
+    // A check within a moment of the highlighting is the menu's own, nobody buys that fast.
+    if (tile_listed && ms_since_last_preview() >= 700) {
+        // Buying it: the mod does the work, the game books and charges nothing (any error ends the purchase). The
+        // game validates other lists too while the tile is highlighted, so the list has to hold the tile.
+        if (g_dev_log)
+            g_dev_log("dev: remove tile: a list that holds it was handed in for a purchase");
         kept_styles_remove_all();
         c->result[0] = 1;
         on_purchase_checked(1);

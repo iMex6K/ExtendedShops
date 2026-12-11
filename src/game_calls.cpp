@@ -78,21 +78,24 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
 
 // The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
 // they do not match only loses that part.
-enum InventoryCall : size_t { kItemQuantity, kFindGuid, kRemoveByGuid, kInventoryCallCount };
+enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kRemoveByGuid, kInventoryCallCount };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
-    {"INVENTORY::_INVENTORY_FIND_GUID_FROM_ITEMID", 0xAAD84E6D43647EEBull, 0x03E89E90u},
+    {"INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID", 0xE7A37576779202C1ull, 0x03E8A200u},
     {"INVENTORY::_REMOVE_INVENTORY_ITEM_BY_GUID", 0x3785B81DE362C478ull, 0x04A8BFA0u},
 };
+// "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
+constexpr uint32_t kAnySlot = 0xA1212100u;
 Handler g_inventory_handlers[kInventoryCallCount] = {};
 
-bool call_inventory(InventoryCall which, uint64_t a0, uint64_t a1, uint64_t a2, int count, uint64_t (&res)[4])
+bool call_inventory(InventoryCall which, std::initializer_list<uint64_t> args, uint64_t (&res)[4])
 {
     std::memset(res, 0, sizeof res);
-    if (!inventory_calls_ready())
+    if (!inventory_calls_ready() || args.size() > 6)
         return false;
-    uint64_t a[4] = {a0, a1, a2, 0};
-    NativeCallContext c{a, res, count, 0};
+    uint64_t a[6] = {};
+    std::copy(args.begin(), args.end(), a);
+    NativeCallContext c{a, res, static_cast<int32_t>(args.size()), 0};
     g_inventory_handlers[which](&c);
     return true;
 }
@@ -101,23 +104,37 @@ bool call_inventory(InventoryCall which, uint64_t a0, uint64_t a1, uint64_t a2, 
 
 bool inventory_calls_ready()
 {
-    return g_inventory_handlers[kItemQuantity] && g_inventory_handlers[kFindGuid] &&
+    return g_inventory_handlers[kItemQuantity] && g_inventory_handlers[kGuidOfItem] &&
            g_inventory_handlers[kRemoveByGuid];
 }
 
 uint32_t inventory_item_count(uint32_t inventory, uint32_t item)
 {
     uint64_t res[4];
-    return call_inventory(kItemQuantity, inventory, item, 1, 3, res) ? static_cast<uint32_t>(res[0]) : 0;
+    return call_inventory(kItemQuantity, {inventory, item, 1}, res) ? static_cast<uint32_t>(res[0]) : 0;
 }
 
-bool remove_inventory_item(uint32_t inventory, uint32_t item)
+// INVENTORY_GET_GUID_FROM_ITEMID(inventory, parent guid*, item key, slot, guid out*) -> bool, then
+// _REMOVE_INVENTORY_ITEM_BY_GUID(inventory, guid*) -> int.
+int remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer)
 {
-    uint64_t guid[4];
-    if (!call_inventory(kFindGuid, inventory, item, 0, 2, guid) || (guid[0] == 0 && guid[1] == 0))
-        return false;
+    if (game_answer)
+        *game_answer = -1;
+    uint64_t parent[2] = {0, 0};
+    uint64_t guid[2] = {0, 0};
     uint64_t res[4];
-    return call_inventory(kRemoveByGuid, inventory, reinterpret_cast<uint64_t>(&guid[0]), 0, 2, res);
+    if (!call_inventory(kGuidOfItem,
+                        {inventory, reinterpret_cast<uint64_t>(&parent[0]), item, kAnySlot,
+                         reinterpret_cast<uint64_t>(&guid[0])},
+                        res))
+        return 0;
+    if ((res[0] & 0xFF) == 0 || (guid[0] == 0 && guid[1] == 0))
+        return 1; // not found
+    if (!call_inventory(kRemoveByGuid, {inventory, reinterpret_cast<uint64_t>(&guid[0])}, res))
+        return 0;
+    if (game_answer)
+        *game_answer = static_cast<int64_t>(res[0]);
+    return 2;
 }
 
 bool resolve_game_calls(uintptr_t image_base, std::string& details)

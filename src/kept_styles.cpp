@@ -589,10 +589,16 @@ void remove_all(const vise::Host& host, EntityHandle ped, uint32_t model)
             if (inventory_item_count(inventory, item) == 0)
                 continue;
             ++owned;
-            if (remove_inventory_item(inventory, item)) {
+            int64_t answer = -1;
+            const int step = remove_inventory_item(inventory, item, &answer);
+            const bool gone = step == 2 && inventory_item_count(inventory, item) == 0;
+            log("the mod's styles removed in a shop: the other character's style %08X: %s (the game answered %lld)", item,
+                gone ? "taken out of the inventory" : step == 1 ? "not found in the inventory" :
+                step == 2 ? "still in the inventory" : "inventory calls missing",
+                static_cast<long long>(answer));
+            if (gone)
                 ++removed;
-                g_take_off.push_back(item); // an item's kit has the item's key
-            }
+            g_take_off.push_back(item); // an item's kit has the item's key
         }
     }
     log("the mod's styles removed in a shop: %zu kept NPC styles of model %08X taken off; the other character's "
