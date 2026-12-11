@@ -790,6 +790,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
                 const auto* bound = reinterpret_cast<const void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
                 research_bound_picture(bound, size, source, [](const char* line) { g_log(line); });
                 research_all_binds(bound, size, source, [](const char* line) { g_log(line); });
+                research_tile_picture(const_cast<void*>(bound), size, [](const char* line) { g_log(line); });
                 if (size == sizeof(uint32_t))
                     research_tile_key(const_cast<void*>(bound), source, [](const char* line) { g_log(line); });
             }

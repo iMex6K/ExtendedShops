@@ -19,4 +19,9 @@ void research_all_binds(const void* value, size_t size, const void* source, void
 // f_B8 = 1). Logs every NPC style key about to be bound and whether it lies in a model of that shape.
 void research_tile_key(void* value, const void* source, void (*log)(const char*));
 
+// Experiment: the tile model holds f_94 key (4 bytes), f_B0 picture key (8 bytes), f_B8 "no picture" (1 byte). When
+// the picture key or the switch of an NPC style's tile is about to be bound, the tile gets a picture key the game
+// knows, to see whether the tile then shows that picture.
+void research_tile_picture(void* value, size_t size, void (*log)(const char*));
+
 } // namespace extshops

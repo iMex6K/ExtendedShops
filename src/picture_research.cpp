@@ -209,4 +209,40 @@ void research_tile_key(void* value, const void* source, void (*log)(const char*)
     log(line);
 }
 
+void research_tile_picture(void* value, size_t size, void (*log)(const char*))
+{
+    constexpr uint64_t kKnownPicture = 0x0A8BC6139C4FB713ull; // asked for by the barber menu and found (log, 0.14.2)
+    constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;
+    const size_t after_key = size == 8 ? kPictureAfterKey : size == 1 ? kSwitchAfterKey : 0;
+    const auto at = reinterpret_cast<uintptr_t>(value);
+    if (!after_key || at < 0x10000)
+        return;
+    auto* model = reinterpret_cast<uint8_t*>(at - after_key); // at the key
+    if ((reinterpret_cast<uintptr_t>(model) & 3) || !readable(model, 0x28))
+        return;
+    uint32_t key;
+    std::memcpy(&key, model, 4);
+    if (!is_virtual_item(key))
+        return;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!VirtualQuery(model, &mbi, sizeof mbi) || !(mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)))
+        return;
+    uint64_t picture;
+    std::memcpy(&picture, model + kPictureAfterKey, 8);
+    const uint8_t no_picture = model[kSwitchAfterKey];
+    if (picture != 0 && picture != kKnownPicture)
+        return; // not a tile model, or a tile with a picture of its own
+    std::memcpy(model + kPictureAfterKey, &kKnownPicture, 8);
+    model[kSwitchAfterKey] = 0;
+    static int lines = 0;
+    std::lock_guard<std::mutex> g(g_mutex);
+    if (lines >= 40)
+        return;
+    ++lines;
+    char line[200];
+    std::snprintf(line, sizeof line, "dev: tile of NPC style %08X given a picture at the bind of its %s (switch was %u)",
+                  key, size == 8 ? "picture key" : "switch", no_picture);
+    log(line);
+}
+
 } // namespace extshops
