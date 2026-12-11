@@ -1344,6 +1344,8 @@ BindValueFn g_orig_bind_value = nullptr;
 
 bool in_game_code(uintptr_t p) { return p > g_game_base + 0x1000u && p < g_game_base + 0x05F41000u; }
 
+void log_stand_in_entry();
+
 uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6)
 {
     const HookTimer timer(Timed::MenuBinding);
@@ -1387,6 +1389,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
                 last = line;
                 g_log(line);
             }
+            log_stand_in_entry();
         }
     }
     const uint64_t result = g_orig_bind_value(binding, source, flags, a4, a5, a6);
@@ -1406,12 +1409,46 @@ constexpr uint64_t kStandInPictureKey = 0x0A8BC6139C4FB713ull;
 using AssetEntryFn = void* (*)(uint64_t key);
 AssetEntryFn g_orig_asset_entry = nullptr;
 
+std::atomic<unsigned> g_logo_asset_asks{0};
+
+// Research (the menus lost all their pictures and the game crashed in the texture queue, several sessions): the
+// game's asset entry of the stand-in picture, written down whenever it changes. The logo's tiles are answered
+// with this entry; if their release counts against it, the game would unload a picture its menus still use.
+void log_stand_in_entry()
+{
+    if (!g_orig_asset_entry)
+        return;
+    static std::mutex mutex;
+    static std::string last;
+    static int lines = 0;
+    void* const entry = g_orig_asset_entry(kStandInPictureKey);
+    uint64_t cells[12] = {};
+    SIZE_T got = 0;
+    if (entry)
+        ReadProcessMemory(GetCurrentProcess(), entry, cells, sizeof cells, &got);
+    char text[420];
+    int at = std::snprintf(text, sizeof text, "logo: stand-in picture's asset entry %p (the logo was asked for %u times):",
+                           entry, g_logo_asset_asks.load());
+    for (const uint64_t c : cells)
+        if (at > 0 && at < static_cast<int>(sizeof text) - 20)
+            at += std::snprintf(text + at, sizeof text - at, " %llX", static_cast<unsigned long long>(c));
+    std::lock_guard<std::mutex> g(mutex);
+    // Compared without the count of asks: only a change of the entry itself is news.
+    const std::string body = std::strchr(text, ':') ? std::strchr(std::strchr(text, ')'), ':') : text;
+    if (body != last && lines < 400) {
+        last = body;
+        ++lines;
+        g_log(text);
+    }
+}
+
 void* detour_asset_entry(uint64_t key)
 {
     const HookTimer timer(Timed::Pictures);
     if (key != kModPictureKey || !mod_picture_key())
         return g_orig_asset_entry(key);
     void* const entry = g_orig_asset_entry(kStandInPictureKey);
+    g_logo_asset_asks.fetch_add(1, std::memory_order_relaxed);
     static std::atomic<int> lines{0};
     if (developer() && lines.fetch_add(1) < 3)
         g_log(entry ? "dev: logo asked for in the asset list, stand-in entry given" :
