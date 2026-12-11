@@ -41,8 +41,11 @@ constexpr Switch kSwitches[] = {
      "0: like in the game itself, every shop has its own range: a fixed part of the styles the mod adds, the\n"
      ";    same in every game session. 1: every shop offers all of them. The game's own styles are not changed."},
     {L"prices", nullptr, &RuleSettings::prices,
-     "1: an NPC style costs what one of the game's own styles of the same kind costs (always the same one, so\n"
-     ";    prices differ). 0: NPC styles are free. The game's own styles keep their prices either way."},
+     "1: an NPC style costs what the shop item it stands on costs. 0: NPC styles are free. The game's own styles\n"
+     ";    keep their prices either way."},
+    {L"price_range", nullptr, &RuleSettings::price_range,
+     "Experimental. 1: with prices on, an NPC style costs what one fixed style of the game of the same kind costs,\n"
+     ";    so prices differ. In a test the shop then showed the styles as sold out."},
     {L"logo", nullptr, &RuleSettings::logo,
      "1: the tiles of NPC styles, which have no picture in the game, show logo.png from this folder (PNG, at most\n"
      ";    512 x 512; a changed file is used from the next game start)."},

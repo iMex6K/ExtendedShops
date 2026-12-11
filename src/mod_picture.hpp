@@ -29,6 +29,9 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
 int mod_picture_watch(bool* in_store);
 // Whether the mod holds the logo itself, so that a message card may show it and let go of it again.
 bool mod_picture_held();
+// How many users the logo's texture has (-1 unknown), and a developer dump of its dictionary.
+int mod_picture_texture_users();
+std::string mod_picture_dump();
 uint64_t mod_picture_key();
 // The texture's name hash inside the dictionary stored under that key (0 while not loaded).
 uint32_t mod_picture_texture();

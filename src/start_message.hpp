@@ -20,6 +20,8 @@ bool show_hint(const vise::Host& host, const std::string& title, const std::stri
 // player presses accept. shop_hint_tick: every tick.
 bool show_shop_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds);
 void shop_hint_tick(const vise::Host& host);
+// Whether an accept press belongs to the hint box right now (open, or just closed by that press).
+bool shop_hint_takes_accept();
 // A short message that takes no input and does not cover the screen: one of the game's message cards with the
 // mod's logo; without the logo the objective line (VISE::_SHOW_OBJECTIVE), then the hint box.
 bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds,

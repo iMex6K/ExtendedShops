@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace extshops {
@@ -55,6 +56,9 @@ std::atomic<bool> g_loaded{false};
 uint8_t* g_dictionary = nullptr; // the logo's texture dictionary (kept over a reload of the mod by kDictionaryMark)
 constexpr wchar_t kDictionaryMark[] = L"EXTENDEDSHOPS_LOGO_DICTIONARY";
 constexpr LONG kOwnHolds = 0x4000;
+uint8_t* g_texture = nullptr;
+constexpr wchar_t kTextureMark[] = L"EXTENDEDSHOPS_LOGO_TEXTURE";
+constexpr SHORT kOwnTextureHolds = 0x1000;
 
 bool matches(const GameFn& f)
 {
@@ -229,6 +233,8 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
         wchar_t kept[32] = {};
         if (GetEnvironmentVariableW(kDictionaryMark, kept, 32))
             g_dictionary = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(wcstoull(kept, nullptr, 16)));
+        if (GetEnvironmentVariableW(kTextureMark, kept, 32))
+            g_texture = reinterpret_cast<uint8_t*>(static_cast<uintptr_t>(wcstoull(kept, nullptr, 16)));
         g_loaded.store(true);
         log("logo: still in the texture store from before the mod was loaded again (a changed logo.png needs a "
             "game restart)");
@@ -270,9 +276,14 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
     }
     // The mod's own hold on the dictionary, many times over: whatever shows the logo and lets go of it afterwards
     // (a message card) must never be the last holder, or the game frees a picture the menus still draw.
-    InterlockedExchangeAdd(reinterpret_cast<volatile LONG*>(dictionary + 0x18), kOwnHolds);
-    g_dictionary = dictionary;
     wchar_t mark[32];
+    InterlockedExchangeAdd(reinterpret_cast<volatile LONG*>(dictionary + 0x18), kOwnHolds);
+    // The same for the texture itself (its count of users is the word at +0x46, see the release function).
+    __atomic_fetch_add(reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(texture) + 0x46), static_cast<uint16_t>(kOwnTextureHolds), __ATOMIC_SEQ_CST);
+    g_texture = static_cast<uint8_t*>(texture);
+    swprintf(mark, 32, L"%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(texture)));
+    SetEnvironmentVariableW(kTextureMark, mark);
+    g_dictionary = dictionary;
     swprintf(mark, 32, L"%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(dictionary)));
     SetEnvironmentVariableW(kDictionaryMark, mark);
     g_loaded.store(true);
@@ -298,7 +309,56 @@ int mod_picture_watch(bool* in_store)
     return g_dictionary ? static_cast<int>(*reinterpret_cast<volatile LONG*>(g_dictionary + 0x18)) : -2;
 }
 
-bool mod_picture_held() { return g_loaded.load(std::memory_order_relaxed) && g_dictionary != nullptr; }
+bool mod_picture_held() { return g_loaded.load(std::memory_order_relaxed) && g_dictionary != nullptr && g_texture != nullptr; }
+
+int mod_picture_texture_users()
+{
+    uint16_t users = 0;
+    SIZE_T got = 0;
+    if (!g_texture || !ReadProcessMemory(GetCurrentProcess(), g_texture + 0x46, &users, sizeof users, &got))
+        return -1;
+    return users;
+}
+
+// Developer: the dictionary's bytes and what its pointers point at, to find the texture of a session that did not
+// keep its address. Read with ReadProcessMemory: a bad pointer fails instead of faulting.
+std::string mod_picture_dump()
+{
+    std::string out;
+    if (!g_dictionary)
+        return out;
+    auto read = [](const void* at, void* to, size_t n) {
+        SIZE_T got = 0;
+        return ReadProcessMemory(GetCurrentProcess(), at, to, n, &got) && got == n;
+    };
+    uint64_t d[8] = {};
+    if (!read(g_dictionary, d, sizeof d))
+        return "dictionary not readable";
+    char word[40];
+    for (uint64_t v : d) {
+        std::snprintf(word, sizeof word, " %llX", static_cast<unsigned long long>(v));
+        out += word;
+    }
+    for (uint64_t v : d) {
+        uint64_t inner[4] = {};
+        if (v < 0x10000 || (v >> 47) || !read(reinterpret_cast<const void*>(v), inner, sizeof inner))
+            continue;
+        std::snprintf(word, sizeof word, " | %llX ->", static_cast<unsigned long long>(v));
+        out += word;
+        for (uint64_t w : inner) {
+            std::snprintf(word, sizeof word, " %llX", static_cast<unsigned long long>(w));
+            out += word;
+            uint16_t users = 0;
+            uint64_t first = 0;
+            if (w >= 0x10000 && !(w >> 47) && read(reinterpret_cast<const void*>(w), &first, 8) &&
+                read(reinterpret_cast<const void*>(w + 0x46), &users, 2)) {
+                std::snprintf(word, sizeof word, " (first %llX, users %u)", static_cast<unsigned long long>(first), users);
+                out += word;
+            }
+        }
+    }
+    return out;
+}
 
 uint64_t mod_picture_key() { return g_loaded.load(std::memory_order_relaxed) ? kModPictureKey : 0; }
 uint32_t mod_picture_texture() { return g_loaded.load(std::memory_order_relaxed) ? kTextureName : 0; }

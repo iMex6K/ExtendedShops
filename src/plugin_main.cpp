@@ -47,7 +47,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.5";
+constexpr const char* kVersion = "0.27.6";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -122,7 +122,7 @@ void apply_settings(const extshops::RuleSettings& s)
     g_rules.configure(s);
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
-    extshops::set_npc_style_prices(s.prices);
+    extshops::set_npc_style_prices(s.prices, s.price_range);
 }
 
 template <bool extshops::RuleSettings::*Field>
@@ -280,8 +280,16 @@ void VISE_CALL on_tick(void*, double dt)
             const int holders = extshops::mod_picture_watch(&there);
             if (!there && last_there)
                 log_line("logo: no longer in the game's texture store, tiles and messages go without it");
-            else if (s.developer && holders != last)
-                log_line("dev: logo dictionary holders " + std::to_string(holders));
+            static int last_users = INT32_MIN;
+            const int users = extshops::mod_picture_texture_users();
+            if (s.developer && (holders != last || users != last_users))
+                log_line("dev: logo dictionary holders " + std::to_string(holders) + ", texture users " + std::to_string(users));
+            last_users = users;
+            static bool dumped = false;
+            if (s.developer && !dumped) {
+                dumped = true;
+                log_line("dev: logo dictionary:" + extshops::mod_picture_dump());
+            }
             last = holders;
             last_there = there;
         }
@@ -437,7 +445,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     if (g_saved_hair_template)
         extshops::set_hair_template(g_saved_hair_template);
-    extshops::set_npc_style_prices(s.prices);
+    extshops::set_npc_style_prices(s.prices, s.price_range);
     g_self_test = GetPrivateProfileIntW(L"Developer", L"self_test", 0, g_ini.c_str());
     extshops::kept_styles_configure(kept_options(s),
                                     g_dir + L"KeptStyles.txt", &log_line);

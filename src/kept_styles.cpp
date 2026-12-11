@@ -796,7 +796,9 @@ void on_preview_kit(uint32_t kit)
 {
     if (g_dressing.load(std::memory_order_relaxed) || !kit)
         return;
-    g_last_kit.store(kit, std::memory_order_relaxed);
+    // One line per style looked at: after a crash in a menu the log's last one names the style that was shown.
+    if (g_last_kit.exchange(kit, std::memory_order_relaxed) != kit)
+        log("preview of %s %08X", is_virtual_item(kit) ? "NPC style" : "style", kit);
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
@@ -1018,11 +1020,60 @@ bool style_is_of(uint32_t key, uint32_t groups)
 // One of the shops' tiles that take the mod's styles off was bought: the character's styles of the tile's kinds
 // leave the mod's list, worn items of those kinds are unequipped, and the player is dressed again without them.
 // Their real styles (the hair the inventory holds ...) come back when the game next dresses the player, at the latest on leaving the shop.
+std::vector<uint32_t> g_worn_at_removal, g_left_at_removal;
+uint64_t g_compare_removal_at = 0, g_watch_removed_until = 0;
+
+// Log only: the kits that left the player with a removal, and whether one of them is back on later (the shop's
+// menu puts its look from before the visit back on when a list is left).
+void watch_removal(EntityHandle ped)
+{
+    const uint64_t now = GetTickCount64();
+    if (g_compare_removal_at && now >= g_compare_removal_at) {
+        g_compare_removal_at = 0;
+        std::vector<uint32_t> on, parts;
+        if (!ped_worn_kits(ped, on, parts))
+            return;
+        g_left_at_removal.clear();
+        std::string line;
+        char word[12];
+        for (uint32_t kit : g_worn_at_removal)
+            if (std::find(on.begin(), on.end(), kit) == on.end()) {
+                g_left_at_removal.push_back(kit);
+                std::snprintf(word, sizeof word, " %08X", kit);
+                line += word;
+            }
+        log("the mod's styles removed in a shop: kits that left the player:%s", line.empty() ? " none" : line.c_str());
+        g_watch_removed_until = now + 120000;
+        return;
+    }
+    static uint64_t checked = 0;
+    if (!g_left_at_removal.empty() && now < g_watch_removed_until && now - checked >= 500) {
+        checked = now;
+        std::vector<uint32_t> on, parts;
+        if (!ped_worn_kits(ped, on, parts))
+            return;
+        for (auto it = g_left_at_removal.begin(); it != g_left_at_removal.end();)
+            if (std::find(on.begin(), on.end(), *it) != on.end()) {
+                log("the mod's styles removed in a shop: kit %08X is back on the player (%s)", *it,
+                    ms_since_last_preview() < kShopQuietMs ? "in a shop menu" : "outside a menu");
+                it = g_left_at_removal.erase(it);
+            } else {
+                ++it;
+            }
+    }
+}
+
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile)
 {
     const ResetAction* action = reset_action_of_item(tile);
     if (!action)
         return;
+    {
+        // What the player wears now: compared a moment later, it shows which kits the removal really took off.
+        std::vector<uint32_t> parts;
+        ped_worn_kits(ped, g_worn_at_removal, parts);
+        g_compare_removal_at = GetTickCount64() + 2500;
+    }
     std::vector<uint32_t> kept; // the NPC styles taken off the list
     {
         std::lock_guard<std::mutex> g(g_mutex);
@@ -1191,6 +1242,8 @@ void kept_styles_remove_all(uint32_t tile)
 {
     // A purchase is seen at more than one place within a moment: once is enough.
     static std::atomic<uint64_t> last{0};
+    if (shop_hint_takes_accept())
+        return; // the press closes the message about the last removal
     const uint64_t now = GetTickCount64();
     if (now - last.exchange(now) < 3000)
         return;
@@ -1431,6 +1484,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 log("dev: wears:%s", line.substr(i, 162).c_str());
         }
     }
+    watch_removal(ped);
     if (g_verify_at && GetTickCount64() >= g_verify_at) {
         g_verify_at = 0;
         missing_kept_style(ped, model);

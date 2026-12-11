@@ -253,7 +253,8 @@ Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
 | `all_styles_everywhere` | 0 | 0: wie im Spiel selbst hat jeder Laden sein eigenes Sortiment. Jeder Laden verkauft einen festen Teil (rund 40 %) der Styles, die der Mod hinzufügt, bestimmt durch den Ort des Ladens und in jeder Sitzung gleich. 1: jeder Laden verkauft alle. Die Styles des Spiels bleiben unverändert |
-| `prices` | 1 | Ein NPC-Style kostet so viel wie einer der spieleigenen Styles derselben Art (Frisur, Haarfarbe, Bart, Make-up, Nägel, Tattoo, Piercing, Grillz). Welcher das ist, steht pro Style fest: die Preise unterscheiden sich und bleiben gleich. 0: NPC-Styles sind kostenlos. Die Styles des Spiels behalten ihre Preise |
+| `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt. 0: NPC-Styles sind kostenlos. Die Styles des Spiels behalten ihre Preise |
+| `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also. In einem Test zeigte der Laden die Styles dann als ausverkauft |
 | `remove_entry` | 0 | Im Test: Menüpunkte, die die Styles des Mods von der aktuellen Figur wieder entfernen, einer beim Friseur (Haare, Bärte, Brauen, Make-up) und drei im Tattoostudio (Tattoos, Piercings, Grillz) |
 | `remove_nails_entry` | 0 | Im Test: mit `remove_entry` bekommt auch das Nagelstudio so einen Eintrag (ein Reiter mit einer Kachel) |
 | `other_look_mods` | 1 | Hält sich zurück, wenn ein anderer Mod die Figur umzieht (siehe [Andere Mods](#andere-mods)) |

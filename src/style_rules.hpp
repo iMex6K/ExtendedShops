@@ -33,6 +33,7 @@ struct RuleSettings {
     bool cross_character = true;       // Jason's styles in Lucia's shops and the other way round
     bool all_styles_everywhere = false; // 1: every shop offers all of the mod's styles; 0: each shop a fixed part
     bool prices = true;                // NPC styles cost money like the game's own styles; 0: they are free
+    bool price_range = false;          // experimental: NPC style prices spread over the game's price range
     bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
     bool mod_symbol = false;           // NPC style tiles: symbol.png laid over the logo (bottom right corner)
     bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder

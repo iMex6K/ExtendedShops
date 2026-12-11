@@ -6,6 +6,8 @@
 
 #include <windows.h>
 
+#include <atomic>
+
 namespace extshops {
 
 namespace {
@@ -73,6 +75,8 @@ bool accept_down()
 }
 } // namespace
 
+std::atomic<uint64_t> g_hint_closed_at{0};
+
 bool show_shop_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds)
 {
     uint64_t show = 0;
@@ -115,6 +119,14 @@ void shop_hint_tick(const vise::Host& host)
         host.invoke_native(clear, c);
     }
     g_shop_hint = 0;
+    g_hint_closed_at = GetTickCount64();
+}
+
+bool shop_hint_takes_accept()
+{
+    // The key that closes the hint box is the key that buys: while the box is open, and for a moment after it was
+    // closed by that key, a press is the player's answer to the box and no purchase.
+    return g_shop_hint != 0 || GetTickCount64() - g_hint_closed_at < 1500;
 }
 
 bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds,

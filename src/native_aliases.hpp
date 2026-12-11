@@ -26,7 +26,8 @@ void set_purchase_check_fix(bool (*fix)(uint32_t error));
 // Developer mode: logs the tag questions the shop asks about items (first 80).
 void set_alias_developer_log(void (*log)(const std::string&));
 // NPC styles cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
-void set_npc_style_prices(bool on);
+// range: an NPC style costs what one fixed game style of its kind costs (else: what the item it stands on costs).
+void set_npc_style_prices(bool on, bool range = false);
 
 // The one cash price the shops show for an item, 0 when it has none or several.
 uint32_t shown_cash_price(uint32_t item);

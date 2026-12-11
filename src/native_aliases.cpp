@@ -35,6 +35,7 @@ Handler g_orig[kSites] = {};
 bool g_alias[kSites] = {}; // the first argument may be an item key
 bool g_cost_site[kSites] = {}; // answers what an item costs
 std::atomic<bool> g_npc_prices{true};
+std::atomic<bool> g_price_range{false};
 // A shop item with nothing but one cash price (a beard), and one that costs nothing (salon nails): what an NPC
 // style costs when the item it stands on has no plain price, and when NPC styles are free.
 constexpr uint32_t kPricedItem = 0x52459A07u, kFreeItem = 0x8FFBF352u;
@@ -117,6 +118,8 @@ uint32_t price_item(uint32_t key, uint32_t tmpl)
 {
     if (!g_npc_prices.load(std::memory_order_relaxed))
         return kFreeItem;
+    if (!g_price_range.load(std::memory_order_relaxed))
+        return tmpl; // like every other answer about the style: the item it stands on
     static std::mutex mutex;
     static std::unordered_map<uint32_t, uint32_t> known;
     {
@@ -430,6 +433,10 @@ void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
 void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
 uint32_t shown_cash_price(uint32_t item) { return cash_price_of(item); }
-void set_npc_style_prices(bool on) { g_npc_prices.store(on, std::memory_order_relaxed); }
+void set_npc_style_prices(bool on, bool range)
+{
+    g_npc_prices.store(on, std::memory_order_relaxed);
+    g_price_range.store(range, std::memory_order_relaxed);
+}
 
 } // namespace extshops

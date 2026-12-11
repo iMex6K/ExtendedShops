@@ -318,9 +318,10 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
             if (element[i * 2 + 1] == kKitRefTag && element[i * 2])
                 kits.push_back(element[i * 2]);
     }
-    if (kits.empty())
+    const bool found = !kits.empty();
+    if (!found)
         kits.push_back(named);
-    {
+    if (found || named == item) { // an outfit not found yet may be found later: not remembered
         std::lock_guard<std::mutex> g(known_mutex);
         known[item] = kits;
     }
