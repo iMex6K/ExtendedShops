@@ -49,7 +49,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.22";
+constexpr const char* kVersion = "0.27.23";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;

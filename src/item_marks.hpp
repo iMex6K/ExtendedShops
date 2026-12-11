@@ -14,6 +14,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace extshops {
 
@@ -36,6 +37,8 @@ void badge_bound(void* cell);
 // A tile's model holds its item's key (4 bytes), 0x1C bytes on the key of its picture (8 bytes, 0: none) and 0x24
 // bytes on the switch "no picture" (1 byte). Call before a value of 8 bytes or of 1 byte is bound: when it is the
 // picture key or the switch of an NPC style's tile without a picture, the tile gets `picture`.
-void mark_tile_picture(void* value, size_t size, uint64_t picture);
+// Returns, for a remove tile: 1 logo set, 2 logo set in place of a game picture, 3 not set; else 0.
+int mark_tile_picture(void* value, size_t size, uint64_t picture);
+std::string tile_picture_counts(); // log line: how the tiles of the mod's styles were found when bound
 
 } // namespace extshops

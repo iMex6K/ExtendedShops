@@ -1356,12 +1356,36 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             in_game_code(vtable[kSizeSlot])) {
             using Getter = uintptr_t (*)(void*);
             const uintptr_t size = reinterpret_cast<Getter>(vtable[kSizeSlot])(source);
-            if ((size == 8 || size == 1) && mod_picture_key())
-                mark_tile_picture(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)), size,
-                                  mod_picture_key());
+            if ((size == 8 || size == 1) && mod_picture_key()) {
+                const int tile = mark_tile_picture(
+                    reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)), size, mod_picture_key());
+                static std::atomic<int> lines{0};
+                if (tile && lines.fetch_add(1) < 12)
+                    g_log(tile == 1 ? "remove tile: logo set as its picture" :
+                          tile == 2 ? "remove tile: logo set in place of the picture it came with" :
+                                      "remove tile: logo NOT set (its model looks different)");
+            }
             if (size == sizeof(uint32_t)) { // a label is 4 bytes
                 auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
                 badge = mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
+            }
+        }
+    }
+    {
+        // Every 3 s while menus bind values: how the mod's tiles were found (a line only when it changed).
+        static std::atomic<uint64_t> next{0};
+        static std::mutex mutex;
+        static std::string last;
+        const uint64_t now = GetTickCount64();
+        uint64_t due = next.load(std::memory_order_relaxed);
+        if (now >= due && next.compare_exchange_strong(due, now + 3000)) {
+            std::string line = tile_picture_counts();
+            if (!mod_picture_key())
+                line += "; the logo's picture key is NOT set";
+            std::lock_guard<std::mutex> g(mutex);
+            if (line != last) {
+                last = line;
+                g_log(line);
             }
         }
     }

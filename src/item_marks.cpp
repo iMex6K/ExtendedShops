@@ -1,4 +1,5 @@
 #include "item_marks.hpp"
+#include "mod_actions.hpp"
 
 #include "item_texts.hpp"
 #include "virtual_items.hpp"
@@ -6,6 +7,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <string>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -331,25 +333,56 @@ bool writable_pages(uintptr_t address, size_t size)
 
 } // namespace
 
-void mark_tile_picture(void* value, size_t size, uint64_t picture)
+std::atomic<unsigned> g_tiles_seen{0}, g_tiles_other_shape{0}, g_tiles_with_picture{0}, g_tiles_switch{0},
+    g_tiles_had_logo{0}, g_tiles_logo_set{0};
+
+std::string tile_picture_counts()
+{
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "logo: tile values of the mod's styles bound so far: %u (logo set %u, had it %u, came with another "
+                  "picture %u, other shape %u, switch byte %u)", g_tiles_seen.load(), g_tiles_logo_set.load(),
+                  g_tiles_had_logo.load(), g_tiles_with_picture.load(), g_tiles_other_shape.load(), g_tiles_switch.load());
+    return line;
+}
+
+int mark_tile_picture(void* value, size_t size, uint64_t picture)
 {
     constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;
     const size_t after_key = size == 8 ? kPictureAfterKey : size == 1 ? kSwitchAfterKey : 0;
     const auto at = reinterpret_cast<uintptr_t>(value);
     if (!after_key || !picture || at < 0x10000 || ((at - after_key) & 3))
-        return;
+        return 0;
     auto* model = reinterpret_cast<uint8_t*>(at - after_key); // at the item's key
     if (!writable_pages(reinterpret_cast<uintptr_t>(model), after_key + size))
-        return;
+        return 0;
     uint32_t key, second;
     uint64_t current;
     std::memcpy(&key, model, 4);
     std::memcpy(&second, model + 4, 4);
     std::memcpy(&current, model + kPictureAfterKey, 8);
-    if (second != 0 || (current != 0 && current != picture) || model[kSwitchAfterKey] > 1 || !is_virtual_item(key))
-        return;
+    if (!is_virtual_item(key))
+        return 0;
+    const bool tile = is_reset_item(key);
+    ++g_tiles_seen;
+    if (second != 0)
+        ++g_tiles_other_shape;
+    else if (current != 0 && current != picture)
+        ++g_tiles_with_picture;
+    else if (model[kSwitchAfterKey] > 1)
+        ++g_tiles_switch;
+    else if (current == picture)
+        ++g_tiles_had_logo;
+    else
+        ++g_tiles_logo_set;
+    // A remove tile stands in for a game item and can come with that item's picture: it gets the logo anyway
+    // (it showed the logo only now and then).
+    if (second != 0 || (current != 0 && current != picture && !tile) || model[kSwitchAfterKey] > 1)
+        return tile ? 3 : 0;
+    const bool replaced = current != 0 && current != picture;
     std::memcpy(model + kPictureAfterKey, &picture, 8);
     model[kSwitchAfterKey] = 0;
+    return tile ? (replaced ? 2 : 1) : 0;
 }
 
 } // namespace extshops
