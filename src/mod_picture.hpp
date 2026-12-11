@@ -1,0 +1,33 @@
+// ExtendedShops - the mod's own picture (its logo) for item tiles that have none.
+//
+// The game's menus name a picture by a 64-bit key and ask the asset lookup for it. The logo is decoded from a PNG in
+// the mod's folder, put into the game's texture store as a dictionary of its own, and answered under a key of the
+// mod's own in the hooks of the asset lookup, the "is it loaded" test and the size query (native_hooks.cpp).
+//
+// How a texture gets into the store and how the lookups are answered follows VISE's picture_load and asset override
+// (https://github.com/letilav0/VISE, MIT, core/src/game_ui.cpp and docs/ui/pictures.md); see THIRD_PARTY_NOTICES.
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace extshops {
+
+// The key the logo is known by (a constant of the mod's own, no title picture uses it).
+constexpr uint64_t kModPictureKey = 0xE57D5A00E57D5A01ull;
+
+// Decodes `file` (PNG, at most 512 x 512) and puts it into the game's texture store. Call on the script thread;
+// later calls do nothing. After a reload of the mod in a running game the picture is still in the store and is
+// used as it is.
+void mod_picture_load(uintptr_t image_base, const std::wstring& file, void (*log)(const std::string&));
+
+// kModPictureKey once the logo is in the store, else 0.
+uint64_t mod_picture_key();
+
+// The asset lookup's answer for the logo (the game's handle for drawing it); nullptr when it cannot be given.
+void* mod_picture_asset(void* context, void* data, void* place);
+
+// The logo's size in pixels.
+void mod_picture_size(uint16_t& width, uint16_t& height);
+
+} // namespace extshops

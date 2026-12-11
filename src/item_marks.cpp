@@ -311,4 +311,33 @@ void badge_bound(void* cell)
         *static_cast<uint32_t*>(cell) = kBadgeRebind;
 }
 
+void mark_tile_picture(void* value, size_t size, uint64_t picture)
+{
+    constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;
+    const size_t after_key = size == 8 ? kPictureAfterKey : size == 1 ? kSwitchAfterKey : 0;
+    const auto at = reinterpret_cast<uintptr_t>(value);
+    if (!after_key || !picture || at < 0x10000 || ((at - after_key) & 3))
+        return;
+    auto* model = reinterpret_cast<uint8_t*>(at - after_key); // at the item's key
+    // This runs for every small value any menu binds: pages found writable are remembered.
+    static thread_local uintptr_t pages[64] = {};
+    for (uintptr_t p : {reinterpret_cast<uintptr_t>(model) >> 12, (at + size - 1) >> 12}) {
+        uintptr_t& known = pages[p & 63];
+        if (known != p) {
+            if (!readable(reinterpret_cast<const void*>(p << 12), 0x1000, true))
+                return;
+            known = p;
+        }
+    }
+    uint32_t key, second;
+    uint64_t current;
+    std::memcpy(&key, model, 4);
+    std::memcpy(&second, model + 4, 4);
+    std::memcpy(&current, model + kPictureAfterKey, 8);
+    if (second != 0 || (current != 0 && current != picture) || model[kSwitchAfterKey] > 1 || !is_virtual_item(key))
+        return;
+    std::memcpy(model + kPictureAfterKey, &picture, 8);
+    model[kSwitchAfterKey] = 0;
+}
+
 } // namespace extshops

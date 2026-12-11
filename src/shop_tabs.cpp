@@ -92,8 +92,25 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
     const NodeList roots{reinterpret_cast<uint8_t**>(type + 8), reinterpret_cast<uint16_t*>(type + 0x10)};
     NodeList list{};
     uint16_t at = 0;
-    if (find_list_of(roots, tab, 0, list, at))
-        return TabResult::AlreadyThere; // an earlier load of the mod in this game session added it
+    if (find_list_of(roots, tab, 0, list, at)) {
+        // An earlier load of the mod in this game session added it. Put it behind `sibling` if it is elsewhere.
+        auto** nodes = reinterpret_cast<uint8_t**>(*list.nodes);
+        uint16_t after = *list.count;
+        for (uint16_t i = 0; i < *list.count; ++i)
+            if (node_at(list, i) && *reinterpret_cast<const uint32_t*>(nodes[i]) == sibling)
+                after = i;
+        if (after == *list.count || at == after + 1 || !readable(nodes, *list.count * sizeof(void*), true))
+            return TabResult::AlreadyThere;
+        uint8_t* const node = nodes[at];
+        if (at < after) { // sibling moves one place forward, the tab goes where it was
+            std::memmove(nodes + at, nodes + at + 1, (after - at) * sizeof(void*));
+            nodes[after] = node;
+        } else {
+            std::memmove(nodes + after + 2, nodes + after + 1, (at - after - 1) * sizeof(void*));
+            nodes[after + 1] = node;
+        }
+        return TabResult::Moved;
+    }
     if (!find_list_of(roots, sibling, 0, list, at))
         return TabResult::NotFound;
     if (*list.count >= kMostChildren || !readable(list.nodes, 8, true) || !readable(list.count, 4, true))

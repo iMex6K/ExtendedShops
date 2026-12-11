@@ -14,11 +14,12 @@ namespace extshops {
 // The node of the tab that holds the NPC hairstyles (both barbers, next to Signature ... Special).
 constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
 
-enum class TabResult { Added, AlreadyThere, NotReady, NotFound };
+enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 
 // Adds the node `tab` behind the node `sibling` (same parent) in the tree of `shop_type`. The menu shows the text
 // whose label is the node's key as the tab's title (the game's own: idb_shop_menu), so the text lookup must know
-// `tab`. The tree is the game's own data: call it on the script thread. Does nothing when the tab is there already.
+// `tab`. The tree is the game's own data: call it on the script thread. A tab that is
+// there already is only moved behind `sibling` if it is somewhere else among the same tabs.
 TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab);
 
 } // namespace extshops

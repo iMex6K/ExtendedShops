@@ -1,0 +1,226 @@
+#include "mod_picture.hpp"
+
+#include <windows.h>
+
+#include <objbase.h>
+#include <wincodec.h>
+
+#include <array>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+namespace extshops {
+
+namespace {
+
+// The game's own functions (1.0.2.1), each checked by its first bytes before the first call.
+struct GameFn {
+    uint32_t rva;
+    const uint8_t* code;
+    size_t size;
+};
+constexpr uint8_t kCreateTextureCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                          0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x68};
+constexpr uint8_t kAllocateCode[] = {0x00}; // not checked: the general allocator, hooked by other mods too
+constexpr uint8_t kMakeDictionaryCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0xE8};
+constexpr uint8_t kAddTextureCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x89, 0xCF, 0x89, 0x54, 0x24, 0x24};
+constexpr uint8_t kRegisterCode[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48,
+                                     0x83, 0xEC, 0x28, 0x48, 0x89, 0xCF, 0x48, 0x8B, 0x09};
+constexpr uint8_t kKeyExistsCode[] = {0x44, 0x8B, 0x91, 0x98, 0x00, 0x00, 0x00, 0x49, 0x89, 0xD0, 0x48, 0x89, 0xD0, 0x31, 0xD2};
+constexpr uint8_t kReleaseTextureCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x66, 0xB8, 0xFF,
+                                           0xFF, 0x66, 0xF0, 0x0F, 0xC1, 0x41, 0x46};
+constexpr uint8_t kWrapCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x60};
+
+constexpr GameFn kCreateTexture{0x0034BEB0u, kCreateTextureCode, sizeof kCreateTextureCode};
+constexpr GameFn kAllocate{0x04F97130u, kAllocateCode, 0};
+constexpr GameFn kMakeDictionary{0x01D5A370u, kMakeDictionaryCode, sizeof kMakeDictionaryCode};
+constexpr GameFn kAddTexture{0x05C061F0u, kAddTextureCode, sizeof kAddTextureCode};
+constexpr GameFn kRegister{0x01D5A3E0u, kRegisterCode, sizeof kRegisterCode};
+constexpr GameFn kKeyExists{0x01D5A310u, kKeyExistsCode, sizeof kKeyExistsCode};
+constexpr GameFn kReleaseTexture{0x04FB0380u, kReleaseTextureCode, sizeof kReleaseTextureCode};
+constexpr GameFn kWrap{0x04036F20u, kWrapCode, sizeof kWrapCode};
+constexpr uint32_t kStoreLookupRva = 0x01A2FED0u; // hooked by this mod in developer mode: called, not byte-checked
+constexpr uint32_t kStoreRva = 0x0AB42E88u;
+constexpr uint32_t kStoreVtableRva = 0x061CF7C0u;
+
+constexpr uint32_t kTextureName = 0xE57D5A01u; // the texture's name hash inside the mod's dictionary
+constexpr uint32_t kRefused = 0x3FFFFFu;
+constexpr uint32_t kLargest = 512; // larger pictures crash the game's image code when answered as an asset
+
+uintptr_t g_base = 0;
+std::atomic<bool> g_loaded{false};
+std::atomic<uint32_t> g_size{0}; // width << 16 | height
+
+bool matches(const GameFn& f)
+{
+    return f.size == 0 || std::memcmp(reinterpret_cast<const void*>(g_base + f.rva), f.code, f.size) == 0;
+}
+
+template <typename Fn> Fn game_fn(uint32_t rva) { return reinterpret_cast<Fn>(g_base + rva); }
+
+// The PNG as rows of red, green, blue, alpha bytes, top row first.
+bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height)
+{
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    IWICImagingFactory* factory = nullptr;
+    IWICBitmapDecoder* decoder = nullptr;
+    IWICBitmapFrameDecode* frame = nullptr;
+    IWICFormatConverter* converter = nullptr;
+    bool ok = false;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory,
+                                   reinterpret_cast<void**>(&factory))) &&
+        SUCCEEDED(factory->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ,
+                                                     WICDecodeMetadataCacheOnLoad, &decoder)) &&
+        SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(factory->CreateFormatConverter(&converter)) &&
+        SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0,
+                                        WICBitmapPaletteTypeCustom)) &&
+        SUCCEEDED(converter->GetSize(&width, &height)) && width >= 1 && height >= 1 && width <= kLargest &&
+        height <= kLargest) {
+        pixels.resize(static_cast<size_t>(width) * height * 4);
+        ok = SUCCEEDED(converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data()));
+    }
+    if (converter)
+        converter->Release();
+    if (frame)
+        frame->Release();
+    if (decoder)
+        decoder->Release();
+    if (factory)
+        factory->Release();
+    if (SUCCEEDED(com))
+        CoUninitialize();
+    return ok;
+}
+
+// The game's texture description and pixel source, as its own callers fill them.
+#pragma pack(push, 1)
+struct TextureDescription {
+    uint16_t width, height;
+    uint16_t mips = 1;
+    uint8_t one = 1;
+    uint8_t format = 0x1C; // DXGI_FORMAT_R8G8B8A8_UNORM
+    uint8_t all = 0xFF;
+    uint8_t zero = 0;
+    uint8_t last = 1;
+    uint8_t pad[5] = {};
+};
+#pragma pack(pop)
+struct TextureSource {
+    const void* pixels;
+    uint64_t bytes;
+    uint64_t reserved[3] = {};
+};
+
+void drop_dictionary(uint8_t* dictionary)
+{
+    auto* holders = reinterpret_cast<volatile LONG*>(dictionary + 0x18);
+    if (InterlockedDecrement(holders) == 0) {
+        auto* const* vtable = *reinterpret_cast<void* const* const*>(dictionary);
+        reinterpret_cast<void (*)(void*, int)>(vtable[0])(dictionary, 1);
+    }
+}
+
+} // namespace
+
+void mod_picture_load(uintptr_t image_base, const std::wstring& file, void (*log)(const std::string&))
+{
+    static bool tried = false;
+    if (tried || !image_base)
+        return;
+    tried = true;
+    g_base = image_base;
+    static std::vector<uint8_t> pixels; // kept: nothing says the game copies them before it has drawn once
+    uint32_t width = 0, height = 0;
+    if (!decode(file, pixels, width, height)) {
+        log("logo: logo.png is missing, not a picture or larger than 512 x 512; tiles stay without it");
+        return;
+    }
+    for (const GameFn* f : {&kCreateTexture, &kMakeDictionary, &kAddTexture, &kRegister, &kKeyExists, &kReleaseTexture,
+                            &kWrap})
+        if (!matches(*f)) {
+            log("logo: the texture code does not match this game build, left alone");
+            return;
+        }
+    void* const store = reinterpret_cast<void*>(g_base + kStoreRva);
+    if (*reinterpret_cast<const uintptr_t*>(store) != g_base + kStoreVtableRva) {
+        log("logo: the texture store is not ready");
+        tried = false; // again at the next menu
+        return;
+    }
+    g_size.store(width << 16 | height);
+    if (game_fn<bool (*)(void*, uint64_t)>(kKeyExists.rva)(store, kModPictureKey)) {
+        g_loaded.store(true);
+        log("logo: still in the texture store from before the mod was loaded again (a changed logo.png needs a "
+            "game restart)");
+        return;
+    }
+    TextureDescription description{};
+    description.width = static_cast<uint16_t>(width);
+    description.height = static_cast<uint16_t>(height);
+    const TextureSource source{pixels.data(), pixels.size()};
+    std::array<uint8_t, 0x30> extra{};
+    using CreateTexture = void* (*)(uint64_t, const void*, uint32_t, uint32_t, const void*, uint32_t, uint8_t, void*,
+                                    uint64_t, void*);
+    void* const texture =
+        game_fn<CreateTexture>(kCreateTexture.rva)(0, &description, 0, 2, &source, 8, 0, extra.data(), 0, nullptr);
+    if (!texture) {
+        log("logo: the game made no texture of it");
+        return;
+    }
+    const auto release_texture = game_fn<void (*)(void*)>(kReleaseTexture.rva);
+    auto* dictionary = static_cast<uint8_t*>(game_fn<void* (*)(uint64_t)>(kAllocate.rva)(0x40));
+    if (!dictionary) {
+        release_texture(texture);
+        return;
+    }
+    game_fn<void* (*)(void*)>(kMakeDictionary.rva)(dictionary);
+    if (!game_fn<bool (*)(void*, uint32_t, void*)>(kAddTexture.rva)(dictionary, kTextureName, texture)) {
+        drop_dictionary(dictionary);
+        release_texture(texture);
+        log("logo: the texture did not go into a dictionary");
+        return;
+    }
+    void* store_slot = store;
+    uint32_t slot = kRefused;
+    game_fn<void (*)(void*, uint32_t*, uint64_t, void*)>(kRegister.rva)(&store_slot, &slot, kModPictureKey, dictionary);
+    if (slot == kRefused) {
+        drop_dictionary(dictionary); // it owns the texture
+        log("logo: the texture store refused the dictionary");
+        return;
+    }
+    g_loaded.store(true);
+    char line[100];
+    std::snprintf(line, sizeof line, "logo: logo.png (%u x %u) is in the texture store", width, height);
+    log(line);
+}
+
+uint64_t mod_picture_key() { return g_loaded.load(std::memory_order_relaxed) ? kModPictureKey : 0; }
+
+void* mod_picture_asset(void* context, void* data, void* place)
+{
+    void* const renderer = context ? *reinterpret_cast<void**>(static_cast<uint8_t*>(context) + 0x18) : nullptr;
+    if (!renderer || !g_loaded.load())
+        return nullptr;
+    std::array<uint8_t, 0x40> place_copy{};
+    if (place)
+        std::memcpy(place_copy.data(), place, place_copy.size());
+    using StoreLookup = void* (*)(void*, uint32_t, uint64_t, uint32_t, void*);
+    void* const texture =
+        game_fn<StoreLookup>(kStoreLookupRva)(renderer, 1, kModPictureKey, kTextureName, place_copy.data());
+    if (!texture)
+        return nullptr;
+    using Wrap = void* (*)(void*, void*, uint32_t, uint32_t, uint32_t, uint64_t, void*);
+    const uint32_t part = data ? *reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(data) + 0x10) : 0;
+    return game_fn<Wrap>(kWrap.rva)(renderer, texture, 0, part, kRefused, kModPictureKey, place_copy.data());
+}
+
+void mod_picture_size(uint16_t& width, uint16_t& height)
+{
+    const uint32_t size = g_size.load();
+    width = static_cast<uint16_t>(size >> 16);
+    height = static_cast<uint16_t>(size);
+}
+
+} // namespace extshops

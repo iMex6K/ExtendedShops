@@ -8,6 +8,7 @@
 #include "game_calls.hpp"
 #include "game_image.hpp"
 #include "kept_styles.hpp"
+#include "mod_picture.hpp"
 #include "native_aliases.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
@@ -158,6 +159,7 @@ constexpr uint32_t kTattooLucia = 0x3C360116u;
 constexpr uint32_t kTattooJason = 0x5552F91Cu;
 constexpr uint32_t kNailSalon = 0x817A7937u;
 constexpr uint32_t kStyleShopTypes[] = {kBarberJason, kBarberLucia, kTattooLucia, kTattooJason, kNailSalon};
+constexpr uint32_t kHairstyleSignatureNode = 0x1EEA4FDBu; // Hairstyle / Signature, the first tab
 constexpr uint32_t kHairstyleSpecialNode = 0x7A9FF002u; // Hairstyle / Special, in both barbers' trees
 
 const AppearanceItem* appearance_item(uint32_t key)
@@ -322,13 +324,14 @@ void add_npc_tab()
         return;
     bool ready = true, added = true;
     for (uint32_t type : {kBarberJason, kBarberLucia}) {
-        const TabResult r = add_tab_after(g_game_base, type, kHairstyleSpecialNode, kNpcTabNode);
+        const TabResult r = add_tab_after(g_game_base, type, kHairstyleSignatureNode, kNpcTabNode);
         ready = ready && r != TabResult::NotReady;
-        added = added && (r == TabResult::Added || r == TabResult::AlreadyThere);
+        added = added && r != TabResult::NotFound;
         if (g_log && r != TabResult::NotReady) {
             char line[120];
             std::snprintf(line, sizeof line, "NPC tab of barber %08X: %s", type,
                           r == TabResult::Added ? "added" : r == TabResult::AlreadyThere ? "there already" :
+                          r == TabResult::Moved ? "moved behind Signature" :
                                                                                          "no place found");
             g_log(line);
         }
@@ -339,9 +342,15 @@ void add_npc_tab()
     g_npc_tab.store(added);
 }
 
+std::wstring g_logo_file;
+
 void detour_subsets(NativeCallContext* c)
 {
+    // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     add_npc_tab();
+    if (g_rules->settings().enabled && g_rules->settings().npc_styles && g_rules->settings().logo &&
+        !g_logo_file.empty() && g_log)
+        mod_picture_load(g_game_base, g_logo_file, g_log);
     g_orig_subsets(c);
 }
 
@@ -786,11 +795,13 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             in_game_code(vtable[kSizeSlot])) {
             using Getter = uintptr_t (*)(void*);
             const uintptr_t size = reinterpret_cast<Getter>(vtable[kSizeSlot])(source);
+            if ((size == 8 || size == 1) && mod_picture_key())
+                mark_tile_picture(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)), size,
+                                  mod_picture_key());
             if (developer() && size >= 1 && size <= 32) {
                 const auto* bound = reinterpret_cast<const void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
                 research_bound_picture(bound, size, source, [](const char* line) { g_log(line); });
                 research_all_binds(bound, size, source, [](const char* line) { g_log(line); });
-                research_tile_picture(const_cast<void*>(bound), size, [](const char* line) { g_log(line); });
                 if (size == sizeof(uint32_t))
                     research_tile_key(const_cast<void*>(bound), source, [](const char* line) { g_log(line); });
             }
@@ -815,7 +826,11 @@ AssetLookupFn g_orig_asset_lookup = nullptr;
 
 void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 {
+    if (key == kModPictureKey && mod_picture_key())
+        return mod_picture_asset(context, data, place);
     void* result = g_orig_asset_lookup(context, data, key, place);
+    if (!developer())
+        return result;
     static std::mutex mutex;
     static uint64_t seen[400] = {};
     static size_t count = 0;
@@ -832,6 +847,42 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
         developer_find_picture_key(g_game_base, key, 0);
     }
     return result;
+}
+
+// The game's test whether a picture is loaded (the key lies 8 bytes into the reference) and its query for a
+// picture's size: both answered for the mod's logo, which the game's own tables do not know.
+constexpr uint32_t kPictureReadyRva = 0x013B8A20u;
+constexpr uint8_t kPictureReadyCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                         0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30};
+constexpr uint32_t kPictureSizeRva = 0x015BE960u;
+constexpr uint8_t kPictureSizeCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0xC7, 0x01,
+                                        0x00, 0x00, 0x00, 0x00, 0x48, 0x85, 0xD2};
+constexpr int kPictureLoaded = 4;
+using PictureReadyFn = int (*)(void* reference);
+using PictureSizeFn = bool (*)(void* out, uint64_t key);
+PictureReadyFn g_orig_picture_ready = nullptr;
+PictureSizeFn g_orig_picture_size = nullptr;
+
+int detour_picture_ready(void* reference)
+{
+    if (reference && mod_picture_key()) {
+        uint64_t key;
+        std::memcpy(&key, static_cast<const uint8_t*>(reference) + 8, sizeof key);
+        if (key == kModPictureKey)
+            return kPictureLoaded;
+    }
+    return g_orig_picture_ready(reference);
+}
+
+bool detour_picture_size(void* out, uint64_t key)
+{
+    if (out && key == kModPictureKey && mod_picture_key()) {
+        uint16_t size[2];
+        mod_picture_size(size[0], size[1]);
+        std::memcpy(out, size, sizeof size);
+        return true;
+    }
+    return g_orig_picture_size(out, key);
 }
 
 // Research (developer mode): the picture store's lookup by dictionary key and texture name, which the item tiles
@@ -939,6 +990,18 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.installed += marks ? 2 : 0;
     r.installed += hook_code(image_base, kItemLookupRva, kItemLookupCode, sizeof kItemLookupCode,
                              &detour_item_lookup, &g_orig_item_lookup, "item database lookup", r.details);
+    // The logo: all three or none (a tile must not be promised a picture that cannot be answered).
+    if (rules.settings().logo || developer()) {
+        const bool logo =
+            hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode, &detour_asset_lookup,
+                      &g_orig_asset_lookup, "picture lookup", r.details) &&
+            hook_code(image_base, kPictureReadyRva, kPictureReadyCode, sizeof kPictureReadyCode, &detour_picture_ready,
+                      &g_orig_picture_ready, "picture loaded test", r.details) &&
+            hook_code(image_base, kPictureSizeRva, kPictureSizeCode, sizeof kPictureSizeCode, &detour_picture_size,
+                      &g_orig_picture_size, "picture size", r.details);
+        if (!logo)
+            g_logo_file.clear();
+    }
     r.wanted = static_cast<int>(std::size(native_hooks)) + 6;
     g_game_base = image_base;
     if (rules.settings().developer) {
@@ -946,8 +1009,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
                                  &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup (developer)",
                                  r.details);
         ++r.wanted;
-        r.installed += hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode,
-                                 &detour_asset_lookup, &g_orig_asset_lookup, "picture lookup (developer)", r.details);
+
         ++r.wanted;
         r.installed += hook_code(image_base, kStoreLookupRva, kStoreLookupCode, sizeof kStoreLookupCode,
                                  &detour_store_lookup, &g_orig_store_lookup, "picture store lookup (developer)",
@@ -964,6 +1026,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     }
     return r;
 }
+
+void set_logo_file(const std::wstring& file) { g_logo_file = file; }
 
 void remove_hooks()
 {

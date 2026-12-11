@@ -29,7 +29,7 @@ done
     -Isrc -Ithird_party/vise -Ithird_party/minhook/include \
     -shared -static -static-libgcc -static-libstdc++ \
     src/*.cpp "${MH_OBJ[@]}" \
-    -o build/ExtendedShops_core.dll \
+    -o build/ExtendedShops_core.dll -lwindowscodecs -lole32 -luuid \
     -Wl,--kill-at
 "$STRIP" build/ExtendedShops_core.dll
 

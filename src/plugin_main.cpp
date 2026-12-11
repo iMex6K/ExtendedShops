@@ -28,7 +28,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.14.3";
+constexpr const char* kVersion = "0.15.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -311,6 +311,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         host_log(VISE_LOG_ERROR, "game image 1.0.2.1 not found - plugin disabled");
         return VISE_ERR_UNAVAILABLE;
     }
+    extshops::set_logo_file(g_dir + L"logo.png");
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
     log_line(r.details);
     g_hooked = r.installed > 0;
