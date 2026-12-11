@@ -5,6 +5,7 @@
 //   VISE tick  vise-menu page, item tables, the face tattoo kits and the re-dress after loading
 //   rules      style_rules.cpp decides which "no" of the game becomes a "yes"
 #include "catalog_file.hpp"
+#include "character_kit_scan.hpp"
 #include "config.hpp"
 #include "face_tattoo_kits.hpp"
 #include "game_calls.hpp"
@@ -31,7 +32,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.17.6";
+constexpr const char* kVersion = "0.17.7";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -312,8 +313,16 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         const extshops::Catalog c = extshops::load_catalog_file(g_dir + L"catalog.txt");
         g_rules.load_catalog(c.lists, c.items);
     }
-    if (s.developer)
+    if (s.developer) {
         extshops::set_kit_dump_path(g_dir + L"ExtendedShops_kits.txt");
+        wchar_t folder[MAX_PATH] = {};
+        GetPrivateProfileStringW(L"Developer", L"character_kits", L"", folder, MAX_PATH, g_ini.c_str());
+        // Once per game session: a reload of the mod does not read the files again.
+        if (folder[0] && GetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SCANNED", nullptr, 0) == 0) {
+            SetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SCANNED", L"1");
+            extshops::scan_character_kits(folder, g_dir + L"ExtendedShops_character_kits.txt", &log_line);
+        }
+    }
 
     extshops::hook_times_enable(s.developer);
     extshops::set_game_calls_host(host);

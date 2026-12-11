@@ -1,0 +1,16 @@
+// ExtendedShops - developer: lists the kits in extracted character kit files.
+//
+// character_kits_streamed.rpf holds one file per ped model with that model's kit records: every style an NPC can
+// wear, also those no shop sells and the kit store only gets while such an NPC is around. With
+// [Developer] character_kits=<folder of the extracted files> in the ini the mod reads all of them once and writes
+// ExtendedShops_character_kits.txt for tools/ (which model carries which kit of which category).
+#pragma once
+
+#include <string>
+
+namespace extshops {
+
+// Reads every file in `folder` on a thread of its own and writes `report`; `log` gets one line when it is done.
+void scan_character_kits(const std::wstring& folder, const std::wstring& report, void (*log)(const std::string&));
+
+} // namespace extshops

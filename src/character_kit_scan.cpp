@@ -1,0 +1,92 @@
+#include "character_kit_scan.hpp"
+
+#include <windows.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <thread>
+#include <vector>
+
+namespace extshops {
+namespace {
+
+// A kit record as the kit store holds it too: 0x58 bytes, kit hash first, category 0x18 bytes in.
+constexpr size_t kRecordSize = 0x58, kCategoryAt = 0x18;
+
+// Whether the bytes at `p` look like a kit record with a category: hash, 0, a count twice (1 for most), ...,
+// category, 0, three colour bytes and 0, 0.
+bool looks_like_kit(const uint8_t* p)
+{
+    uint32_t v[10];
+    std::memcpy(v, p, sizeof v);
+    return v[0] && !v[1] && v[2] == v[3] && v[2] >= 1 && v[2] <= 64 && v[6] && !v[7] && p[0x23] == 0 && !v[9];
+}
+
+bool read_file(const std::wstring& path, std::vector<uint8_t>& bytes)
+{
+    const HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE)
+        return false;
+    LARGE_INTEGER size{};
+    DWORD got = 0;
+    const bool ok = GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart < (64ll << 20);
+    if (ok)
+        bytes.resize(static_cast<size_t>(size.QuadPart));
+    const bool read = ok && ReadFile(f, bytes.data(), static_cast<DWORD>(bytes.size()), &got, nullptr) &&
+                      got == bytes.size();
+    CloseHandle(f);
+    return read;
+}
+
+void scan(std::wstring folder, std::wstring report, void (*log)(const std::string&))
+{
+    if (folder.empty())
+        return;
+    if (folder.back() != L'\\' && folder.back() != L'/')
+        folder += L'\\';
+    WIN32_FIND_DATAW found{};
+    const HANDLE search = FindFirstFileW((folder + L"*").c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE) {
+        log("character kits: folder not found, nothing scanned");
+        return;
+    }
+    FILE* out = _wfopen(report.c_str(), L"w");
+    if (!out) {
+        FindClose(search);
+        return;
+    }
+    std::fprintf(out, "# @ model file, then one line per kit record: kit category\n");
+    size_t files = 0, kits = 0;
+    std::vector<uint8_t> bytes;
+    do {
+        if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            continue;
+        if (!read_file(folder + found.cFileName, bytes))
+            continue;
+        ++files;
+        std::fprintf(out, "@ %ls\n", found.cFileName);
+        for (size_t at = 0; at + kRecordSize <= bytes.size(); at += 8) {
+            if (!looks_like_kit(bytes.data() + at))
+                continue;
+            uint32_t kit, category;
+            std::memcpy(&kit, bytes.data() + at, 4);
+            std::memcpy(&category, bytes.data() + at + kCategoryAt, 4);
+            std::fprintf(out, "%08X %08X\n", kit, category);
+            ++kits;
+        }
+    } while (FindNextFileW(search, &found));
+    FindClose(search);
+    std::fclose(out);
+    log("character kits: " + std::to_string(kits) + " kit records in " + std::to_string(files) +
+        " files written to ExtendedShops_character_kits.txt");
+}
+
+} // namespace
+
+void scan_character_kits(const std::wstring& folder, const std::wstring& report, void (*log)(const std::string&))
+{
+    std::thread(&scan, folder, report, log).detach();
+}
+
+} // namespace extshops
