@@ -12,7 +12,6 @@
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.4.0%2B-1f1f2e?style=for-the-badge" alt="VISE 0.4.0+"></a>
-  <img src="https://img.shields.io/badge/status-work%20in%20progress-1f1f2e?style=for-the-badge" alt="Work in progress">
   <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
 </p>
 
@@ -64,10 +63,6 @@ und Packs, die Auswahl aller anderen Filialen und die Hälfte der Styles, die so
 Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die vollständigen Listen stehen in
 [`docs/styles`](docs/styles).
 
-> [!WARNING]
-> **In Arbeit.** Rechne mit Fehlern, fehlenden Styles und gelegentlichen Abstürzen. **Sichere deine Spielstände,
-> bevor du es ausprobierst.**
-
 > Singleplayer-Mod. Nicht mit Rockstar Games oder Take-Two verbunden oder von ihnen unterstützt.
 
 ## Inhalt
@@ -87,7 +82,7 @@ Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die voll
   - [Logo und Symbol](#logo-und-symbol)
   - [Dateien](#dateien)
 - [Andere Mods](#andere-mods)
-- [Bekannte Einschränkungen](#bekannte-einschränkungen)
+- [Bekannte Probleme](#bekannte-probleme)
 - [Alle Styles im Überblick](#alle-styles-im-überblick)
 - [Wie es funktioniert](#wie-es-funktioniert)
 - [Selbst bauen](#selbst-bauen)
@@ -290,15 +285,17 @@ Alle in `bin\plugins\ExtendedShops\`:
 - **Andere Mods, die die Textsuche des Spiels hooken,** werden verkettet, nicht ersetzt.
 - **vise-menu** ist optional; ohne geht alles über die ini.
 
-## Bekannte Einschränkungen
+## Bekannte Probleme
 
+- **Nicht jeder Style passt zu jedem Charaktermodell.** NPC-Styles sind für NPC-Köpfe und -Körper gemacht, manche
+  Styles der anderen Figur für deren Körper. Bei Jason oder Lucia können Haare über dem Kopf schweben oder durch ihn
+  ragen, und Grillz können an der falschen Stelle sitzen. Schau dir einen Style
+  in der Vorschau an, bevor du ihn kaufst.
 - **Spielstand laden:** der Spielstand behält gekaufte NPC-Styles im Inventar, aber das Spiel zieht beim Laden nicht
   immer alle wieder an (zum Beispiel Gesichtstattoos, weil deren Kits erst etwas später geladen sind). Mit
   `redress_after_load` zieht der Mod sie ein paar Sekunden nach dem Laden an, kurz siehst du deine Figur also ohne sie.
 - **Manche NPC-Styles kommen und gehen:** knapp die Hälfte der NPC-Styles hält der Mod geladen; die anderen gibt es
   nur, solange das Spiel einen NPC geladen hat, der sie trägt, und sie erscheinen im Shop, sobald das der Fall ist.
-- **Nicht jeder NPC-Style passt:** NPC-Frisuren sind für NPC-Köpfe gemacht, manche schweben oder ragen bei Jason und
-  Lucia durch. Das gilt auch für manche Styles der anderen Figur.
 - **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
   erscheinen erst nach einem Neustart.
 - **Remove Mod Styles** ist noch im Test (standardmäßig aus); der Punkt im Nagelstudio hat das Spiel einmal abstürzen
