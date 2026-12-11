@@ -1707,7 +1707,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         // Research while the price range is on: every call the game makes about one NPC hairstyle (the first tile
         // of the barbers' NPC tab), from the moment a shop builds its lists.
         static bool watching = false;
-        if (const bool want = g_options.developer && npc_style_price_range_on(); want != watching) {
+        if (const bool want = g_options.developer && g_options.self_test == 12 && npc_style_price_range_on(); want != watching) {
             watching = want;
             watch_item_calls(want ? kWatchedStyle : 0);
             if (want)
