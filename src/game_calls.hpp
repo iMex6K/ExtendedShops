@@ -64,6 +64,8 @@ bool remove_collection_item(uint32_t coll, uint32_t item);                // MIS
 uint32_t stored_outfit_of_player(uint32_t* character = nullptr, uint32_t* outfit = nullptr);
 // The same for any of the two characters (hashes 072B3FF4 and D058819F).
 uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit = nullptr);
+// MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT: what the game's scripts do after a look changed.
+bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_t outfit);
 bool load_outfit_collection(uint32_t coll);                               // the game's own collection load
 OutfitRequest outfit_request(uint32_t coll);                              // MISC::_GET_APPEARANCE_OF_OUTFIT_...
 bool outfit_request_loaded(const OutfitRequest& r);                       // MISC::_HAS_OUTFIT_REQUEST_LOADED

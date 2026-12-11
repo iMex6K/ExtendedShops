@@ -401,56 +401,45 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
         kits = held;
 }
 
-// The character wheel draws its portraits from the outfit the game stores per character (PERSCHAR), and the game
-// dresses a character standing by from it. That outfit never holds the NPC styles (the game fills it from the
-// inventory's own items), so the wheel showed Lucia bald and Jason without his beard. The character's kept styles go
-// into it, the other character's come out (builds before 0.27.36 put them there). Done once per character and
-// list of styles in a game session; the stored outfit is part of the save. [Developer] wheel_look=0 switches it off.
+// The character wheel draws its portraits from the outfit the game stores per character (PERSCHAR). The game's
+// scripts fill it from a copy of the ped's look after a change (_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT), and the
+// mod does the same for the played character a moment after its kept styles went on: single styles inserted into
+// the stored outfit (0.27.46) left the portrait bald. The other character's stored outfit is not touched. Done once
+// per character and list of styles in a game session; the stored outfit is part of the save.
+// [Developer] wheel_look=0 switches it off.
+uint64_t g_store_due = 0;
+uint32_t g_store_model = 0;
+
 void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
 {
-    constexpr uint32_t kCharacters[] = {0x072B3FF4u, 0xD058819Fu};
-    constexpr uint32_t kJason = 0x1545B75Du, kLucia = 0x3F959856u;
-    if (!g_options.wheel_look || (model != kJason && model != kLucia))
+    if (!g_options.wheel_look || model != g_player_model.load(std::memory_order_relaxed))
         return;
     static std::unordered_map<uint32_t, std::vector<uint32_t>> done;
     if (const auto it = done.find(model); it != done.end() && it->second == kits)
         return;
-    uint32_t who = 0;
-    if (!stored_outfit_of_player(&who) || (who != kCharacters[0] && who != kCharacters[1]))
-        return; // not known yet: tried again at the next dressing
-    const uint32_t players = g_player_model.load(std::memory_order_relaxed);
-    if (players != kJason && players != kLucia)
-        return;
-    const uint32_t character = model == players ? who : who == kCharacters[0] ? kCharacters[1] : kCharacters[0];
-    uint32_t outfit = 0;
-    const uint32_t stored = stored_outfit_of(character, &outfit);
-    if (!stored) {
-        log("stored outfit of character %08X (model %08X, outfit %08X) is not known: the wheel's portrait stays as it is",
-            character, model, outfit);
-        return;
-    }
     done[model] = kits;
-    std::vector<uint32_t> others;
-    {
-        std::lock_guard<std::mutex> g(g_mutex);
-        for (const auto& [m, list] : g_kept)
-            if (m != model)
-                for (uint32_t kit : list)
-                    if (std::find(kits.begin(), kits.end(), kit) == kits.end())
-                        others.push_back(kit);
+    g_store_model = model;
+    g_store_due = GetTickCount64() + 3000;
+}
+
+void store_players_look(EntityHandle ped, uint32_t model)
+{
+    uint32_t who = 0, outfit = 0;
+    const uint32_t stored = stored_outfit_of_player(&who, &outfit);
+    if (model != g_store_model || !stored) {
+        log("stored outfit: not written (model %08X, asked for %08X, character %08X, outfit %08X)", model,
+            g_store_model, who, outfit);
+        return;
     }
     const bool was_dressing = g_dressing.exchange(true);
-    size_t out = 0, in = 0;
-    for (uint32_t kit : others)
-        out += remove_collection_item(stored, kit) ? 1 : 0;
-    for (uint32_t kit : kits) {
-        if (!remove_collection_item(stored, kit))
-            remove_slot_rivals(stored, kit);
-        in += insert_kit(stored, kit) ? 1 : 0;
-    }
+    const uint32_t coll = request_outfit_collection();
+    const bool copied = coll && copy_ped_to_collection(ped, coll);
+    const bool written = copied && copy_collection_to_stored_outfit(who, coll, outfit);
+    if (coll)
+        release_outfit_collection(coll);
     g_dressing = was_dressing;
-    log("stored outfit of character %08X (model %08X, outfit %08X, collection %08X): %zu of %zu kept styles put in, "
-        "%zu of the other character's asked out", character, model, outfit, stored, in, kits.size(), out);
+    log("stored outfit of character %08X (model %08X, outfit %08X): the player's look as worn now %s", who, model,
+        outfit, written ? "written into it, for the wheel's portrait" : copied ? "could not be written" : "could not be copied");
 }
 
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
@@ -2189,6 +2178,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
             log("a ped the scripts dressed has another model than the player (%08X, the player %08X): not a shop's "
                 "copy of the player, left alone", theirs, model);
         }
+    }
+    if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
+        g_store_due = 0;
+        store_players_look(ped, model);
     }
     if (g_companion_due && GetTickCount64() >= g_companion_due && g_state == Dress::Idle) {
         g_companion_due = 0;

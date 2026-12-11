@@ -98,12 +98,13 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 // The character's stored outfit (PERSCHAR): the shops' scripts keep the look they put back on after a purchase in
 // it, so a style taken off the ped must leave it as well. Where they do not match only that part is lost.
-enum CharacterCall : size_t { kPlayerIndex, kPlayerCharacter, kActiveOutfit, kOutfitHandle, kCharacterCallCount };
+enum CharacterCall : size_t { kPlayerIndex, kPlayerCharacter, kActiveOutfit, kOutfitHandle, kCopyToStored, kCharacterCallCount };
 constexpr NativeSite kCharacterSites[kCharacterCallCount] = {
     {"PLAYER::GET_PLAYER_INDEX", 0x26A8372BB81C7A4Full, 0x04501320u},
     {"PLAYER::_GET_PLAYER_CHARACTER_HASH", 0x6BB683FC651CCE47ull, 0x04500A90u},
     {"PERSCHAR::_GET_ACTIVE_PERSCHAR_OUTFIT_HASH", 0x191BF9A5317725A0ull, 0x03E848E0u},
     {"PERSCHAR::_GET_HANDLE_OF_PERSCHAR_OUTFIT", 0x0E21C2761D0FB0EBull, 0x03E85A00u},
+    {"MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT", 0xFE3B247C095DE5E5ull, 0x03E83650u},
 };
 Handler g_character_handlers[kCharacterCallCount] = {};
 
@@ -497,6 +498,12 @@ uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit)
         return 0;
     const uint32_t handle = static_cast<uint32_t>(res[0]);
     return handle == 0xFFFFFFFFu ? 0 : handle;
+}
+
+bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_t outfit)
+{
+    uint64_t res[4];
+    return character && coll && outfit && call_character(kCopyToStored, {character, coll, outfit}, res);
 }
 
 uint32_t stored_outfit_of_player(uint32_t* character, uint32_t* outfit)
