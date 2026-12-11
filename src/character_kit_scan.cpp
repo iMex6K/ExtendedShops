@@ -23,6 +23,17 @@ bool looks_like_kit(const uint8_t* p)
     return v[0] && !v[1] && v[2] == v[3] && v[2] >= 1 && v[2] <= 64 && v[6] && !v[7] && p[0x23] == 0 && !v[9];
 }
 
+// A kit that is a variant of another kit of the same file: kit hash, the other kit's hash, 24 zero bytes, then
+// the same colour bytes. It has no category of its own.
+bool looks_like_variant(const uint8_t* p)
+{
+    static constexpr uint8_t kZero[0x18] = {};
+    static constexpr uint8_t kColour[8] = {0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0};
+    uint32_t v[2];
+    std::memcpy(v, p, sizeof v);
+    return v[0] && v[1] && std::memcmp(p + 8, kZero, sizeof kZero) == 0 && std::memcmp(p + 0x20, kColour, 8) == 0;
+}
+
 bool read_file(const std::wstring& path, std::vector<uint8_t>& bytes)
 {
     const HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -56,7 +67,7 @@ void scan(std::wstring folder, std::wstring report, void (*log)(const std::strin
         FindClose(search);
         return;
     }
-    std::fprintf(out, "# @ model file, then one line per kit record: kit category\n");
+    std::fprintf(out, "# @ model file, then one line per kit record: kit category, or kit =kit it is a variant of\n");
     size_t files = 0, kits = 0;
     std::vector<uint8_t> bytes;
     do {
@@ -67,12 +78,17 @@ void scan(std::wstring folder, std::wstring report, void (*log)(const std::strin
         ++files;
         std::fprintf(out, "@ %ls\n", found.cFileName);
         for (size_t at = 0; at + kRecordSize <= bytes.size(); at += 8) {
-            if (!looks_like_kit(bytes.data() + at))
+            const uint8_t* p = bytes.data() + at;
+            uint32_t kit, other, category;
+            std::memcpy(&kit, p, 4);
+            std::memcpy(&other, p + 4, 4);
+            std::memcpy(&category, p + kCategoryAt, 4);
+            if (looks_like_kit(p))
+                std::fprintf(out, "%08X %08X\n", kit, category);
+            else if (looks_like_variant(p))
+                std::fprintf(out, "%08X =%08X\n", kit, other);
+            else
                 continue;
-            uint32_t kit, category;
-            std::memcpy(&kit, bytes.data() + at, 4);
-            std::memcpy(&category, bytes.data() + at + kCategoryAt, 4);
-            std::fprintf(out, "%08X %08X\n", kit, category);
             ++kits;
         }
     } while (FindNextFileW(search, &found));

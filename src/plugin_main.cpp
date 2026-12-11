@@ -32,7 +32,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.18.0";
+constexpr const char* kVersion = "0.18.1";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -319,8 +319,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         wchar_t folder[MAX_PATH] = {};
         GetPrivateProfileStringW(L"Developer", L"character_kits", L"", folder, MAX_PATH, g_ini.c_str());
         // Once per game session: a reload of the mod does not read the files again.
-        if (folder[0] && GetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SCANNED", nullptr, 0) == 0) {
-            SetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SCANNED", L"1");
+        if (folder[0] && GetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_LISTED", nullptr, 0) == 0) {
+            SetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_LISTED", L"1");
             extshops::scan_character_kits(folder, g_dir + L"ExtendedShops_character_kits.txt", &log_line);
         }
     }

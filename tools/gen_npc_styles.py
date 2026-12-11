@@ -6,7 +6,8 @@ character_kits_streamed.rpf has one file per ped model with that model's kit rec
 an outfit of such a model is loaded.
 
 Inputs:
-  ExtendedShops_character_kits.txt  written by the mod with [Developer] character_kits=<folder> (model -> kits)
+  ExtendedShops_character_kits.txt  written by the mod with [Developer] character_kits=<folder> (model -> kits;
+                                    a kit comes with its category or as a variant of another kit)
   ExtendedShops_kits.txt            the mod's kit store dump of a game session (kit -> category, is it an item)
 Rewrites in src/:
   virtual_styles.hpp, virtual_hair.hpp   the kits already there plus the new ones (group and page of a new kit:
@@ -73,14 +74,18 @@ def read_table(path):
 scan_path, store_path, src = sys.argv[1:4]
 holders = defaultdict(set)  # kit -> model files
 category = {}
+variant_of = {}
 model = None
 for line in open(scan_path, errors="replace"):
     if line.startswith("@"):
         model = line[2:].strip()
     elif not line.startswith("#"):
-        kit, cat = (int(x, 16) for x in line.split())
-        holders[kit].add(model)
-        category.setdefault(kit, cat)
+        kit, other = line.split()
+        holders[int(kit, 16)].add(model)
+        if other.startswith("="):  # a variant of another kit: that kit's category
+            variant_of.setdefault(int(kit, 16), int(other[1:], 16))
+        else:
+            category.setdefault(int(kit, 16), int(other, 16))
 items = set()
 for line in open(store_path):
     f = line.split()
@@ -88,6 +93,11 @@ for line in open(store_path):
         category[int(f[1], 16)] = int(f[2], 16)
         if f[3] == "1":
             items.add(int(f[1], 16))
+
+for kit, other in variant_of.items():
+    if kit not in category and other in category:
+        category[kit] = category[other]
+holders = {kit: ms for kit, ms in holders.items() if kit in category}
 
 real = read_table(os.path.join(src, "appearance_items.hpp"))
 # Only the kit table: the template entries in the array after it are real items.
