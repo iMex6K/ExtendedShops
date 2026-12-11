@@ -298,7 +298,20 @@ collection, put the kept styles into it, let the game load it and apply it to th
 ## Notes for other modders
 
 Everything we learned on the way, with the exact hashes and offsets, is in
-[`docs/modding-notes.md`](docs/modding-notes.md). The short version:
+[`docs/modding-notes.md`](docs/modding-notes.md), including how we did the visible parts:
+
+- [the logo on the item tiles and the message card](docs/modding-notes.md#pictures-and-message-cards)
+- [own tabs and the Remove Mod Styles tile](docs/modding-notes.md#own-menu-entries-and-action-tiles)
+- [item names, badges and texts](docs/modding-notes.md#item-names-badges-and-texts)
+- [loading NPC styles without NPCs](docs/modding-notes.md#loading-an-npcs-outfit-without-the-npc) and
+  [the character kit files](docs/modding-notes.md#character-kit-files)
+
+**Style and item list:** [`docs/styles`](docs/styles) has every style item of the game
+([`shop_items.csv`](docs/styles/shop_items.csv): 1,466 items with name, kind and which shops sell them) and every NPC
+style ([`npc_styles.csv`](docs/styles/npc_styles.csv): 1,630 kits with kind, shop and the NPC models that wear them),
+generated from the game files by `tools/gen_style_list.py`.
+
+The short version:
 
 - **Shop lists** come from `_ITEMDATABASE_GET_ITEM_SOURCE_LIST` (a span of 8-byte entries) and the menu tree from
   `_ITEMDATABASE_GET_ITEM_SET_ENTRIES` (24-byte entries, item key first). Handing back your own span works, as long as

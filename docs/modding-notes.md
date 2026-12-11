@@ -5,6 +5,9 @@ addresses are RVAs in `game_scarlett_master.exe` of the Xbox Series build **1.0.
 hashes and handler RVAs are from VISE's `natives.1.0.2.1.json`. Every hook in the mod checks the bytes at its
 address first, so the values below double as a reference for that build.
 
+Lists of every style item and NPC style the mod knows, with names, kinds, shops and NPC models, are in
+[`styles/`](styles) (`shop_items.csv`, `npc_styles.csv`).
+
 ## Shop types and menu trees
 
 | Shop type | Key |

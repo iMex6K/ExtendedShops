@@ -267,6 +267,11 @@ bucht, speichert und zieht das Inventar einen NPC-Style an wie einen echten.
 Details, alle Quelldateien und die Notizen für andere Modder mit allen Hashes und Offsets stehen in der
 [englischen README](README.md#how-it-works) und in [`docs/modding-notes.md`](docs/modding-notes.md).
 
+**Für andere Modder:** [`docs/modding-notes.md`](docs/modding-notes.md) beschreibt (auf Englisch), wie wir das Logo
+auf die Kacheln gebracht, eigene Tabs gebaut, Namen und Badges ersetzt und NPC-Styles ohne NPCs geladen haben.
+[`docs/styles`](docs/styles) listet jeden Style-Artikel des Spiels
+([`shop_items.csv`](docs/styles/shop_items.csv)) und jeden NPC-Style ([`npc_styles.csv`](docs/styles/npc_styles.csv)).
+
 ## Selbst bauen
 
 Mit MinGW-w64 (Linux, WSL oder MSYS2):
