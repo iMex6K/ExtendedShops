@@ -71,6 +71,14 @@ void call_with_alias(size_t site, NativeCallContext* c)
         return;
     }
     const uint32_t key = low(c->args[0]);
+    if (g_dev_log && is_reset_item(key)) {
+        // Research: what the menu asks about the tile that takes the mod's styles off (it does not show it yet).
+        static std::atomic<uint64_t> seen[4]{};
+        const uint64_t bit = 1ull << (site % 64);
+        if (!(seen[(site / 64) % 4].fetch_or(bit) & bit))
+            g_dev_log(std::string("dev: remove tile asked of ") + kAliasSites[site].name + ", " +
+                      std::to_string(c->arg_count) + " arguments");
+    }
     if (site == g_kit_props) {
         // The studio reads a tattoo's pose (lying on the belly for the back ...) from its kit properties. The other
         // character's tattoos and NPC styles borrow them from an own item of the same list, NPC tattoos without
@@ -116,10 +124,24 @@ void call_with_alias(size_t site, NativeCallContext* c)
     }
     const uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
     if (!tmpl) {
+        if (g_dev_log && is_reset_item(key)) {
+            static std::atomic<int> lines{0};
+            g_orig[site](c);
+            if (lines.fetch_add(1) < 60)
+                g_dev_log(std::string("dev: remove tile: ") + kAliasSites[site].name + " left to the game -> " +
+                          (c->result ? std::to_string(c->result[0]) : "no result"));
+            return;
+        }
         g_orig[site](c);
         return;
     }
     call_as(site, c, tmpl);
+    if (g_dev_log && is_reset_item(key)) {
+        static std::atomic<int> lines{0};
+        if (lines.fetch_add(1) < 60)
+            g_dev_log(std::string("dev: remove tile: ") + kAliasSites[site].name + " answered as item " +
+                      std::to_string(tmpl) + " -> " + (c->result ? std::to_string(c->result[0]) : "no result"));
+    }
     // Item info: cell 0 = sub-category << 32 | key, cell 3 = kit. Hand back the virtual key in both.
     if ((site == g_fillout_item_info || site == g_fillout_item_by_name) && c->arg_count >= 2 && c->args[1]) {
         auto* cells = reinterpret_cast<uint64_t*>(c->args[1]);
