@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <unordered_set>
 
 namespace extshops {
@@ -71,6 +72,16 @@ struct Pages {
 };
 
 // A short printable text at `p`, or nothing.
+// printf onto a string.
+template <typename... A>
+void add(std::string& out, const char* format, A... a)
+{
+    char line[400];
+    const int n = std::snprintf(line, sizeof line, format, a...);
+    if (n > 0)
+        out.append(line, static_cast<size_t>(n) < sizeof line ? static_cast<size_t>(n) : sizeof line - 1);
+}
+
 std::string text_at(Pages& pages, const void* p)
 {
     std::string out;
@@ -96,7 +107,7 @@ T read(const void* base, size_t offset)
     return v;
 }
 
-void write_element(std::FILE* f, Pages& pages, const void* element, int depth, size_t& in_tree)
+void write_element(std::string& f, Pages& pages, const void* element, int depth, size_t& in_tree)
 {
     if (depth > kDeepest || in_tree >= kMostPerTree || g_elements >= kMostElements)
         return;
@@ -106,13 +117,13 @@ void write_element(std::FILE* f, Pages& pages, const void* element, int depth, s
     ++g_elements;
     g_written.insert(element);
 
-    std::fprintf(f, "%*s<", depth * 2, "");
+    add(f, "%*s<", depth * 2, "");
     const void* const name = read<const void*>(element, 0);
     const std::string name_text = name ? text_at(pages, name) : std::string();
     if (!name_text.empty())
-        std::fprintf(f, "%s", name_text.c_str());
+        add(f, "%s", name_text.c_str());
     else
-        std::fprintf(f, "?%p", name);
+        add(f, "?%p", name);
 
     const auto* const attributes = read<const Attribute*>(element, kAttributes);
     const unsigned count = read<uint16_t>(element, kAttributeCount);
@@ -120,19 +131,19 @@ void write_element(std::FILE* f, Pages& pages, const void* element, int depth, s
         for (unsigned i = 0; i < count; ++i) {
             const Attribute& a = attributes[i];
             const std::string key = a.name ? text_at(pages, a.name) : std::string();
-            std::fprintf(f, " %s=", key.empty() ? "?" : key.c_str());
+            add(f, " %s=", key.empty() ? "?" : key.c_str());
             if (a.kind == 0) {
                 const std::string value = a.value ? text_at(pages, reinterpret_cast<const void*>(a.value)) : std::string();
-                std::fprintf(f, "\"%s\"", value.c_str());
+                add(f, "\"%s\"", value.c_str());
             } else {
                 float as_float;
                 const uint32_t low = static_cast<uint32_t>(a.value);
                 std::memcpy(&as_float, &low, sizeof as_float);
-                std::fprintf(f, "(kind %u) %016llX (%g)", a.kind, static_cast<unsigned long long>(a.value), as_float);
+                add(f, "(kind %u) %016llX (%g)", a.kind, static_cast<unsigned long long>(a.value), as_float);
             }
         }
     }
-    std::fprintf(f, ">\n");
+    add(f, ">\n");
 
     unsigned linked = 0;
     for (const void* child = read<const void*>(element, kFirstChild); child && linked < kMostChildren;
@@ -168,16 +179,25 @@ void ui_research_layout(void* element)
     std::lock_guard<std::mutex> g(g_mutex);
     if (g_folder.empty() || g_elements >= kMostElements || g_written.count(element))
         return;
+    // The parser reads every kind of game data (tunables, hair shading ...): only trees of the interface are kept.
+    std::string tree;
+    Pages pages;
+    size_t in_tree = 0;
+    const size_t before = g_elements;
+    write_element(tree, pages, element, 0, in_tree);
+    if (tree.find("fwui") == std::string::npos) {
+        g_elements = before; // does not count towards the limit
+        if (g_written.size() > 200000)
+            g_written.clear();
+        return;
+    }
     std::FILE* const f = _wfopen((g_folder + L"ExtendedShops_layout.txt").c_str(), L"ab");
     if (!f)
         return;
     SYSTEMTIME t{};
     GetLocalTime(&t);
     std::fprintf(f, "\n# %02u:%02u:%02u.%03u element %p\n", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, element);
-    Pages pages;
-    size_t in_tree = 0;
-    const size_t before = g_elements;
-    write_element(f, pages, element, 0, in_tree);
+    std::fwrite(tree.data(), 1, tree.size(), f);
     std::fclose(f);
     if (g_log && before < kMostElements && g_elements >= kMostElements)
         g_log("dev: layout dump: the limit of elements is reached, nothing more is written this session");
