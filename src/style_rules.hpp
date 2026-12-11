@@ -37,6 +37,7 @@ struct RuleSettings {
     bool npc_tab = true;               // NPC hairstyles in a tab of their own instead of the Special tab
     bool book_npc_styles = true;       // a bought NPC style goes into the inventory (item_tables.cpp)
     bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)
+    bool npc_outfits = true;           // keep an outfit of every NPC model loaded that brings NPC styles
     bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos
     bool developer = false;            // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup

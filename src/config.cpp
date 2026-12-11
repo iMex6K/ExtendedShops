@@ -51,6 +51,9 @@ constexpr Switch kSwitches[] = {
     {L"redress_after_load", nullptr, &RuleSettings::redress_after_load,
      "1: the mod also remembers bought NPC styles itself (KeptStyles.txt) and puts them back on after a saved\n"
      ";    game was loaded."},
+    {L"npc_outfits", nullptr, &RuleSettings::npc_outfits,
+     "1: keeps one outfit of about 130 NPC models loaded: together they hold every NPC style that the game only\n"
+     ";    has while such an NPC is around (hair colours, beards, make-up, tattoos ...). 0: only what face_tattoos asks."},
     {L"face_tattoos", L"face_tattoo_npcs", &RuleSettings::face_tattoos,
      "1: the gang face tattoos. The game only has them while an NPC outfit that holds them is loaded, so the mod\n"
      ";    asks the game to keep one outfit of nine NPC models loaded (no NPC is created)."},

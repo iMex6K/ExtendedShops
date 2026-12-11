@@ -1,0 +1,161 @@
+#include "npc_outfits.hpp"
+
+#include "appearance_items.hpp"
+#include "game_calls.hpp"
+#include "kept_styles.hpp"
+#include "npc_kit_models.hpp"
+#include "virtual_items.hpp"
+#include "virtual_styles.hpp"
+
+#include <cstdio>
+#include <cstring>
+#include <iterator>
+
+namespace extshops {
+namespace {
+
+// The engine side of MISC::_REQUEST_OUTFIT_FROM_MODEL, called directly because the native wraps the request in a
+// script object:
+//   model info   (model) -> info; outfit count at +4, 32-byte outfit entries at +8 (outfit hash first)
+//   outfit id    (out request, model, outfit hash) -> 12-byte request; names the outfit, loads nothing
+//   request load (out request, request, owner, 16 zero bytes, on loaded, on failed) -> the request when taken.
+//                Every outfit load ends here (the collection load in game_calls.cpp too). The callbacks are 32-byte
+//                delegates, all zero = none; owner 6 is what the game's scripts pass.
+constexpr uint32_t kModelInfoRva = 0x00FB4C70u;
+constexpr uint8_t kModelInfoCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x3D};
+constexpr uint32_t kOutfitIdRva = 0x027946F0u;
+constexpr uint8_t kOutfitIdCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0x48, 0xB8};
+constexpr uint32_t kRequestLoadRva = 0x007A0E80u;
+constexpr uint8_t kRequestLoadCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x78, 0x4C, 0x89, 0xC8, 0x4C, 0x8B, 0x8C, 0x24};
+constexpr uint8_t kRequestOwner = 6;
+
+struct ModelInfo {
+    uint32_t unknown;
+    uint32_t outfit_count;
+    const uint32_t* outfits;
+};
+struct Request {
+    uint64_t lo;
+    uint32_t hi;
+};
+using ModelInfoFn = const ModelInfo* (*)(uint64_t model);
+using OutfitIdFn = Request* (*)(Request* out, uint64_t model, uint32_t outfit);
+using RequestLoadFn = Request* (*)(Request* out, const Request* request, uint8_t owner, const void* zero,
+                                   const void* on_loaded, const void* on_failed);
+
+constexpr double kCheckSeconds = 5.0;
+constexpr double kAskAgainSeconds = 30.0; // the store lost a model's kits (or never got them): ask again, this far apart
+constexpr int kMostAsksPerModel = 5;      // then its kits are taken as not loadable this session
+constexpr size_t kMostAsksPerCheck = 6;   // spreads the loading over some seconds
+
+bool code_matches(uintptr_t base, uint32_t rva, const uint8_t* code, size_t size)
+{
+    return std::memcmp(reinterpret_cast<const void*>(base + rva), code, size) == 0;
+}
+
+// How many of a model's kits the store has now.
+size_t kits_in_store(const NpcKitModel& m)
+{
+    size_t n = 0;
+    for (size_t i = 0; i < m.kit_count; ++i)
+        n += kit_in_store_now(kNpcModelKits[m.first_kit + i]) ? 1 : 0;
+    return n;
+}
+
+// Asks the game to load the first outfit of a model: that brings all of the model's kits. Returns whether the game
+// took the request (false also when its model data is not there yet).
+bool request_outfit(uintptr_t base, uint64_t model)
+{
+    const auto model_info = reinterpret_cast<ModelInfoFn>(base + kModelInfoRva);
+    const auto outfit_id = reinterpret_cast<OutfitIdFn>(base + kOutfitIdRva);
+    const auto request_load = reinterpret_cast<RequestLoadFn>(base + kRequestLoadRva);
+    alignas(32) const unsigned char on_loaded[32]{};
+    alignas(32) const unsigned char on_failed[32]{};
+    alignas(16) const unsigned char zero[16]{};
+    const ModelInfo* info = model_info(model);
+    if (!info || !info->outfit_count || !info->outfits)
+        return false;
+    Request id{};
+    outfit_id(&id, model, info->outfits[0]);
+    Request loading{};
+    request_load(&loading, &id, kRequestOwner, zero, on_loaded, on_failed);
+    return loading.lo == id.lo && loading.hi == id.hi && (id.lo || id.hi);
+}
+
+} // namespace
+
+void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&))
+{
+    constexpr size_t kModels = std::size(kNpcKitModels);
+    static int code_ok = -1;
+    static double since_check = kCheckSeconds, clock = 0.0;
+    static double asked_at[kModels];
+    static int asks[kModels];
+    static size_t last_count = SIZE_MAX, last_face = SIZE_MAX;
+    if ((!wishes.all && !wishes.face_tattoos) || !base || code_ok == 0)
+        return;
+    if (code_ok < 0) {
+        code_ok = code_matches(base, kModelInfoRva, kModelInfoCode, sizeof kModelInfoCode) &&
+                  code_matches(base, kOutfitIdRva, kOutfitIdCode, sizeof kOutfitIdCode) &&
+                  code_matches(base, kRequestLoadRva, kRequestLoadCode, sizeof kRequestLoadCode);
+        if (!code_ok) {
+            if (log)
+                log("NPC outfits: code does not match this game build, left alone");
+            return;
+        }
+    }
+    clock += dt;
+    since_check += dt;
+    if (since_check < kCheckSeconds)
+        return;
+    since_check = 0.0;
+
+    size_t count = 0, all = 0, face = 0, face_all = 0, asked = 0, given_up = 0;
+    for (size_t i = 0; i < kModels; ++i) {
+        const NpcKitModel& m = kNpcKitModels[i];
+        if (!wishes.all && !m.face_tattoos)
+            continue;
+        const size_t there = kits_in_store(m);
+        count += there;
+        all += m.kit_count;
+        if (m.face_tattoos) {
+            for (size_t k = 0; k < m.kit_count; ++k)
+                if (const size_t v = virtual_style_index(kNpcModelKits[m.first_kit + k]);
+                    v != SIZE_MAX && kVirtualStyleKits[v].group == StyleGroup::Tattoos &&
+                    kVirtualStyleKits[v].sub_page == 20) {
+                    ++face_all;
+                    face += kit_in_store_now(kVirtualStyleKits[v].hash) ? 1 : 0;
+                }
+        }
+        if (there == m.kit_count)
+            continue;
+        if (asks[i] >= kMostAsksPerModel) {
+            ++given_up;
+            continue;
+        }
+        if (asked >= kMostAsksPerCheck || (asks[i] && clock - asked_at[i] < kAskAgainSeconds))
+            continue;
+        if (request_outfit(base, m.model)) {
+            asked_at[i] = clock;
+            ++asks[i];
+            ++asked;
+        }
+    }
+    // A bought style could not be dressed before its kit was there.
+    if (face == face_all && last_face != SIZE_MAX && last_face != face)
+        kept_styles_redress_now();
+    last_face = face;
+    if (!log || (count == last_count && !asked))
+        return;
+    last_count = count;
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "NPC outfits: %zu of %zu NPC styles in the game's kit store (face tattoos %zu of %zu)%s", count, all,
+                  face, face_all, asked ? "" : given_up ? ", some models did not load" : "");
+    std::string text = line;
+    if (asked)
+        text += ", asked the game for " + std::to_string(asked) + " more NPC outfits";
+    log(text);
+}
+
+} // namespace extshops

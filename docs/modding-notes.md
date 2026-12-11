@@ -116,7 +116,7 @@ purchase) crashed the game; skipping the load step is the likely reason.
 
 Kits that only NPCs wear (the gang face tattoos) are in the kit store only while an outfit holding them is loaded.
 `MISC::_REQUEST_OUTFIT_FROM_MODEL(model, outfit, 0, type)` does that for scripts, but wraps the request in a script
-object. Its engine side can be called directly (`src/face_tattoo_kits.cpp`):
+object. Its engine side can be called directly (`src/npc_outfits.cpp`):
 
 1. model info `0x00FB4C70(u64 model)` → info; outfit count at `+4`, 32-byte outfit entries at `+8`, outfit hash first
 2. outfit id `0x027946F0(out, model, outfit hash)` → 12-byte request. It only names the outfit.

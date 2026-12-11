@@ -7,7 +7,7 @@
 #include "catalog_file.hpp"
 #include "character_kit_scan.hpp"
 #include "config.hpp"
-#include "face_tattoo_kits.hpp"
+#include "npc_outfits.hpp"
 #include "game_calls.hpp"
 #include "game_image.hpp"
 #include "hook_times.hpp"
@@ -32,7 +32,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.17.7";
+constexpr const char* kVersion = "0.18.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -233,7 +233,8 @@ void VISE_CALL on_tick(void*, double dt)
     if (!g_menu_done)
         try_register_menu(dt);
     save_catalog_if_changed(dt);
-    extshops::face_kits_tick(g_image_base, dt, s.enabled && s.npc_styles && s.face_tattoos, &log_line);
+    const bool npc_styles = s.enabled && s.npc_styles;
+    extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos}, &log_line);
     extshops::kept_styles_tick(vise::Host(g_host), dt);
     if (s.developer) {
         static double since_core = 0.0;
