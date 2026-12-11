@@ -567,21 +567,56 @@ void on_style_shop_visit()
         g_shop_visited.store(true, std::memory_order_relaxed);
 }
 
-// Items the game was asked to unequip: looked at again a little later, for the log.
-std::vector<uint32_t> g_removal_check;
+// Items the game was asked to unequip. The game works such a request off later, and not while a shop holds the
+// inventory: each is looked at every two seconds and asked for again every ten until it is no longer worn (two
+// minutes at most), and every change is logged.
+struct TakeOffWatch {
+    uint32_t item;
+    uint64_t asked_at;
+    uint64_t last_ask;
+    int asks;
+};
+std::vector<TakeOffWatch> g_removal_check;
 uint64_t g_removal_check_at = 0;
 
 void check_removals()
 {
     if (!g_removal_check_at || GetTickCount64() < g_removal_check_at)
         return;
-    g_removal_check_at = 0;
+    const uint64_t now = GetTickCount64();
+    g_removal_check_at = now + 2000;
     const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
-    for (uint32_t item : g_removal_check)
-        log("the mod's styles removed in a shop: item %08X, 4 s later: %s, the inventory holds %u", item,
-            inventory_item_worn(inventory, item) ? "STILL WORN" : "no longer worn",
-            inventory_item_count(inventory, item));
-    g_removal_check.clear();
+    const bool mirroring = inventory_mirrors_transactions();
+    for (auto it = g_removal_check.begin(); it != g_removal_check.end();) {
+        const double since = static_cast<double>(now - it->asked_at) / 1000.0;
+        const uint32_t held = inventory_item_count(inventory, it->item);
+        if (!held || !inventory_item_worn(inventory, it->item)) {
+            log("the mod's styles removed in a shop: item %08X: no longer worn %.0f s after the first of %d requests "
+                "(the inventory holds %u, mirroring %s)",
+                it->item, since, it->asks, held, mirroring ? "on" : "off");
+            it = g_removal_check.erase(it);
+            continue;
+        }
+        if (since > 120.0) {
+            log("the mod's styles removed in a shop: item %08X: STILL WORN after %.0f s and %d requests, given up",
+                it->item, since, it->asks);
+            it = g_removal_check.erase(it);
+            continue;
+        }
+        if (now - it->last_ask >= 10000) {
+            int64_t answer = -1;
+            const TakeOff step = take_off_inventory_item(inventory, it->item, &answer);
+            it->last_ask = now;
+            ++it->asks;
+            log("the mod's styles removed in a shop: item %08X: still worn after %.0f s, asked again (%s, request "
+                "%lld, mirroring %s)",
+                it->item, since, step == TakeOff::Asked ? "taken" : "not taken", static_cast<long long>(answer),
+                mirroring ? "on" : "off");
+        }
+        ++it;
+    }
+    if (g_removal_check.empty())
+        g_removal_check_at = 0;
 }
 
 bool style_is_of(uint32_t key, uint32_t groups)
@@ -683,7 +718,12 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
                 static_cast<long long>(answer));
             if (step == TakeOff::Asked) {
                 ++removed;
-                g_removal_check.push_back(item);
+                const uint64_t now = GetTickCount64();
+                bool watched = false;
+                for (const TakeOffWatch& w : g_removal_check)
+                    watched = watched || w.item == item;
+                if (!watched)
+                    g_removal_check.push_back({item, now, now, 1});
             }
             if (i < others)
                 g_take_off.push_back(item); // an item's kit has the item's key
@@ -725,8 +765,10 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             }
         }
     }
-    if (!g_removal_check.empty())
-        g_removal_check_at = GetTickCount64() + 4000;
+    if (!g_removal_check.empty() && !g_removal_check_at)
+        g_removal_check_at = GetTickCount64() + 2000;
+    if (g_options.developer)
+        log("dev: remove tile: the inventory mirrors transactions: %s", inventory_mirrors_transactions() ? "yes" : "no");
     log("the mod's styles removed in a shop (tile %08X): %zu kept NPC styles of model %08X taken off; items of the "
         "mod: taking off asked for %zu of %zu held in inventory %08X%s",
         tile, kept.size(), model, removed, owned, inventory,

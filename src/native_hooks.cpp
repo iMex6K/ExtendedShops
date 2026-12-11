@@ -393,6 +393,11 @@ constexpr ResetShop reset_shop_of(uint32_t type)
            type == kNailSalon ? ResetShop::NailSalon : ResetShop::Studio;
 }
 
+// The nail salon's tile crashed the game when it was highlighted (2026-12-11, 0.26.2): the salon puts a
+// highlighted style's kit on the hands by a route of its own, and no kit exists under a tile's key. Until the tile
+// is kept away from that route, the salon gets no entry.
+constexpr bool reset_entry_ready(const ResetAction& a) { return a.shop != ResetShop::NailSalon; }
+
 void add_reset_entry()
 {
     static bool tried = false;
@@ -406,7 +411,7 @@ void add_reset_entry()
         const ResetShop shop = reset_shop_of(type);
         removed += remove_node(g_game_base, type, kResetLegacyTab) ? 1 : 0;
         for (const ResetAction& a : kResetActions)
-            if (!wanted || a.shop != shop)
+            if (!wanted || a.shop != shop || !reset_entry_ready(a))
                 removed += remove_node(g_game_base, type, a.node) ? 1 : 0;
     }
     if (removed && g_log)
@@ -424,7 +429,7 @@ void add_reset_entry()
         uint32_t behind = shop == ResetShop::Barber ? kBeardColorNode : shop == ResetShop::Studio ? kGrillzNode :
                           g_npc_nails_tab.load() ? kNpcNailsTabNode : kNailsLastTab;
         for (const ResetAction& a : kResetActions) {
-            if (a.shop != shop)
+            if (a.shop != shop || !reset_entry_ready(a))
                 continue;
             const TabResult r = add_tab_after(g_game_base, type, behind, a.node);
             behind = a.node;
