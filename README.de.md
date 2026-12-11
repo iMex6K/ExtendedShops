@@ -137,16 +137,15 @@ Es gibt kein neues Menü zu lernen. In den Shop gehen, hinsetzen und stöbern:
 
 | Shop | Was neu ist |
 |---|---|
-| Friseur / Haarsalon | Jede Frisur, jeder Bart, jede Farbe und jedes Make-up des Spiels, ein Tab **NPCs** mit den NPC-Frisuren, NPC-Farben, -Brauen, -Bärte und -Make-up neben den echten, ein Tab **Jason** bzw. **Lucia** für die Styles der anderen Figur, ein Tab **Remove Mod Styles** am Ende von Creative Styles |
-| Tattoostudio | Jedes Tattoo, Piercing und Grillz, NPC-Tattoos und -Piercings, die Gang-Gesichtstattoos unter Kopf & Hals, die Tattoos der anderen Figur, **Remove Mod Styles** neben Grillz |
+| Friseur / Haarsalon | Jede Frisur, jeder Bart, jede Farbe und jedes Make-up des Spiels, ein Tab **NPCs** mit den NPC-Frisuren, NPC-Farben, -Brauen, -Bärte und -Make-up neben den echten, ein Tab **Jason** bzw. **Lucia** für die Styles der anderen Figur, **Remove Mod Styles** |
+| Tattoostudio | Jedes Tattoo, Piercing und Grillz, NPC-Tattoos und -Piercings, die Gang-Gesichtstattoos unter Kopf & Hals, die Tattoos der anderen Figur, **Remove Mod Styles** |
 | Nagelstudio | Jeder Nagel-Style, dazu NPC-Nägel |
 
 NPC-Styles zeigen das Logo des Mods auf ihrer Kachel und seinen Namen als Badge, so erkennst du sie immer.
 
 ### Mod-Styles wieder entfernen
 
-Beim Friseur hat *Creative Styles* am Ende einen zusätzlichen Tab **Remove Mod Styles**, im Tattoostudio gibt es neben *Grillz*
-den Menüpunkt **Remove Mod Styles**. Beide enthalten eine einzige Kachel. Markieren zeigt dich in der Vorschau ohne die Styles des Mods,
+Friseure und Tattoostudios haben im Menü einen eigenen Punkt **Remove Mod Styles** des Mods mit einer einzigen Kachel. Markieren zeigt dich in der Vorschau ohne die Styles des Mods,
 Kaufen (kostenlos) nimmt sie endgültig ab. Das entfernt alle NPC-Styles, die der Mod bei dieser Figur behält, und die
 über den Mod gekauften Styles der anderen Figur. Echte Shop-Artikel bleiben. Im Nagelstudio gibt es den Punkt noch
 nicht.
@@ -196,7 +195,7 @@ oder um dem Mod einen anderen Namen zu geben.
 | `mod_name` | `ExtendedShops` (Badge und Herkunftszeile der NPC-Styles, Titel der Startmeldung) |
 | `npc_tab` | `NPCs` |
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
-| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles` (Menüpunkt im Tattoostudio), `Remove Mod Styles` (Tab beim Friseur), `Remove all mod styles` (Kachel) |
+| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles` (Menüpunkt und sein Tab), `Remove all mod styles` (Kachel) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Loaded. Barbers, tattoo parlours and nail salons offer every style.` |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
@@ -230,14 +229,17 @@ Alle in `bin\plugins\ExtendedShops\`:
 
 ## Bekannte Einschränkungen
 
-- **Spielstände:** gekaufte NPC-Styles können nach dem Laden fehlen. Die Ursache wird noch gesucht; bis dahin zieht
-  `redress_after_load` sie ein paar Sekunden nach dem Laden wieder an. Styles, die mit einer sehr alten Version gekauft
-  wurden, stehen nicht in `KeptStyles.txt` und müssen einmal neu gekauft werden.
+- **Spielstand laden:** der Spielstand behält gekaufte NPC-Styles im Inventar, aber das Spiel zieht beim Laden nicht
+  immer alle wieder an (zum Beispiel Gesichtstattoos, weil deren Kits erst etwas später geladen sind). Mit
+  `redress_after_load` zieht der Mod sie ein paar Sekunden nach dem Laden an, kurz siehst du deine Figur also ohne sie.
 - **Nicht jeder NPC-Style passt:** NPC-Frisuren sind für NPC-Köpfe gemacht, manche schweben oder ragen bei Jason und
   Lucia durch. Das gilt auch für manche Styles der anderen Figur.
 - **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
   erscheinen erst nach einem Neustart.
-- **Remove Mod Styles** gibt es im Nagelstudio noch nicht.
+- **Remove Mod Styles** gibt es im Nagelstudio noch nicht, und wo der Punkt im Friseur-Menü sitzt, kann sich noch ändern.
+- **Badge beim Wechseln:** das Badge des Mods wird nur aktualisiert, wenn das Spiel es aktualisiert. Direkt nach einem
+  Neuladen des Plugins oder beim Wechsel von einem Spiel-Artikel auf einen Mod-Artikel kann kurz noch das Badge des
+  vorigen Artikels stehen.
 - **Andere Look-Mods,** die die Figur nicht über die Inventar-Natives umziehen, werden nicht erkannt.
 - **Speicher:** `npc_outfits` hält rund 130 NPC-Outfits geladen. Bei Rucklern oder Abstürzen in vollen Gegenden
   `npc_outfits=0` probieren.
@@ -264,6 +266,11 @@ bucht, speichert und zieht das Inventar einen NPC-Style an wie einen echten.
 
 Details, alle Quelldateien und die Notizen für andere Modder mit allen Hashes und Offsets stehen in der
 [englischen README](README.md#how-it-works) und in [`docs/modding-notes.md`](docs/modding-notes.md).
+
+**Für andere Modder:** [`docs/modding-notes.md`](docs/modding-notes.md) beschreibt (auf Englisch), wie wir das Logo
+auf die Kacheln gebracht, eigene Tabs gebaut, Namen und Badges ersetzt und NPC-Styles ohne NPCs geladen haben.
+[`docs/styles`](docs/styles) listet jeden Style-Artikel des Spiels
+([`shop_items.csv`](docs/styles/shop_items.csv)) und jeden NPC-Style ([`npc_styles.csv`](docs/styles/npc_styles.csv)).
 
 ## Selbst bauen
 

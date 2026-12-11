@@ -140,16 +140,15 @@ There is no extra menu to learn. Walk into a shop, sit down and browse:
 
 | Shop | What's new |
 |---|---|
-| Barber / hair salon | Every hairstyle, beard, colour and make-up of the game, an **NPCs** tab with the NPC hairstyles, NPC colours, brows, beards and make-up next to the real ones, a **Jason** or **Lucia** tab for the other character's styles, a **Remove Mod Styles** tab at the end of Creative Styles |
-| Tattoo studio | Every tattoo, piercing and grillz, NPC tattoos and piercings, the gang face tattoos under Head & Neck, the other character's tattoos, **Remove Mod Styles** beside Grillz |
+| Barber / hair salon | Every hairstyle, beard, colour and make-up of the game, an **NPCs** tab with the NPC hairstyles, NPC colours, brows, beards and make-up next to the real ones, a **Jason** or **Lucia** tab for the other character's styles, **Remove Mod Styles** |
+| Tattoo studio | Every tattoo, piercing and grillz, NPC tattoos and piercings, the gang face tattoos under Head & Neck, the other character's tattoos, **Remove Mod Styles** |
 | Nail salon | Every nail style, plus NPC nails |
 
 NPC styles show the mod's logo on their tile and its name as badge, so you can always tell them from the game's own.
 
 ### Removing the mod's styles again
 
-In the barber, *Creative Styles* has an extra tab **Remove Mod Styles** at the end; in the tattoo studio there is an entry
-**Remove Mod Styles** beside *Grillz*. Both hold a single tile. Highlight it to preview yourself without the mod's styles, buy it (free) to
+Barbers and tattoo studios have an entry **Remove Mod Styles** of the mod's own in their menu, with a single tile. Highlight it to preview yourself without the mod's styles, buy it (free) to
 take them off for good. This removes every NPC style the mod keeps on this character and the other character's
 styles bought through the mod. Real shop items you bought stay. The nail salon has no such entry yet.
 
@@ -197,7 +196,7 @@ the mod another name.
 | `mod_name` | `ExtendedShops` (badge and source line of NPC styles, title of the start message) |
 | `npc_tab` | `NPCs` |
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
-| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles` (tattoo studio entry), `Remove Mod Styles` (barber tab), `Remove all mod styles` (tile) |
+| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles` (menu entry and its tab), `Remove all mod styles` (tile) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Loaded. Barbers, tattoo parlours and nail salons offer every style.` |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
@@ -230,14 +229,17 @@ All in `bin\plugins\ExtendedShops\`:
 
 ## Known limitations
 
-- **Saved games:** bought NPC styles can be gone after loading a save. The cause is still being looked for; until
-  then `redress_after_load` puts them back on a few seconds after loading. Styles bought with a very old version are
-  not in `KeptStyles.txt` and have to be bought again once.
+- **Loading a save:** the save keeps bought NPC styles in the inventory, but the game does not always put all of them
+  back on when it loads (face tattoos for example, since their kits are only loaded a little later). With
+  `redress_after_load` the mod puts them on a few seconds after loading, so for a moment you can see your character
+  without them.
 - **Not every NPC style fits:** NPC hairstyles are made for NPC heads, some float or clip on Jason and Lucia. The same
   goes for some of the other character's styles.
 - **Game restart for new styles:** the item tables are extended once per session, so new styles from an update only
   appear after a restart.
-- **Remove Mod Styles** is not in the nail salon yet.
+- **Remove Mod Styles** is not in the nail salon yet, and where it sits in the barber's menu may still change.
+- **Badge after switching items:** the mod's badge is only refreshed when the game refreshes it, so right after a hot
+  reload, or when you move from a game item to a mod item, the badge of the previous item can stay for a moment.
 - **Other look mods** that dress the player by other routes than the inventory natives are not detected.
 - **Memory:** `npc_outfits` keeps about 130 NPC outfits loaded. If you notice stutter or crashes in busy areas, try
   `npc_outfits=0`.
@@ -296,7 +298,20 @@ collection, put the kept styles into it, let the game load it and apply it to th
 ## Notes for other modders
 
 Everything we learned on the way, with the exact hashes and offsets, is in
-[`docs/modding-notes.md`](docs/modding-notes.md). The short version:
+[`docs/modding-notes.md`](docs/modding-notes.md), including how we did the visible parts:
+
+- [the logo on the item tiles and the message card](docs/modding-notes.md#pictures-and-message-cards)
+- [own tabs and the Remove Mod Styles tile](docs/modding-notes.md#own-menu-entries-and-action-tiles)
+- [item names, badges and texts](docs/modding-notes.md#item-names-badges-and-texts)
+- [loading NPC styles without NPCs](docs/modding-notes.md#loading-an-npcs-outfit-without-the-npc) and
+  [the character kit files](docs/modding-notes.md#character-kit-files)
+
+**Style and item list:** [`docs/styles`](docs/styles) has every style item of the game
+([`shop_items.csv`](docs/styles/shop_items.csv): 1,466 items with name, kind and which shops sell them) and every NPC
+style ([`npc_styles.csv`](docs/styles/npc_styles.csv): 1,630 kits with kind, shop and the NPC models that wear them),
+generated from the game files by `tools/gen_style_list.py`.
+
+The short version:
 
 - **Shop lists** come from `_ITEMDATABASE_GET_ITEM_SOURCE_LIST` (a span of 8-byte entries) and the menu tree from
   `_ITEMDATABASE_GET_ITEM_SET_ENTRIES` (24-byte entries, item key first). Handing back your own span works, as long as
@@ -312,6 +327,12 @@ Everything we learned on the way, with the exact hashes and offsets, is in
   inserting while the game runs froze it.
 - **NPC-only kits** (face tattoos and more) are only in the kit store while an outfit that holds them is loaded.
   `REQUEST_MODEL` alone does not load character kits; requesting the model's first outfit does.
+- **Own texts** for any number of items: answer unknown labels in the game's text lookup (RVA `0x37580D0`).
+  `VISE::_SET_TEXT_LABEL` only overrides up to 64 existing labels.
+- **Badges and edition lines** are labels shared by all items; to change them per item, swap the label in the menu's
+  data binding step (RVA `0x100B0C0`), not in the text lookup.
+- **Saved games keep NPC items** that are in the item tables, but the game only equips at load what it can dress right
+  away.
 
 ## Building
 
