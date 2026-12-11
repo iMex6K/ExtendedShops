@@ -114,6 +114,9 @@ Plus every magazine, chapter, edition and pack style unlocked. The full lists ar
 - **Names, logo and badge:** NPC styles get readable names ("NPC Hairstyle 12"), the ExtendedShops logo on their tile
   instead of an empty picture, and the mod's name where the game shows a pack name
 - **Locked styles open:** styles that need a magazine, a story chapter, an edition or a pack can be bought right away
+- **Shops with their own range:** like in the original game, every shop sells its own fixed part of the new styles
+  (or all of them, if you prefer)
+- **Real prices:** NPC styles cost what the game's own styles of the same kind cost (or nothing, if you prefer)
 - **Whole shop lists:** every branch offers everything any shop of its kind sells
 - **Both characters' styles:** Jason's styles in Lucia's shops and the other way round, with the menu tabs only the
   other character's shop has (Lucia gets Facial Hair and Shaves, Jason gets Makeup) and an extra **Jason** / **Lucia**
@@ -130,14 +133,15 @@ Plus every magazine, chapter, edition and pack style unlocked. The full lists ar
 
 ## Your choice
 
-The defaults give you everything. If you'd rather keep the game's feel, the settings let you decide:
+Out of the box the mod plays like the original game: every shop has its own range of the new styles, and they cost
+money. The settings let you change that:
 
-| | |
-|---|---|
-| **Shop spread** | Every style in every shop, or spread across the shops like the original game does it (random, but always the same per shop). *New in this release.* |
-| **Prices** | On or off. With prices on, the mod's styles cost about what comparable items of the game cost. *New in this release.* |
-| **Jason ↔ Lucia** | Wear the other character's styles in your own shops (`cross_character`), in a tab of their own or mixed in, or keep the two separate. |
-| **Remove Mod Styles** | Take the mod's styles off again in one go, right in the shop (`remove_entry`, see [below](#removing-the-mods-styles-again)). |
+| | Default | Your choice |
+|---|---|---|
+| **Shop spread** | Each shop sells a fixed part (about 40 %) of the mod's styles, chosen by where the shop is and always the same, so it pays to visit other shops | `all_styles_everywhere=1`: every style in every shop |
+| **Prices** | An NPC style costs what one of the game's own styles of the same kind costs, so the price range matches the originals | `prices=0`: NPC styles are free |
+| **Jason ↔ Lucia** | The other character's styles are in your shops, in a tab of their own | `partner_tab=0`: mixed into your own tabs; `cross_character=0`: kept separate |
+| **Remove Mod Styles** | Off while in test | `remove_entry=1`: take the mod's styles off again in one go, right in the shop (see [below](#removing-the-mods-styles-again)) |
 
 Everything else is in [Settings](#settings).
 
@@ -189,6 +193,7 @@ There is no extra menu to learn. Walk into a shop, sit down and browse:
 | Nail salon | Every nail style, plus an **NPCs** tab with the NPC nails |
 
 NPC styles show the mod's logo on their tile and its name as badge, so you can always tell them from the game's own.
+With the default shop spread every shop has its own part of them: another branch of the same shop has others.
 
 ### Removing the mod's styles again
 
@@ -295,8 +300,8 @@ All in `bin\plugins\ExtendedShops\`:
   back on when it loads (face tattoos for example, since their kits are only loaded a little later). With
   `redress_after_load` the mod puts them on a few seconds after loading, so for a moment you can see your character
   without them.
-- **Some NPC styles come and go:** a little under half of the NPC styles are kept loaded by the mod; the others are only in
-  the game while it has streamed an NPC that wears them, and show up in the shop once it has.
+- **A few NPC styles come and go:** in game almost all NPC styles are there (about 1,570 in a test); some 60, mostly
+  hairstyles and beards, only show up once the game has streamed an NPC that wears them.
 - **Game restart for new styles:** the item tables are extended once per session, so new styles from an update only
   appear after a restart.
 - **Remove Mod Styles** is still in test (off by default); the nail salon's entry crashed the game once and has a
