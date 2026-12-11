@@ -1513,6 +1513,8 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 
 } // namespace
 
+void logo_research_tick() { log_stand_in_entry(); }
+
 bool is_other_characters_style_here(uint32_t item)
 {
     std::lock_guard<std::mutex> g(g_partner_mutex);

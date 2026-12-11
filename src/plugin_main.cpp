@@ -49,7 +49,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.24";
+constexpr const char* kVersion = "0.27.25";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -357,6 +357,10 @@ void VISE_CALL on_tick(void*, double dt)
     if (hair && hair != g_saved_hair_template) {
         g_saved_hair_template = hair;
         extshops::save_hair_template(g_ini, hair);
+    }
+    if (static double since = 0.0; (since += dt) >= 1.0) {
+        since = 0.0;
+        extshops::logo_research_tick();
     }
     g_since_tables += dt;
     if (g_since_tables >= 1.0 && s.enabled && s.npc_styles && s.book_npc_styles) {
