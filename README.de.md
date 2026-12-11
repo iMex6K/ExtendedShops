@@ -114,6 +114,9 @@ Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die voll
   Kachel statt eines leeren Bildes und den Mod-Namen dort, wo das Spiel einen Pack-Namen zeigt
 - **Gesperrte Styles offen:** Styles, die ein Magazin, ein Story-Kapitel, eine Edition oder ein Pack brauchen, sind
   sofort kaufbar
+- **Shops mit eigenem Sortiment:** wie im Originalspiel verkauft jeder Shop seinen eigenen, festen Teil der neuen
+  Styles (oder alle, wenn du willst)
+- **Echte Preise:** NPC-Styles kosten so viel wie spieleigene Styles derselben Art (oder nichts, wenn du willst)
 - **Volle Shop-Listen:** jede Filiale bietet alles, was irgendein Shop dieser Art verkauft
 - **Styles beider Figuren:** Jasons Styles in Lucias Shops und umgekehrt, mit den Tabs, die nur der Shop der anderen
   Figur hat (Lucia bekommt Bart und Rasur, Jason Make-up), und einem eigenen Tab **Jason** / **Lucia** pro Reihe,
@@ -130,14 +133,15 @@ Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die voll
 
 ## Deine Wahl
 
-Standardmäßig bekommst du alles. Wer das Spielgefühl des Originals behalten will, entscheidet in den Einstellungen:
+Standardmäßig spielt sich der Mod wie das Originalspiel: Jeder Shop hat sein eigenes Sortiment der neuen Styles, und
+sie kosten Geld. In den Einstellungen kannst du das ändern:
 
-| | |
-|---|---|
-| **Verteilung auf die Shops** | Jeder Style in jedem Shop, oder auf die Shops verteilt wie im Originalspiel (zufällig, aber pro Shop immer gleich). *Neu in diesem Release.* |
-| **Preise** | An oder aus. Mit Preisen kosten die Styles des Mods etwa so viel wie vergleichbare Artikel des Spiels. *Neu in diesem Release.* |
-| **Jason ↔ Lucia** | Die Styles der anderen Figur in deinen Shops tragen (`cross_character`), in einem eigenen Tab oder dazwischen, oder beide getrennt halten. |
-| **Remove Mod Styles** | Die Styles des Mods mit einem Klick wieder abnehmen, direkt im Shop (`remove_entry`, siehe [unten](#mod-styles-wieder-entfernen)). |
+| | Standard | Deine Wahl |
+|---|---|---|
+| **Verteilung auf die Shops** | Jeder Shop verkauft einen festen Teil (rund 40 %) der Styles des Mods, bestimmt durch den Ort des Shops und immer gleich; es lohnt sich also, andere Shops zu besuchen | `all_styles_everywhere=1`: jeder Style in jedem Shop |
+| **Preise** | Ein NPC-Style kostet so viel wie einer der spieleigenen Styles derselben Art, die Preisspanne passt also zu den Originalen | `prices=0`: NPC-Styles sind kostenlos |
+| **Jason ↔ Lucia** | Die Styles der anderen Figur sind in deinen Shops, in einem eigenen Tab | `partner_tab=0`: zwischen deinen eigenen; `cross_character=0`: getrennt |
+| **Remove Mod Styles** | Aus, solange im Test | `remove_entry=1`: die Styles des Mods mit einem Klick wieder abnehmen, direkt im Shop (siehe [unten](#mod-styles-wieder-entfernen)) |
 
 Alles Weitere steht unter [Einstellungen](#einstellungen).
 
@@ -189,6 +193,7 @@ Es gibt kein neues Menü zu lernen. In den Shop gehen, hinsetzen und stöbern:
 | Nagelstudio | Jeder Nagel-Style, dazu ein Tab **NPCs** mit den NPC-Nägeln |
 
 NPC-Styles zeigen das Logo des Mods auf ihrer Kachel und seinen Namen als Badge, so erkennst du sie immer.
+Mit der Standard-Verteilung hat jeder Shop seinen eigenen Teil davon: eine andere Filiale hat andere.
 
 ### Mod-Styles wieder entfernen
 
@@ -298,8 +303,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 - **Spielstand laden:** der Spielstand behält gekaufte NPC-Styles im Inventar, aber das Spiel zieht beim Laden nicht
   immer alle wieder an (zum Beispiel Gesichtstattoos, weil deren Kits erst etwas später geladen sind). Mit
   `redress_after_load` zieht der Mod sie ein paar Sekunden nach dem Laden an, kurz siehst du deine Figur also ohne sie.
-- **Manche NPC-Styles kommen und gehen:** knapp die Hälfte der NPC-Styles hält der Mod geladen; die anderen gibt es
-  nur, solange das Spiel einen NPC geladen hat, der sie trägt, und sie erscheinen im Shop, sobald das der Fall ist.
+- **Ein paar NPC-Styles kommen und gehen:** im Spiel sind fast alle NPC-Styles da (rund 1.570 in einem Test); etwa
+  60, meist Frisuren und Bärte, erscheinen erst, wenn das Spiel einen NPC geladen hat, der sie trägt.
 - **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
   erscheinen erst nach einem Neustart.
 - **Remove Mod Styles** ist noch im Test (standardmäßig aus); der Punkt im Nagelstudio hat das Spiel einmal abstürzen
