@@ -342,6 +342,46 @@ std::mutex g_unworn_mutex;
 Unworn g_unworn[16];
 std::atomic<uint64_t> g_unworn_until{0};
 
+// INVENTORY::_ADD_INVENTORY_ITEM_TO_PED(ped lo, ped hi, id, item guid*): about 2 s after a remove tile was bought,
+// the shop's script puts the hair it still holds as equipped back on the ped its menu shows. Leaving that call out
+// keeps the removed style off from the first moment (before, the mod took it off again a moment later).
+bool removed_style_put_back(const NativeCallContext* c)
+{
+    if (GetTickCount64() >= g_unworn_until.load(std::memory_order_relaxed) || c->arg_count < 4 || !c->args)
+        return false;
+    uint64_t guid[2] = {};
+    SIZE_T got = 0;
+    bool match = false;
+    int which = -1;
+    const uint64_t now = GetTickCount64();
+    for (int a = 2; a < 4 && !match; ++a) {
+        if (c->args[a] < 0x10000 || (c->args[a] >> 47) ||
+            !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[a]), guid, sizeof guid, &got))
+            continue;
+        std::lock_guard<std::mutex> g(g_unworn_mutex);
+        for (const Unworn& u : g_unworn)
+            if (now < u.until && u.guid[0] == guid[0] && u.guid[1] == guid[1]) {
+                match = true;
+                which = a;
+            }
+    }
+    static std::atomic<int> lines{0};
+    if (g_dev_log && lines.fetch_add(1) < 30) {
+        char line[220];
+        std::snprintf(line, sizeof line,
+                      "dev: after a removal the game puts an item on a ped (%016llX %016llX, %llX, item %016llX %016llX): %s",
+                      static_cast<unsigned long long>(c->args[0]), static_cast<unsigned long long>(c->args[1]),
+                      static_cast<unsigned long long>(c->args[2]), static_cast<unsigned long long>(guid[0]),
+                      static_cast<unsigned long long>(guid[1]),
+                      match ? (which == 3 ? "a style just removed, the call is left out" : "a style just removed (argument 3), left out")
+                            : "not one of the removed styles");
+        g_dev_log(line);
+    }
+    if (match && c->result)
+        c->result[0] = 0;
+    return match;
+}
+
 bool answered_as_unworn(const NativeCallContext* c)
 {
     if (GetTickCount64() >= g_unworn_until.load(std::memory_order_relaxed) || c->arg_count < 2 || !c->args ||
@@ -480,6 +520,8 @@ void detour(NativeCallContext* c)
     if (g_trace_until.load(std::memory_order_relaxed) && GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
         trace_call(I, c);
     if (I == g_is_equipped && answered_as_unworn(c))
+        return;
+    if (I == g_add_to_ped && removed_style_put_back(c))
         return;
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_kit(low(c->args[1]));
