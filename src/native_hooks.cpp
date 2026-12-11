@@ -810,9 +810,9 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
 // picture is not in that list, and a tile whose key is unknown there draws nothing even when the picture lookup
 // below answers. So the mod's key reads as a picture of the game's own that the shop menus have loaded anyway; what
 // is drawn is still decided by the picture lookup.
-constexpr uint32_t kAssetEntryRva = 0x04F66960u;
-constexpr uint8_t kAssetEntryCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x65, 0x48, 0x8B, 0x04,
-                                       0x25, 0x58, 0x00, 0x00, 0x00, 0x48, 0x89, 0xCE};
+// (Hooked at the inner function: the outer one, 0x4F66960, starts with a thread-local read that LarpCity rewrites.)
+constexpr uint32_t kAssetEntryRva = 0x04F66AC0u;
+constexpr uint8_t kAssetEntryCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x80, 0x3D};
 constexpr uint64_t kStandInPictureKey = 0x0A8BC6139C4FB713ull;
 using AssetEntryFn = void* (*)(uint64_t key);
 AssetEntryFn g_orig_asset_entry = nullptr;
