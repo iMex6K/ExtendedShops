@@ -97,15 +97,15 @@ Plus every magazine, chapter, edition and pack style unlocked. The full lists ar
 
 ## Your choice
 
-Out of the box the mod plays like the original game: every shop has its own range of the new styles, and they cost
-money. The settings let you change that:
+Out of the box every shop sells every new style, and they cost money like the game's own. The settings let you change
+that, for example to give every shop its own range like in the original game:
 
 | | Default | Your choice |
 |---|---|---|
-| **Shop spread** | Each shop sells a fixed part (about 40 %) of the mod's styles, chosen by where the shop is and always the same, so it pays to visit other shops | `all_styles_everywhere=1`: every style in every shop |
-| **Prices** | An NPC style costs what one of the game's own styles of the same kind costs, so the price range matches the originals | `prices=0`: NPC styles are free |
+| **Shop spread** | Every shop sells every style the mod adds | `all_styles_everywhere=0`: like in the original game, each shop sells a fixed part (about 40 %), chosen by where the shop is and always the same, so it pays to visit other shops |
+| **Prices** | An NPC style costs what the game's own style it is based on costs, so prices stay close to the originals | `prices=0`: NPC styles are free |
 | **Jason ↔ Lucia** | The other character's styles are in your shops, in a tab of their own | `partner_tab=0`: mixed into your own tabs; `cross_character=0`: kept separate |
-| **Remove Mod Styles** | Off while in test | `remove_entry=1`: take the mod's styles off again in one go, right in the shop (see [below](#removing-the-mods-styles-again)) |
+| **Remove Mod Styles** | An entry in the shops takes the mod's styles off again in one go (see [below](#removing-the-mods-styles-again)) | `remove_entry=0`: no extra entries |
 
 Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *ExtendedShops*) or in `ExtendedShops.ini`; every switch is listed under [Settings](#settings).
 
@@ -129,16 +129,17 @@ Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *Extende
 
 - **1,630 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, brows, make-up,
   tattoos, piercings, nails and grillz that the game only puts on NPCs. Each sits next to the shop items of the same
-  kind, with the right camera and pose; the NPC hairstyles get a tab of their own (**NPCs**)
+  kind, with the right camera and pose. NPC hairstyles, hair colours, make-up, nails, piercings and the tattoos of
+  each body zone get tabs of their own (**NPCs**)
 - **Gang face tattoos:** the 30 NPC face tattoos in the tattoo studio under Head & Neck
 - **Always available:** the mod keeps one outfit of about 200 NPC models loaded, so NPC styles are in the shop even
   when no NPC wearing them is around (no NPC is spawned for that)
 - **Names, logo and badge:** NPC styles get readable names ("NPC Hairstyle 12"), the ExtendedShops logo on their tile
   instead of an empty picture, and the mod's name where the game shows a pack name
 - **Locked styles open:** styles that need a magazine, a story chapter, an edition or a pack can be bought right away
-- **Shops with their own range:** like in the original game, every shop sells its own fixed part of the new styles
-  (or all of them, if you prefer)
-- **Real prices:** NPC styles cost what the game's own styles of the same kind cost (or nothing, if you prefer)
+- **Every style in every shop,** or, if you prefer, shops with their own range like in the original game: each sells
+  its own fixed part of the new styles
+- **Real prices:** NPC styles cost what the game's own style they are based on costs (or nothing, if you prefer)
 - **Whole shop lists:** every branch offers everything any shop of its kind sells
 - **Both characters' styles:** Jason's styles in Lucia's shops and the other way round, with the menu tabs only the
   other character's shop has (Lucia gets Facial Hair and Shaves, Jason gets Makeup) and an extra **Jason** / **Lucia**
@@ -208,26 +209,30 @@ There is no extra menu to learn. Walk into a shop, sit down and browse:
 | Nail salon | Every nail style, plus an **NPCs** tab with the NPC nails |
 
 NPC styles show the mod's logo on their tile and its name as badge, so you can always tell them from the game's own.
-With the default shop spread every shop has its own part of them: another branch of the same shop has others.
+By default every shop has all of them. With `all_styles_everywhere=0` every shop has its own part: another branch of
+the same shop has others.
 
 ### Removing the mod's styles again
 
-Switch it on with `remove_entry=1` (it is still in test in this version, so it is off by default). After the next game
-start the shops get entries of the mod's own, each with a single tile:
+The shops get entries of the mod's own, each with a single tile (`remove_entry=0` switches them off from the next game
+start):
 
 | Shop | Entry | Takes off |
 |---|---|---|
 | Barber / hair salon | **Remove Mod Styles**, in the main list | hair, beards, brows and make-up |
-| Tattoo studio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, beside Grillz | one kind each |
+| Tattoo studio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, beside Grillz | one kind each; tattoos and piercings have a second tile that takes off **all** of them, the game's own too |
 | Nail salon | **Remove Mod Nails**, a tab (also needs `remove_nails_entry=1`) | nails |
 
 Highlight the tile to preview yourself without those styles, buy it (free) to take them off. NPC styles leave the
 mod's list for this character; the other character's styles stay in your inventory but are taken off (the game never
-deletes a style it sold you). Real shop items of your own character are not touched.
+deletes a style it sold you). NPC styles your character wears without the mod knowing them (from an older save, for
+example) come off too. Real shop items of your own character are only taken off by the second tile in the tattoo
+studio (**Remove All Tattoos**, **Remove All Piercings**); they stay yours.
 
 ## Settings
 
-In game: <kbd>F4</kbd> → *Extensions & Custom Menus* → *ExtendedShops*. The page has the main switches and two actions:
+In game: <kbd>F4</kbd> → *Extensions & Custom Menus* → *ExtendedShops*. The page has the main switches (among them **NPC styles cost money**,
+**Varied NPC prices** and **Every shop sells everything**) and two actions:
 **Load the player's look again** (puts kept NPC styles back on now) and **Forget kept NPC styles** (empties the list).
 
 Everything else is in `bin\plugins\ExtendedShops\ExtendedShops.ini`. Changes in the ini are read at the next game
@@ -247,14 +252,16 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `partner_tab` | 1 | With `missing_tabs`: the other character's styles go into an extra tab per row (**Jason** / **Lucia**) instead of being mixed in |
 | `npc_styles` | 1 | NPC styles as extra shop items |
 | `npc_tab` | 1 | NPC hairstyles (barber) and NPC nails (nail salon) get a tab of their own; `0` puts them into *Special* and the salon's own tabs |
+| `npc_kind_tabs` | 1 | More NPC tabs: hair colours and make-up at the barber, every tattoo zone and the piercings in the tattoo studio. The NPC styles then leave the game's own tabs. Grillz and beard colours have no NPC tab yet |
 | `npc_outfits` | 1 | Keeps one outfit of about 200 NPC models loaded so every NPC style is available. `0` saves memory, but many NPC styles only appear when an NPC wearing them is nearby |
 | `face_tattoos` | 1 | Keeps the outfits loaded that hold the 30 gang face tattoos |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
 | `all_styles_everywhere` | 1 | 0: like in the game itself, every shop has its own range. Each shop sells a fixed part (about 40 %) of the styles the mod adds, chosen by where the shop is, the same in every session. 1: every shop sells all of them. The game's own styles are not changed |
 | `prices` | 1 | An NPC style costs what the shop item it stands on costs. 0: NPC styles are free. The game's own styles keep their prices |
-| `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ. In a test the shop then showed the styles as sold out |
-| `remove_entry` | 0 | In test: menu entries that take the mod's styles off the current character again, one at the barbers (hair, beards, brows, make-up) and three in the tattoo studios (tattoos, piercings, grillz) |
+| `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ. |
+| `remove_entry` | 1 | Menu entries that take the mod's styles off the current character again, one at the barbers (hair, beards, brows, make-up) and three in the tattoo studios (tattoos, piercings, grillz) |
+| `remove_all_tiles` | 1 | With `remove_entry`: **Remove Mod Tattoos** and **Remove Mod Piercings** get a second tile that takes off every tattoo or piercing, the game's own too (they stay in your inventory) |
 | `remove_nails_entry` | 0 | In test: with `remove_entry` on, the nail salon gets such an entry too (a tab with one tile) |
 | `other_look_mods` | 1 | Steps back when another mod dresses the player (see [Other mods](#other-mods)) |
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
@@ -280,6 +287,7 @@ the mod another name.
 | `remove_entry`, `remove_tile` | `Remove Mod Styles` (barber's menu entry), `Remove all mod styles` (its tile) |
 | `remove_tattoos`, `remove_piercings`, `remove_grillz` | `Remove Mod Tattoos`, `Remove Mod Piercings`, `Remove Mod Grillz` (tattoo studio's menu entries) |
 | `remove_nails` | `Remove Mod Nails` (nail salon's tab) |
+| `remove_all_tattoos`, `remove_all_piercings` | `Remove All Tattoos`, `Remove All Piercings` (the second tiles) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Version {version} loaded` (`{version}` = the mod's version) |
 | `ready_message` | `All {count} NPC styles are ready` (`{count}` = number of NPC styles loaded) |
@@ -330,8 +338,13 @@ All in `bin\plugins\ExtendedShops\`:
   without them.
 - **Game restart for new styles:** the item tables are extended once per session, so new styles from an update only
   appear after a restart.
-- **Remove Mod Styles** is still in test (off by default); the nail salon's entry crashed the game once and has a
-  switch of its own. A new entry only shows after a game start.
+- **Menus can lose their pictures:** in some sessions the shop menus suddenly show no pictures, and the game crashes a
+  little later. The cause is still being looked into. If it happens to you, please send the log (see
+  [Found a bug?](#found-a-bug)).
+- **New NPC tabs and Remove All tiles** (`npc_kind_tabs`, `remove_all_tiles`) are new in this version and not
+  tested much in game yet.
+- **Remove Mod Nails** in the nail salon is still in test (off by default, `remove_nails_entry`); it crashed the game
+  once. New menu entries only show after a game start.
 - **Badge after switching items:** the mod's badge is only refreshed when the game refreshes it, so right after a hot
   reload, or when you move from a game item to a mod item, the badge of the previous item can stay for a moment.
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed. They don't get
