@@ -157,10 +157,14 @@ size_t g_fillout_item_info = SIZE_MAX;
 size_t g_fillout_item_by_name = SIZE_MAX;
 size_t g_insert_outfit_item = SIZE_MAX;
 size_t g_validate_item_list = SIZE_MAX;
+size_t g_use_stackable = SIZE_MAX;
+size_t g_compare_guids = SIZE_MAX;
 size_t g_is_equipped = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
 size_t g_kit_exists = SIZE_MAX;
+size_t g_included_kits = SIZE_MAX;
+thread_local uint32_t t_kit_asked = 0; // the kit _DOES_KIT_EXIST was last asked about on this thread
 size_t g_fillout_ui_data = SIZE_MAX;
 size_t g_add_to_ped = SIZE_MAX;
 size_t g_apply_to_ped = SIZE_MAX;
@@ -461,6 +465,17 @@ void trace_call(size_t site, const NativeCallContext* c)
                   n > 2 ? static_cast<unsigned long long>(c->args[2]) : 0ull,
                   n > 3 ? static_cast<unsigned long long>(c->args[3]) : 0ull, n);
     g_dev_log(line);
+    // The records the game hands to "use a stackable item" (the barber's remove for make-up) and puts into a
+    // purchase's transaction (INVENTORY_COMPARE_GUIDS(collection, record): the item added, the one taken out):
+    // their cells, to learn how they are filled before the mod ever builds one itself.
+    if ((std::strstr(name, "USE_STACKABLE") || std::strstr(name, "COMPARE_GUIDS")) && n > 1 && c->args[1] > 0x10000) {
+        const auto* r = reinterpret_cast<const uint64_t*>(c->args[1]);
+        std::snprintf(line, sizeof line, "trace: its record: %llX %llX %llX %llX %llX %llX %llX %llX",
+                      (unsigned long long)r[0], (unsigned long long)r[1], (unsigned long long)r[2],
+                      (unsigned long long)r[3], (unsigned long long)r[4], (unsigned long long)r[5],
+                      (unsigned long long)r[6], (unsigned long long)r[7]);
+        g_dev_log(line);
+    }
 }
 
 // Research: every call the game makes about one style (the first NPC styles a shop previews while the price range
@@ -509,7 +524,9 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
     g_dev_log(line);
     // What the game wrote for the caller (twice per style and native): the cells and what they point to.
     const char* name = kAliasSites[site].name;
-    if (!std::strstr(name, "FILLOUT_") && !std::strstr(name, "COST") && !std::strstr(name, "PRICE_MODIFIERS"))
+    // ITEMS_FOR_SLOT / GUID_FROM_ITEMID: research into "Applied" on every NPC beard colour (what the inventory hands out).
+    if (!std::strstr(name, "FILLOUT_") && !std::strstr(name, "COST") && !std::strstr(name, "PRICE_MODIFIERS") &&
+        !std::strstr(name, "ITEMS_FOR_SLOT") && !std::strstr(name, "GUID_FROM_ITEMID"))
         return;
     {
         static std::mutex mutex;
@@ -519,7 +536,7 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
             return;
     }
     const auto heap = [](uint64_t q) { return q > 0x100000 && !(q >> 40) ; };
-    for (int i = 1; i < n && i < 4; ++i) {
+    for (int i = 1; i < n && i < 6; ++i) {
         uint64_t cells[10] = {};
         SIZE_T got = 0;
         if (!heap(c->args[i]) ||
@@ -579,8 +596,64 @@ void detour(NativeCallContext* c)
                 g_dev_log("dev: remove tile: its kit was asked for and answered as there");
             return;
         }
+        if (c->arg_count >= 2 && c->args)
+            t_kit_asked = low(c->args[1]); // see _GET_INCLUDED_KITS_FOR_MODEL below
         g_orig[I](c);
         return;
+    }
+    // MISC::_GET_INCLUDED_KITS_FOR_MODEL(outfit, model, out) -> bool: the kits an item's outfit puts on a model.
+    // The shops call a beard colour "Applied" (tick on the tile, no "Buy") when this fails for the outfit its item
+    // names, or when the ped wears every kit it hands out (shared.cs tile builder func_9BBCBD, func_605A5B;
+    // native program func_0050A0, func_00580F). An NPC style names its own kit there and no outfit of that name
+    // exists: it failed, and an answer without kits still counts as "wears them all". So a style the shop's look
+    // does not wear is answered with the kits of a beard colour of the game's that look does not wear either; a
+    // worn one is left as the game answers (applied).
+    //
+    // 0.27.45: the script first asks whether the item's name is a kit (shared.cs func_378981: _DOES_KIT_EXIST, then
+    // _DOES_OUTFIT_EXIST). An NPC style IS a kit, so the outfit it then asks the kits of is 0, which fails: applied.
+    // Outfit 0 is therefore taken as the style whose kit was asked for last on this thread, and answered as found
+    // when the shop's look does not wear it (the script then checks outfit 0 itself: nothing worn, not applied).
+    if (I == g_included_kits) {
+        g_orig[I](c);
+        if (c->arg_count >= 1 && c->args && c->result && !c->result[0]) {
+            const uint32_t asked = low(c->args[0]);
+            const uint32_t key = asked ? asked : t_kit_asked;
+            if (key && is_virtual_item(key) && !is_reset_item(key)) {
+                const int worn = npc_style_applied(key);
+                const uint32_t stand_in = worn == 0 && asked ? unworn_game_beard_colour() : 0;
+                if (stand_in)
+                    call_as(I, c, stand_in);
+                else if (worn == 0)
+                    c->result[0] = 1;
+                static std::atomic<int> lines{0}, after_purchase{0};
+                if (g_dev_log && (makeup_bought_just_now() ? after_purchase.fetch_add(1) < 400
+                                                           : worn >= 0 && lines.fetch_add(1) < 12)) {
+                    char line[200];
+                    std::snprintf(line, sizeof line, "dev: the kits of %s %08X were asked for a model: none; %s -> %lld",
+                                  asked ? "NPC style" : "outfit 0, last kit asked for", key,
+                                  worn < 0 ? "look not readable, left as it is" : worn ? "worn, left as it is (applied)" : "answered as found (not applied)",
+                                  static_cast<long long>(c->result[0]));
+                    g_dev_log(line);
+                }
+            }
+        }
+        return;
+    }
+    // The barber's "remove" for a make-up uses one of it up: _INVENTORY_USE_STACKABLE_ITEM(inventory, record), the
+    // record's item at +0x14 (shared.cs func_692893). An NPC make-up used up like that is no longer kept.
+    if (I == g_use_stackable && c->arg_count >= 2 && c->args && c->args[1] > 0x10000) {
+        const auto* record = reinterpret_cast<const uint64_t*>(c->args[1]);
+        // The game's own call (the mod's passes a record on its stack with the same type: nothing new to learn).
+        if (static_cast<uint32_t>(record[1]) == 0x518E5C1Cu && record[0] > 0x10000)
+            note_item_record_type(record[0]);
+        on_item_used_up(low(c->args[0]), *reinterpret_cast<const uint32_t*>(c->args[1] + 0x14));
+    }
+    // A purchase's "take the old one out" record is of the same type (INVENTORY_COMPARE_GUIDS(collection, record),
+    // its second cell is the bare slot 05A6C39D): the type is learnt from it as well.
+    if (I == g_compare_guids && c->arg_count >= 2 && c->args && c->args[1] > 0x10000) {
+        const auto* record = reinterpret_cast<const uint64_t*>(c->args[1]);
+        if (record[1] == 0x05A6C39Dull && record[0] > 0x10000)
+            note_item_record_type(record[0]);
     }
     if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
         on_inventory_seen(low(c->args[0]));
@@ -701,8 +774,14 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_kit_props = i;
         else if (std::strcmp(name, "MISC::_DOES_KIT_EXIST") == 0)
             g_kit_exists = i;
+        else if (std::strcmp(name, "MISC::_GET_INCLUDED_KITS_FOR_MODEL") == 0)
+            g_included_kits = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST") == 0)
             g_validate_item_list = i;
+        else if (std::strcmp(name, "INVENTORY::_INVENTORY_USE_STACKABLE_ITEM") == 0)
+            g_use_stackable = i;
+        else if (std::strcmp(name, "INVENTORY::INVENTORY_COMPARE_GUIDS") == 0)
+            g_compare_guids = i;
         else if (std::strcmp(name, "INVENTORY::INVENTORY_IS_INVENTORY_ITEM_EQUIPPED") == 0)
             g_is_equipped = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION") == 0)
@@ -754,6 +833,7 @@ void watch_item_calls(uint32_t key)
     g_watch_key = key;
 }
 void watch_item_texts() { g_watch_ms = GetTickCount64(); }
+uint32_t watched_item() { return g_watch_key.load(std::memory_order_relaxed); }
 bool item_calls_watched(uint32_t* key)
 {
     if (key)

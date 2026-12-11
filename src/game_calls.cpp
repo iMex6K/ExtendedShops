@@ -9,6 +9,7 @@
 #include <cstring>
 #include <iterator>
 #include <mutex>
+#include <atomic>
 #include <unordered_map>
 
 namespace extshops {
@@ -80,7 +81,7 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
 
 // The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
 // they do not match only loses that part.
-enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kCostCount, kShopCost, kBuyAwardCosts, kBuyableAward, kAwardValid, kInventoryCallCount };
+enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kCostCount, kShopCost, kBuyAwardCosts, kBuyableAward, kAwardValid, kUseStackable, kInventoryCallCount };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
     {"INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID", 0xE7A37576779202C1ull, 0x03E8A200u},
@@ -94,8 +95,35 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"ITEMDATABASE::_ITEMDATABASE_FILLOUT_BUY_AWARD_ACQUIRE_COSTS", 0x8985F65D4AD1DF09ull, 0x03E8CCD0u},
     {"ITEMDATABASE::ITEMDATABASE_IS_BUYABLE_AWARD_VALID", 0xC05BDDEBB318ACDFull, 0x03E8DF10u},
     {"ITEMDATABASE::_ITEMDATABASE_IS_AWARD_VALID", 0xB3F7481910DAB0E5ull, 0x03E8DE50u},
+    {"INVENTORY::_INVENTORY_USE_STACKABLE_ITEM", 0x57630A15EAAA0AC4ull, 0x03E8B8B0u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
+// The character's stored outfit (PERSCHAR): the shops' scripts keep the look they put back on after a purchase in
+// it, so a style taken off the ped must leave it as well. Where they do not match only that part is lost.
+enum CharacterCall : size_t { kPlayerIndex, kPlayerCharacter, kActiveOutfit, kOutfitHandle, kCopyToStored, kCopyAppearance, kCharacterCallCount };
+constexpr NativeSite kCharacterSites[kCharacterCallCount] = {
+    {"PLAYER::GET_PLAYER_INDEX", 0x26A8372BB81C7A4Full, 0x04501320u},
+    {"PLAYER::_GET_PLAYER_CHARACTER_HASH", 0x6BB683FC651CCE47ull, 0x04500A90u},
+    {"PERSCHAR::_GET_ACTIVE_PERSCHAR_OUTFIT_HASH", 0x191BF9A5317725A0ull, 0x03E848E0u},
+    {"PERSCHAR::_GET_HANDLE_OF_PERSCHAR_OUTFIT", 0x0E21C2761D0FB0EBull, 0x03E85A00u},
+    {"MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT", 0xFE3B247C095DE5E5ull, 0x03E83650u},
+    {"MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION", 0xC4A66B60B1AB2291ull, 0x03E835F0u},
+};
+Handler g_character_handlers[kCharacterCallCount] = {};
+
+bool call_character(CharacterCall which, std::initializer_list<uint64_t> args, uint64_t (&res)[4])
+{
+    std::memset(res, 0, sizeof res);
+    for (const Handler h : g_character_handlers)
+        if (!h)
+            return false;
+    uint64_t a[6] = {};
+    std::copy(args.begin(), args.end(), a);
+    NativeCallContext c{a, res, static_cast<int32_t>(args.size()), 0};
+    g_character_handlers[which](&c);
+    return true;
+}
+
 constexpr uint32_t kAnySlot = 0xA1212100u;
 Handler g_inventory_handlers[kInventoryCallCount] = {};
 
@@ -172,6 +200,34 @@ bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[
 }
 
 bool inventory_item_worn(uint32_t inventory, uint32_t item) { return inventory_item_equipped(inventory, item) == 1; }
+
+// Make-up is a stackable item the game uses up: the barber's "remove" does exactly this call for the make-up worn.
+// The game's "use one of a stackable item" (the barber's and the nail salon's remove): the native takes the
+// script's record, 0x30 bytes: +0 the record's type (a pointer the scripts' runtime set, the same for every such
+// record of a session: learnt from a record the game itself made), +8 an action (518E5C1C in the shops' remove),
+// +0x10 a reason (350BCC77), +0x14 the item, +0x18 the item's instance (two cells), +0x28 the count. Seen in the
+// game's own calls on 2026-12-11; a call with an instance id instead of a record stopped the game (0.27.54).
+std::atomic<uint64_t> g_use_record_type{0};
+std::atomic<bool> g_use_up_enabled{true};
+
+void note_item_record_type(uint64_t type) { g_use_record_type.store(type, std::memory_order_relaxed); }
+void set_use_up_enabled(bool on) { g_use_up_enabled.store(on, std::memory_order_relaxed); }
+bool use_up_ready() { return g_use_up_enabled.load() && g_use_record_type.load() != 0 && inventory_calls_ready(); }
+
+bool use_up_inventory_item(uint32_t inventory, uint32_t item)
+{
+    uint64_t guid[2], res[4];
+    if (!use_up_ready() || !guid_of_item(inventory, item, guid))
+        return false;
+    uint64_t record[8] = {};
+    record[0] = g_use_record_type.load(std::memory_order_relaxed);
+    record[1] = 0x518E5C1Cull;
+    record[2] = (static_cast<uint64_t>(item) << 32) | 0x350BCC77ull;
+    record[3] = guid[0];
+    record[4] = guid[1];
+    record[5] = 1;
+    return call_inventory(kUseStackable, {inventory, reinterpret_cast<uint64_t>(&record[0])}, res);
+}
 
 // A style stays in the inventory for good (the game's removal takes other kinds of items only); what the game does
 // with one is equip it or not: _INVENTORY_EQUIP_ITEM_WITH_GUID(inventory, guid*, equipped, reason) -> request.
@@ -383,6 +439,13 @@ bool put_on_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answ
 
 bool resolve_game_calls(uintptr_t image_base, std::string& details)
 {
+    for (size_t i = 0; i < kCharacterCallCount; ++i) {
+        const uintptr_t at = image_base + kCharacterSites[i].rva;
+        if (is_native_handler(at, kCharacterSites[i].hash))
+            g_character_handlers[i] = reinterpret_cast<Handler>(at);
+        else
+            details += std::string(kCharacterSites[i].name) + ": handler does not match this game build\n";
+    }
     for (size_t i = 0; i < kInventoryCallCount; ++i) {
         const uintptr_t at = image_base + kInventorySites[i].rva;
         if (is_native_handler(at, kInventorySites[i].hash))
@@ -453,6 +516,54 @@ bool insert_kit(uint32_t coll, uint32_t kit)
 }
 
 bool remove_collection_item(uint32_t coll, uint32_t item) { return call_bool(kRemoveItem, {coll, item}); }
+
+uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit)
+{
+    uint64_t res[4];
+    if (!character || !call_character(kActiveOutfit, {character, 0}, res))
+        return 0;
+    const uint32_t active = static_cast<uint32_t>(res[0]);
+    if (outfit)
+        *outfit = active;
+    if (!active || !call_character(kOutfitHandle, {character, active}, res))
+        return 0;
+    const uint32_t handle = static_cast<uint32_t>(res[0]);
+    return handle == 0xFFFFFFFFu ? 0 : handle;
+}
+
+bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_t outfit)
+{
+    uint64_t res[4];
+    return character && coll && outfit && call_character(kCopyToStored, {character, coll, outfit}, res);
+}
+
+bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll)
+{
+    uint64_t res[4];
+    return coll && call_character(kCopyAppearance, {ped.lo, ped.hi, coll}, res) && (res[0] & 0xFF) != 0;
+}
+
+uint32_t stored_outfit_of_player(uint32_t* character, uint32_t* outfit)
+{
+    uint64_t res[4];
+    if (!call_character(kPlayerIndex, {}, res))
+        return 0;
+    const uint64_t player = res[0];
+    if (!call_character(kPlayerCharacter, {player}, res))
+        return 0;
+    const uint32_t who = static_cast<uint32_t>(res[0]);
+    if (!who || !call_character(kActiveOutfit, {who, 0}, res))
+        return 0;
+    const uint32_t active = static_cast<uint32_t>(res[0]);
+    if (character)
+        *character = who;
+    if (outfit)
+        *outfit = active;
+    if (!active || !call_character(kOutfitHandle, {who, active}, res))
+        return 0;
+    const uint32_t handle = static_cast<uint32_t>(res[0]);
+    return handle == 0xFFFFFFFFu ? 0 : handle;
+}
 
 void set_game_calls_host(const vise_host_api_v1* host) { g_host = host; }
 

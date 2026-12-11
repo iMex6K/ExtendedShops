@@ -32,6 +32,7 @@ void set_npc_style_prices(bool on, bool range = false);
 void answer_as_unworn(const uint64_t (&guid)[2], uint64_t ms);
 void watch_item_calls(uint32_t key);      // developer log: every item native called for this style from now on
 void watch_item_texts();                  // ... and, for 3 s from now, the texts the menus fetch
+uint32_t watched_item();                  // the style being watched, 0 when none
 bool item_calls_watched(uint32_t* key);   // whether those 3 s are running
 void trace_item_natives(uint64_t ms); // developer log: the inventory and outfit natives called from now on
 // The item whose costs an NPC style shows (0 when none is known); tmpl is the item the style stands on.

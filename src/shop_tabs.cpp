@@ -419,12 +419,100 @@ TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row,
     const NodeList tabs = children_of(node);
     if (!list_ok(tabs) || *tabs.count == 0)
         return TabResult::NotFound;
-    if (find_in(tabs, tab))
-        return TabResult::AlreadyThere;
+    // A tab an earlier load of the mod added is moved to its place by add_tab_after.
     const uint8_t* const sibling = node_at(tabs, at_end ? static_cast<uint16_t>(*tabs.count - 1) : 0);
     if (!sibling)
         return TabResult::NotFound;
     return add_tab_after(image_base, shop_type, key_of(sibling), tab);
+}
+
+namespace {
+constexpr uint32_t kTabKind = 0x70734FA0u; // the kind (+4) of the tabs of a row, in every shop
+
+uint8_t* first_of_kind(NodeList l, uint32_t kind, int depth)
+{
+    if (depth > kDeepest || !list_ok(l))
+        return nullptr;
+    for (uint16_t i = 0; i < *l.count; ++i) {
+        uint8_t* const node = node_at(l, i);
+        if (!node)
+            continue;
+        if (*reinterpret_cast<const uint32_t*>(node + 4) == kind)
+            return node;
+        if (uint8_t* const found = first_of_kind(children_of(node), kind, depth + 1))
+            return found;
+    }
+    return nullptr;
+}
+} // namespace
+
+TabResult split_list(uintptr_t image_base, uint32_t shop_type, uint32_t list, uint32_t own_tab, uint32_t npc_tab)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return ready ? TabResult::NotFound : TabResult::NotReady;
+    NodeList in{};
+    uint16_t at = 0;
+    if (!find_list_of(roots, list, 0, in, at))
+        return TabResult::NotFound;
+    uint8_t* const node = node_at(in, at);
+    if (!node || !readable(node, kNodeBytes, true))
+        return TabResult::NotFound;
+    const NodeList tabs = children_of(node);
+    const uint16_t have = *tabs.count;
+    if (have != 0)
+        return list_ok(tabs) && find_in(tabs, own_tab) && find_in(tabs, npc_tab) ? TabResult::AlreadyThere : TabResult::NotFound;
+    const uint8_t* const model = first_of_kind(roots, kTabKind, 0);
+    if (!model)
+        return TabResult::NotFound;
+    // Never freed: the game reads its tree for the whole session.
+    auto* own = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
+    auto* npc = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
+    auto** nodes = static_cast<uint8_t**>(std::calloc(2, sizeof(void*)));
+    if (!own || !npc || !nodes) {
+        std::free(own);
+        std::free(npc);
+        std::free(nodes);
+        return TabResult::NotReady;
+    }
+    std::memcpy(own, model, 0x18); // kind, flags and switch of a tab
+    std::memcpy(npc, model, 0x18);
+    *reinterpret_cast<uint32_t*>(own) = own_tab;
+    *reinterpret_cast<uint32_t*>(npc) = npc_tab;
+    std::memcpy(own + 0x28, node + 0x28, 0x10); // the list's items, their count and capacity
+    nodes[0] = own;
+    nodes[1] = npc;
+    // The tabs first, then the items leave the list: a reader in between sees both.
+    *reinterpret_cast<uint8_t***>(node + 0x18) = nodes;
+    reinterpret_cast<uint16_t*>(node + 0x20)[1] = 2;
+    reinterpret_cast<uint16_t*>(node + 0x20)[0] = 2;
+    *reinterpret_cast<uint16_t*>(node + 0x30) = 0;
+    return TabResult::Added;
+}
+
+bool join_list(uintptr_t image_base, uint32_t shop_type, uint32_t list, uint32_t own_tab)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return false;
+    NodeList in{};
+    uint16_t at = 0;
+    if (!find_list_of(roots, list, 0, in, at))
+        return false;
+    uint8_t* const node = node_at(in, at);
+    if (!node || !readable(node, kNodeBytes, true))
+        return false;
+    const NodeList tabs = children_of(node);
+    if (!list_ok(tabs) || *tabs.count == 0)
+        return false;
+    const uint8_t* const own = find_in(tabs, own_tab);
+    if (!own)
+        return false;
+    std::memcpy(node + 0x28, own + 0x28, 0x10);
+    reinterpret_cast<uint16_t*>(node + 0x20)[0] = 0;
+    return true;
 }
 
 bool items_below(uintptr_t image_base, uint32_t shop_type, uint32_t row, std::vector<TabItem>& items,

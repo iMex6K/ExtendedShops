@@ -59,6 +59,17 @@ uint32_t request_outfit_collection();                                     // MIS
 bool copy_ped_to_collection(EntityHandle ped, uint32_t coll);
 bool insert_kit(uint32_t coll, uint32_t kit);                             // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
 bool remove_collection_item(uint32_t coll, uint32_t item);                // MISC::_REMOVE_OUTFIT_COLLECTION_ITEM
+// The outfit collection the game stores the player character's look in (PERSCHAR), 0 when it cannot be told.
+// `character` and `outfit` get the character's and the active outfit's hash.
+uint32_t stored_outfit_of_player(uint32_t* character = nullptr, uint32_t* outfit = nullptr);
+// The same for any of the two characters (hashes 072B3FF4 and D058819F).
+uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit = nullptr);
+// MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT: what the game's scripts do after a look changed.
+bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_t outfit);
+// MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION: hair, tattoos ... without the clothes. The game keeps that
+// per character in the stored outfit kAppearanceOutfit.
+bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll);
+constexpr uint32_t kAppearanceOutfit = 0x3DB5F65Au;
 bool load_outfit_collection(uint32_t coll);                               // the game's own collection load
 OutfitRequest outfit_request(uint32_t coll);                              // MISC::_GET_APPEARANCE_OF_OUTFIT_...
 bool outfit_request_loaded(const OutfitRequest& r);                       // MISC::_HAS_OUTFIT_REQUEST_LOADED
@@ -75,6 +86,12 @@ enum class TakeOff { CallsMissing, NotFound, NotWorn, Asked };
 // number of the game's request, which it works off later.
 TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
 bool inventory_item_worn(uint32_t inventory, uint32_t item);
+// INVENTORY::_INVENTORY_USE_STACKABLE_ITEM on the item's instance: takes one of it out of the inventory.
+bool use_up_inventory_item(uint32_t inventory, uint32_t item);
+// The type of the game's own item records (learnt from one it made); the use-up call needs it.
+void note_item_record_type(uint64_t type);
+void set_use_up_enabled(bool on);
+bool use_up_ready();
 bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2]); // the item's instance
 // PED::_REMOVE_OUTFIT_KIT_FROM_PED(ped, kit): the game's own "take this kit off the ped". Applying a look
 // (apply_outfit_request) only puts kits on; a kit the look lacks stays on the ped.

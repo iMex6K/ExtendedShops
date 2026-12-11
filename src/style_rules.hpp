@@ -31,7 +31,7 @@ struct RuleSettings {
     bool unlock_locked_styles = true;  // magazine, chapter, edition and pack styles
     bool whole_shop_lists = true;      // items of every shop of the same kind, not only known ones
     bool cross_character = true;       // Jason's styles in Lucia's shops and the other way round
-    bool all_styles_everywhere = false; // 1: every shop offers all of the mod's styles; 0: each shop a fixed part
+    bool all_styles_everywhere = true;  // 1: every shop offers all of the mod's styles; 0: each shop a fixed part
     bool prices = true;                // NPC styles cost money like the game's own styles; 0: they are free
     bool price_range = false;          // experimental: NPC style prices spread over the game's price range
     bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
@@ -39,6 +39,7 @@ struct RuleSettings {
     bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder
     bool npc_tab = true;               // NPC hairstyles in a tab of their own instead of the Special tab
     bool npc_kind_tabs = true;         // NPC hair colours, make-up, tattoos and piercings in tabs of their own
+    bool npc_list_tabs = true;         // Facial Hair Color and Grillz get tabs (own items, NPC styles)
     bool remove_all_tiles = true;      // the studios' remove entries hold a second tile for every tattoo / piercing
     bool book_npc_styles = true;       // a bought NPC style goes into the inventory (item_tables.cpp)
     bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)

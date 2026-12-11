@@ -256,7 +256,7 @@ Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
 | `face_tattoos` | 1 | Hält die Outfits geladen, in denen die 30 Gang-Gesichtstattoos stecken |
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
-| `all_styles_everywhere` | 0 | 0: wie im Spiel selbst hat jeder Laden sein eigenes Sortiment. Jeder Laden verkauft einen festen Teil (rund 40 %) der Styles, die der Mod hinzufügt, bestimmt durch den Ort des Ladens und in jeder Sitzung gleich. 1: jeder Laden verkauft alle. Die Styles des Spiels bleiben unverändert |
+| `all_styles_everywhere` | 1 | 0: wie im Spiel selbst hat jeder Laden sein eigenes Sortiment. Jeder Laden verkauft einen festen Teil (rund 40 %) der Styles, die der Mod hinzufügt, bestimmt durch den Ort des Ladens und in jeder Sitzung gleich. 1: jeder Laden verkauft alle. Die Styles des Spiels bleiben unverändert |
 | `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt. 0: NPC-Styles sind kostenlos. Die Styles des Spiels behalten ihre Preise |
 | `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also. |
 | `remove_entry` | 1 | Menüpunkte, die die Styles des Mods von der aktuellen Figur wieder entfernen, einer beim Friseur (Haare, Bärte, Brauen, Make-up) und drei im Tattoostudio (Tattoos, Piercings, Grillz) |

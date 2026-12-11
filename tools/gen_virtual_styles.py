@@ -77,6 +77,10 @@ FACE_TATTOO_TEMPLATE = 0x803DEA88
 # Likewise NPC beards and moustaches (Z-ROX pages 3, 5): the first item of the barber list "Facial Hair Style /
 # Standard" (node 9D468CD0), where ExtendedShops puts them.
 BEARD_TEMPLATE = 0x673142A6
+# NPC make-up and grillz: no Z-ROX entry of these groups is a shop item, so they had no item record at all and
+# could not be bought. They borrow a make-up look of Lucia's barber ("Smoke & Gloss") and a grill set of the studios.
+MAKEUP_TEMPLATE = 0x515A57C5
+GRILLZ_TEMPLATE = 0x052BB0D0
 print("from the kit store:", extra, "templates:", len(template_items))
 rows = ["    {0x%08Xu, StyleGroup::%s, %d}," % (k, GROUPS[g], s) for k, (g, s) in sorted(kits.items())]
 with open(sys.argv[2], "w") as f:
@@ -90,6 +94,8 @@ with open(sys.argv[2], "w") as f:
             "} // namespace extshops\n" % ("\n".join(rows), "\n".join(
                 ["    {0x%08Xu, StyleGroup::Piercings, 0}," % k for c, k in sorted(template_items.items())] +
                 ["    {0x%08Xu, StyleGroup::Tattoos, 20}," % FACE_TATTOO_TEMPLATE] +
-                ["    {0x%08Xu, StyleGroup::FacialHair, %d}," % (BEARD_TEMPLATE, p) for p in (3, 5)])))
+                ["    {0x%08Xu, StyleGroup::FacialHair, %d}," % (BEARD_TEMPLATE, p) for p in (3, 5)] +
+                ["    {0x%08Xu, StyleGroup::Makeup, 11}," % MAKEUP_TEMPLATE,
+                 "    {0x%08Xu, StyleGroup::Grills, 45}," % GRILLZ_TEMPLATE])))
 from collections import Counter
 print(len(kits), Counter(GROUPS[g] for g, s in kits.values()))

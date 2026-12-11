@@ -10,6 +10,8 @@
 // the kept NPC style of that kind.
 #pragma once
 
+#include <vector>
+
 #include <vise.hpp>
 
 #include <cstdint>
@@ -29,6 +31,14 @@ struct KeptStylesOptions {
     int self_test = 0;                       // developer: 1 styles on and off again, 2 play a mod that fights the look
     bool price_rows = true;                  // [Developer] price_rows: costs written into the NPC styles' own entries
     bool menu_look_fix = true;               // [Developer] menu_look_fix: a removed style reads as not equipped at once
+    bool outfit_repair = false;              // [Developer] outfit_repair: take the player's styles out of the other character's stored outfit
+    bool per_save = false;                   // [Developer] per_save: a kept style this save's inventory lacks is not put on
+    bool applied_fix = true;                 // [Developer] applied_fix: NPC styles not worn do not read "Applied"
+    bool companion_look = true;              // [Developer] companion_look: the other character's ped gets its own kept styles
+    bool wheel_look = true;                  // [Developer] wheel_look: kept styles go into the character's stored outfit
+    // One make-up at a time, as in the game: a bought NPC make-up uses up the NPC make-ups bought before it.
+    bool makeup_replace = true;
+    bool start_refresh = true;               // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).
@@ -57,12 +67,22 @@ uint64_t ms_since_last_preview();
 void kept_styles_tick(const vise::Host& host, double dt);
 // Menu actions.
 void kept_styles_redress_now();
+// Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
+std::vector<uint32_t> kept_style_kits();
+// Research: an NPC make-up or NPC nails were bought within the last seconds.
+bool makeup_bought_just_now();
+// The game used an item of an inventory up (the barber's remove for a make-up): an NPC style is taken off the kept list.
+void on_item_used_up(uint32_t inventory, uint32_t item);
 void kept_styles_forget();
 // The shops' tile that takes the mod's styles off (mod_actions.hpp): its preview shows the look without the kept
 // styles, buying it empties the character's list and dresses the player without them (done by the next tick).
 void on_preview_without_kept(uint32_t collection, uint32_t tile);
 void kept_styles_remove_all(uint32_t tile);
-void on_inventory_seen(uint32_t inventory); // the inventory a shop's purchase goes to
+void on_inventory_seen(uint32_t inventory);
+// The player's inventory as the game last named it, 0 before that.
+uint32_t known_inventory(); // the inventory a shop's purchase goes to
+int npc_style_applied(uint32_t kit); // 1 the shop's look wears it, 0 not, -1 unknown or switched off
+uint32_t unworn_game_beard_colour();  // a game beard colour the shop's look does not wear, 0 when none
 
 // Group and page of a style (the game's own and the mod's), false when unknown.
 struct AppearanceItem;

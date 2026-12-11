@@ -91,7 +91,7 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
         SUCCEEDED(factory->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ,
                                                      WICDecodeMetadataCacheOnLoad, &decoder)) &&
         SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(factory->CreateFormatConverter(&converter)) &&
-        SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0,
+        SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
                                         WICBitmapPaletteTypeCustom)) &&
         SUCCEEDED(converter->GetSize(&own_width, &own_height)) && own_width >= 1 && own_height >= 1 &&
         own_width <= kLargest && own_height <= kLargest) {
@@ -179,7 +179,7 @@ struct TextureDescription {
     uint16_t width, height;
     uint16_t mips = 1;
     uint8_t one = 1;
-    uint8_t format = 0x1C; // DXGI_FORMAT_R8G8B8A8_UNORM
+    uint8_t format = 0x1C; // the game reads the pixels as blue, green, red, alpha (seen on the tiles: red and blue were swapped)
     uint8_t all = 0xFF;
     uint8_t zero = 0;
     uint8_t last = 1;

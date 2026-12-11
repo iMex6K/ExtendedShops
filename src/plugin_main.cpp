@@ -13,6 +13,7 @@
 #include "hook_times.hpp"
 #include "item_tables.hpp"
 #include "item_texts.hpp"
+#include "shop_tabs.hpp"
 #include "kept_styles.hpp"
 #include "mod_picture.hpp"
 #include "native_hooks.hpp"
@@ -41,15 +42,22 @@ std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 int g_self_test = 0; // [Developer] self_test=1
 bool g_price_rows = true; // [Developer] price_rows=0: cost natives answered for another item again
 bool g_menu_look_fix = true; // [Developer] menu_look_fix=0 switches it off
+bool g_companion_look = true; // [Developer] companion_look=0
+bool g_start_refresh = true; // [Developer] start_refresh=0
+bool g_applied_fix = true; // [Developer] applied_fix=0
+bool g_wheel_look = true; // [Developer] wheel_look=0
+bool g_makeup_replace = true; // [Developer] makeup_replace=0
+bool g_per_save = false; // [Developer] per_save=1
+bool g_outfit_repair = false; // [Developer] outfit_repair=1: see kept_styles repair_other_characters_outfit
 
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 {
     return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
-            g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix};
+            g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_applied_fix, g_companion_look, g_wheel_look, g_makeup_replace, g_start_refresh};
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.31";
+constexpr const char* kVersion = "0.27.67";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -460,13 +468,26 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         g_start_text.replace(at, 9, kVersion);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"));
+    for (uint32_t tab : {extshops::kBeardColorOwnTabNode, extshops::kGrillzOwnTabNode})
+        extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", L"Standard"));
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     if (g_saved_hair_template)
         extshops::set_hair_template(g_saved_hair_template);
     extshops::set_npc_style_prices(s.prices, s.price_range);
     g_self_test = GetPrivateProfileIntW(L"Developer", L"self_test", 0, g_ini.c_str());
+    extshops::set_face_camera(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"face_camera", 0, g_ini.c_str())));
     g_price_rows = GetPrivateProfileIntW(L"Developer", L"price_rows", 1, g_ini.c_str()) != 0;
     g_menu_look_fix = GetPrivateProfileIntW(L"Developer", L"menu_look_fix", 1, g_ini.c_str()) != 0;
+    g_companion_look = GetPrivateProfileIntW(L"Developer", L"companion_look", 1, g_ini.c_str()) != 0;
+    g_start_refresh = GetPrivateProfileIntW(L"Developer", L"start_refresh", 1, g_ini.c_str()) != 0;
+    g_applied_fix = GetPrivateProfileIntW(L"Developer", L"applied_fix", 1, g_ini.c_str()) != 0;
+    g_wheel_look = GetPrivateProfileIntW(L"Developer", L"wheel_look", 1, g_ini.c_str()) != 0;
+    g_makeup_replace = GetPrivateProfileIntW(L"Developer", L"makeup_replace", 1, g_ini.c_str()) != 0;
+    extshops::set_use_up_enabled(GetPrivateProfileIntW(L"Developer", L"use_up_old", 1, g_ini.c_str()) != 0);
+    extshops::set_logo_fallback(GetPrivateProfileIntW(L"Developer", L"logo_fallback", 1, g_ini.c_str()) != 0);
+    extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
+    g_per_save = GetPrivateProfileIntW(L"Developer", L"per_save", 0, g_ini.c_str()) != 0;
+    g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
     extshops::kept_styles_configure(kept_options(s),
                                     g_dir + L"KeptStyles.txt", &log_line);
     {
