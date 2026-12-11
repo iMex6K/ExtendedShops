@@ -477,7 +477,7 @@ bool style_on_ped(EntityHandle ped, uint32_t style)
     return is_on;
 }
 
-void run_self_test(EntityHandle ped, uint32_t model)
+void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
     struct TestStyle {
         uint32_t style;
@@ -553,6 +553,7 @@ void run_self_test(EntityHandle ped, uint32_t model)
             log("self-test: %s %08X after the removal: %s", kStyles[i].what, kStyles[i].style, still ? "STILL ON" : "off");
         }
         log("self-test: %d styles went on, %d of them came off again; loading the look from before", on, off);
+        log("self-test: hint box %s", show_shop_hint(host, g_options.mod_name, "Self-test finished", 5.0f) ? "shown" : "NOT shown");
         g_dressing = true;
         const bool taken = load_outfit_collection(saved);
         g_dressing = false;
@@ -965,8 +966,11 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     log("the mod's styles removed in a shop: %zu styles taken off the player", g_take_off.size());
     g_take_off.clear();
     if (!g_options.removed_text.empty() &&
-        !(g_options.removed_alert && show_alert(find_game_image(), g_options.removed_text, g_log)))
+        !(g_options.removed_alert && show_alert(find_game_image(), g_options.removed_text, g_log)) &&
+        !show_shop_hint(host, g_options.mod_name, g_options.removed_text, 6.0f))
         show_message(host, g_options.mod_name, g_options.removed_text, 7.0f, g_log);
+    else if (!g_options.removed_text.empty() && !g_options.removed_alert)
+        log("the mod's styles removed in a shop: message shown in the hint box");
 }
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
@@ -1191,29 +1195,28 @@ void kept_styles_tick(const vise::Host& host, double dt)
         }
     }
     if (g_options.developer && g_options.self_test) {
-        run_self_test(ped, model);
+        run_self_test(host, ped, model);
         if (g_state != Dress::Idle)
             return;
     }
-    static int off_again = 0;
-    if (g_state == Dress::Idle && g_since_look_check >= kLookCheckSeconds && ms_since_last_preview() >= kShopQuietMs &&
-        off_again < 30) {
-        const std::vector<uint32_t> worn = off_styles_worn(ped, model);
-        if (!worn.empty()) {
-            ++off_again;
-            g_since_look_check = 0.0;
-            g_dressing = true;
-            for (uint32_t kit : worn) {
-                const std::vector<uint32_t> reals = kits_of_item(kit);
-                take_style_off_ped(ped, kit); // the ped's list shows it a moment later, the next check tells
-                log("style %08X (kit %08X) taken off by a remove tile was on the player again: taken off", kit,
-                    reals.empty() ? 0 : reals[0]);
-            }
-            g_dressing = false;
-            if (off_again == 30)
-                log("30th time in this session: the mod stops taking styles off again");
-            return;
+    // Styles a remove tile took off stay off, in a shop too: its menu puts the look from before back on when the
+    // player leaves a list. Not the style the shop is previewing right now (the player may want it back).
+    static uint64_t off_checked = 0;
+    if (g_state == Dress::Idle && GetTickCount64() - off_checked >= 300) {
+        off_checked = GetTickCount64();
+        static int logged = 0;
+        const bool in_shop = ms_since_last_preview() < kShopQuietMs;
+        const uint32_t previewed = in_shop ? last_previewed_kit() : 0;
+        g_dressing = true;
+        for (uint32_t kit : off_styles_worn(ped, model)) {
+            if (kit == previewed)
+                continue;
+            take_style_off_ped(ped, kit); // the ped's list shows it a moment later
+            if (logged < 40 && ++logged)
+                log("style %08X taken off by a remove tile was on the player again%s: taken off", kit,
+                    in_shop ? " (in a shop)" : "");
         }
+        g_dressing = false;
     }
     if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || !g_options.redress_after_load ||
         g_since_look_check < kLookCheckSeconds || ms_since_last_preview() < kShopQuietMs)

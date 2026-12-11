@@ -45,7 +45,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.26.7";
+constexpr const char* kVersion = "0.26.8";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -250,6 +250,7 @@ void VISE_CALL on_tick(void*, double dt)
     const bool npc_styles = s.enabled && s.npc_styles;
     extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos}, &log_line);
     extshops::kept_styles_tick(vise::Host(g_host), dt);
+    extshops::shop_hint_tick(vise::Host(g_host));
     // The logo is in the game's picture store two seconds after the player is in the game: the start message's
     // card shows it, and the first shop menu need not wait for it.
     if (s.enabled && s.logo) {

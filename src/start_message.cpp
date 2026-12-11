@@ -47,6 +47,76 @@ bool show_hint(const vise::Host& host, const std::string& title, const std::stri
     return host.invoke_native(show, c) == VISE_OK && c.return_i32() != 0;
 }
 
+// The hint box the shops themselves use (it shows while a shop's menu is open, the message cards do not). VISE's
+// own takes no input, so the mod closes it when the player presses accept: Enter, Space, or A on a controller.
+namespace {
+int32_t g_shop_hint = 0;
+bool g_accept_released = false; // the press that bought the tile must not close the hint
+uint64_t g_shop_hint_until = 0;
+
+bool accept_down()
+{
+    if ((GetAsyncKeyState(VK_RETURN) | GetAsyncKeyState(VK_SPACE)) & 0x8000)
+        return true;
+    struct PadState {
+        DWORD packet;
+        WORD buttons;
+        BYTE rest[10];
+    };
+    using GetState = DWORD(WINAPI*)(DWORD, PadState*);
+    static const GetState get = [] {
+        const HMODULE pad = GetModuleHandleW(L"xinput1_4.dll");
+        return pad ? reinterpret_cast<GetState>(reinterpret_cast<void*>(GetProcAddress(pad, "XInputGetState"))) : nullptr;
+    }();
+    PadState state{};
+    return get && get(0, &state) == 0 && (state.buttons & 0x1000) != 0; // XINPUT_GAMEPAD_A
+}
+} // namespace
+
+bool show_shop_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds)
+{
+    uint64_t show = 0;
+    if (host.resolve_native_name(kShowHint, &show) != VISE_OK || !show)
+        return false;
+    vise::NativeCall c;
+    c.push_u64(reinterpret_cast<uint64_t>(title.c_str()));
+    c.push_u64(reinterpret_cast<uint64_t>(body.c_str()));
+    c.push_f32(seconds);
+    for (int i = 0; i < 4; ++i)
+        c.push_u32(0);
+    if (host.invoke_native(show, c) != VISE_OK || c.return_i32() == 0)
+        return false;
+    g_shop_hint = c.return_i32();
+    g_accept_released = false;
+    g_shop_hint_until = GetTickCount64() + static_cast<uint64_t>(seconds * 1000.0f);
+    return true;
+}
+
+void shop_hint_tick(const vise::Host& host)
+{
+    if (!g_shop_hint)
+        return;
+    if (GetTickCount64() >= g_shop_hint_until) {
+        g_shop_hint = 0;
+        return;
+    }
+    const bool down = accept_down();
+    if (!g_accept_released) {
+        g_accept_released = !down;
+        return;
+    }
+    if (!down)
+        return;
+    uint64_t clear = 0;
+    if (host.resolve_native_name("HUD::_CLEAR_MESSAGE_REQUEST", &clear) == VISE_OK && clear) {
+        vise::NativeCall c;
+        c.push_u32(7); // the hint box's message type
+        c.push_u32(static_cast<uint32_t>(g_shop_hint));
+        host.invoke_native(clear, c);
+    }
+    g_shop_hint = 0;
+}
+
 bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds,
                   void (*log)(const std::string&))
 {

@@ -90,7 +90,9 @@ void call_with_alias(size_t site, NativeCallContext* c)
             call_as(site, c, own);
             return;
         }
-        const uint32_t tmpl = is_virtual_tattoo(key) ? virtual_template(key) : 0;
+        // A tile that takes the mod's styles off has no kit: the properties of the item it stands on (the nail
+        // salon builds a highlighted style's nail textures from them, and none at all crashed the game).
+        const uint32_t tmpl = is_virtual_tattoo(key) || is_reset_item(key) ? virtual_template(key) : 0;
         if (tmpl)
             call_as(site, c, tmpl);
         else

@@ -16,6 +16,10 @@ bool player_in_game(const vise::Host& host);
 
 // The game's hint box (VISE::_SHOW_HINT); false when this VISE has none or the game turned the hint down.
 bool show_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds);
+// The hint box for a message inside a shop's menu (the cards are hidden there); closes after `seconds` or when the
+// player presses accept. shop_hint_tick: every tick.
+bool show_shop_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds);
+void shop_hint_tick(const vise::Host& host);
 // A short message that takes no input and does not cover the screen: one of the game's message cards with the
 // mod's logo; without the logo the objective line (VISE::_SHOW_OBJECTIVE), then the hint box.
 bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds,

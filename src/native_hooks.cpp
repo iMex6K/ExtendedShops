@@ -393,10 +393,12 @@ constexpr ResetShop reset_shop_of(uint32_t type)
            type == kNailSalon ? ResetShop::NailSalon : ResetShop::Studio;
 }
 
-// The nail salon's tile crashed the game when it was highlighted (2026-12-11, 0.26.2): the salon puts a
-// highlighted style's kit on the hands by a route of its own, and no kit exists under a tile's key. Until the tile
-// is kept away from that route, the salon gets no entry.
-constexpr bool reset_entry_ready(const ResetAction& a) { return a.shop != ResetShop::NailSalon; }
+// The nail salon's tile crashed the game when it was highlighted (2026-12-11, 0.26.2), so its entry has a switch
+// of its own (remove_nails_entry) until it is confirmed in the salon.
+bool reset_entry_ready(const ResetAction& a)
+{
+    return a.shop != ResetShop::NailSalon || g_rules->settings().remove_nails_entry;
+}
 
 void add_reset_entry()
 {
