@@ -88,7 +88,7 @@ gehst zum Friseur und die Listen sind einfach länger, mit einem eigenen Tab **N
   Kachel statt eines leeren Bildes und den Mod-Namen dort, wo das Spiel einen Pack-Namen zeigt
 - **Gekaufte Styles bleiben:** NPC-Styles landen wie echte im Inventar, und der Mod zieht sie nach dem Laden eines
   Spielstands und nach dem Umziehen durch das Spiel wieder an
-- **"Remove Mod Styles":** ein eigener Menüpunkt bei Friseuren und Tattoostudios, der alle Styles des Mods auf einmal
+- **"Remove Mod Styles":** eine eigene Kachel bei Friseuren und Tattoostudios, die alle Styles des Mods auf einmal
   wieder entfernt (praktisch nach einem Tattoo zu viel)
 - **Verträgt sich mit anderen Look-Mods:** zieht ein Charakter-Editor oder Trainer die Figur um, hört ExtendedShops für
   diese Sitzung auf, seine Styles wieder anzuziehen, statt dagegen zu arbeiten
@@ -147,7 +147,7 @@ Es gibt kein neues Menü zu lernen. In den Shop gehen, hinsetzen und stöbern:
 
 | Shop | Was neu ist |
 |---|---|
-| Friseur / Haarsalon | Jede Frisur, jeder Bart, jede Farbe und jedes Make-up des Spiels, ein Tab **NPCs** mit den NPC-Frisuren, NPC-Farben, -Brauen, -Bärte und -Make-up neben den echten, ein Tab **Jason** bzw. **Lucia** für die Styles der anderen Figur, **Remove Mod Styles** neben Creative Styles |
+| Friseur / Haarsalon | Jede Frisur, jeder Bart, jede Farbe und jedes Make-up des Spiels, ein Tab **NPCs** mit den NPC-Frisuren, NPC-Farben, -Brauen, -Bärte und -Make-up neben den echten, ein Tab **Jason** bzw. **Lucia** für die Styles der anderen Figur, ein Tab **Reset** am Ende von Creative Styles zum Entfernen der Mod-Styles |
 | Tattoostudio | Jedes Tattoo, Piercing und Grillz, NPC-Tattoos und -Piercings, die Gang-Gesichtstattoos unter Kopf & Hals, die Tattoos der anderen Figur, **Remove Mod Styles** neben Grillz |
 | Nagelstudio | Jeder Nagel-Style, dazu NPC-Nägel |
 
@@ -155,8 +155,8 @@ NPC-Styles zeigen das Logo des Mods auf ihrer Kachel und seinen Namen als Badge,
 
 ### Mod-Styles wieder entfernen
 
-Beim Friseur (neben *Creative Styles*) und im Tattoostudio (neben *Grillz*) gibt es den Menüpunkt
-**Remove Mod Styles** mit einer einzigen Kachel. Markieren zeigt dich in der Vorschau ohne die Styles des Mods,
+Beim Friseur hat *Creative Styles* am Ende einen zusätzlichen Tab **Reset**, im Tattoostudio gibt es neben *Grillz*
+den Menüpunkt **Remove Mod Styles**. Beide enthalten eine einzige Kachel. Markieren zeigt dich in der Vorschau ohne die Styles des Mods,
 Kaufen (kostenlos) nimmt sie endgültig ab. Das entfernt alle NPC-Styles, die der Mod bei dieser Figur behält, und die
 über den Mod gekauften Styles der anderen Figur. Echte Shop-Artikel bleiben. Im Nagelstudio gibt es den Punkt noch
 nicht.
@@ -188,7 +188,7 @@ Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
 | `face_tattoos` | 1 | Hält die Outfits geladen, in denen die 30 Gang-Gesichtstattoos stecken |
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
-| `remove_entry` | 1 | Der Menüpunkt **Remove Mod Styles** bei Friseuren und Tattoostudios |
+| `remove_entry` | 1 | Die Kachel **Remove Mod Styles** bei Friseuren (Tab *Reset*) und Tattoostudios |
 | `other_look_mods` | 1 | Hält sich zurück, wenn ein anderer Mod die Figur umzieht (siehe [Andere Mods](#andere-mods)) |
 | `logo` | 1 | Kacheln von NPC-Styles zeigen `logo.png` |
 | `mod_symbol` | 0 | Legt `symbol.png` über die untere rechte Ecke des Logos |
@@ -206,7 +206,7 @@ oder um dem Mod einen anderen Namen zu geben.
 | `mod_name` | `ExtendedShops` (Badge und Herkunftszeile der NPC-Styles, Titel der Startmeldung) |
 | `npc_tab` | `NPCs` |
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
-| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles`, `Reset`, `Remove all mod styles` |
+| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles` (Menüpunkt im Tattoostudio), `Reset` (Tab beim Friseur), `Remove all mod styles` (Kachel) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Loaded. Barbers, tattoo parlours and nail salons offer every style.` |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |

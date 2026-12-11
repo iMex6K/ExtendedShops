@@ -91,8 +91,8 @@ you walk into a barber and the lists are simply longer, with an extra **NPCs** t
   instead of an empty picture, and the mod's name where the game shows a pack name
 - **Bought styles stay:** NPC styles are booked into the inventory like real ones, and the mod puts them back on after
   a save is loaded and after the game dresses the player again
-- **"Remove Mod Styles":** an entry of its own in the barbers' and tattoo studios' menus that takes all of the mod's
-  styles off the character in one go (handy after one tattoo too many)
+- **"Remove Mod Styles":** a tile of its own in barbers and tattoo studios that takes all of the mod's styles off the
+  character in one go (handy after one tattoo too many)
 - **Plays fair with other look mods:** when a character editor or trainer dresses the player, ExtendedShops stops
   putting its styles back on for that session instead of fighting it
 - **Settings in the F4 menu** (vise-menu) and in a commented ini file; every text the mod shows can be changed
@@ -150,7 +150,7 @@ There is no extra menu to learn. Walk into a shop, sit down and browse:
 
 | Shop | What's new |
 |---|---|
-| Barber / hair salon | Every hairstyle, beard, colour and make-up of the game, an **NPCs** tab with the NPC hairstyles, NPC colours, brows, beards and make-up next to the real ones, a **Jason** or **Lucia** tab for the other character's styles, **Remove Mod Styles** beside Creative Styles |
+| Barber / hair salon | Every hairstyle, beard, colour and make-up of the game, an **NPCs** tab with the NPC hairstyles, NPC colours, brows, beards and make-up next to the real ones, a **Jason** or **Lucia** tab for the other character's styles, a **Reset** tab at the end of Creative Styles to remove the mod's styles |
 | Tattoo studio | Every tattoo, piercing and grillz, NPC tattoos and piercings, the gang face tattoos under Head & Neck, the other character's tattoos, **Remove Mod Styles** beside Grillz |
 | Nail salon | Every nail style, plus NPC nails |
 
@@ -158,8 +158,8 @@ NPC styles show the mod's logo on their tile and its name as badge, so you can a
 
 ### Removing the mod's styles again
 
-In the barber (beside *Creative Styles*) and in the tattoo studio (beside *Grillz*) there is an entry
-**Remove Mod Styles** with a single tile. Highlight it to preview yourself without the mod's styles, buy it (free) to
+In the barber, *Creative Styles* has an extra tab **Reset** at the end; in the tattoo studio there is an entry
+**Remove Mod Styles** beside *Grillz*. Both hold a single tile. Highlight it to preview yourself without the mod's styles, buy it (free) to
 take them off for good. This removes every NPC style the mod keeps on this character and the other character's
 styles bought through the mod. Real shop items you bought stay. The nail salon has no such entry yet.
 
@@ -189,7 +189,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `face_tattoos` | 1 | Keeps the outfits loaded that hold the 30 gang face tattoos |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
-| `remove_entry` | 1 | The **Remove Mod Styles** entry in barbers and tattoo studios |
+| `remove_entry` | 1 | The **Remove Mod Styles** tile in barbers (tab *Reset*) and tattoo studios |
 | `other_look_mods` | 1 | Steps back when another mod dresses the player (see [Other mods](#other-mods)) |
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Lays `symbol.png` over the logo's bottom right corner |
@@ -207,7 +207,7 @@ the mod another name.
 | `mod_name` | `ExtendedShops` (badge and source line of NPC styles, title of the start message) |
 | `npc_tab` | `NPCs` |
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
-| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles`, `Reset`, `Remove all mod styles` |
+| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles` (tattoo studio entry), `Reset` (barber tab), `Remove all mod styles` (tile) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Loaded. Barbers, tattoo parlours and nail salons offer every style.` |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
