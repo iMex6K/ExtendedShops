@@ -177,6 +177,11 @@ void load_locked()
     std::fclose(f);
 }
 
+// The NPC make-up / NPC nails bought last: the tick marks it worn in the inventory and the others of its kind not
+// worn (the shop's tick on a tile is the inventory's worn mark; the game's own purchase takes the first owned
+// style of the kind out, which for NPC styles is not the one worn; log of 2026-12-11 22:03). Guarded by g_mutex.
+uint32_t g_mark_kit = 0, g_mark_model = 0;
+uint64_t g_mark_ms = 0;
 std::vector<uint32_t> g_use_up; // NPC make-ups and nails a newer one replaced (guarded by g_mutex)
 uint32_t g_use_up_model = 0;
 uint64_t g_use_up_ms = 0;
@@ -204,6 +209,11 @@ void note_bought(uint32_t model, uint32_t kit)
         // A game style bought after an NPC one: no NPC tile of that kind keeps the tick.
         (a.group == StyleGroup::Makeup ? g_bought_makeup : g_bought_nails).store(npc ? kit : 0xFFFFFFFFu);
         g_bought_look_ms = GetTickCount64();
+        if (npc) {
+            g_mark_kit = kit;
+            g_mark_model = model;
+            g_mark_ms = GetTickCount64() + 1500;
+        }
         for (uint32_t k : kits)
             if (k != kit && slot_of(k) == slot) {
                 g_use_up.push_back(k);
@@ -2314,6 +2324,35 @@ void kept_styles_tick(const vise::Host& host, double dt)
             log("NPC make-up or nails %08X replaced by a newer purchase: inventory held %u, %s (now %u), taken off the player", kit,
                 had, used ? "used up like the barber's remove does" : had ? "left in the inventory" : "nothing to use up",
                 inv ? inventory_item_count(inv, kit) : 0);
+        }
+    }
+    {
+        uint32_t mark = 0;
+        {
+            std::lock_guard<std::mutex> g(g_mutex);
+            if (g_mark_kit && GetTickCount64() >= g_mark_ms) {
+                if (g_mark_model == model)
+                    mark = g_mark_kit;
+                g_mark_kit = 0;
+            }
+        }
+        const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+        if (AppearanceItem a{}; mark && inv && describe(mark, a)) {
+            int off = 0;
+            for (const AppearanceItem& other : kVirtualStyleKits)
+                if (other.group == a.group && other.hash != mark && inventory_item_worn(inv, other.hash)) {
+                    int64_t answer = 0;
+                    const TakeOff t = take_off_inventory_item(inv, other.hash, &answer);
+                    log("NPC make-up or nails %08X: marked not worn in the inventory (%s, the game answered %lld), %08X was bought after it",
+                        other.hash, t == TakeOff::Asked ? "asked" : "not asked", static_cast<long long>(answer), mark);
+                    ++off;
+                }
+            const bool was = inventory_item_worn(inv, mark);
+            int64_t answer = -1;
+            const bool asked = !was && inventory_item_count(inv, mark) && put_on_inventory_item(inv, mark, &answer);
+            log("NPC make-up or nails %08X bought last: %s in the inventory%s (the game answered %lld), %d older ones marked not worn",
+                mark, was ? "already marked worn" : asked ? "marked worn" : "could not be marked worn",
+                was ? "" : inventory_item_worn(inv, mark) ? ", worn now" : ", not worn yet", static_cast<long long>(answer), off);
         }
     }
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
