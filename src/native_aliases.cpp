@@ -403,7 +403,7 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
         return;
     char line[360];
     const int n = static_cast<int>(c->arg_count);
-    int at = std::snprintf(line, sizeof line, "watch %08X%s: %s(%llX, %llX, %llX, %llX, %llX) -> %llX", key,
+    std::snprintf(line, sizeof line, "watch %08X%s: %s(%llX, %llX, %llX, %llX, %llX) -> %llX", key,
                            key == g_watch_key.load() ? "" : " (game item)", kAliasSites[site].name,
                            n > 0 ? static_cast<unsigned long long>(c->args[0]) : 0ull,
                            n > 1 ? static_cast<unsigned long long>(c->args[1]) : 0ull,
@@ -411,19 +411,46 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
                            n > 3 ? static_cast<unsigned long long>(c->args[3]) : 0ull,
                            n > 4 ? static_cast<unsigned long long>(c->args[4]) : 0ull,
                            c->result ? static_cast<unsigned long long>(c->result[0]) : 0ull);
-    if (g_cost_site[site])
-        for (int i = 1; i < n && i < 4; ++i) {
-            uint64_t cells[4];
-            SIZE_T got = 0;
-            if (c->args[i] > 0x10000 && at > 0 && at < static_cast<int>(sizeof line) - 80 &&
-                ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[i]), cells, sizeof cells, &got)) {
-                at += std::snprintf(line + at, sizeof line - at, " | cells %llX %llX %llX %llX",
-                                    static_cast<unsigned long long>(cells[0]), static_cast<unsigned long long>(cells[1]),
-                                    static_cast<unsigned long long>(cells[2]), static_cast<unsigned long long>(cells[3]));
-                break;
+    g_dev_log(line);
+    // What the game wrote for the caller (twice per style and native): the cells and what they point to.
+    const char* name = kAliasSites[site].name;
+    if (!std::strstr(name, "FILLOUT_") && !std::strstr(name, "COST") && !std::strstr(name, "PRICE_MODIFIERS"))
+        return;
+    {
+        static std::mutex mutex;
+        static std::unordered_map<uint64_t, int> times;
+        std::lock_guard<std::mutex> g(mutex);
+        if (times[(static_cast<uint64_t>(key) << 16) ^ site]++ >= 2)
+            return;
+    }
+    const auto heap = [](uint64_t q) { return q > 0x100000 && !(q >> 40) ; };
+    for (int i = 1; i < n && i < 4; ++i) {
+        uint64_t cells[10] = {};
+        SIZE_T got = 0;
+        if (!heap(c->args[i]) ||
+            !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[i]), cells, sizeof cells, &got))
+            continue;
+        std::string text = "watch " + std::string(line + 6, 8) + " wrote (" + (std::strrchr(name, ':') + 1) + "):";
+        char part[40];
+        for (const uint64_t q : cells) {
+            std::snprintf(part, sizeof part, " %llX", static_cast<unsigned long long>(q));
+            text += part;
+        }
+        for (const uint64_t q : cells) {
+            uint64_t deep[8] = {};
+            if (!heap(q) || !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(q), deep, sizeof deep, &got))
+                continue;
+            std::snprintf(part, sizeof part, " | at %llX:", static_cast<unsigned long long>(q));
+            text += part;
+            for (const uint64_t d : deep) {
+                std::snprintf(part, sizeof part, " %llX", static_cast<unsigned long long>(d));
+                text += part;
             }
         }
-    g_dev_log(line);
+        g_dev_log(text);
+        break;
+    }
+    return;
 }
 
 template <size_t I>
