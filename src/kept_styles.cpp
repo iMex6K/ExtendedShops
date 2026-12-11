@@ -565,6 +565,22 @@ void on_style_shop_visit()
         g_shop_visited.store(true, std::memory_order_relaxed);
 }
 
+// Items the game was asked to take out of the inventory: looked at again a little later, for the log.
+std::vector<uint32_t> g_removal_check;
+uint64_t g_removal_check_at = 0;
+
+void check_removals()
+{
+    if (!g_removal_check_at || GetTickCount64() < g_removal_check_at)
+        return;
+    g_removal_check_at = 0;
+    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    for (uint32_t item : g_removal_check)
+        log("the mod's styles removed in a shop: item %08X, 4 s later: the inventory holds %u", item,
+            inventory_item_count(inventory, item));
+    g_removal_check.clear();
+}
+
 bool style_is_of(uint32_t key, uint32_t groups)
 {
     StyleGroup group{};
@@ -603,8 +619,10 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
     if (inventory && inventory_calls_ready()) {
         std::vector<uint32_t> items;
-        for (uint32_t item : other_characters_styles_of_this_character())
-            if (style_is_of(item, action->groups))
+        // The barbers' own items are in no table of kinds: there every style of the other character's barber
+        // counts. A studio's are sorted by kind.
+        for (uint32_t item : other_characters_styles_of_this_character(action->barber))
+            if (action->barber || style_is_of(item, action->groups))
                 items.push_back(item);
         const size_t others = items.size();
         items.insert(items.end(), kept.begin(), kept.end());
@@ -616,26 +634,30 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             ++owned;
             int64_t answer = -1;
             const int step = remove_inventory_item(inventory, item, &answer);
-            const bool gone = step == 2 && inventory_item_count(inventory, item) == 0;
-            log("the mod's styles removed in a shop: %s %08X: %s (the game answered %lld)",
+            // The game takes an item out by a request it works off later (its answer is the request's number).
+            log("the mod's styles removed in a shop: %s %08X: %s (request %lld)",
                 i < others ? "the other character's style" : item == tile ? "the tile" : "booked NPC style", item,
-                gone ? "taken out of the inventory" : step == 1 ? "not found in the inventory" :
-                step == 2 ? "still in the inventory" : "inventory calls missing",
+                step == 2 ? "the game was asked to take it out of the inventory" :
+                step == 1 ? "not found in the inventory" : "inventory calls missing",
                 static_cast<long long>(answer));
-            if (gone)
+            if (step == 2) {
                 ++removed;
+                g_removal_check.push_back(item);
+            }
             if (i < others)
                 g_take_off.push_back(item); // an item's kit has the item's key
         }
     }
+    if (!g_removal_check.empty())
+        g_removal_check_at = GetTickCount64() + 4000;
     log("the mod's styles removed in a shop (tile %08X): %zu kept NPC styles of model %08X taken off; items of the "
-        "mod: %zu of %zu taken out of inventory %08X%s",
+        "mod: removal asked for %zu of %zu in inventory %08X%s",
         tile, kept.size(), model, removed, owned, inventory,
         !inventory ? " (no purchase seen yet, inventory not known)" : inventory_calls_ready() ? "" : " (inventory calls missing)");
     if (!g_take_off.empty())
         start_dressing(ped, model, true);
     if (!g_options.removed_text.empty())
-        show_hint(host, g_options.mod_name, g_options.removed_text, 6.0f);
+        show_hint(host, g_options.mod_name, g_options.removed_text, 4.0f);
 }
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
@@ -671,6 +693,7 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
 
 void kept_styles_tick(const vise::Host& host, double dt)
 {
+    check_removals();
     if (g_state == Dress::Loading) {
         poll_dressing(dt);
         return;
