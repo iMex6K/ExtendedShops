@@ -902,6 +902,15 @@ void kept_styles_set_options(const KeptStylesOptions& o)
 std::mutex g_preview_mutex;
 std::string g_preview_line;
 uint64_t g_preview_line_ms = 0;
+std::unordered_map<uint32_t, uint64_t> g_previewed_ms; // style -> when a shop last put it into a preview
+
+// The shop is showing this style (or did a moment ago): it is not to be taken off the ped the menu shows.
+bool previewed_lately(uint32_t kit)
+{
+    std::lock_guard<std::mutex> g(g_preview_mutex);
+    const auto it = g_previewed_ms.find(kit);
+    return it != g_previewed_ms.end() && GetTickCount64() - it->second < kShopQuietMs;
+}
 bool g_preview_line_has_tile = false;
 // When a remove tile was last part of the shop's preview; 0 once a preview without one followed. While it is
 // shown the tile's preview keeps the kept styles off the player, so the look check must not put them back on.
@@ -928,6 +937,7 @@ void on_preview_kit(uint32_t kit)
         if (g_preview_line.size() < 900)
             g_preview_line += word;
         g_preview_line_ms = GetTickCount64();
+        g_previewed_ms[kit] = g_preview_line_ms;
         if (is_reset_item(kit)) {
             g_preview_line_has_tile = true;
             if (!g_tile_shown_ms.exchange(GetTickCount64(), std::memory_order_relaxed))
@@ -1274,6 +1284,20 @@ void watch_removal(EntityHandle ped)
         log("after the removal (%s, %zu kits, %zu parts): removed styles on the player:%s",
             ms_since_last_preview() < kShopQuietMs ? "in a shop menu" : "outside a menu", on.size(), parts.size(),
             line.c_str());
+        if (const EntityHandle other = shop_ped(); other.valid() && !(other == ped)) {
+            std::vector<uint32_t> their, their_parts;
+            const bool read = ped_worn_kits(other, their, their_parts);
+            std::string theirs;
+            for (uint32_t style : g_removed_styles) {
+                bool is_on = wears(their, their_parts, style);
+                for (uint32_t kit : kits_of_item(style))
+                    is_on = is_on || wears(their, their_parts, kit);
+                std::snprintf(word, sizeof word, " %08X %s", style, is_on ? "ON" : "off");
+                theirs += word;
+            }
+            log("after the removal: the shop's own ped (%s, %zu kits, %zu parts):%s", read ? "read" : "NOT readable",
+                their.size(), their_parts.size(), theirs.c_str());
+        }
     }
     last = std::move(on);
     have_last = true;
@@ -1735,9 +1759,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
         const uint32_t previewed = in_shop ? last_previewed_kit() : 0;
         g_dressing = true;
         if (const EntityHandle other = shop_ped();
-            g_options.menu_look_fix && in_shop && other.valid() && !(other == ped))
+            g_options.menu_look_fix && other.valid() && !(other == ped))
             for (uint32_t kit : off_styles_worn(other, model)) {
-                if (kit == previewed)
+                if (kit == previewed || previewed_lately(kit))
                     continue;
                 take_style_off_ped(other, kit);
                 if (logged < 40 && ++logged)
