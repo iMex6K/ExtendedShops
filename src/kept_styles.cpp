@@ -386,18 +386,24 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     std::string line;
     std::vector<uint32_t> held;
     for (uint32_t kit : kits) {
-        const uint32_t n = inventory_item_count(inv, kit);
+        uint32_t n = inventory_item_count(inv, kit);
+        // Make-up does not stay in the inventory: the game takes a bought make-up out again seconds after the
+        // purchase (log of 2026-12-11 21:20:29 -> 21:20:35, count 1 -> 0), so the count says nothing about the save.
+        bool make_up = false;
+        if (const size_t v = virtual_style_index(kit); v != SIZE_MAX && kVirtualStyleKits[v].group == StyleGroup::Makeup)
+            make_up = true;
         if (tell) {
             char part[40];
-            std::snprintf(part, sizeof part, " %08X:%u%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "");
+            std::snprintf(part, sizeof part, " %08X:%u%s", kit, n,
+                          make_up ? "m" : n && inventory_item_worn(inv, kit) ? "w" : "");
             line += part;
         }
-        if (n)
+        if (n || make_up)
             held.push_back(kit);
     }
     if (tell && line != last) {
         last = line;
-        log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
+        log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there, m = make-up, kept whatever the count):%s%s", model,
             inv, line.c_str(), g_options.per_save ? " -- styles with count 0 are not put on" : "");
     }
     {
