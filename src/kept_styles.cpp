@@ -180,6 +180,7 @@ void load_locked()
 // The NPC make-up / NPC nails bought last: the tick marks it worn in the inventory and the others of its kind not
 // worn (the shop's tick on a tile is the inventory's worn mark; the game's own purchase takes the first owned
 // style of the kind out, which for NPC styles is not the one worn; log of 2026-12-11 22:03). Guarded by g_mutex.
+std::vector<uint32_t> g_used_up; // NPC styles the game used up (the shop's remove): the tick clears the shop's looks
 uint32_t g_mark_kit = 0, g_mark_model = 0;
 uint64_t g_mark_ms = 0;
 int g_mark_pass = 0;
@@ -1940,6 +1941,7 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
         }
         if (g_mark_kit == item)
             g_mark_kit = 0;
+        g_used_up.push_back(item);
     }
     if (g_bought_makeup.load() == item)
         g_bought_makeup = 0;
@@ -2361,6 +2363,38 @@ void kept_styles_tick(const vise::Host& host, double dt)
             log("NPC make-up or nails %08X replaced by a newer purchase: inventory held %u, %s (now %u), taken off the player", kit,
                 had, used ? "used up like the barber's remove does" : had ? "left in the inventory" : "nothing to use up",
                 inv ? inventory_item_count(inv, kit) : 0);
+        }
+    }
+    {
+        // A make-up the shop's remove used up: the shop's script takes its own styles out of its looks by their
+        // outfit, which an NPC style has none of, so the style stayed in the look the menu compares a purchase
+        // with (preview of 2026-12-11 22:31:47 still held it; buying it again was refused). The same steps as the
+        // mod's own remove tiles: off the player, off the shop's ped, out of the character's stored outfit.
+        std::vector<uint32_t> used;
+        {
+            std::lock_guard<std::mutex> g(g_mutex);
+            used.swap(g_used_up);
+        }
+        if (!used.empty()) {
+            g_dressing = true;
+            const EntityHandle other = shop_ped();
+            uint32_t who = 0, outfit = 0;
+            const uint32_t stored = stored_outfit_of_player(&who, &outfit);
+            for (uint32_t kit : used) {
+                take_style_off_ped(ped, kit);
+                if (other.valid() && !(other == ped))
+                    take_style_off_ped(other, kit);
+                if (stored)
+                    remove_collection_item(stored, kit);
+                {
+                    std::lock_guard<std::mutex> g(g_preview_mutex);
+                    g_previewed_ms.erase(kit);
+                }
+                log("NPC style %08X used up by the shop's remove: taken off the player%s, %s", kit,
+                    other.valid() && !(other == ped) ? " and the shop's own ped" : "",
+                    stored ? "taken out of the character's stored outfit" : "the character's stored outfit is not known");
+            }
+            g_dressing = false;
         }
     }
     {
