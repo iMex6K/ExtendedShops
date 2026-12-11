@@ -463,9 +463,10 @@ void trace_call(size_t site, const NativeCallContext* c)
                   n > 2 ? static_cast<unsigned long long>(c->args[2]) : 0ull,
                   n > 3 ? static_cast<unsigned long long>(c->args[3]) : 0ull, n);
     g_dev_log(line);
-    // The record the game hands to "use a stackable item" (the barber's remove for make-up): its cells, to learn
-    // how it is filled before the mod ever builds one itself.
-    if (std::strstr(name, "USE_STACKABLE") && n > 1 && c->args[1] > 0x10000) {
+    // The records the game hands to "use a stackable item" (the barber's remove for make-up) and puts into a
+    // purchase's transaction (INVENTORY_COMPARE_GUIDS(collection, record): the item added, the one taken out):
+    // their cells, to learn how they are filled before the mod ever builds one itself.
+    if ((std::strstr(name, "USE_STACKABLE") || std::strstr(name, "COMPARE_GUIDS")) && n > 1 && c->args[1] > 0x10000) {
         const auto* r = reinterpret_cast<const uint64_t*>(c->args[1]);
         std::snprintf(line, sizeof line, "trace: its record: %llX %llX %llX %llX %llX %llX %llX %llX",
                       (unsigned long long)r[0], (unsigned long long)r[1], (unsigned long long)r[2],
