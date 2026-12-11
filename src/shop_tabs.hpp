@@ -19,6 +19,10 @@ constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
 // The nail salon's tab that holds the NPC nails (behind the salon's own three tabs).
 constexpr uint32_t kNpcNailsTabNode = 0xE57D5A21u;
 
+// The barbers' tabs that hold the NPC hair colours (behind Signature and Standard) and the NPC make-up.
+constexpr uint32_t kNpcHairColorTabNode = 0xE57D5A22u;
+constexpr uint32_t kNpcMakeupTabNode = 0xE57D5A23u;
+
 enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 
 // Adds the node `tab` behind the node `sibling` (same parent) in the tree of `shop_type`. The menu shows the text

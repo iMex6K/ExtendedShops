@@ -1516,6 +1516,34 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         "mod: taking off asked for %zu of %zu held in inventory %08X%s",
         tile, kept.size(), model, removed, owned, inventory,
         !inventory ? " (no purchase seen yet, inventory not known)" : inventory_calls_ready() ? "" : " (inventory calls missing)");
+    // An NPC style of the tile's kinds the ped wears without the list or the inventory knowing it (put on by an
+    // older version of the mod, or bought while the inventory did not book it) comes off as well.
+    {
+        std::vector<uint32_t> on, parts;
+        if (ped_worn_kits(ped, on, parts)) {
+            const std::unordered_set<uint32_t> worn(on.begin(), on.end());
+            const auto add = [&](uint32_t kit) {
+                if (is_reset_item(kit) || !worn.count(kit) ||
+                    std::find(g_take_off.begin(), g_take_off.end(), kit) != g_take_off.end())
+                    return;
+                g_take_off.push_back(kit);
+                log("the mod's styles removed in a shop: NPC style %08X is on the player without being on the mod's "
+                    "list or worn in the inventory: taken off as well", kit);
+                std::lock_guard<std::mutex> g(g_mutex);
+                auto& off = g_off[model];
+                if (std::find(off.begin(), off.end(), kit) == off.end()) {
+                    off.push_back(kit);
+                    g_dirty = true;
+                }
+            };
+            if (action->groups & group_bit(StyleGroup::Hair))
+                for (uint32_t kit : kVirtualHairKits)
+                    add(kit);
+            for (const AppearanceItem& a : kVirtualStyleKits)
+                if (action->groups & group_bit(a.group))
+                    add(a.hash);
+        }
+    }
     // Off the player at once. Dressing a look only puts kits on, so each is taken off the ped by the game's own call.
     g_dressing = true;
     for (uint32_t kit : g_take_off)
