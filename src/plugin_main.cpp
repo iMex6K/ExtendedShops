@@ -49,7 +49,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.26";
+constexpr const char* kVersion = "0.27.27";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -212,6 +212,13 @@ void try_register_menu(double dt)
                          &on_toggle<&S::redress_after_load>, nullptr, next_handle());
     ext->register_toggle(page, "Other character's styles", "Jason's styles for Lucia and the other way round",
                          s.cross_character, &on_toggle<&S::cross_character>, nullptr, next_handle());
+    ext->register_toggle(page, "NPC styles cost money", "Off: every NPC style is free. The game's own styles keep their prices",
+                         s.prices, &on_toggle<&S::prices>, nullptr, next_handle());
+    ext->register_toggle(page, "Varied NPC prices", "NPC styles cost as much as different styles of the game of their kind",
+                         s.price_range, &on_toggle<&S::price_range>, nullptr, next_handle());
+    ext->register_toggle(page, "Every shop sells everything",
+                         "Off: like in the game, every shop has its own range of the mod's styles",
+                         s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, nullptr, next_handle());
     ext->register_action(page, "Load the player's look again", "Loads the look again and puts on kept NPC styles that are missing",
                          &on_redress_now, nullptr, next_handle());
     ext->register_action(page, "Forget kept NPC styles", "Empties the list of bought NPC styles (KeptStyles.txt)",
