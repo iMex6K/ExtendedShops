@@ -78,13 +78,14 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
 
 // The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
 // they do not match only loses that part.
-enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kInventoryCallCount };
+enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kInventoryCallCount };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
     {"INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID", 0xE7A37576779202C1ull, 0x03E8A200u},
     {"INVENTORY::INVENTORY_IS_INVENTORY_ITEM_EQUIPPED", 0x816B3FF0E9A2B799ull, 0x03E8A940u},
     {"INVENTORY::_INVENTORY_EQUIP_ITEM_WITH_GUID", 0x7AD89F2F8CBCEE1Dull, 0x03E89DC0u},
     {"INVENTORY::INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS", 0x5D62B2105F6B4819ull, 0x03E8AB80u},
+    {"PED::_REMOVE_OUTFIT_KIT_FROM_PED", 0xD91AA37E72B91618ull, 0x03E8F1D0u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 constexpr uint32_t kAnySlot = 0xA1212100u;
@@ -178,6 +179,12 @@ TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game
     if (game_answer)
         *game_answer = static_cast<int64_t>(static_cast<int32_t>(res[0]));
     return TakeOff::Asked;
+}
+
+bool remove_kit_from_ped(EntityHandle ped, uint32_t kit)
+{
+    uint64_t res[4];
+    return kit && call_inventory(kRemoveKitFromPed, {ped.lo, ped.hi, kit}, res);
 }
 
 bool inventory_mirrors_transactions()

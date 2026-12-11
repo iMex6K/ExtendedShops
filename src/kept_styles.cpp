@@ -833,8 +833,13 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         "mod: taking off asked for %zu of %zu held in inventory %08X%s",
         tile, kept.size(), model, removed, owned, inventory,
         !inventory ? " (no purchase seen yet, inventory not known)" : inventory_calls_ready() ? "" : " (inventory calls missing)");
-    if (!g_take_off.empty())
-        start_dressing(ped, model, true);
+    // Off the player at once. Dressing a look only puts kits on, so each is taken off the ped by the game's own call.
+    g_dressing = true;
+    for (uint32_t kit : g_take_off)
+        remove_kit_from_ped(ped, kit);
+    g_dressing = false;
+    log("the mod's styles removed in a shop: %zu styles taken off the player", g_take_off.size());
+    g_take_off.clear();
     if (!g_options.removed_text.empty() &&
         !(g_options.removed_alert && show_alert(find_game_image(), g_options.removed_text, g_log)))
         show_message(host, g_options.mod_name, g_options.removed_text, 7.0f, g_log);
@@ -897,6 +902,15 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
             remove_collection_item(coll, kit);
     for (uint32_t kit : held)
         remove_collection_item(coll, kit);
+    // The shop then puts the collection on the player, which takes nothing off: off the ped here.
+    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    if (player.valid()) {
+        for (uint32_t kit : kits)
+            if (style_is_of(kit, action->groups))
+                remove_kit_from_ped(player, kit);
+        for (uint32_t kit : held)
+            remove_kit_from_ped(player, kit);
+    }
     g_dressing = false;
 }
 
@@ -980,11 +994,13 @@ void kept_styles_tick(const vise::Host& host, double dt)
             return;
         }
     }
-    if (g_take_off_now && g_state == Dress::Idle) {
+    if (g_take_off_now) {
         g_take_off_now = false;
-        log("the mod's styles removed in a shop: %zu styles taken off the player's look", g_take_off.size());
-        start_dressing(ped, model, true);
-        return;
+        g_dressing = true;
+        for (uint32_t kit : g_take_off)
+            remove_kit_from_ped(ped, kit);
+        g_dressing = false;
+        g_take_off.clear();
     }
     if (const uint32_t tile = g_remove_asked.exchange(0)) {
         remove_styles(host, ped, model, tile);
@@ -1027,10 +1043,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
         if (!worn.empty()) {
             ++off_again;
             g_since_look_check = 0.0;
-            g_take_off.insert(g_take_off.end(), worn.begin(), worn.end());
+            g_dressing = true;
+            for (uint32_t kit : worn)
+                remove_kit_from_ped(ped, kit);
+            g_dressing = false;
             log("styles taken off by a remove tile are back on the look (%zu, first %08X): taken off again%s",
                 worn.size(), worn[0], off_again == 30 ? " (30th time in this session: the mod stops trying)" : "");
-            start_dressing(ped, model, true);
             return;
         }
     }
