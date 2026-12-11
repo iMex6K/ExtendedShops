@@ -53,6 +53,9 @@ void (*g_log)(const std::string&) = nullptr;
 
 std::atomic<uint32_t> g_last_kit{0};
 std::atomic<uint64_t> g_last_kit_ms{0};
+// The NPC make-up and the NPC nails bought last in the open shop menu: the menu builds its tiles again at the
+// purchase, before the shop's ped wears the new style, so its tick would stay one purchase behind.
+std::atomic<uint32_t> g_bought_makeup{0}, g_bought_nails{0};
 std::atomic<bool> g_dressing{false}; // our own collection calls are running (the preview observer ignores them)
 
 std::mutex g_mutex;
@@ -196,12 +199,16 @@ void note_bought(uint32_t model, uint32_t kit)
     // 21:36: two held at once, the barber's "remove" then used up the older one): the tick does that.
     if (AppearanceItem a{}; slot && g_options.makeup_replace && describe(kit, a) &&
         (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails)) // nails stack the same way (Nico, 21:38)
+    {
+        // A game style bought after an NPC one: no NPC tile of that kind keeps the tick.
+        (a.group == StyleGroup::Makeup ? g_bought_makeup : g_bought_nails).store(npc ? kit : 0xFFFFFFFFu);
         for (uint32_t k : kits)
             if (k != kit && slot_of(k) == slot) {
                 g_use_up.push_back(k);
                 g_use_up_model = model;
                 g_use_up_ms = GetTickCount64() + 1500;
             }
+    }
     if (slot)
         kits.erase(std::remove_if(kits.begin(), kits.end(),
                                   [&](uint32_t k) { return k != kit && slot_of(k) == slot; }),
@@ -1368,6 +1375,8 @@ void watch_shop_ped()
         g_shop_ped_alive_ms = now;
     } else if (const uint64_t alive = g_shop_ped_alive_ms.exchange(0)) {
         g_shop_ped_gone_ms = now;
+        g_bought_makeup = 0;
+        g_bought_nails = 0;
         log("the shop's own ped is gone (seen %llu ms ago): the shop's menu is closed, the look check need not wait",
             static_cast<unsigned long long>(now - alive));
     }
@@ -1895,6 +1904,12 @@ int npc_style_applied(uint32_t kit)
 {
     if (!g_options.applied_fix)
         return -1;
+    if (AppearanceItem a{}; (g_bought_makeup.load() || g_bought_nails.load()) && describe(kit, a)) {
+        const uint32_t last = a.group == StyleGroup::Makeup ? g_bought_makeup.load()
+                              : a.group == StyleGroup::Nails ? g_bought_nails.load() : 0;
+        if (last)
+            return kit == last ? 1 : 0; // one make-up, one set of nails at a time: the one bought last
+    }
     std::lock_guard<std::mutex> g(g_shop_look_mutex);
     read_shop_look();
     if (!g_shop_look_ok)
@@ -2143,8 +2158,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_model.store(model, std::memory_order_relaxed);
     g_player_lo.store(ped.lo, std::memory_order_relaxed);
     g_player_hi.store(ped.hi, std::memory_order_relaxed);
-    if (loading && g_shop_list_ms.exchange(0, std::memory_order_relaxed))
+    if (loading && g_shop_list_ms.exchange(0, std::memory_order_relaxed)) {
+        g_bought_makeup = 0;
+        g_bought_nails = 0;
         log("loading screen: the shop visited before it no longer counts, the looks the game builds now are left as they are");
+    }
     if (static int turn = 0; ped.valid() && !loading && ++turn % 4 == 0) {
         // In game only: the price lists are read from the game's items on first use.
         SlowPart t("price entries");
