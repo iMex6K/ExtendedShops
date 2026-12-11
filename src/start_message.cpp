@@ -1,5 +1,8 @@
 #include "start_message.hpp"
 
+#include "hud_card.hpp"
+#include "mod_picture.hpp"
+
 #include <windows.h>
 
 namespace extshops {
@@ -28,7 +31,7 @@ bool player_in_game(const vise::Host& host)
     return h.lo != 0 || h.hi != 0;
 }
 
-void start_message_tick(const vise::Host& host, double dt, const std::string& title, const std::string& body,
+void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
                         void (*log)(const std::string&))
 {
     static bool done = GetEnvironmentVariableW(kShownMark, nullptr, 0) != 0;
@@ -43,6 +46,16 @@ void start_message_tick(const vise::Host& host, double dt, const std::string& ti
     since_check = 0.0;
     if (quiet < kQuietSeconds)
         return;
+    if (mod_picture_key() && image_base) {
+        const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), kShownSeconds, log);
+        if (id) {
+            done = true;
+            SetEnvironmentVariableW(kShownMark, L"1");
+            if (log)
+                log("start message shown as a card with the logo (message id " + std::to_string(id) + ")");
+            return;
+        }
+    }
     uint64_t show = 0;
     if (host.resolve_native_name(kShowHint, &show) != VISE_OK || !show) {
         done = true;
@@ -65,7 +78,7 @@ void start_message_tick(const vise::Host& host, double dt, const std::string& ti
     if (shown)
         SetEnvironmentVariableW(kShownMark, L"1");
     if (log)
-        log(shown ? "start message shown" : "start message: the game did not take the hint");
+        log(shown ? "start message shown in the hint box" : "start message: the game did not take the hint");
 }
 
 } // namespace extshops

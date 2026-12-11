@@ -270,6 +270,7 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
 }
 
 uint64_t mod_picture_key() { return g_loaded.load(std::memory_order_relaxed) ? kModPictureKey : 0; }
+uint32_t mod_picture_texture() { return g_loaded.load(std::memory_order_relaxed) ? kTextureName : 0; }
 
 void* mod_picture_asset(void* context, void* data, void* place)
 {

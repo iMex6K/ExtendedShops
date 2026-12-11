@@ -24,8 +24,6 @@ jobs:
           cp build/ExtendedShops.asi dist/bin/plugins/
           cp assets/logo/logo_256.png dist/bin/plugins/ExtendedShops/logo.png
           cp assets/symbol/symbol.png dist/bin/plugins/ExtendedShops/symbol.png
-          mkdir -p dist/bin/scripts
-          cp scripts/ExtendedShops.luau dist/bin/scripts/
           cp README.md LICENSE THIRD_PARTY_NOTICES.md dist/
 
       - uses: actions/upload-artifact@v4

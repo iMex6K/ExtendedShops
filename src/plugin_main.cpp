@@ -33,7 +33,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.20.0";
+constexpr const char* kVersion = "0.20.1";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -253,11 +253,8 @@ void VISE_CALL on_tick(void*, double dt)
             }
         }
     }
-    // With the mod's script in bin\scripts the message is the script's (a card with the logo).
-    static const bool script_shows_it =
-        GetFileAttributesW((g_dir + L"..\\..\\scripts\\ExtendedShops.luau").c_str()) != INVALID_FILE_ATTRIBUTES;
-    if (s.enabled && s.start_message && !script_shows_it)
-        extshops::start_message_tick(vise::Host(g_host), dt, g_start_title, g_start_text, &log_line);
+    if (s.enabled && s.start_message)
+        extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
     if (s.developer) {
         static double since_core = 0.0;
         static bool dumped = false;

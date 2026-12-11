@@ -1,7 +1,8 @@
 // ExtendedShops - the message that tells the player the mod is loaded.
 //
-// Shown once per game session in the game's own hint box (VISE::_SHOW_HINT, VISE 0.3.1 and newer), a few seconds
-// after the loading screen is gone and the player can move.
+// Shown once per game session, a few seconds after the loading screen is gone and the player can move: as one of
+// the game's message cards with the mod's logo (hud_card.cpp) when the logo is loaded, else in the game's hint box
+// (VISE::_SHOW_HINT, VISE 0.3.1 and newer).
 #pragma once
 
 #include <vise.hpp>
@@ -14,7 +15,7 @@ namespace extshops {
 bool player_in_game(const vise::Host& host);
 
 // Call every tick. `log` gets one line when the message was shown or could not be.
-void start_message_tick(const vise::Host& host, double dt, const std::string& title, const std::string& body,
+void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
                         void (*log)(const std::string&));
 
 } // namespace extshops

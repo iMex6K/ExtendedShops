@@ -25,6 +25,8 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
 
 // kModPictureKey once the logo is in the store, else 0.
 uint64_t mod_picture_key();
+// The texture's name hash inside the dictionary stored under that key (0 while not loaded).
+uint32_t mod_picture_texture();
 
 // The asset lookup's answer for the logo (the game's handle for drawing it); nullptr when it cannot be given.
 void* mod_picture_asset(void* context, void* data, void* place);
