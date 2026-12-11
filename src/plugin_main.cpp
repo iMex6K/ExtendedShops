@@ -57,7 +57,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.28.1";
+constexpr const char* kVersion = "0.29.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -268,7 +268,7 @@ void VISE_CALL on_tick(void*, double dt)
         try_register_menu(dt);
     save_catalog_if_changed(dt);
     const bool npc_styles = s.enabled && s.npc_styles;
-    extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos, npc_styles && s.npc_body_tattoos && s.npc_extra_outfits}, &log_line);
+    extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos, npc_styles && s.preload_npc_outfits}, &log_line);
     extshops::kept_styles_tick(vise::Host(g_host), dt);
     extshops::shop_hint_tick(vise::Host(g_host));
     // The logo is in the game's picture store two seconds after the player is in the game: the start message's
@@ -327,7 +327,7 @@ void VISE_CALL on_tick(void*, double dt)
     if (s.enabled && s.start_message)
         extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
     // Once per game session: every NPC style is loaded. Not before the start message has had its time.
-    if (s.enabled && s.ready_message && npc_styles && s.npc_outfits) {
+    if (s.enabled && s.ready_message && npc_styles && s.npc_outfits && s.preload_npc_outfits) {
         static bool done = GetEnvironmentVariableW(L"EXTENDEDSHOPS_READY_SHOWN", nullptr, 0) != 0;
         static double since = 0.0, in_game = 0.0;
         since += dt;

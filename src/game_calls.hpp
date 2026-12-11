@@ -50,7 +50,7 @@ struct OutfitRequest {
 
 constexpr uint32_t kKitRefTag = 0x44E21C90u; // high half of an outfit collection item that names a kit
 
-uint32_t kit_category(uint32_t kit); // MISC::_GET_KIT_CATEGORY, 0 while the kit is not loaded
+uint32_t kit_category(uint32_t kit); // the mod's table for NPC styles, else MISC::_GET_KIT_CATEGORY (0 while not loaded)
 
 // Outfit collections (see kept_styles.cpp for the order they are used in).
 uint32_t request_outfit_collection();                                     // MISC::_REQUEST_OUTFIT_COLLECTION

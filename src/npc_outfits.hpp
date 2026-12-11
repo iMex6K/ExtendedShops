@@ -4,7 +4,8 @@
 // an outfit of an NPC that wears them is loaded. Without its kit a style cannot be shown in a shop list and a bought
 // one is not dressed. The game's character kit files say which ped model holds which kit (tools/gen_npc_styles.py),
 // and a small set of models holds them all, so ExtendedShops asks the game to load one outfit of each of those
-// models and keeps the requests for the whole session. No NPC is created for it.
+// models, each when a style of it is needed (on a tile, in a preview, worn), and keeps it for the session. Where
+// a style belongs in the shop lists comes from the mod's own table (npc_kit_categories.hpp). No NPC is created.
 #pragma once
 
 #include <cstddef>
@@ -15,10 +16,14 @@ namespace extshops {
 
 // Which models are asked for.
 struct NpcOutfitWishes {
-    bool all = false;          // every model of the table (ini npc_outfits)
-    bool face_tattoos = false; // at least the models that hold face tattoos (ini face_tattoos)
-    bool body_tattoos = false; // also the models that are in the table for body tattoos alone (ini npc_body_tattoos)
+    bool all = false;          // the feature is on (ini npc_outfits): a model is loaded once a style of it is wanted
+    bool face_tattoos = false; // with `all` off: the models that hold face tattoos, ahead (ini face_tattoos)
+    bool preload = false;      // every model ahead, as before 0.29 (ini preload_npc_outfits)
 };
+
+// A style is shown on a tile, previewed or kept: the outfit of the model that brings its kit is asked for and kept
+// for the session. Any thread.
+void npc_outfit_wanted(uint32_t kit);
 
 // From the plugin tick (game script thread).
 void npc_outfits_tick(uintptr_t image_base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&));

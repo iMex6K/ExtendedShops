@@ -316,7 +316,7 @@ std::vector<uint32_t> loaded_face_tattoos()
 {
     std::vector<uint32_t> out;
     for (const AppearanceItem& v : kVirtualStyleKits)
-        if (v.group == StyleGroup::Tattoos && v.sub_page == 20 && kit_category(v.hash))
+        if (v.group == StyleGroup::Tattoos && v.sub_page == 20)
             out.push_back(v.hash);
     return out;
 }

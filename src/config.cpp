@@ -71,21 +71,21 @@ constexpr Switch kSwitches[] = {
      "1: the mod also remembers bought NPC styles itself (KeptStyles.txt) and puts them back on after a saved\n"
      ";    game was loaded."},
     {L"npc_outfits", nullptr, &RuleSettings::npc_outfits,
-     "1: keeps one outfit of about 200 NPC models loaded: together they hold every NPC style that the game only\n"
-     ";    has while such an NPC is around (hair colours, beards, make-up, tattoos ...). 0: only what face_tattoos asks."},
+     "1: loads one outfit of an NPC model when a style it holds is shown in a shop or worn (the game only has\n"
+     ";    such a style while an NPC outfit with it is loaded). 0: only what face_tattoos asks."},
     {L"face_tattoos", L"face_tattoo_npcs", &RuleSettings::face_tattoos,
      "1: the gang face tattoos. The game only has them while an NPC outfit that holds them is loaded, so the mod\n"
      ";    asks the game to keep one outfit of nine NPC models loaded (no NPC is created)."},
     {L"npc_body_tattoos", nullptr, &RuleSettings::npc_body_tattoos,
      "1: the NPC tattoos below the head (arms, chest, back, legs ...) as well. 0: only those of head and neck."},
-    {L"npc_extra_outfits", nullptr, &RuleSettings::npc_extra_outfits,
-     "1: about 300 more NPC outfits are kept loaded for about 770 more NPC body tattoos. Off by default: the game\n"
-     ";    stopped with an error in the first session that had them all loaded (2026-12-11, cause not proven)."},
+    {L"preload_npc_outfits", nullptr, &RuleSettings::preload_npc_outfits,
+     "0: an NPC outfit is loaded when one of its styles is shown in a shop or worn. 1: all of them (about 500)\n"
+     ";    right after the game start, as before 0.29; the game stopped with an error in the one session that tried it."},
     {L"start_message", nullptr, &RuleSettings::start_message,
      "1: a few seconds after the game has loaded, the game's hint box says that the mod is loaded (its text:\n"
      ";    [Texts] start_message)."},
     {L"ready_message", nullptr, &RuleSettings::ready_message,
-     "1: a second message once all NPC styles are loaded after the game start (text: [Texts] ready_message)."},
+     "1: with preload_npc_outfits=1, a second message once all NPC styles are loaded (text: [Texts] ready_message)."},
     {L"missing_tabs", nullptr, &RuleSettings::missing_tabs,
      "1: with cross_character on, a shop also gets the menu tabs only the other character's shop has (Lucia's\n"
      ";    barber: Facial Hair Style, Facial Hair Color, Shaves; Jason's: Makeup; some piercing and tattoo tabs)."},

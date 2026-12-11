@@ -1,4 +1,5 @@
 #include "game_calls.hpp"
+#include "npc_kit_categories.hpp"
 
 #include "game_image.hpp"
 
@@ -7,6 +8,7 @@
 #include <vise.hpp>
 
 #include <cstring>
+#include <algorithm>
 #include <iterator>
 #include <mutex>
 #include <atomic>
@@ -487,6 +489,14 @@ uint32_t kit_category(uint32_t kit)
         const auto it = g_kit_categories.find(kit);
         if (it != g_kit_categories.end())
             return it->second;
+    }
+    // An NPC style's category is in the mod's own table (from the game's kit files): its kit need not be loaded.
+    {
+        const NpcKitCategory* const end = std::end(kNpcKitCategories);
+        const NpcKitCategory* const it = std::lower_bound(std::begin(kNpcKitCategories), end, kit,
+                                          [](const NpcKitCategory& c, uint32_t k) { return c.kit < k; });
+        if (it != end && it->kit == kit)
+            return it->category;
     }
     uint64_t res[4];
     if (!call(kKitCategory, {kit}, res))

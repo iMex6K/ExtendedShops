@@ -1,4 +1,5 @@
 #include "item_marks.hpp"
+#include "npc_outfits.hpp"
 #include "mod_actions.hpp"
 
 #include "item_texts.hpp"
@@ -364,6 +365,8 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
     if (!is_virtual_item(key))
         return 0;
     const bool tile = is_reset_item(key);
+    if (!tile)
+        npc_outfit_wanted(key); // the menu shows this style's tile: its kit will be needed for the preview
     ++g_tiles_seen;
     if (second != 0)
         ++g_tiles_other_shape;

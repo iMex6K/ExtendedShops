@@ -1234,6 +1234,8 @@ std::unordered_map<uint32_t, FilledCollection> g_filled;
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
+    if (kit && is_virtual_item(kit) && !is_reset_item(kit))
+        npc_outfit_wanted(kit);
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
         return;
     if (!in_style_shop()) {

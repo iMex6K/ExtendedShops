@@ -12,7 +12,9 @@
 #include <windows.h>
 #include <psapi.h>
 
+#include <algorithm>
 #include <atomic>
+#include <utility>
 #include <cstdio>
 #include <cstring>
 #include <iterator>
@@ -93,7 +95,45 @@ bool request_outfit(uintptr_t base, uint64_t model)
 std::atomic<bool> g_loaded{false};
 std::atomic<size_t> g_styles_there{0};
 
+// Models whose outfit is wanted: a style of theirs is on a tile the menu shows, in a shop's preview, or kept.
+std::atomic<uint8_t> g_wanted[std::size(kNpcKitModels)];
+std::atomic<uint32_t> g_wanted_count{0};
+
+// Which model brings a kit (each style is listed with one model), SIZE_MAX for none.
+size_t model_of_kit(uint32_t kit)
+{
+    static const std::vector<std::pair<uint32_t, uint16_t>> index = [] {
+        std::vector<std::pair<uint32_t, uint16_t>> v;
+        v.reserve(std::size(kNpcModelKits));
+        for (size_t i = 0; i < std::size(kNpcKitModels); ++i)
+            for (size_t k = 0; k < kNpcKitModels[i].kit_count; ++k)
+                v.emplace_back(kNpcModelKits[kNpcKitModels[i].first_kit + k], static_cast<uint16_t>(i));
+        std::sort(v.begin(), v.end());
+        return v;
+    }();
+    const auto it = std::lower_bound(index.begin(), index.end(), std::make_pair(kit, uint16_t(0)));
+    return it != index.end() && it->first == kit ? it->second : SIZE_MAX;
+}
+
+// Whether a model's outfit is to be loaded: on demand, or all of them ahead (ini preload_npc_outfits).
+bool needed(size_t i, const NpcOutfitWishes& wishes)
+{
+    const NpcKitModel& m = kNpcKitModels[i];
+    if (wishes.all && g_wanted[i].load(std::memory_order_relaxed))
+        return true;
+    if (wishes.all && wishes.preload)
+        return true;
+    return !wishes.all && wishes.face_tattoos && m.face_tattoos;
+}
+
 } // namespace
+
+void npc_outfit_wanted(uint32_t kit)
+{
+    const size_t i = model_of_kit(kit);
+    if (i != SIZE_MAX && !g_wanted[i].exchange(1, std::memory_order_relaxed))
+        g_wanted_count.fetch_add(1, std::memory_order_relaxed);
+}
 
 bool npc_outfits_loaded(size_t* styles)
 {
@@ -137,6 +177,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             since_fast = 0.0;
             size_t missing = 0, asked_now = 0;
             for (const uint32_t kit : kept_style_kits()) {
+                npc_outfit_wanted(kit); // kept for the session: the slow round below asks again should it leave
                 if (kit_in_store_now(kit))
                     continue;
                 ++missing;
@@ -168,14 +209,17 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             }
         }
     }
-    if (since_check < kCheckSeconds)
+    static uint32_t wanted_seen = 0;
+    const uint32_t wanted_now = g_wanted_count.load(std::memory_order_relaxed);
+    if (since_check < kCheckSeconds && !(wanted_now != wanted_seen && since_check >= 0.2))
         return;
+    wanted_seen = wanted_now;
     since_check = 0.0;
 
     size_t count = 0, all = 0, face = 0, face_all = 0, asked = 0, given_up = 0;
     for (size_t i = 0; i < kModels; ++i) {
         const NpcKitModel& m = kNpcKitModels[i];
-        if ((!wishes.all && !m.face_tattoos) || (m.body_only && !wishes.body_tattoos))
+        if (!needed(i, wishes))
             continue;
         const size_t there = kits_in_store(m);
         count += there;
@@ -208,8 +252,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         bool waiting = false;
         for (size_t i = 0; i < kModels && !waiting; ++i) {
             const NpcKitModel& m = kNpcKitModels[i];
-            if ((wishes.all || m.face_tattoos) && (!m.body_only || wishes.body_tattoos) && asks[i] < 2 &&
-                kits_in_store(m) != m.kit_count)
+            if (needed(i, wishes) && asks[i] < 2 && kits_in_store(m) != m.kit_count)
                 waiting = true;
         }
         g_loaded.store(!waiting, std::memory_order_relaxed);
