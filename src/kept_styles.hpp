@@ -39,6 +39,7 @@ struct KeptStylesOptions {
     // One make-up at a time, as in the game: a bought NPC make-up uses up the NPC make-ups bought before it.
     bool makeup_replace = true;
     bool start_refresh = true;               // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
+    bool tidy_old_styles = true;             // [Developer] tidy_old_styles: once per session, owned but unworn NPC make-ups and nails are used up
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).

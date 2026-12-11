@@ -5,6 +5,7 @@
 #include "game_calls.hpp"
 #include "mod_actions.hpp"
 #include "native_aliases.hpp"
+#include "shop_item_kinds.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
 
@@ -341,6 +342,11 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
             fn(a);
         for (const AppearanceItem& a : kExtraTemplateItems)
             fn(a);
+        // Every tattoo the studios sell (the appearance table only has those of the head): an NPC tattoo gets one of
+        // the same body position (kit category) as its template, so the studio's menu shows it in that zone's list.
+        for (const ShopItemKind& k : kShopItemKinds)
+            if (k.kind == PriceKind::Tattoos)
+                fn(AppearanceItem{k.item, StyleGroup::Tattoos, 24});
     };
     candidates([&](const AppearanceItem& a) {
         if (is_virtual_item(a.hash) || !find_entry(arr, n, t.stride, a.hash))

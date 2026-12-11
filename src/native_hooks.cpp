@@ -37,6 +37,7 @@
 namespace extshops {
 
 void set_logo_fallback(bool on);
+void set_pin_logo_slots(bool on);
 bool g_wheel_trace = false; // [Developer] wheel_trace=1: research trace of the character natives
 void set_wheel_trace(bool on) { g_wheel_trace = on; }
 
@@ -894,6 +895,48 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                           t->name, type, added, own, made.complete ? "" : ", kit data still missing");
             g_log(line);
         }
+        // Which NPC tattoos are in no zone's tab of this studio: once every zone tab of it was made (log).
+        if (studio && g_log) {
+            static std::unordered_map<uint32_t, std::unordered_map<uint32_t, std::vector<uint32_t>>> zone_lists;
+            auto& zones = zone_lists[type];
+            std::vector<uint32_t>& mine = zones[node];
+            mine.clear();
+            for (const SetEntry& e : made.list)
+                mine.push_back(e.item);
+            static std::unordered_set<uint32_t> told;
+            size_t zone_tabs = 0;
+            for (const NpcKindTab& k : kNpcKindTabs)
+                zone_tabs += k.studio && k.row != 0x9AB9D8BEu && k.row != 0x0AC93C74u ? 1 : 0;
+            size_t made_zones = 0;
+            std::unordered_set<uint32_t> placed;
+            for (const NpcKindTab& k : kNpcKindTabs)
+                if (k.studio && k.row != 0x9AB9D8BEu && k.row != 0x0AC93C74u)
+                    if (const auto z = zones.find(k.node); z != zones.end()) {
+                        ++made_zones;
+                        placed.insert(z->second.begin(), z->second.end());
+                    }
+            if (made_zones == zone_tabs && told.insert(type).second) {
+                std::map<uint32_t, size_t> by_category;
+                size_t missing = 0, tattoos = 0;
+                for (const AppearanceItem& v : kVirtualStyleKits)
+                    if (v.group == StyleGroup::Tattoos && !is_reset_item(v.hash)) {
+                        ++tattoos;
+                        if (!placed.count(v.hash)) {
+                            ++missing;
+                            ++by_category[kit_category(v.hash)];
+                        }
+                    }
+                std::string text = "NPC tattoos of studio " + [&] { char b[12]; std::snprintf(b, sizeof b, "%08X", type); return std::string(b); }() +
+                                   ": " + std::to_string(tattoos - missing) + " of " + std::to_string(tattoos) +
+                                   " are in a zone's tab; not in any, by kit category:";
+                for (const auto& [cat, n] : by_category) {
+                    char b[24];
+                    std::snprintf(b, sizeof b, " %08X:%zu", cat, n);
+                    text += b;
+                }
+                g_log(text);
+            }
+        }
     }
     on_style_shop_visit();
     set_current_studio(studio ? type : 0);
@@ -1707,6 +1750,57 @@ bool entry_loaded(const void* entry, uint32_t* kind = nullptr)
     return (cell >> 32) != 0;
 }
 
+// The game's table of loaded picture slots (16 bytes each: the resource at +0, its count of holders as a word at +8,
+// counts of requests in flight at +0xA / +0xB). An asset entry names its slot in the word at +6 (0: not loaded).
+// When a slot's holders reach 0 the game frees its resource (game code at 0x121F20). The logo's tiles are drawn
+// from a borrowed entry of the game's own, but the game's holds and releases for those tiles do not match up: on
+// 2026-12-12 00:02 the game crashed working on the stand-in's entry whose slot resource was already freed
+// (play.log: rcx = the entry this log names). So the mod keeps a hold of its own on every slot it lends to the
+// logo, as it does on its own texture, for the whole session. [Developer] pin_logo_slots=0 switches this off.
+constexpr uint32_t kSlotTableRva = 0x09C3E108u; // qword: the slot table (read by game code at 0x122011, 0x4037A36)
+constexpr uint16_t kSlotHolds = 0x2000;
+bool g_pin_slots = true;
+
+void pin_lent_slot(const void* entry)
+{
+    if (!g_pin_slots || !entry || !g_game_base)
+        return;
+    uint64_t cell = 0;
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), entry, &cell, sizeof cell, &got) || got != sizeof cell)
+        return;
+    const uint32_t slot = static_cast<uint32_t>(cell >> 48);
+    if (!slot)
+        return;
+    static std::mutex mutex;
+    static std::unordered_set<uint32_t> pinned;
+    std::lock_guard<std::mutex> g(mutex);
+    if (pinned.count(slot) || pinned.size() >= 64)
+        return;
+    uint64_t table = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(g_game_base + kSlotTableRva), &table,
+                           sizeof table, &got) || !table)
+        return;
+    auto* const record = reinterpret_cast<uint8_t*>(table + uint64_t(slot) * 16);
+    uint64_t resource = 0;
+    uint16_t holders = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), record, &resource, sizeof resource, &got) || !resource ||
+        !ReadProcessMemory(GetCurrentProcess(), record + 8, &holders, sizeof holders, &got) || !holders ||
+        holders > 0x8000) {
+        char text[160];
+        std::snprintf(text, sizeof text, "logo: picture slot %04X not held (resource %llX, holders %u)", slot,
+                      static_cast<unsigned long long>(resource), holders);
+        g_log(text);
+        return;
+    }
+    pinned.insert(slot);
+    const uint16_t before = __atomic_fetch_add(reinterpret_cast<uint16_t*>(record + 8), kSlotHolds, __ATOMIC_SEQ_CST);
+    char text[180];
+    std::snprintf(text, sizeof text, "logo: picture slot %04X lent to the logo is now held by the mod too (holders %u -> %u)",
+                  slot, before, static_cast<unsigned>(static_cast<uint16_t>(before + kSlotHolds)));
+    g_log(text);
+}
+
 void* detour_asset_entry(uint64_t key)
 {
     const HookTimer timer(Timed::Pictures);
@@ -1764,6 +1858,8 @@ void* detour_asset_entry(uint64_t key)
             now_state = 1;
         }
     }
+    if (now_state != 2)
+        pin_lent_slot(entry);
     if (state.exchange(now_state) != now_state && g_log) {
         char text[200];
         std::snprintf(text, sizeof text,
@@ -1834,6 +1930,7 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 } // namespace
 
 void set_logo_fallback(bool on) { g_logo_fallback = on; }
+void set_pin_logo_slots(bool on) { g_pin_slots = on; }
 
 void logo_research_tick() { log_stand_in_entry(); }
 

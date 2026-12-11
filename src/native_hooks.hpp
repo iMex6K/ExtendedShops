@@ -63,5 +63,7 @@ void set_face_camera(int choice);
 void set_wheel_trace(bool on);
 // [Developer] logo_fallback=0: the logo's tiles only ever get the stand-in picture's asset entry.
 void set_logo_fallback(bool on);
+// [Developer] pin_logo_slots=0: the mod takes no hold of its own on the game's picture slots lent to the logo.
+void set_pin_logo_slots(bool on);
 
 } // namespace extshops

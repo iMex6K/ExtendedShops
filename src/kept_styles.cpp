@@ -113,6 +113,14 @@ bool describe(uint32_t kit, AppearanceItem& out)
 
 // Styles that sit in the same place on the body replace each other: one hairstyle, one beard, one hair colour ...
 // Tattoos and piercings go by their kit category (the exact body position), the rest by Z-ROX group and page.
+// Whether the inventory holds a style: its count, or else a guid for it. Bought NPC nails read count 0 a moment
+// after the next purchase although the shop still shows them as owned (log of 2026-12-11 23:58).
+bool owned_style(uint32_t inventory, uint32_t item)
+{
+    uint64_t guid[2];
+    return inventory_item_count(inventory, item) > 0 || inventory_guid_of_item(inventory, item, guid);
+}
+
 uint64_t slot_of(uint32_t kit)
 {
     AppearanceItem a{};
@@ -392,6 +400,8 @@ std::atomic<bool> g_redress_asked{false};
 int g_retries_left = 0;  // more tries after a dressing that could not take every kept style
 double g_retry_at = 0.0; // seconds until that try, 0 = none
 double g_refresh_at = 0.0; // seconds until the look is loaded again, 0 = none
+bool g_tidied = false; // the once-per-session tidy of older NPC make-ups and nails
+double g_tidy_wait = 0.0;
 int g_start_refresh = 0; // 0 = no load seen, 1 = waiting for the NPC outfits after the first load, 2 = done
 double g_start_wait = 0.0;
 bool g_after_load = false; // the settling follows a loading screen or a new player ped
@@ -2307,6 +2317,38 @@ void kept_styles_tick(const vise::Host& host, double dt)
             return;
         }
     }
+    // Once per session, a while after the first load and outside shops: NPC make-ups and nails the character owns
+    // but does not wear leave the inventory, as in the original only one of each is kept (Nico 2026-12-12: 5 or 6
+    // older NPC nail pairs still showed the owned tick from before the fix). [Developer] tidy_old_styles=0 off.
+    if (g_start_refresh == 2 && g_options.tidy_old_styles && !g_tidied && g_state == Dress::Idle && !shop_menu_open() &&
+        use_up_ready()) {
+        g_tidy_wait += 0.5;
+        const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+        if (g_tidy_wait >= 15.0 && inv) {
+            g_tidied = true;
+            int used = 0, failed = 0, worn = 0;
+            for (const AppearanceItem& v : kVirtualStyleKits) {
+                if (v.group != StyleGroup::Nails && v.group != StyleGroup::Makeup)
+                    continue;
+                const uint32_t count = inventory_item_count(inv, v.hash);
+                uint64_t guid[2];
+                const bool has_guid = inventory_guid_of_item(inv, v.hash, guid);
+                if (!count && !has_guid)
+                    continue;
+                if (inventory_item_worn(inv, v.hash)) {
+                    ++worn;
+                    continue;
+                }
+                const bool asked = use_up_inventory_item(inv, v.hash);
+                asked ? ++used : ++failed;
+                log("tidy: NPC %s %08X is owned but not worn (count %u, guid %s): %s", v.group == StyleGroup::Nails ? "nails" : "make-up",
+                    v.hash, count, has_guid ? "yes" : "no", asked ? "the game is asked to use it up" : "could not be asked");
+            }
+            log("tidy: NPC make-ups and nails of inventory %08X: %d worn kept, %d older ones used up, %d could not be", inv,
+                worn, used, failed);
+            return;
+        }
+    }
     // The game's start loads a save before the NPC outfits are in memory: the kept styles are in the ped's kit list,
     // but drawn without their models (Nico, 2026-12-11: a load later in the session shows them all). Once every NPC
     // outfit has come, the kept styles are taken off and put on again, once per session.
@@ -2475,8 +2517,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 int gone = 0, kept_owned = 0;
                 for (const AppearanceItem& other : kVirtualStyleKits)
                     if (other.group == a.group && other.hash != mark &&
-                        (a.group != StyleGroup::Nails || other.sub_page == a.sub_page) &&
-                        inventory_item_count(inv, other.hash)) {
+                        (a.group != StyleGroup::Nails || other.sub_page == a.sub_page) && owned_style(inv, other.hash)) {
                         log("NPC make-up or nails, pass 1: %08X is still owned, the game is asked to use it up (%08X was bought after it)",
                             other.hash, mark);
                         const bool asked = use_up_inventory_item(inv, other.hash);
