@@ -294,6 +294,15 @@ uint32_t kit_of_item(uint32_t item)
 std::vector<uint32_t> kits_of_item(uint32_t item)
 {
     constexpr uintptr_t kOutfitTables = 0x0AB56730, kOutfitOfTable = 0x03E22FC0;
+    // An item's kits are fixed data, and asking the game costs up to 0.2 s per item: asked once per session.
+    static std::mutex known_mutex;
+    static std::unordered_map<uint32_t, std::vector<uint32_t>> known;
+    {
+        std::lock_guard<std::mutex> g(known_mutex);
+        const auto it = known.find(item);
+        if (it != known.end())
+            return it->second;
+    }
     std::vector<uint32_t> kits;
     const uint32_t named = kit_of_item(item);
     const uintptr_t base = find_game_image();
@@ -311,6 +320,10 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
     }
     if (kits.empty())
         kits.push_back(named);
+    {
+        std::lock_guard<std::mutex> g(known_mutex);
+        known[item] = kits;
+    }
     return kits;
 }
 

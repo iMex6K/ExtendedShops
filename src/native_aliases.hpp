@@ -28,4 +28,7 @@ void set_alias_developer_log(void (*log)(const std::string&));
 // NPC styles cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
 void set_npc_style_prices(bool on);
 
+// The one cash price the shops show for an item, 0 when it has none or several.
+uint32_t shown_cash_price(uint32_t item);
+
 } // namespace extshops

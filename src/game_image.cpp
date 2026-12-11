@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <atomic>
+
 #include <cstring>
 
 namespace extshops {
@@ -29,7 +31,25 @@ bool read(uintptr_t addr, T& out)
 
 } // namespace
 
+namespace {
+uintptr_t search_game_image();
+}
+
+// The game's image does not move while the process runs: searched for once (the search walks the whole address
+// space and takes over 0.1 s).
 uintptr_t find_game_image()
+{
+    static std::atomic<uintptr_t> found{0};
+    uintptr_t base = found.load(std::memory_order_relaxed);
+    if (!base) {
+        base = search_game_image();
+        found.store(base, std::memory_order_relaxed);
+    }
+    return base;
+}
+
+namespace {
+uintptr_t search_game_image()
 {
     uintptr_t cur = 0x10000;
     MEMORY_BASIC_INFORMATION mbi{};
@@ -51,6 +71,7 @@ uintptr_t find_game_image()
     }
     return 0;
 }
+} // namespace
 
 bool is_native_handler(uintptr_t handler, uint64_t native_hash)
 {

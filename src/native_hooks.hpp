@@ -49,4 +49,9 @@ void set_layout_research(bool on);
 // Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
 void developer_log_again();
 
+// Where the player is, as a cell of the map (kept_styles tick): the shops' ranges of the mod's styles go by it.
+void set_player_cell(uint32_t cell);
+// Self-test: how many items a list holds for a shop at this place (0 = where the player is), and a sum over them.
+size_t styles_listed_at(uint32_t type, uint32_t node, uint32_t location, uint32_t* fingerprint);
+
 } // namespace extshops

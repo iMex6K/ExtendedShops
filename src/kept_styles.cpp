@@ -16,6 +16,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <cstdio>
 #include <iterator>
@@ -221,6 +222,25 @@ bool loading_screen_active(const vise::Host& host)
     vise::NativeCall c;
     return host.invoke_native(kLoadingScreen, c) == VISE_OK && c.return_bool();
 }
+
+// Developer: names a part of the tick that took long.
+struct SlowPart {
+    const char* name;
+    LARGE_INTEGER from;
+    explicit SlowPart(const char* n) : name(n) { QueryPerformanceCounter(&from); }
+    ~SlowPart()
+    {
+        if (!g_options.developer)
+            return;
+        LARGE_INTEGER to, f;
+        QueryPerformanceCounter(&to);
+        QueryPerformanceFrequency(&f);
+        const double ms = 1000.0 * static_cast<double>(to.QuadPart - from.QuadPart) / static_cast<double>(f.QuadPart);
+        static int logged = 0;
+        if (ms > 50.0 && logged < 60 && ++logged)
+            log("dev: slow part of the tick: %s took %.0f ms", name, ms);
+    }
+};
 
 // Developer diagnostics: how many of each kept style the player's inventory holds, logged when it changes. Shows
 // whether a bought NPC style is in the inventory before saving and after loading.
@@ -504,6 +524,57 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         {0x00F9E728u, "NPC nails"},        {0x5A5DFD5Bu, "NPC hairstyle"}, {0x01D2E4C8u, "NPC tattoo"},
         {0x8B570C29u, "Jason's beard item"}, {0x8FFBF352u, "salon nails item"},
     };
+    if (g_options.self_test == 4) {
+        // Which part of the mod's styles two shops at different places sell, asked twice each.
+        static bool done = false;
+        if (done)
+            return;
+        done = true;
+        const uint32_t lists[][2] = {{0x1546FB62u, 0xE57D5A20u}, {0x1546FB62u, 0x7A9FF002u}, {0x50D3744Eu, 0xE57D5A20u}};
+        const uint32_t places[] = {0x11111111u, 0x22222222u, 0x11111111u, 0u};
+        for (const auto& l : lists)
+            for (uint32_t place : places) {
+                uint32_t sum = 0;
+                const size_t n = styles_listed_at(l[0], l[1], place, &sum);
+                log("self-test: list %08X of shop kind %08X at place %08X: %zu items, sum %08X", l[1], l[0], place, n, sum);
+            }
+        return;
+    }
+    if (g_options.self_test == 5) {
+        // What the NPC styles cost, by group: number, lowest, highest, how many different prices, and a few of them.
+        static bool done = false;
+        if (done)
+            return;
+        done = true;
+        struct Seen {
+            uint32_t n = 0, none = 0, low = UINT32_MAX, high = 0;
+            std::map<uint32_t, uint32_t> prices;
+            std::string first;
+        };
+        std::map<uint32_t, Seen> groups;
+        auto note = [&](uint32_t key, uint32_t group) {
+            Seen& g = groups[group];
+            const uint32_t price = shown_cash_price(key);
+            ++g.n;
+            if (!price) {
+                ++g.none;
+                return;
+            }
+            g.low = std::min(g.low, price);
+            g.high = std::max(g.high, price);
+            ++g.prices[price];
+            if (g.prices.size() <= 8 && g.prices[price] == 1)
+                g.first += " $" + std::to_string(price);
+        };
+        for (uint32_t key : kVirtualHairKits)
+            note(key, static_cast<uint32_t>(StyleGroup::Hair));
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            note(a.hash, static_cast<uint32_t>(a.group));
+        for (const auto& [group, g] : groups)
+            log("self-test 5: NPC styles of group %u: %u styles, %u without a price, $%u to $%u, %zu different prices, e.g.%s",
+                group, g.n, g.none, g.low, g.high, g.prices.size(), g.first.c_str());
+        return;
+    }
     if (g_options.self_test == 3) {
         // Research: what the mod's items and the game's own cost.
         static bool done = false;
@@ -1184,19 +1255,42 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (g_since_watch < 0.5)
         return;
     g_since_watch = 0.0;
-    note_booked_purchase();
+    {
+        SlowPart t("booked purchase");
+        note_booked_purchase();
+    }
 
     // A loading screen or a new player ped means a save was loaded (or the game started): dress again once the
     // game has dressed the player from the inventory and things have been quiet for a few seconds.
-    const EntityHandle ped = player_ped(host);
-    const bool loading = loading_screen_active(host);
-    const uint32_t model = ped.valid() ? entity_model(host, ped) : 0;
+    const EntityHandle ped = [&] { SlowPart t("player ped"); return player_ped(host); }();
+    const bool loading = [&] { SlowPart t("loading screen"); return loading_screen_active(host); }();
+    const uint32_t model = [&] { SlowPart t("model"); return ped.valid() ? entity_model(host, ped) : 0; }();
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
     g_player_lo.store(ped.lo, std::memory_order_relaxed);
     g_player_hi.store(ped.hi, std::memory_order_relaxed);
-    if (g_options.developer)
+    if (ped.valid() && !loading) {
+        // The map cell the player is in (150 m): the shops' ranges of the mod's styles go by it.
+        constexpr uint64_t kEntityCoords = 0x6C660BB25792A0F9ull; // ENTITY::GET_ENTITY_COORDS(entity, alive) -> vec3
+        vise::NativeCall where;
+        where.push_handle({ped.lo, ped.hi});
+        where.push_bool(true);
+        SlowPart t("position");
+        if (host.invoke_native(kEntityCoords, where) == VISE_OK) {
+            const vise::Vec3 at = where.return_vec3();
+            const auto cx = static_cast<int32_t>(std::floor(at.x / 150.0f)), cy = static_cast<int32_t>(std::floor(at.y / 150.0f));
+            const uint32_t cell = (static_cast<uint32_t>(cx) * 73856093u) ^ (static_cast<uint32_t>(cy) * 19349663u) ^ 0x5F3759DFu;
+            static uint32_t last = 0;
+            if (cell != last && g_options.developer)
+                log("dev: player at %.0f %.0f %.0f, map cell %08X", at.x, at.y, at.z, cell);
+            last = cell;
+            set_player_cell(cell);
+        }
+    }
+    if (g_options.developer) {
+        SlowPart t("inventory watch");
         developer_watch_inventory(host, ped, model, loading);
+    }
     if (other_mod_changes_look()) {
         // Only what the player asks for by hand; and a word in the shop, at most every five minutes.
         static double since_warning = 1e9;
@@ -1326,6 +1420,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     static uint64_t off_checked = 0;
     if (g_state == Dress::Idle && GetTickCount64() - off_checked >= 300) {
         off_checked = GetTickCount64();
+        SlowPart t("off check");
         static int logged = 0;
         const bool in_shop = ms_since_last_preview() < kShopQuietMs;
         const uint32_t previewed = in_shop ? last_previewed_kit() : 0;
@@ -1344,6 +1439,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_since_look_check < kLookCheckSeconds || ms_since_last_preview() < kShopQuietMs)
         return;
     g_since_look_check = 0.0;
+    SlowPart t("look check");
     const uint32_t missing = missing_kept_style(ped, model);
     const bool just_dressed = g_just_dressed;
     g_just_dressed = false;
@@ -1365,6 +1461,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     log("kept NPC style %08X is no longer on the player", missing);
     start_dressing(ped, model);
 }
+
+bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, out); }
 
 void kept_styles_redress_now() { g_redress_asked = true; }
 

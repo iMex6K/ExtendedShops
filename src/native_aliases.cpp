@@ -8,6 +8,8 @@
 #include "game_calls.hpp"
 #include "game_image.hpp"
 #include "kept_styles.hpp"
+#include "appearance_items.hpp"
+#include "shop_item_kinds.hpp"
 #include "virtual_items.hpp"
 
 #include <MinHook.h>
@@ -23,6 +25,7 @@
 #include <mutex>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace extshops {
 namespace {
@@ -35,10 +38,82 @@ std::atomic<bool> g_npc_prices{true};
 // A shop item with nothing but one cash price (a beard), and one that costs nothing (salon nails): what an NPC
 // style costs when the item it stands on has no plain price, and when NPC styles are free.
 constexpr uint32_t kPricedItem = 0x52459A07u, kFreeItem = 0x8FFBF352u;
-constexpr uint32_t kCashPriceKind = 0xC96FEC6Bu;
+constexpr uint32_t kCashPriceKind = 0xC96FEC6Bu, kCashItem = 0x7C407083u;
 
-// The item whose prices an NPC style shows: the one it stands on when that has exactly one cash price.
-uint32_t price_item(uint32_t tmpl)
+void (*g_dev_log)(const std::string&) = nullptr;
+
+// The game's own styles with exactly one cash price, by kind: the price range of the original shops. An NPC style
+// costs what one of them costs, always the same one.
+struct PriceLists {
+    std::vector<uint32_t> of[static_cast<size_t>(PriceKind::Count)];
+};
+
+// The kind of game item an NPC style is priced like.
+bool price_kind_of(uint32_t key, PriceKind& kind)
+{
+    AppearanceItem a{};
+    if (!describe_style(key, a))
+        return false;
+    switch (a.group) {
+    case StyleGroup::Hair: kind = a.sub_page == 1 ? PriceKind::HairColours : PriceKind::Hairstyles; return true;
+    case StyleGroup::FacialHair: kind = a.sub_page == 4 || a.sub_page == 6 ? PriceKind::HairColours : PriceKind::FacialHair; return true;
+    case StyleGroup::Brows: kind = PriceKind::FacialHair; return true; // the game sells no brows: priced like beards
+    case StyleGroup::Makeup: kind = PriceKind::MakeUp; return true;
+    case StyleGroup::Nails: kind = PriceKind::Nails; return true;
+    case StyleGroup::Tattoos: kind = PriceKind::Tattoos; return true;
+    case StyleGroup::Piercings: kind = PriceKind::Piercings; return true;
+    case StyleGroup::Grills: kind = PriceKind::Grillz; return true;
+    }
+    return false;
+}
+
+uint32_t cash_price_of(uint32_t item)
+{
+    uint64_t cells[4];
+    if (item_cost_count(item) != 1 || !item_shop_cost(item, 0, cells) || static_cast<uint32_t>(cells[0]) != kCashPriceKind)
+        return 0;
+    uint64_t q[6] = {};
+    SIZE_T got = 0;
+    if (cells[2] < 0x10000 ||
+        !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(cells[2]), q, sizeof q, &got))
+        return 0;
+    for (uint64_t v : q)
+        if (static_cast<uint32_t>(v) == kCashItem && (v >> 32) != 0)
+            return static_cast<uint32_t>(v >> 32);
+    return 0;
+}
+
+const PriceLists& price_lists()
+{
+    static PriceLists lists;
+    static std::once_flag once;
+    std::call_once(once, [] {
+        static const char* const kNames[] = {"hairstyles", "hair colours", "facial hair", "make-up",
+                                             "nails",      "tattoos",      "piercings",   "grillz"};
+        uint32_t low[std::size(kNames)], high[std::size(kNames)] = {};
+        std::fill(std::begin(low), std::end(low), UINT32_MAX);
+        for (const ShopItemKind& i : kShopItemKinds) {
+            const uint32_t price = cash_price_of(i.item);
+            if (!price)
+                continue;
+            const auto k = static_cast<size_t>(i.kind);
+            lists.of[k].push_back(i.item);
+            low[k] = std::min(low[k], price);
+            high[k] = std::max(high[k], price);
+        }
+        if (g_dev_log)
+            for (size_t k = 0; k < std::size(kNames); ++k) {
+                char line[140];
+                std::snprintf(line, sizeof line, "dev: prices of the game's %s: %zu items with one cash price, $%u to $%u",
+                              kNames[k], lists.of[k].size(), lists.of[k].empty() ? 0 : low[k], high[k]);
+                g_dev_log(line);
+            }
+    });
+    return lists;
+}
+
+// The item whose prices an NPC style shows: one of the game's own styles of its kind, picked by the style's key.
+uint32_t price_item(uint32_t key, uint32_t tmpl)
 {
     if (!g_npc_prices.load(std::memory_order_relaxed))
         return kFreeItem;
@@ -46,14 +121,27 @@ uint32_t price_item(uint32_t tmpl)
     static std::unordered_map<uint32_t, uint32_t> known;
     {
         std::lock_guard<std::mutex> g(mutex);
-        const auto it = known.find(tmpl);
+        const auto it = known.find(key);
         if (it != known.end())
             return it->second;
     }
-    uint64_t cells[4];
-    const bool plain = item_cost_count(tmpl) == 1 && item_shop_cost(tmpl, 0, cells) && static_cast<uint32_t>(cells[0]) == kCashPriceKind;
+    const PriceLists& lists = price_lists();
+    uint32_t item = 0;
+    PriceKind kind{};
+    if (price_kind_of(key, kind)) {
+        const std::vector<uint32_t>& from = lists.of[static_cast<size_t>(kind)];
+        if (!from.empty()) {
+            uint32_t h = key * 0x9E3779B1u;
+            h ^= h >> 15;
+            h *= 0x85EBCA6Bu;
+            h ^= h >> 13;
+            item = from[h % from.size()];
+        }
+    }
+    if (!item)
+        item = tmpl && cash_price_of(tmpl) ? tmpl : kPricedItem;
     std::lock_guard<std::mutex> g(mutex);
-    return known[tmpl] = plain ? tmpl : kPricedItem;
+    return known[key] = item;
 }
 
 // Sites with extra work, found by name.
@@ -80,7 +168,6 @@ constexpr uint32_t kUltimateEditionTag = 0x52E8F0C7u;
 constexpr uint32_t kVintagePackTag = 0x400BDAA6u;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
 thread_local uint32_t t_reset_tile_checked = 0; // set while a list check runs (note_reset_tile_in_purchase)
-void (*g_dev_log)(const std::string&) = nullptr;
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
@@ -155,8 +242,9 @@ void call_with_alias(size_t site, NativeCallContext* c)
         return;
     }
     uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
-    if (tmpl && g_cost_site[site] && !is_reset_item(key))
-        tmpl = price_item(tmpl);
+    // Prices do not need a style to stand on a game item: brows, make-up and grillz of NPCs have none.
+    if (g_cost_site[site] && g_alias[site] && !is_reset_item(key) && is_virtual_item(key))
+        tmpl = price_item(key, tmpl);
     if (!tmpl) {
         if (g_dev_log && is_reset_item(key)) {
             static std::atomic<int> lines{0};
@@ -341,6 +429,7 @@ void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
 void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
+uint32_t shown_cash_price(uint32_t item) { return cash_price_of(item); }
 void set_npc_style_prices(bool on) { g_npc_prices.store(on, std::memory_order_relaxed); }
 
 } // namespace extshops

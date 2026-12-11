@@ -62,4 +62,8 @@ void on_preview_without_kept(uint32_t collection, uint32_t tile);
 void kept_styles_remove_all(uint32_t tile);
 void on_inventory_seen(uint32_t inventory); // the inventory a shop's purchase goes to
 
+// Group and page of a style (the game's own and the mod's), false when unknown.
+struct AppearanceItem;
+bool describe_style(uint32_t key, AppearanceItem& out);
+
 } // namespace extshops

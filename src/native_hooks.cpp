@@ -26,6 +26,7 @@
 #include <cstring>
 #include <cstdio>
 #include <iterator>
+#include <map>
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
@@ -682,9 +683,8 @@ void answer_npc_nails(NativeCallContext* c)
     span->stride = sizeof(SetEntry);
 }
 
-void detour_set_entries(NativeCallContext* c)
+void answer_set_entries(NativeCallContext* c)
 {
-    const HookTimer timer(Timed::ItemLists);
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     if (c->arg_count < 2 || !c->result)
         return g_orig_set_entries(c);
@@ -886,6 +886,114 @@ void detour_set_entries(NativeCallContext* c)
     } else if (npc_tab) {
         span->count = 0;
     }
+}
+
+// ---- the mod's styles spread over the shops ----------------------------------------------------------------------
+//
+// With all_styles_everywhere off, a shop offers a fixed part of the styles the mod adds (NPC styles, the other
+// character's): which part depends on where the shop is, so every shop has its own range and it is the same range
+// in every game session. The game's own items of a list are never touched.
+constexpr uint32_t kShopSharePercent = 40;
+std::atomic<uint32_t> g_player_cell{0};
+uint32_t g_test_location = 0; // self-test only: the place to answer for
+
+// The place the lists are made for. Held while lists keep being asked, so a shop does not change its range
+// because the player crosses a cell border inside it.
+uint32_t shop_location()
+{
+    static uint64_t last_ask = 0;
+    static uint32_t held = 0;
+    if (g_test_location)
+        return g_test_location;
+    const uint64_t now = GetTickCount64();
+    if (now - last_ask > 60000 || !held)
+        held = g_player_cell.load(std::memory_order_relaxed);
+    last_ask = now;
+    return held;
+}
+
+bool sold_at(uint32_t item, uint32_t location)
+{
+    uint32_t h = item ^ (location * 0x9E3779B1u);
+    h ^= h >> 16;
+    h *= 0x85EBCA6Bu;
+    h ^= h >> 13;
+    h *= 0xC2B2AE35u;
+    h ^= h >> 16;
+    return h % 100 < kShopSharePercent;
+}
+
+void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
+{
+    auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
+    if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
+        return;
+    for (const ResetAction& a : kResetActions)
+        if (a.node == node)
+            return;
+    struct Made {
+        const SetEntry* from = nullptr;
+        uint32_t from_count = 0;
+        std::vector<SetEntry> list;
+    };
+    static std::map<std::pair<uint64_t, uint32_t>, Made> made;
+    const uint32_t location = shop_location();
+    Made& m = made[{(static_cast<uint64_t>(type) << 32) | node, location}];
+    if (m.from != span->entries || m.from_count != span->count) {
+        // The game's own items of this list: what it answers without the mod.
+        uint64_t args[3] = {c->args[0], c->args[1], c->arg_count > 2 ? c->args[2] : 0};
+        uint64_t res[4] = {};
+        NativeCallContext own_call{args, res, 3, 0};
+        g_orig_set_entries(&own_call);
+        const auto* own = reinterpret_cast<const SetEntrySpan*>(res);
+        std::unordered_set<uint32_t> own_items;
+        if (own->entries && own->stride == sizeof(SetEntry))
+            for (uint32_t i = 0; i < own->count; ++i)
+                own_items.insert(own->entries[i].item);
+        std::vector<SetEntry> list;
+        const SetEntry* first_added = nullptr;
+        size_t added = 0, kept = 0;
+        for (uint32_t i = 0; i < span->count; ++i) {
+            const SetEntry& e = span->entries[i];
+            if (own_items.count(e.item) || is_reset_item(e.item)) {
+                list.push_back(e);
+                continue;
+            }
+            ++added;
+            if (!first_added)
+                first_added = &e;
+            if (sold_at(e.item, location)) {
+                list.push_back(e);
+                ++kept;
+            }
+        }
+        if (added && !kept)
+            list.push_back(*first_added); // a tab of the mod's own is never left empty
+        if (g_log && added) {
+            char line[180];
+            std::snprintf(line, sizeof line, "node %08X of %08X at place %08X: %zu of the mod's %zu styles are sold here",
+                          node, type, location, kept ? kept : size_t{1}, added);
+            g_log(line);
+        }
+        g_retired_lists.push_back(std::move(m.list)); // the game may still read the span it was given
+        m.list = std::move(list);
+        m.from = span->entries;
+        m.from_count = span->count;
+    }
+    span->entries = m.list.data();
+    span->count = static_cast<uint32_t>(m.list.size());
+}
+
+void detour_set_entries(NativeCallContext* c)
+{
+    const HookTimer timer(Timed::ItemLists);
+    std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
+    answer_set_entries(c);
+    if (c->arg_count < 2 || !c->result || !g_rules->settings().enabled || g_rules->settings().all_styles_everywhere)
+        return;
+    const uint32_t type = arg_u32(c, 0);
+    if (std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes))
+        spread_over_shops(c, type, arg_u32(c, 1));
 }
 
 // A purchase the game refuses in _INVENTORY_VALIDATE_ITEM_LIST (pack and edition styles, NPC styles): let it go
@@ -1384,6 +1492,26 @@ std::vector<uint32_t> own_styles_of_this_character(ResetShop shop)
             return {own.items, own.items + own.count};
     return {};
 }
+
+size_t styles_listed_at(uint32_t type, uint32_t node, uint32_t location, uint32_t* fingerprint)
+{
+    uint64_t args[3] = {type, node, 0};
+    uint64_t res[4] = {};
+    NativeCallContext call{args, res, 3, 0};
+    g_test_location = location;
+    detour_set_entries(&call);
+    g_test_location = 0;
+    const auto* span = reinterpret_cast<const SetEntrySpan*>(res);
+    uint32_t sum = 0;
+    if (span->entries && span->stride == sizeof(SetEntry))
+        for (uint32_t i = 0; i < span->count; ++i)
+            sum = sum * 31 + span->entries[i].item;
+    if (fingerprint)
+        *fingerprint = sum;
+    return span->entries ? span->count : 0;
+}
+
+void set_player_cell(uint32_t cell) { g_player_cell.store(cell, std::memory_order_relaxed); }
 
 void set_layout_research(bool on)
 {
