@@ -45,7 +45,7 @@ constexpr Switch kSwitches[] = {
      ";    keep their prices either way."},
     {L"price_range", nullptr, &RuleSettings::price_range,
      "Experimental. 1: with prices on, an NPC style costs what one fixed style of the game of the same kind costs,\n"
-     ";    so prices differ. In a test the shop then showed the styles as sold out."},
+     ";    so prices differ (bought and charged in a test with NPC hairstyles; other kinds not checked yet)."},
     {L"logo", nullptr, &RuleSettings::logo,
      "1: the tiles of NPC styles, which have no picture in the game, show logo.png from this folder (PNG, at most\n"
      ";    512 x 512; a changed file is used from the next game start)."},
@@ -78,7 +78,7 @@ constexpr Switch kSwitches[] = {
      "1: with missing_tabs on, the other character's styles are not mixed into a shop's own tabs: every row of\n"
      ";    tabs gets one more tab for them, named after that character ([Texts] jason_tab, lucia_tab)."},
     {L"remove_entry", nullptr, &RuleSettings::remove_entry,
-     "1 (in test): menu entries that take the mod's styles off this character again: one at the barbers (hair,\n"
+     "1: menu entries that take the mod's styles off this character again: one at the barbers (hair,\n"
      ";    beards, brows, make-up), three in the tattoo studios (tattoos, piercings, grillz). Titles: [Texts]\n"
      ";    remove_entry, remove_tile, remove_tattoos, remove_piercings, remove_grillz, remove_nails, removed_message."},
     {L"remove_nails_entry", nullptr, &RuleSettings::remove_nails_entry,
