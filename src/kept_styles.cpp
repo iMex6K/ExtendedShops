@@ -173,6 +173,10 @@ void load_locked()
     std::fclose(f);
 }
 
+std::vector<uint32_t> g_use_up; // NPC make-ups and nails a newer one replaced (guarded by g_mutex)
+uint32_t g_use_up_model = 0;
+uint64_t g_use_up_ms = 0;
+
 // A style was bought for the character: it replaces kept NPC styles of its slot, and is kept if it is one itself.
 void note_bought(uint32_t model, uint32_t kit)
 {
@@ -188,6 +192,16 @@ void note_bought(uint32_t model, uint32_t kit)
     }
     auto& kits = g_kept[model];
     const size_t before = kits.size();
+    // The game does not take an NPC make-up out of the inventory when another is bought (trace of 2026-12-11
+    // 21:36: two held at once, the barber's "remove" then used up the older one): the tick does that.
+    if (AppearanceItem a{}; slot && g_options.makeup_replace && describe(kit, a) &&
+        (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails)) // nails stack the same way (Nico, 21:38)
+        for (uint32_t k : kits)
+            if (k != kit && slot_of(k) == slot) {
+                g_use_up.push_back(k);
+                g_use_up_model = model;
+                g_use_up_ms = GetTickCount64() + 1500;
+            }
     if (slot)
         kits.erase(std::remove_if(kits.begin(), kits.end(),
                                   [&](uint32_t k) { return k != kit && slot_of(k) == slot; }),
@@ -2251,6 +2265,27 @@ void kept_styles_tick(const vise::Host& host, double dt)
             }
             log("a ped the scripts dressed has another model than the player (%08X, the player %08X): not a shop's "
                 "copy of the player, left alone", theirs, model);
+        }
+    }
+    {
+        std::vector<uint32_t> old_ones;
+        {
+            std::lock_guard<std::mutex> g(g_mutex);
+            if (!g_use_up.empty() && GetTickCount64() >= g_use_up_ms && g_use_up_model == model)
+                old_ones.swap(g_use_up);
+            else if (!g_use_up.empty() && g_use_up_model != model)
+                g_use_up.clear();
+        }
+        const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+        for (uint32_t kit : old_ones) {
+            const uint32_t had = inv ? inventory_item_count(inv, kit) : 0;
+            const bool used = had && use_up_inventory_item(inv, kit);
+            g_dressing = true;
+            take_style_off_ped(ped, kit);
+            g_dressing = false;
+            log("NPC make-up or nails %08X replaced by a newer purchase: inventory held %u, %s (now %u), taken off the player", kit,
+                had, used ? "used up like the barber's remove does" : had ? "could not be used up" : "nothing to use up",
+                inv ? inventory_item_count(inv, kit) : 0);
         }
     }
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {

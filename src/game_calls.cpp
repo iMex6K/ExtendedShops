@@ -80,7 +80,7 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
 
 // The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
 // they do not match only loses that part.
-enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kCostCount, kShopCost, kBuyAwardCosts, kBuyableAward, kAwardValid, kInventoryCallCount };
+enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kCostCount, kShopCost, kBuyAwardCosts, kBuyableAward, kAwardValid, kUseStackable, kInventoryCallCount };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
     {"INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID", 0xE7A37576779202C1ull, 0x03E8A200u},
@@ -94,6 +94,7 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"ITEMDATABASE::_ITEMDATABASE_FILLOUT_BUY_AWARD_ACQUIRE_COSTS", 0x8985F65D4AD1DF09ull, 0x03E8CCD0u},
     {"ITEMDATABASE::ITEMDATABASE_IS_BUYABLE_AWARD_VALID", 0xC05BDDEBB318ACDFull, 0x03E8DF10u},
     {"ITEMDATABASE::_ITEMDATABASE_IS_AWARD_VALID", 0xB3F7481910DAB0E5ull, 0x03E8DE50u},
+    {"INVENTORY::_INVENTORY_USE_STACKABLE_ITEM", 0x57630A15EAAA0AC4ull, 0x03E8B8B0u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 // The character's stored outfit (PERSCHAR): the shops' scripts keep the look they put back on after a purchase in
@@ -198,6 +199,15 @@ bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[
 }
 
 bool inventory_item_worn(uint32_t inventory, uint32_t item) { return inventory_item_equipped(inventory, item) == 1; }
+
+// Make-up is a stackable item the game uses up: the barber's "remove" does exactly this call for the make-up worn.
+bool use_up_inventory_item(uint32_t inventory, uint32_t item)
+{
+    uint64_t guid[2], res[4];
+    if (!inventory_calls_ready() || !guid_of_item(inventory, item, guid))
+        return false;
+    return call_inventory(kUseStackable, {inventory, reinterpret_cast<uint64_t>(&guid[0])}, res);
+}
 
 // A style stays in the inventory for good (the game's removal takes other kinds of items only); what the game does
 // with one is equip it or not: _INVENTORY_EQUIP_ITEM_WITH_GUID(inventory, guid*, equipped, reason) -> request.

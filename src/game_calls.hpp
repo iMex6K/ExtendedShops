@@ -86,6 +86,8 @@ enum class TakeOff { CallsMissing, NotFound, NotWorn, Asked };
 // number of the game's request, which it works off later.
 TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
 bool inventory_item_worn(uint32_t inventory, uint32_t item);
+// INVENTORY::_INVENTORY_USE_STACKABLE_ITEM on the item's instance: takes one of it out of the inventory.
+bool use_up_inventory_item(uint32_t inventory, uint32_t item);
 bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2]); // the item's instance
 // PED::_REMOVE_OUTFIT_KIT_FROM_PED(ped, kit): the game's own "take this kit off the ped". Applying a look
 // (apply_outfit_request) only puts kits on; a kit the look lacks stays on the ped.
