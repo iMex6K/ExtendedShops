@@ -9,6 +9,7 @@
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 
+#include "catalog_seed.hpp"
 #include "game_calls.hpp"
 #include "game_image.hpp"
 #include "kept_styles.hpp"
@@ -1338,6 +1339,17 @@ std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop)
         return {};
     const uint32_t type = barber ? (lucia ? kBarberLucia : kBarberJason) : (lucia ? kTattooLucia : kTattooJason);
     std::unordered_set<uint32_t> items;
+    // Every style the other character's shop of this kind sells and this character's does not, whether or not
+    // its list has been opened since the mod was loaded.
+    for (const SeedShopType& own : kSeedShopTypes) {
+        if (own.key != type)
+            continue;
+        for (const SeedShopType& other : kSeedShopTypes)
+            if (other.key == own.partner)
+                items.insert(other.items, other.items + other.count);
+        for (uint32_t i = 0; i < own.count; ++i)
+            items.erase(own.items[i]);
+    }
     std::lock_guard<std::mutex> g(g_partner_mutex);
     const auto it = g_partner_items.find(type);
     if (it != g_partner_items.end())
