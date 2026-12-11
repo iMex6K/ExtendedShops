@@ -963,6 +963,24 @@ bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_si
     return st == MH_OK;
 }
 
+// The game's test "this item is of a kind that is never taken out of an inventory" (tag C4DE1C03; the removal
+// 0x2EC0D10 asks it and gives up). Styles have the tag, so the mod's removal of the other character's styles is
+// let through; every other caller gets the game's answer.
+constexpr uint32_t kKeptItemTestRva = 0x004E2F30u;
+constexpr uint8_t kKeptItemTestCode[] = {0xBA, 0x03, 0x1C, 0xDE, 0xC4, 0xE9, 0x06, 0x00, 0x00, 0x00};
+using KeptItemTestFn = bool (*)(void* definition);
+KeptItemTestFn g_orig_kept_item_test = nullptr;
+
+bool detour_kept_item_test(void* definition)
+{
+    if (removing_inventory_item()) {
+        if (g_log && g_rules->settings().developer)
+            g_log("dev: removal: the game's 'never removed' rule lifted for this item");
+        return false;
+    }
+    return g_orig_kept_item_test(definition);
+}
+
 // The game's transaction check "is this unlock flag satisfied" (item or required unlock, flag byte, transaction).
 // Both refusals of pack and edition styles come from here: B1362542 when the bought item itself is not unlocked for
 // purchase, 1AE73071 when a required unlock (the pack or edition) is missing. _INVENTORY_APPLY_ITEM_COLLECTION runs
@@ -1391,6 +1409,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         r.installed += hook(image_base, h.site, h.detour, h.original, r.details);
     hook_code(image_base, kAlertButtonRva, kAlertButtonCode, sizeof kAlertButtonCode, &detour_alert_button,
               &g_orig_alert_button, "alert buttons", r.details);
+    hook_code(image_base, kKeptItemTestRva, kKeptItemTestCode, sizeof kKeptItemTestCode, &detour_kept_item_test,
+              &g_orig_kept_item_test, "item removal rule", r.details);
     r.installed += hook_code(image_base, kUnlockCheckRva, kUnlockCheckCode, sizeof kUnlockCheckCode,
                              &detour_unlock_check, &g_orig_unlock_check, "transaction unlock check", r.details);
     r.installed += hook_code(image_base, kUnlockFlagTestRva, kUnlockFlagTestCode, sizeof kUnlockFlagTestCode,

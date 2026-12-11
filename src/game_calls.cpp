@@ -114,6 +114,10 @@ uint32_t inventory_item_count(uint32_t inventory, uint32_t item)
     return call_inventory(kItemQuantity, {inventory, item, 1}, res) ? static_cast<uint32_t>(res[0]) : 0;
 }
 
+thread_local bool t_removing = false;
+
+bool removing_inventory_item() { return t_removing; }
+
 // INVENTORY_GET_GUID_FROM_ITEMID(inventory, parent guid*, item key, slot, guid out*) -> bool, then
 // _REMOVE_INVENTORY_ITEM_BY_GUID(inventory, guid*) -> int.
 int remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer)
@@ -130,7 +134,10 @@ int remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answe
         return 0;
     if ((res[0] & 0xFF) == 0 || (guid[0] == 0 && guid[1] == 0))
         return 1; // not found
-    if (!call_inventory(kRemoveByGuid, {inventory, reinterpret_cast<uint64_t>(&guid[0])}, res))
+    t_removing = true;
+    const bool called = call_inventory(kRemoveByGuid, {inventory, reinterpret_cast<uint64_t>(&guid[0])}, res);
+    t_removing = false;
+    if (!called)
         return 0;
     if (game_answer)
         *game_answer = static_cast<int64_t>(res[0]);

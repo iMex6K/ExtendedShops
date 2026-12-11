@@ -72,6 +72,9 @@ uint32_t inventory_item_count(uint32_t inventory, uint32_t item);
 // 0 = the calls are missing, 1 = the inventory does not hold the item, 2 = the game was asked to take it out
 // (its answer in `game_answer`).
 int remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
+// True on the thread that is inside remove_inventory_item's removal call (native_hooks.cpp lifts the game's
+// "this kind of item is never removed" rule for it).
+bool removing_inventory_item();
 
 // True when every outfit call above was found (the re-dress after loading needs them all).
 bool outfit_calls_ready();
