@@ -2,7 +2,6 @@
 #include "item_marks.hpp"
 #include "item_tables.hpp"
 #include "item_texts.hpp"
-#include "picture_research.hpp"
 #include "shop_tabs.hpp"
 
 #include "game_calls.hpp"
@@ -757,8 +756,6 @@ UiDataCopyFn g_orig_ui_data_copy = nullptr;
 void* detour_ui_data_copy(void* out, const void* block, void* a3, void* a4)
 {
     const void* marked = marked_ui_block(block);
-    if (developer())
-        research_ui_block(block, [](const char* line) { g_log(line); });
     if (developer() && marked != block) {
         static std::atomic<uint32_t> logged{0};
         const uint32_t n = marked_item_count();
@@ -798,13 +795,6 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             if ((size == 8 || size == 1) && mod_picture_key())
                 mark_tile_picture(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)), size,
                                   mod_picture_key());
-            if (developer() && size >= 1 && size <= 32) {
-                const auto* bound = reinterpret_cast<const void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
-                research_bound_picture(bound, size, source, [](const char* line) { g_log(line); });
-                research_all_binds(bound, size, source, [](const char* line) { g_log(line); });
-                if (size == sizeof(uint32_t))
-                    research_tile_key(const_cast<void*>(bound), source, [](const char* line) { g_log(line); });
-            }
             if (size == sizeof(uint32_t)) { // a label is 4 bytes
                 auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
                 badge = mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
@@ -850,7 +840,6 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
         std::snprintf(line, sizeof line, "dev: picture asked for, key %016llX, %s", static_cast<unsigned long long>(key),
                       result ? "found" : "not found");
         g_log(line);
-        developer_find_picture_key(g_game_base, key, 0);
     }
     return result;
 }
@@ -863,7 +852,9 @@ constexpr uint8_t kPictureReadyCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x4
 constexpr uint32_t kPictureSizeRva = 0x015BE960u;
 constexpr uint8_t kPictureSizeCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0xC7, 0x01,
                                         0x00, 0x00, 0x00, 0x00, 0x48, 0x85, 0xD2};
-constexpr int kPictureLoaded = 4;
+// The test answers "loaded" as a byte 1: one caller turns the byte into a state (byte * 3 + 1 = 4, shown), others
+// only test it for zero.
+constexpr int kPictureLoaded = 1;
 using PictureReadyFn = int (*)(void* reference);
 using PictureSizeFn = bool (*)(void* out, uint64_t key);
 PictureReadyFn g_orig_picture_ready = nullptr;
@@ -898,43 +889,6 @@ bool detour_picture_size(void* out, uint64_t key)
     return g_orig_picture_size(out, key);
 }
 
-// Research (developer mode): the picture store's lookup by dictionary key and texture name, which the item tiles
-// may use instead of the asset lookup.
-constexpr uint32_t kStoreLookupRva = 0x01A2FED0u;
-constexpr uint8_t kStoreLookupCode[] = {0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x60};
-using StoreLookupFn = void* (*)(void* renderer, uint64_t use, uint64_t dictionary, uint64_t texture, uint64_t a5,
-                                uint64_t a6, uint64_t a7, uint64_t a8);
-StoreLookupFn g_orig_store_lookup = nullptr;
-
-void* detour_store_lookup(void* renderer, uint64_t use, uint64_t dictionary, uint64_t texture, uint64_t a5,
-                          uint64_t a6, uint64_t a7, uint64_t a8)
-{
-    void* result = g_orig_store_lookup(renderer, use, dictionary, texture, a5, a6, a7, a8);
-    static std::mutex mutex;
-    static uint64_t seen[300][2] = {};
-    static size_t count = 0;
-    bool fresh = false;
-    {
-        std::lock_guard<std::mutex> g(mutex);
-        bool known = false;
-        for (size_t i = 0; i < count && !known; ++i)
-            known = seen[i][0] == dictionary && seen[i][1] == (texture & 0xFFFFFFFFu);
-        if (!known && count < std::size(seen)) {
-            seen[count][0] = dictionary;
-            seen[count++][1] = texture & 0xFFFFFFFFu;
-            fresh = true;
-        }
-    }
-    if (fresh) {
-        char line[160];
-        std::snprintf(line, sizeof line, "dev: store picture asked for, dictionary %016llX texture %08X use %llu, %s",
-                      static_cast<unsigned long long>(dictionary), static_cast<unsigned>(texture),
-                      static_cast<unsigned long long>(use), result ? "found" : "not found");
-        g_log(line);
-        developer_find_picture_key(g_game_base, dictionary, static_cast<uint32_t>(texture));
-    }
-    return result;
-}
 
 } // namespace
 
@@ -1020,12 +974,6 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     if (rules.settings().developer) {
         r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
                                  &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup (developer)",
-                                 r.details);
-        ++r.wanted;
-
-        ++r.wanted;
-        r.installed += hook_code(image_base, kStoreLookupRva, kStoreLookupCode, sizeof kStoreLookupCode,
-                                 &detour_store_lookup, &g_orig_store_lookup, "picture store lookup (developer)",
                                  r.details);
         ++r.wanted;
     }
