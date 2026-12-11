@@ -294,6 +294,20 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
                   width, height, with_symbol ? ", with symbol.png" : "", texture, mod_picture_texture_users(),
                   static_cast<void*>(dictionary));
     log(line);
+    // The bytes handed to the game, to tell a wrong byte order from a picture the game did not take from us.
+    const size_t centre = (static_cast<size_t>(height / 2) * width + width / 2) * 4;
+    size_t opaque = 0;
+    while (opaque + 3 < pixels.size() && pixels[opaque + 3] < 0xF0)
+        opaque += 4;
+    if (opaque + 3 >= pixels.size())
+        opaque = centre;
+    std::snprintf(line, sizeof line,
+                  "logo: bytes handed over (blue green red alpha): first opaque pixel %u: %02X %02X %02X %02X, centre: "
+                  "%02X %02X %02X %02X, format %02X",
+                  static_cast<unsigned>(opaque / 4), pixels[opaque], pixels[opaque + 1], pixels[opaque + 2],
+                  pixels[opaque + 3], pixels[centre], pixels[centre + 1], pixels[centre + 2], pixels[centre + 3],
+                  description.format);
+    log(line);
 }
 
 int mod_picture_watch(bool* in_store)
