@@ -28,6 +28,7 @@ void set_alias_developer_log(void (*log)(const std::string&));
 // NPC styles cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
 // range: an NPC style costs what one fixed game style of its kind costs (else: what the item it stands on costs).
 void set_npc_style_prices(bool on, bool range = false);
+void trace_item_natives(uint64_t ms); // developer log: the inventory and outfit natives called from now on
 bool npc_style_prices_on();
 bool npc_style_price_range_on();
 

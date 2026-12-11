@@ -1229,7 +1229,7 @@ bool style_is_of(uint32_t key, uint32_t groups)
 // One of the shops' tiles that take the mod's styles off was bought: the character's styles of the tile's kinds
 // leave the mod's list, worn items of those kinds are unequipped, and the player is dressed again without them.
 // Their real styles (the hair the inventory holds ...) come back when the game next dresses the player, at the latest on leaving the shop.
-std::vector<uint32_t> g_worn_at_removal, g_left_at_removal;
+std::vector<uint32_t> g_worn_at_removal, g_left_at_removal, g_removed_styles;
 uint64_t g_compare_removal_at = 0, g_watch_removed_until = 0;
 
 // Log only: the kits that left the player with a removal, and whether one of them is back on later (the shop's
@@ -1286,6 +1286,22 @@ void watch_removal(EntityHandle ped)
         if (!line.empty())
             log("after the removal, the player's kits changed (%s, %zu worn):%s",
                 ms_since_last_preview() < kShopQuietMs ? "in a shop menu" : "outside a menu", on.size(), line.c_str());
+    }
+    static uint64_t told = 0;
+    if (now - told >= 5000 && !g_removed_styles.empty()) {
+        told = now;
+        std::string line;
+        char word[16];
+        for (uint32_t style : g_removed_styles) {
+            bool is_on = wears(on, parts, style);
+            for (uint32_t kit : kits_of_item(style))
+                is_on = is_on || wears(on, parts, kit);
+            std::snprintf(word, sizeof word, " %08X %s", style, is_on ? "ON" : "off");
+            line += word;
+        }
+        log("after the removal (%s, %zu kits, %zu parts): removed styles on the player:%s",
+            ms_since_last_preview() < kShopQuietMs ? "in a shop menu" : "outside a menu", on.size(), parts.size(),
+            line.c_str());
     }
     last = std::move(on);
     have_last = true;
@@ -1456,6 +1472,8 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         take_style_off_ped(ped, kit);
     g_dressing = false;
     clear_shop_looks(g_take_off);
+    g_removed_styles = g_take_off;
+    trace_item_natives(45000);
     log("the mod's styles removed in a shop: %zu styles taken off the player", g_take_off.size());
     g_take_off.clear();
     if (!g_options.removed_text.empty() &&

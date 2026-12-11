@@ -301,11 +301,34 @@ const char* other_caller(void* return_address)
     return name;
 }
 
+// After a removal in a shop: every inventory and outfit native the shop's script calls for a while, with its first
+// arguments. Shows what the menu does when it goes back to its main list.
+std::atomic<uint64_t> g_trace_until{0};
+std::atomic<int> g_trace_lines{0};
+
+void trace_call(size_t site, const NativeCallContext* c)
+{
+    const char* name = kAliasSites[site].name;
+    if (std::strncmp(name, "ITEMDATABASE::", 14) == 0 || std::strncmp(name, "UNLOCK::", 8) == 0 || !g_dev_log ||
+        g_trace_lines.fetch_add(1) >= 600)
+        return;
+    char line[220];
+    const int n = c->args ? static_cast<int>(c->arg_count) : 0;
+    std::snprintf(line, sizeof line, "trace: %s(%llX, %llX, %llX, %llX) %d arguments", name,
+                  n > 0 ? static_cast<unsigned long long>(c->args[0]) : 0ull,
+                  n > 1 ? static_cast<unsigned long long>(c->args[1]) : 0ull,
+                  n > 2 ? static_cast<unsigned long long>(c->args[2]) : 0ull,
+                  n > 3 ? static_cast<unsigned long long>(c->args[3]) : 0ull, n);
+    g_dev_log(line);
+}
+
 template <size_t I>
 void detour(NativeCallContext* c)
 {
     void* const caller = __builtin_return_address(0);
     const HookTimer timer(Timed::ItemNatives);
+    if (g_trace_until.load(std::memory_order_relaxed) && GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
+        trace_call(I, c);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_kit(low(c->args[1]));
     // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
@@ -431,6 +454,11 @@ int install_alias_hooks(uintptr_t base, std::string& details)
 void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
+void trace_item_natives(uint64_t ms)
+{
+    g_trace_lines = 0;
+    g_trace_until = GetTickCount64() + ms;
+}
 void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
 uint32_t shown_cash_price(uint32_t item) { return cash_price_of(item); }
 bool npc_style_prices_on() { return g_npc_prices.load(std::memory_order_relaxed); }
