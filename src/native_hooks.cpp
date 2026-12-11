@@ -14,6 +14,7 @@
 #include "game_image.hpp"
 #include "kept_styles.hpp"
 #include "mod_picture.hpp"
+#include "wheel_trace.hpp"
 #include "native_aliases.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
@@ -34,6 +35,11 @@
 #include <vector>
 
 namespace extshops {
+
+void set_logo_fallback(bool on);
+bool g_wheel_trace = false; // [Developer] wheel_trace=1: research trace of the character natives
+void set_wheel_trace(bool on) { g_wheel_trace = on; }
+
 namespace {
 
 constexpr NativeSite kIsSourceListItem{"ITEMDATABASE::_ITEMDATABASE_IS_SOURCE_LIST_ITEM", 0xD790C2F4B1F419C5ull,
@@ -1670,17 +1676,97 @@ void log_stand_in_entry()
     }
 }
 
+// The logo's tiles are answered with the asset entry of a picture of the game (the stand-in). The game only draws
+// a tile's picture while that entry names a loaded asset (the high half of its first cell, 0 when not loaded), and
+// the stand-in is loaded only while one of the game's own tiles shows it: in lists without such a tile, and from
+// then on, every logo was missing (log of 2026-12-11 21:11:40: the entry read 0 while 17 logo tiles were bound).
+// When the stand-in is not loaded, the entry of another picture of the same kind that a menu asked for in the last
+// seconds and that is loaded is given instead. [Developer] logo_fallback=0 switches this off.
+bool g_logo_fallback = true;
+constexpr size_t kLoadedKeys = 8;
+std::atomic<uint64_t> g_loaded_keys[kLoadedKeys] = {};
+std::atomic<uint64_t> g_loaded_ms[kLoadedKeys] = {};
+std::atomic<unsigned> g_loaded_next{0};
+
+bool entry_loaded(const void* entry, uint32_t* kind = nullptr)
+{
+    if (!entry)
+        return false;
+    uint64_t cell = 0;
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), entry, &cell, sizeof cell, &got) || got != sizeof cell)
+        return false;
+    if (kind)
+        *kind = static_cast<uint32_t>(cell);
+    return (cell >> 32) != 0;
+}
+
 void* detour_asset_entry(uint64_t key)
 {
     const HookTimer timer(Timed::Pictures);
-    if (key != kModPictureKey || !mod_picture_key())
-        return g_orig_asset_entry(key);
-    void* const entry = g_orig_asset_entry(kStandInPictureKey);
+    if (key != kModPictureKey || !mod_picture_key()) {
+        void* const entry = g_orig_asset_entry(key);
+        // Remembered at most a few times a second: menus ask thousands of times.
+        static std::atomic<uint64_t> noted_ms{0};
+        const uint64_t now = GetTickCount64();
+        uint32_t kind = 0;
+        if (g_logo_fallback && key != kStandInPictureKey && now - noted_ms.load(std::memory_order_relaxed) > 100 &&
+            entry_loaded(entry, &kind) && kind == 5) {
+            noted_ms.store(now, std::memory_order_relaxed);
+            bool known = false;
+            for (size_t i = 0; i < kLoadedKeys; ++i)
+                if (g_loaded_keys[i].load(std::memory_order_relaxed) == key) {
+                    g_loaded_ms[i].store(now, std::memory_order_relaxed);
+                    known = true;
+                }
+            if (!known) {
+                const size_t at = g_loaded_next.fetch_add(1, std::memory_order_relaxed) % kLoadedKeys;
+                g_loaded_keys[at].store(key, std::memory_order_relaxed);
+                g_loaded_ms[at].store(now, std::memory_order_relaxed);
+            }
+        }
+        return entry;
+    }
+    void* entry = g_orig_asset_entry(kStandInPictureKey);
     g_logo_asset_asks.fetch_add(1, std::memory_order_relaxed);
     static std::atomic<int> lines{0};
     if (developer() && lines.fetch_add(1) < 3)
         g_log(entry ? "dev: logo asked for in the asset list, stand-in entry given" :
                       "dev: logo asked for in the asset list, the stand-in picture is NOT there");
+    static std::atomic<int> state{-1}; // 0 stand-in loaded, 1 another picture given, 2 nothing loaded found
+    int now_state = 0;
+    uint64_t other = 0;
+    if (g_logo_fallback && !entry_loaded(entry)) {
+        now_state = 2;
+        uint64_t best_ms = 0;
+        void* best = nullptr;
+        for (size_t i = 0; i < kLoadedKeys; ++i) {
+            const uint64_t k = g_loaded_keys[i].load(std::memory_order_relaxed);
+            const uint64_t ms = g_loaded_ms[i].load(std::memory_order_relaxed);
+            if (!k || ms <= best_ms)
+                continue;
+            uint32_t kind = 0;
+            void* const e = g_orig_asset_entry(k);
+            if (entry_loaded(e, &kind) && kind == 5) {
+                best = e;
+                best_ms = ms;
+                other = k;
+            }
+        }
+        if (best) {
+            entry = best;
+            now_state = 1;
+        }
+    }
+    if (state.exchange(now_state) != now_state && g_log) {
+        char text[200];
+        std::snprintf(text, sizeof text,
+                      now_state == 0 ? "logo: the stand-in picture is loaded, its entry is given" :
+                      now_state == 1 ? "logo: the stand-in picture is not loaded, the entry of loaded picture %016llX is given instead" :
+                                       "logo: the stand-in picture is not loaded and no other loaded picture is known: the logo cannot show",
+                      static_cast<unsigned long long>(other));
+        g_log(text);
+    }
     return entry;
 }
 
@@ -1740,6 +1826,8 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 }
 
 } // namespace
+
+void set_logo_fallback(bool on) { g_logo_fallback = on; }
 
 void logo_research_tick() { log_stand_in_entry(); }
 
@@ -1918,6 +2006,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     }
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
+    if (g_wheel_trace && g_log)
+        install_wheel_trace(image_base, g_log, r.details);
     const MH_STATUS applied = MH_ApplyQueued();
     if (applied != MH_OK) {
         r.details += std::string("enabling the hooks failed: ") + MH_StatusToString(applied) + "\n";
