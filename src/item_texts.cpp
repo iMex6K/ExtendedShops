@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cstdio>
 #include <iterator>
+#include <mutex>
 #include <vector>
 
 namespace extshops {
@@ -39,6 +40,22 @@ struct OwnText {
 std::vector<OwnText> g_texts; // sorted by label; built once, never resized afterwards (the game holds pointers)
 std::atomic<const void*> g_vtable{nullptr};
 std::atomic<bool> g_ready{false};
+
+// Texts added after the table above was built (tab titles that depend on the game's shop tree). A fixed block,
+// filled front to back: the game may hold a pointer to an entry.
+constexpr size_t kMostLateTexts = 96;
+OwnText g_late_texts[kMostLateTexts];
+std::atomic<size_t> g_late_count{0};
+std::mutex g_late_mutex;
+
+OwnText* late_text(uint32_t label)
+{
+    const size_t n = g_late_count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < n; ++i)
+        if (g_late_texts[i].label == label)
+            return &g_late_texts[i];
+    return nullptr;
+}
 
 const char* kind_name(StyleGroup group, uint8_t sub_page)
 {
@@ -111,6 +128,17 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     g_ready = true;
 }
 
+void item_texts_add(uint32_t label, const std::string& words)
+{
+    std::lock_guard<std::mutex> g(g_late_mutex);
+    const size_t n = g_late_count.load(std::memory_order_relaxed);
+    if (late_text(label) || n >= kMostLateTexts)
+        return;
+    g_late_texts[n].label = label;
+    g_late_texts[n].words = words;
+    g_late_count.store(n + 1, std::memory_order_release);
+}
+
 void item_texts_set_vtable(const void* plain_text_vtable) { g_vtable = plain_text_vtable; }
 
 bool is_own_text_label(uint32_t label)
@@ -119,7 +147,7 @@ bool is_own_text_label(uint32_t label)
         return false;
     const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
                                      [](const OwnText& t, uint32_t l) { return t.label < l; });
-    return it != g_texts.end() && it->label == label;
+    return (it != g_texts.end() && it->label == label) || late_text(label) != nullptr;
 }
 
 TextEntry* own_text_entry(uint32_t label)
@@ -129,8 +157,13 @@ TextEntry* own_text_entry(uint32_t label)
         return nullptr;
     const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
                                      [](const OwnText& t, uint32_t l) { return t.label < l; });
-    if (it == g_texts.end() || it->label != label)
-        return nullptr;
+    if (it == g_texts.end() || it->label != label) {
+        OwnText* late = late_text(label);
+        if (!late)
+            return nullptr;
+        late->entry = {vtable, late->words.c_str()};
+        return &late->entry;
+    }
     it->entry = {vtable, it->words.c_str()};
     return &it->entry;
 }

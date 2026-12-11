@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace extshops {
@@ -29,8 +30,29 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
 // Shaves this way, Jason's Makeup. Their items are the other character's (GET_ITEM_SET_ENTRIES hook). Script thread.
 // Returns how many nodes were added (0 when they are there already), -1 while the catalog is not loaded.
 // `added_keys` gets the keys of the added nodes.
+//
+// With `partner_tabs`, a row of tabs both shops have (Hairstyle, Hair Color, a tattoo zone, Piercings ...) is not
+// filled up tab by tab: it gets ONE tab at its end for every item only the other character's row has. The tab's
+// title is the text whose label is PartnerTab::key (the caller makes it: "Jason" at Lucia's, "Lucia" at Jason's),
+// its items are answered from PartnerTab::items in the GET_ITEM_SET_ENTRIES hook, and the nodes listed in
+// `covered` no longer get the other character's items mixed in.
+struct TabItem { // an item entry as the tree holds it and GET_ITEM_SET_ENTRIES hands it out
+    uint32_t item;
+    uint32_t fields[5];
+};
+struct PartnerTab {
+    uint32_t shop_type;
+    uint32_t row; // the node whose tabs it joins
+    uint32_t key; // the tab's node key
+    std::vector<TabItem> items;      // the other character's items of that row which this shop's row lacks
+    std::vector<uint32_t> own_items; // this shop's items of the row
+};
+struct PartnerTabs {
+    std::vector<PartnerTab> tabs;
+    std::unordered_set<uint64_t> covered; // shop type << 32 | node: the row and the nodes below it
+};
 int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_type,
-                       std::vector<uint32_t>* added_keys = nullptr);
+                       std::vector<uint32_t>* added_keys = nullptr, PartnerTabs* partner_tabs = nullptr);
 
 // For the log: the shop's tree down to the tabs, "key(child count, item count)" per node.
 std::string describe_shop_tree(uintptr_t image_base, uint32_t shop_type);

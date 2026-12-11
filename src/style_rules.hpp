@@ -41,6 +41,7 @@ struct RuleSettings {
     bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos
     bool start_message = true;         // hint box after the game has loaded: the mod is loaded
     bool missing_tabs = true;          // tabs only the other character's shop has (needs cross_character)
+    bool partner_tab = true;           // the other character's styles in a tab of their own ("Jason", "Lucia")
     bool developer = false;            // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup
 };

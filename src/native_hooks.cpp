@@ -349,6 +349,18 @@ void add_npc_tab()
     g_npc_tab.store(added);
 }
 
+// The tabs for the other character's styles ("Jason" at Lucia's shops, "Lucia" at Jason's), by shop type and node.
+PartnerTabs g_partner_tabs; // guarded by g_partner_mutex
+std::string g_jason_tab = "Jason", g_lucia_tab = "Lucia";
+
+const PartnerTab* partner_tab(uint32_t type, uint32_t node)
+{
+    for (const PartnerTab& t : g_partner_tabs.tabs)
+        if (t.shop_type == type && t.key == node)
+            return &t;
+    return nullptr;
+}
+
 // The tabs only the other character's shop has (beards at Lucia's barber, make-up at Jason's ...).
 void add_missing_tabs()
 {
@@ -363,9 +375,25 @@ void add_missing_tabs()
         if (!partner)
             return; // other character's styles are off
         std::vector<uint32_t> keys;
-        const int added = share_missing_tabs(g_game_base, type, partner, &keys);
+        PartnerTabs tabs;
+        const int added = share_missing_tabs(g_game_base, type, partner, &keys, s.partner_tab ? &tabs : nullptr);
         if (added < 0)
             return; // the shop catalog is not loaded yet
+        {
+            const bool lucias = type == kBarberLucia || type == kTattooLucia;
+            std::lock_guard<std::mutex> g(g_partner_mutex);
+            for (PartnerTab& t : tabs.tabs) {
+                item_texts_add(t.key, lucias ? g_jason_tab : g_lucia_tab);
+                if (g_log && s.developer) {
+                    char text[120];
+                    std::snprintf(text, sizeof text, "dev: tab %08X in row %08X of %08X: %zu styles of the other character",
+                                  t.key, t.row, type, t.items.size());
+                    g_log(text);
+                }
+                g_partner_tabs.tabs.push_back(std::move(t));
+            }
+            g_partner_tabs.covered.insert(tabs.covered.begin(), tabs.covered.end());
+        }
         if (g_log) {
             char text[64];
             std::snprintf(text, sizeof text, "tabs of the other character's shop for %08X: %d added", type, added);
@@ -481,6 +509,49 @@ void detour_set_entries(NativeCallContext* c)
         g_list_type.store(type, std::memory_order_relaxed);
     const bool barber = type == kBarberJason || type == kBarberLucia;
     const bool tattoo_studio = type == kTattooLucia || type == kTattooJason;
+    // The tab for the other character's styles: its items are the mod's list, made when the tab was added.
+    if (partner) {
+        std::lock_guard<std::mutex> pg(g_partner_mutex);
+        if (const PartnerTab* tab = partner_tab(type, node)) {
+            if (tattoo_studio)
+                set_current_studio(type);
+            const uint64_t key = ((static_cast<uint64_t>(type) << 32) | node) ^ 0x0800000000000000ull;
+            std::lock_guard<std::mutex> g(g_merged_mutex);
+            auto it = g_merged.find(key);
+            if (it == g_merged.end()) {
+                std::vector<SetEntry> list;
+                list.reserve(tab->items.size());
+                for (const TabItem& e : tab->items) {
+                    SetEntry entry;
+                    std::memcpy(&entry, &e, sizeof entry);
+                    list.push_back(entry);
+                    g_partner_items[type].insert(e.item);
+                    if (tattoo_studio && !tab->own_items.empty()) {
+                        // Pose: an own style of the same position if there is one, else the row's first.
+                        uint32_t own_item = tab->own_items[0];
+                        const uint32_t cat = kit_category(e.item);
+                        for (size_t k = 0; cat && k < tab->own_items.size(); ++k)
+                            if (kit_category(tab->own_items[k]) == cat) {
+                                own_item = tab->own_items[k];
+                                break;
+                            }
+                        set_pose_stand_in(type, e.item, own_item);
+                    }
+                }
+                it = g_merged.emplace(key, std::move(list)).first;
+                if (g_log) {
+                    char line[140];
+                    std::snprintf(line, sizeof line, "node %08X of %08X: the other character's tab, %zu styles", node,
+                                  type, it->second.size());
+                    g_log(line);
+                }
+            }
+            span->entries = it->second.data();
+            span->count = static_cast<uint32_t>(it->second.size());
+            span->stride = sizeof(SetEntry);
+            return;
+        }
+    }
     const bool style_shop = std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) !=
                             std::end(kStyleShopTypes);
     bool face_list = false;
@@ -536,7 +607,13 @@ void detour_set_entries(NativeCallContext* c)
         std::unordered_set<uint32_t> have;
         for (const SetEntry& e : merged)
             have.insert(e.item);
-        if (partner && !npc_tab) {
+        // Rows with a tab for the other character's styles keep their own tabs as the game has them.
+        bool in_partner_row = false;
+        if (partner && has_own) {
+            std::lock_guard<std::mutex> pg(g_partner_mutex);
+            in_partner_row = g_partner_tabs.covered.count((static_cast<uint64_t>(type) << 32) | node) != 0;
+        }
+        if (partner && !npc_tab && !in_partner_row) {
             uint64_t args[3] = {partner, node, c->arg_count > 2 ? c->args[2] : 0};
             uint64_t res[4] = {};
             NativeCallContext pc{args, res, 3, 0};
@@ -1080,6 +1157,14 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
 }
 
 void load_logo() { load_logo_now(); }
+
+void set_partner_tab_titles(const std::string& jason, const std::string& lucia)
+{
+    if (!jason.empty())
+        g_jason_tab = jason;
+    if (!lucia.empty())
+        g_lucia_tab = lucia;
+}
 
 void set_logo_file(const std::wstring& file, const std::wstring& symbol_file)
 {

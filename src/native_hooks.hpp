@@ -32,6 +32,8 @@ void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);
 // Puts the logo into the game's picture store if it is not there yet. Script thread (a menu's tab request, or
 // the tick once the player is in the game, so the start message can show it).
 void load_logo();
+// Titles of the tabs for the other character's styles: `jason` is shown in Lucia's shops, `lucia` in Jason's.
+void set_partner_tab_titles(const std::string& jason, const std::string& lucia);
 
 // Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
 void developer_log_again();

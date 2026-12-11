@@ -137,6 +137,108 @@ uint8_t* empty_copy(uint8_t* model, int depth)
 
 // Appends empty copies of the nodes `from` has and `to` lacks; goes down into the nodes both have.
 std::vector<uint32_t>* g_added_keys = nullptr; // filled while share_missing_tabs runs
+PartnerTabs* g_partner_tabs = nullptr;     // filled while share_missing_tabs runs; null: no tabs of that kind
+uint32_t g_shop_type = 0;
+
+uint16_t item_count(const uint8_t* node) { return *reinterpret_cast<const uint16_t*>(node + 0x30); }
+
+// The row of tabs: a node below the root without items of its own, with a child that has items (Hairstyle,
+// Hair Color, a tattoo zone, Piercings).
+bool is_tab_row(uint8_t* node, int node_depth)
+{
+    if (node_depth < 2 || item_count(node) != 0)
+        return false;
+    const NodeList children = children_of(node);
+    if (!list_ok(children))
+        return false;
+    for (uint16_t i = 0; i < *children.count; ++i)
+        if (const uint8_t* child = node_at(children, i); child && item_count(child) != 0)
+            return true;
+    return false;
+}
+
+// Every item below a node (its own and its child nodes'), and the keys of those nodes.
+void collect(uint8_t* node, int depth, std::vector<TabItem>& items, std::vector<uint32_t>* nodes)
+{
+    if (depth > kDeepest)
+        return;
+    if (nodes)
+        nodes->push_back(key_of(node));
+    const auto* list = *reinterpret_cast<const TabItem* const*>(node + 0x28);
+    const uint16_t count = item_count(node);
+    if (list && count && count <= 1024 && readable(list, count * sizeof(TabItem)))
+        items.insert(items.end(), list, list + count);
+    const NodeList children = children_of(node);
+    if (!list_ok(children))
+        return;
+    for (uint16_t i = 0; i < *children.count; ++i)
+        if (uint8_t* child = node_at(children, i))
+            collect(child, depth + 1, items, nodes);
+}
+
+uint32_t partner_tab_key(uint32_t shop_type, uint32_t row)
+{
+    uint32_t h = (shop_type * 0x9E3779B1u) ^ row ^ 0x45585054u; // "EXPT"
+    h ^= h >> 15;
+    h *= 0x85EBCA77u;
+    h ^= h >> 13;
+    return h ? h : 1;
+}
+
+// One more tab at the end of the row `ours` for the items only the other character's row `theirs` has.
+int add_partner_tab(uint8_t* ours, uint8_t* theirs)
+{
+    PartnerTab tab{};
+    tab.shop_type = g_shop_type;
+    tab.row = key_of(ours);
+    tab.key = partner_tab_key(g_shop_type, tab.row);
+    std::vector<TabItem> own, other;
+    std::vector<uint32_t> nodes;
+    collect(ours, 0, own, &nodes);
+    collect(theirs, 0, other, nullptr);
+    std::unordered_set<uint32_t> have;
+    for (const TabItem& e : own)
+        if (have.insert(e.item).second)
+            tab.own_items.push_back(e.item);
+    for (const TabItem& e : other)
+        if (have.insert(e.item).second)
+            tab.items.push_back(e);
+    for (uint32_t node : nodes)
+        if (node != tab.key)
+            g_partner_tabs->covered.insert((static_cast<uint64_t>(g_shop_type) << 32) | node);
+    if (tab.items.empty())
+        return 0;
+    const NodeList row = children_of(ours);
+    int added = 0;
+    if (!find_in(row, tab.key)) {
+        // A tab like the row's first tab with items, without children and items (the hook answers its items).
+        uint8_t* model = nullptr;
+        for (uint16_t i = 0; i < *row.count && !model; ++i)
+            if (uint8_t* child = node_at(row, i); child && item_count(child) != 0)
+                model = child;
+        const uint16_t count = *row.count;
+        auto* node = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
+        auto** list = static_cast<uint8_t**>(std::malloc((count + 1u) * sizeof(void*)));
+        if (!model || !node || !list || count >= kMostChildren || !readable(row.nodes, 8, true) ||
+            !readable(row.count, 4, true)) {
+            std::free(node);
+            std::free(list);
+            return 0;
+        }
+        std::memcpy(node, model, 0x18);
+        *reinterpret_cast<uint32_t*>(node) = tab.key;
+        std::memcpy(list, *row.nodes, count * sizeof(void*));
+        list[count] = node;
+        *row.nodes = reinterpret_cast<uint8_t*>(list);
+        row.count[0] = static_cast<uint16_t>(count + 1);
+        row.count[1] = static_cast<uint16_t>(count + 1);
+        added = 1;
+        if (g_added_keys)
+            g_added_keys->push_back(tab.key);
+    }
+    g_partner_tabs->tabs.push_back(std::move(tab));
+    return added;
+}
 
 int add_missing(NodeList to, NodeList from, int depth)
 {
@@ -148,10 +250,15 @@ int add_missing(NodeList to, NodeList from, int depth)
         uint8_t* theirs = node_at(from, i);
         if (!theirs)
             continue;
-        if (uint8_t* ours = find_in(to, key_of(theirs)))
-            added += add_missing(children_of(ours), children_of(theirs), depth + 1);
-        else
+        if (uint8_t* ours = find_in(to, key_of(theirs))) {
+            // A row of tabs gets one tab for the other character's items, not single tabs of theirs.
+            if (g_partner_tabs && is_tab_row(ours, depth + 1))
+                added += add_partner_tab(ours, theirs);
+            else
+                added += add_missing(children_of(ours), children_of(theirs), depth + 1);
+        } else {
             missing.push_back(theirs);
+        }
     }
     const uint16_t count = *to.count;
     if (missing.empty() || count + missing.size() > kMostChildren || !readable(to.nodes, 8, true) ||
@@ -204,11 +311,18 @@ std::string describe_shop_tree(uintptr_t image_base, uint32_t shop_type)
     return out;
 }
 
-int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_type, std::vector<uint32_t>* added_keys)
+int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_type, std::vector<uint32_t>* added_keys,
+                       PartnerTabs* partner_tabs)
 {
     g_added_keys = added_keys;
+    g_partner_tabs = partner_tabs;
+    g_shop_type = shop_type;
     struct Reset {
-        ~Reset() { g_added_keys = nullptr; }
+        ~Reset()
+        {
+            g_added_keys = nullptr;
+            g_partner_tabs = nullptr;
+        }
     } reset;
     NodeList ours{}, theirs{};
     bool ready = false;

@@ -33,7 +33,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.19.3";
+constexpr const char* kVersion = "0.20.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -325,6 +325,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
     g_rules.set_logger(&log_line);
+    extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
+                                     extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
     // The title carries the version, so the text in the ini never goes out of date.
     g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops") + " " + kVersion;
     g_start_text = extshops::load_text(g_ini, L"start_message",

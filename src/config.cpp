@@ -63,6 +63,9 @@ constexpr Switch kSwitches[] = {
     {L"missing_tabs", nullptr, &RuleSettings::missing_tabs,
      "1: with cross_character on, a shop also gets the menu tabs only the other character's shop has (Lucia's\n"
      ";    barber: Facial Hair Style, Facial Hair Color, Shaves; Jason's: Makeup; some piercing and tattoo tabs)."},
+    {L"partner_tab", nullptr, &RuleSettings::partner_tab,
+     "1: with missing_tabs on, the other character's styles are not mixed into a shop's own tabs: every row of\n"
+     ";    tabs gets one more tab for them, named after that character ([Texts] jason_tab, lucia_tab)."},
     {L"developer", nullptr, &RuleSettings::developer,
      "1 (for development): extra diagnostic lines in the log, and a menu action that writes the data the\n"
      ";    generators in the source's tools folder read."},
