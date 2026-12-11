@@ -567,7 +567,7 @@ void on_style_shop_visit()
         g_shop_visited.store(true, std::memory_order_relaxed);
 }
 
-// Items the game was asked to take out of the inventory: looked at again a little later, for the log.
+// Items the game was asked to unequip: looked at again a little later, for the log.
 std::vector<uint32_t> g_removal_check;
 uint64_t g_removal_check_at = 0;
 
@@ -578,8 +578,8 @@ void check_removals()
     g_removal_check_at = 0;
     const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
     for (uint32_t item : g_removal_check)
-        log("the mod's styles removed in a shop: item %08X, 4 s later: the inventory holds %u", item,
-            inventory_item_count(inventory, item));
+        log("the mod's styles removed in a shop: item %08X, 4 s later: %s", item,
+            inventory_item_worn(inventory, item) ? "still worn" : "no longer worn");
     g_removal_check.clear();
 }
 
@@ -590,8 +590,8 @@ bool style_is_of(uint32_t key, uint32_t groups)
 }
 
 // One of the shops' tiles that take the mod's styles off was bought: the character's styles of the tile's kinds
-// leave the mod's list and the inventory, and the player is dressed again without them. Their real styles (the
-// hair the inventory holds ...) come back when the game next dresses the player, at the latest on leaving the shop.
+// leave the mod's list, worn items of those kinds are unequipped, and the player is dressed again without them.
+// Their real styles (the hair the inventory holds ...) come back when the game next dresses the player, at the latest on leaving the shop.
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile)
 {
     const ResetAction* action = reset_action_of_item(tile);
@@ -615,7 +615,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         }
     }
     g_take_off = kept;
-    // Items in the inventory would be put back on by the game: the other character's styles (real items), NPC
+    // Worn items in the inventory would be put back on by the game: the other character's styles (real items), NPC
     // styles the mod booked (book_npc_styles), and the tile itself, should the game have booked it.
     size_t owned = 0, removed = 0;
     const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
@@ -654,17 +654,16 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             if (inventory_item_count(inventory, item) == 0)
                 continue;
             ++owned;
-            if (g_options.developer)
-                log("dev: remove tile: item %08X: %s", item, describe_inventory_removal(inventory, item).c_str());
             int64_t answer = -1;
-            const int step = remove_inventory_item(inventory, item, &answer);
-            // The game takes an item out by a request it works off later (its answer is the request's number).
+            const TakeOff step = take_off_inventory_item(inventory, item, &answer);
+            // The game unequips an item by a request it works off later (its answer is the request's number).
             log("the mod's styles removed in a shop: %s %08X: %s (request %lld)",
                 i < others ? "the other character's style" : item == tile ? "the tile" : "booked NPC style", item,
-                step == 2 ? "the game was asked to take it out of the inventory" :
-                step == 1 ? "not found in the inventory" : "inventory calls missing",
+                step == TakeOff::Asked ? "worn, the game was asked to take it off" :
+                step == TakeOff::NotWorn ? "in the inventory, not worn" :
+                step == TakeOff::NotFound ? "not found in the inventory" : "inventory calls missing",
                 static_cast<long long>(answer));
-            if (step == 2) {
+            if (step == TakeOff::Asked) {
                 ++removed;
                 g_removal_check.push_back(item);
             }
@@ -675,7 +674,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     if (!g_removal_check.empty())
         g_removal_check_at = GetTickCount64() + 4000;
     log("the mod's styles removed in a shop (tile %08X): %zu kept NPC styles of model %08X taken off; items of the "
-        "mod: removal asked for %zu of %zu in inventory %08X%s",
+        "mod: taking off asked for %zu of %zu held in inventory %08X%s",
         tile, kept.size(), model, removed, owned, inventory,
         !inventory ? " (no purchase seen yet, inventory not known)" : inventory_calls_ready() ? "" : " (inventory calls missing)");
     if (!g_take_off.empty())

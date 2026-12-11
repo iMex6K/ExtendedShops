@@ -78,11 +78,12 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
 
 // The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
 // they do not match only loses that part.
-enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kRemoveByGuid, kInventoryCallCount };
+enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kInventoryCallCount };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
     {"INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID", 0xE7A37576779202C1ull, 0x03E8A200u},
-    {"INVENTORY::_REMOVE_INVENTORY_ITEM_BY_GUID", 0x3785B81DE362C478ull, 0x04A8BFA0u},
+    {"INVENTORY::INVENTORY_IS_INVENTORY_ITEM_EQUIPPED", 0x816B3FF0E9A2B799ull, 0x03E8A940u},
+    {"INVENTORY::_INVENTORY_EQUIP_ITEM_WITH_GUID", 0x7AD89F2F8CBCEE1Dull, 0x03E89DC0u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 constexpr uint32_t kAnySlot = 0xA1212100u;
@@ -104,8 +105,10 @@ bool call_inventory(InventoryCall which, std::initializer_list<uint64_t> args, u
 
 bool inventory_calls_ready()
 {
-    return g_inventory_handlers[kItemQuantity] && g_inventory_handlers[kGuidOfItem] &&
-           g_inventory_handlers[kRemoveByGuid];
+    for (const Handler h : g_inventory_handlers)
+        if (!h)
+            return false;
+    return true;
 }
 
 uint32_t inventory_item_count(uint32_t inventory, uint32_t item)
@@ -114,83 +117,47 @@ uint32_t inventory_item_count(uint32_t inventory, uint32_t item)
     return call_inventory(kItemQuantity, {inventory, item, 1}, res) ? static_cast<uint32_t>(res[0]) : 0;
 }
 
-thread_local bool t_removing = false;
-
-bool removing_inventory_item() { return t_removing; }
-
-// INVENTORY_GET_GUID_FROM_ITEMID(inventory, parent guid*, item key, slot, guid out*) -> bool, then
-// _REMOVE_INVENTORY_ITEM_BY_GUID(inventory, guid*) -> int.
-int remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer)
+// The guid of the first item with this key anywhere in the inventory.
+bool guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2])
 {
-    if (game_answer)
-        *game_answer = -1;
     uint64_t parent[2] = {0, 0};
-    uint64_t guid[2] = {0, 0};
     uint64_t res[4];
-    if (!call_inventory(kGuidOfItem,
-                        {inventory, reinterpret_cast<uint64_t>(&parent[0]), item, kAnySlot,
-                         reinterpret_cast<uint64_t>(&guid[0])},
-                        res))
-        return 0;
-    if ((res[0] & 0xFF) == 0 || (guid[0] == 0 && guid[1] == 0))
-        return 1; // not found
-    t_removing = true;
-    const bool called = call_inventory(kRemoveByGuid, {inventory, reinterpret_cast<uint64_t>(&guid[0])}, res);
-    t_removing = false;
-    if (!called)
-        return 0;
-    if (game_answer)
-        *game_answer = static_cast<int64_t>(res[0]);
-    return 2;
+    guid[0] = guid[1] = 0;
+    return call_inventory(kGuidOfItem,
+                          {inventory, reinterpret_cast<uint64_t>(&parent[0]), item, kAnySlot,
+                           reinterpret_cast<uint64_t>(&guid[0])},
+                          res) &&
+           (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
 }
 
-std::string describe_inventory_removal(uint32_t inventory, uint32_t item)
+bool inventory_item_worn(uint32_t inventory, uint32_t item)
 {
-    // The steps of 0x4AA6030 (the removal behind _REMOVE_INVENTORY_ITEM_BY_GUID), called one by one.
-    constexpr uintptr_t kManagerPtr = 0x0A922BD8, kInventoryOf = 0x00B44D50, kIdInit = 0x050E1440,
-                        kIdOfGuid = 0x010FF7B0, kItemOfId = 0x054164A0, kNeverRemoved = 0x004E2F30;
-    constexpr uint32_t kRemovableClass = 0x4DD307D3u;
-    const uintptr_t base = find_game_image();
-    char line[320];
-    uint64_t parent[2] = {0, 0}, guid[2] = {0, 0}, res[4];
-    if (!base || !call_inventory(kGuidOfItem,
-                                 {inventory, reinterpret_cast<uint64_t>(&parent[0]), item, kAnySlot,
-                                  reinterpret_cast<uint64_t>(&guid[0])},
-                                 res))
-        return "calls missing";
+    uint64_t guid[2], res[4];
+    return guid_of_item(inventory, item, guid) &&
+           call_inventory(kIsEquipped, {inventory, reinterpret_cast<uint64_t>(&guid[0]), 0}, res) && (res[0] & 0xFF) != 0;
+}
+
+// A style stays in the inventory for good (the game's removal takes other kinds of items only); what the game does
+// with one is equip it or not: _INVENTORY_EQUIP_ITEM_WITH_GUID(inventory, guid*, equipped, reason) -> request.
+TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer)
+{
+    constexpr uint32_t kUnequipReason = 0x5FC0CEBBu; // the script's unequip action carries this
+    if (game_answer)
+        *game_answer = -1;
+    if (!inventory_calls_ready())
+        return TakeOff::CallsMissing;
+    uint64_t guid[2], res[4];
+    if (!guid_of_item(inventory, item, guid))
+        return TakeOff::NotFound;
+    if (!call_inventory(kIsEquipped, {inventory, reinterpret_cast<uint64_t>(&guid[0]), 0}, res))
+        return TakeOff::CallsMissing;
     if ((res[0] & 0xFF) == 0)
-        return "no guid for the item";
-    void* manager = *reinterpret_cast<void**>(base + kManagerPtr);
-    auto* inv = reinterpret_cast<uint8_t*(*)(void*, uint32_t)>(base + kInventoryOf)(manager, inventory);
-    if (!inv) {
-        std::snprintf(line, sizeof line, "guid %016llX %016llX, no inventory object",
-                      static_cast<unsigned long long>(guid[0]), static_cast<unsigned long long>(guid[1]));
-        return line;
-    }
-    uint64_t id[2] = {0, 0};
-    reinterpret_cast<void (*)(uint64_t*, uint32_t)>(base + kIdInit)(id, 0);
-    reinterpret_cast<void (*)(const uint64_t*, uint64_t*)>(base + kIdOfGuid)(guid, id);
-    uint8_t* list = *reinterpret_cast<uint8_t**>(inv + 0x10);
-    void** found = list ? reinterpret_cast<void** (*)(uint32_t, void*, const uint64_t*)>(base + kItemOfId)(
-                              *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id) :
-                          nullptr;
-    if (!found) {
-        std::snprintf(line, sizeof line, "guid %016llX %016llX, id %016llX %016llX: no item under that id",
-                      static_cast<unsigned long long>(guid[0]), static_cast<unsigned long long>(guid[1]),
-                      static_cast<unsigned long long>(id[0]), static_cast<unsigned long long>(id[1]));
-        return line;
-    }
-    auto** vtable = *reinterpret_cast<void***>(found);
-    const bool removable_class = reinterpret_cast<bool (*)(void*, uint32_t)>(vtable[0])(found, kRemovableClass);
-    void* definition = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(found) + 0x38);
-    const bool never = reinterpret_cast<bool (*)(void*)>(base + kNeverRemoved)(definition);
-    std::snprintf(line, sizeof line,
-                  "guid %016llX %016llX: item object of class table %llX, %s the class the removal takes, tag 'never "
-                  "removed' %s",
-                  static_cast<unsigned long long>(guid[0]), static_cast<unsigned long long>(guid[1]),
-                  static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(vtable) - base),
-                  removable_class ? "is" : "is NOT", never ? "set" : "not set");
-    return line;
+        return TakeOff::NotWorn;
+    if (!call_inventory(kEquipByGuid, {inventory, reinterpret_cast<uint64_t>(&guid[0]), 0, kUnequipReason}, res))
+        return TakeOff::CallsMissing;
+    if (game_answer)
+        *game_answer = static_cast<int64_t>(static_cast<int32_t>(res[0]));
+    return TakeOff::Asked;
 }
 
 bool resolve_game_calls(uintptr_t image_base, std::string& details)

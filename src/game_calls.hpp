@@ -69,15 +69,11 @@ void release_outfit_collection(uint32_t coll);                            // MIS
 // taking one out for good. `inventory` is the id the game's scripts pass to the INVENTORY natives.
 bool inventory_calls_ready();
 uint32_t inventory_item_count(uint32_t inventory, uint32_t item);
-// 0 = the calls are missing, 1 = the inventory does not hold the item, 2 = the game was asked to take it out
-// (its answer in `game_answer`).
-int remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
-// True on the thread that is inside remove_inventory_item's removal call (native_hooks.cpp lifts the game's
-// "this kind of item is never removed" rule for it).
-bool removing_inventory_item();
-// Developer: walks the steps of the game's removal for one item and says where it ends (the inventory object, the
-// item found by its guid, its class, the "never removed" tag).
-std::string describe_inventory_removal(uint32_t inventory, uint32_t item);
+enum class TakeOff { CallsMissing, NotFound, NotWorn, Asked };
+// Asks the game to unequip the inventory's item with this key (a style the player wears). `game_answer`: the
+// number of the game's request, which it works off later.
+TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
+bool inventory_item_worn(uint32_t inventory, uint32_t item);
 
 // True when every outfit call above was found (the re-dress after loading needs them all).
 bool outfit_calls_ready();

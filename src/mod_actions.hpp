@@ -4,8 +4,8 @@
 // make-up; the tattoo studios three beside Grillz: one each for tattoos, piercings and grillz; the nail salon, whose
 // menu has tabs only, a tab behind its last. Each holds one tile.
 // Highlighting the tile previews the player without the mod's styles of those kinds; buying it takes them off the
-// character for good: NPC styles leave the mod's list and the inventory, the other character's styles the
-// inventory, and the player is dressed without them. Nothing is booked or paid.
+// character: NPC styles leave the mod's list, the other character's styles stay owned but are unequipped (the
+// game never takes a style out of an inventory), and the player is dressed without them. Nothing is booked or paid.
 //
 // The shop script walks a shop's menu tree once per game session and shows only entries that hold an item whose
 // kit exists, so a tile's kit is answered as existing (native_aliases.cpp) and a new entry shows only after a
