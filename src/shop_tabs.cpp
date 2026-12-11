@@ -419,8 +419,7 @@ TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row,
     const NodeList tabs = children_of(node);
     if (!list_ok(tabs) || *tabs.count == 0)
         return TabResult::NotFound;
-    if (find_in(tabs, tab))
-        return TabResult::AlreadyThere;
+    // A tab an earlier load of the mod added is moved to its place by add_tab_after.
     const uint8_t* const sibling = node_at(tabs, at_end ? static_cast<uint16_t>(*tabs.count - 1) : 0);
     if (!sibling)
         return TabResult::NotFound;

@@ -392,7 +392,7 @@ void add_npc_nails_tab()
         tried = true;
         return;
     }
-    const TabResult r = add_tab_after(g_game_base, kNailSalon, 0x763AE512u, kNpcNailsTabNode);
+    const TabResult r = add_tab_after(g_game_base, kNailSalon, 0x1A00A9D5u, kNpcNailsTabNode); // second, behind Short Nails
     if (r == TabResult::NotReady)
         return; // the shop catalog is not loaded yet
     tried = true;
@@ -409,7 +409,7 @@ struct NpcKindTab {
     uint32_t node;   // the tab's own node
     uint32_t row;    // the node whose tabs it joins
     bool studio;     // a tattoo studio's row, else a barber's
-    bool at_end;     // behind the row's tabs, else behind the first one
+    bool at_end;     // behind the row's tabs, else behind the first one (Nico 2026-12-11: always second)
     int group;       // every NPC style of this StyleGroup goes into the tab ...
     uint64_t pages;  // ... of these Z-ROX pages (bit per page); group -1: what fits the row's own items
     const char* name;
@@ -417,12 +417,12 @@ struct NpcKindTab {
 };
 constexpr uint64_t kAllPages = ~0ull;
 constexpr NpcKindTab kNpcKindTabs[] = {
-    {kNpcHairColorTabNode, 0x692ECC91u, false, true, static_cast<int>(StyleGroup::Hair), 1ull << 1, "hair colours"},
-    {kNpcMakeupTabNode, 0x114C7BD5u, false, true, static_cast<int>(StyleGroup::Makeup), kAllPages, "make-up"},
-    {kNpcBeardTabNode, 0x509DE9C8u, false, true, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5, "beards"},
-    {kNpcBeardColorTabNode, 0x3F76EDD7u, false, true, static_cast<int>(StyleGroup::FacialHair), 1ull << 4 | 1ull << 6,
+    {kNpcHairColorTabNode, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1, "hair colours"},
+    {kNpcMakeupTabNode, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), kAllPages, "make-up"},
+    {kNpcBeardTabNode, 0x509DE9C8u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5, "beards"},
+    {kNpcBeardColorTabNode, 0x3F76EDD7u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 4 | 1ull << 6,
      "beard colours", kBeardColorOwnTabNode},
-    {kNpcGrillzTabNode, 0x0AC93C74u, true, true, static_cast<int>(StyleGroup::Grills), kAllPages, "grillz", kGrillzOwnTabNode},
+    {kNpcGrillzTabNode, 0x0AC93C74u, true, false, static_cast<int>(StyleGroup::Grills), kAllPages, "grillz", kGrillzOwnTabNode},
     {kNpcTattooTabNode + 0, 0x3F83FAF0u, true, false, -1, kAllPages, "tattoos, head and neck"},
     {kNpcTattooTabNode + 1, 0x70A61001u, true, false, -1, kAllPages, "tattoos, torso"},
     {kNpcTattooTabNode + 2, 0x12D4399Au, true, false, -1, kAllPages, "tattoos, back"},
@@ -434,7 +434,7 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcTattooTabNode + 8, 0x362DF68Bu, true, false, -1, kAllPages, "tattoos, right leg"},
     {kNpcTattooTabNode + 9, 0xB4A6AD3Eu, true, false, -1, kAllPages, "tattoos, left leg back"},
     {kNpcTattooTabNode + 10, 0x04E63643u, true, false, -1, kAllPages, "tattoos, right leg back"},
-    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, true, -1, kAllPages, "piercings"},
+    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, -1, kAllPages, "piercings"},
 };
 // shop type << 32 | node: the nodes of the game's whose NPC styles are in a tab of the mod's instead.
 std::mutex g_kind_rows_mutex;
@@ -541,7 +541,7 @@ void add_reset_entry()
         // Entries that hold their tile themselves, like the one they stand behind: Facial Hair Color in the
         // barbers' main list, Grillz in the studios', the last tab in the nail salon (or the mod's NPC tab there).
         uint32_t behind = shop == ResetShop::Barber ? kBeardColorNode : shop == ResetShop::Studio ? kGrillzNode :
-                          g_npc_nails_tab.load() ? kNpcNailsTabNode : kNailsLastTab;
+                          kNailsLastTab;
         for (const ResetAction& a : kResetActions) {
             if (a.shop != shop || !reset_entry_ready(a))
                 continue;
