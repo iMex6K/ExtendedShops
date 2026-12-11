@@ -12,7 +12,6 @@
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.4.0%2B-1f1f2e?style=for-the-badge" alt="VISE 0.4.0+"></a>
-  <img src="https://img.shields.io/badge/status-work%20in%20progress-1f1f2e?style=for-the-badge" alt="Work in progress">
   <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
 </p>
 
@@ -26,6 +25,10 @@ The streets of Leonida are full of looks you can't get: the gang members' face t
 on the street, beards, brows and make-up no shop sells. **ExtendedShops turns every one of them into a normal
 shop item.** They sit next to the game's own styles, with their own **NPCs** tab at the barber, a name, the mod's logo
 on their tile, the right camera, and they stay on your character like anything you bought.
+
+**Made to feel like part of the original game.** There is no complicated extra menu: everything lives in the real
+shops, looks and works like the game's own, and is designed to blend into normal play instead of feeling like a
+cheat.
 
 On top of that the mod opens up everything the game itself hides in its shops: styles locked behind magazines, story
 chapters, editions and packs, the selection of every other branch, and the other character's half of the styles.
@@ -57,16 +60,13 @@ chapters, editions and packs, the selection of every other branch, and the other
 
 Plus every magazine, chapter, edition and pack style unlocked. The full lists are in [`docs/styles`](docs/styles).
 
-> [!WARNING]
-> **Work in progress.** Expect bugs, missing styles and the occasional crash. **Back up your saves before you
-> try it.**
-
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
 ## Contents
 
 - [Screenshots](#screenshots)
 - [Features](#features)
+- [Your choice](#your-choice)
 - [Requirements](#requirements)
 - [Installation](#installation)
   - [Updating](#updating)
@@ -79,7 +79,7 @@ Plus every magazine, chapter, edition and pack style unlocked. The full lists ar
   - [Logo and symbol](#logo-and-symbol)
   - [Files](#files)
 - [Other mods](#other-mods)
-- [Known limitations](#known-limitations)
+- [Known issues](#known-issues)
 - [All styles at a glance](#all-styles-at-a-glance)
 - [How it works](#how-it-works)
 - [Notes for other modders](#notes-for-other-modders)
@@ -120,13 +120,26 @@ Plus every magazine, chapter, edition and pack style unlocked. The full lists ar
   tab per row, so the other character's styles don't get mixed into your own lists
 - **Bought styles stay:** NPC styles are booked into the inventory like real ones, and the mod puts them back on after
   a save is loaded and after the game dresses the player again
-- **"Remove Mod Styles":** a tile of its own in barbers and tattoo studios that takes all of the mod's styles off the
-  character in one go (handy after one tattoo too many)
 - **Compatible with other mods:** when a character editor or trainer dresses the player, ExtendedShops stops
   putting its styles back on for that session instead of fighting it, and hooks other mods placed are chained
 - **Everything inside the normal shop menus:** no overlay or extra window; new tabs and tiles look like the game's own
+- **"Remove Mod Styles":** entries of the mod's own in the barbers', tattoo studios' and nail salon's menus that take
+  the mod's styles off your character again (handy after one tattoo too many)
 - **Settings in the F4 menu** (vise-menu) and in a commented ini file; every text the mod shows can be changed
 - **Updates while the game runs** with VISE's plugin watch
+
+## Your choice
+
+The defaults give you everything. If you'd rather keep the game's feel, the settings let you decide:
+
+| | |
+|---|---|
+| **Shop spread** | Every style in every shop, or spread across the shops like the original game does it (random, but always the same per shop). *New in this release.* |
+| **Prices** | On or off. With prices on, the mod's styles cost about what comparable items of the game cost. *New in this release.* |
+| **Jason ↔ Lucia** | Wear the other character's styles in your own shops (`cross_character`), in a tab of their own or mixed in, or keep the two separate. |
+| **Remove Mod Styles** | Take the mod's styles off again in one go, right in the shop (`remove_entry`, see [below](#removing-the-mods-styles-again)). |
+
+Everything else is in [Settings](#settings).
 
 ## Requirements
 
@@ -161,8 +174,8 @@ once per session, so new styles need a game restart either way.
 
 ### Uninstalling
 
-1. Recommended: in game, use [Remove Mod Styles](#removing-the-mods-styles-again) for Jason and for Lucia and save,
-   so your saves don't keep NPC styles that the game can't show without the mod.
+1. Recommended: in game, use [Remove Mod Styles](#removing-the-mods-styles-again) in the barber and the tattoo studio
+   for Jason and for Lucia and save, so your saves don't keep NPC styles that the game can't show without the mod.
 2. Close the game and delete `bin\plugins\ExtendedShops.asi` and the folder `bin\plugins\ExtendedShops\`.
 
 ## Using it in game
@@ -171,17 +184,26 @@ There is no extra menu to learn. Walk into a shop, sit down and browse:
 
 | Shop | What's new |
 |---|---|
-| Barber / hair salon | Every hairstyle, beard, colour and make-up of the game, an **NPCs** tab with the NPC hairstyles, NPC colours, brows, beards and make-up next to the real ones, a **Jason** or **Lucia** tab for the other character's styles, **Remove Mod Styles** |
-| Tattoo studio | Every tattoo, piercing and grillz, NPC tattoos and piercings, the gang face tattoos under Head & Neck, the other character's tattoos, **Remove Mod Styles** |
-| Nail salon | Every nail style, plus NPC nails |
+| Barber / hair salon | Every hairstyle, beard, colour and make-up of the game, an **NPCs** tab with the NPC hairstyles, NPC colours, brows, beards and make-up next to the real ones, a **Jason** or **Lucia** tab for the other character's styles, **Remove Mod Styles** in the main list |
+| Tattoo studio | Every tattoo, piercing and grillz, NPC tattoos and piercings, the gang face tattoos under Head & Neck, the other character's tattoos, **Remove Mod Tattoos / Piercings / Grillz** beside Grillz |
+| Nail salon | Every nail style, plus an **NPCs** tab with the NPC nails |
 
 NPC styles show the mod's logo on their tile and its name as badge, so you can always tell them from the game's own.
 
 ### Removing the mod's styles again
 
-Barbers and tattoo studios have an entry **Remove Mod Styles** of the mod's own in their menu, with a single tile. Highlight it to preview yourself without the mod's styles, buy it (free) to
-take them off for good. This removes every NPC style the mod keeps on this character and the other character's
-styles bought through the mod. Real shop items you bought stay. The nail salon has no such entry yet.
+Switch it on with `remove_entry=1` (it is still in test in this version, so it is off by default). After the next game
+start the shops get entries of the mod's own, each with a single tile:
+
+| Shop | Entry | Takes off |
+|---|---|---|
+| Barber / hair salon | **Remove Mod Styles**, in the main list | hair, beards, brows and make-up |
+| Tattoo studio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, beside Grillz | one kind each |
+| Nail salon | **Remove Mod Nails**, a tab (also needs `remove_nails_entry=1`) | nails |
+
+Highlight the tile to preview yourself without those styles, buy it (free) to take them off. NPC styles leave the
+mod's list for this character; the other character's styles stay in your inventory but are taken off (the game never
+deletes a style it sold you). Real shop items of your own character are not touched.
 
 ## Settings
 
@@ -261,19 +283,21 @@ All in `bin\plugins\ExtendedShops\`:
 - **Other mods that hook the game's text lookup** are chained, not replaced.
 - **vise-menu** is optional; without it, use the ini.
 
-## Known limitations
+## Known issues
 
+- **Not every style fits every character model.** NPC styles were made for NPC heads and bodies, and some of the other
+  character's styles for the other body. On Jason or Lucia hair can float above the head or clip through it, and grillz
+  can sit in the wrong place. Preview a style before you buy it.
 - **Loading a save:** the save keeps bought NPC styles in the inventory, but the game does not always put all of them
   back on when it loads (face tattoos for example, since their kits are only loaded a little later). With
   `redress_after_load` the mod puts them on a few seconds after loading, so for a moment you can see your character
   without them.
 - **Some NPC styles come and go:** a little under half of the NPC styles are kept loaded by the mod; the others are only in
   the game while it has streamed an NPC that wears them, and show up in the shop once it has.
-- **Not every NPC style fits:** NPC hairstyles are made for NPC heads, some float or clip on Jason and Lucia. The same
-  goes for some of the other character's styles.
 - **Game restart for new styles:** the item tables are extended once per session, so new styles from an update only
   appear after a restart.
-- **Remove Mod Styles** is not in the nail salon yet, and where it sits in the barber's menu may still change.
+- **Remove Mod Styles** is still in test (off by default); the nail salon's entry crashed the game once and has a
+  switch of its own. A new entry only shows after a game start.
 - **Badge after switching items:** the mod's badge is only refreshed when the game refreshes it, so right after a hot
   reload, or when you move from a game item to a mod item, the badge of the previous item can stay for a moment.
 - **Other look mods** that dress the player by other routes than the inventory natives are not detected.

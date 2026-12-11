@@ -12,7 +12,6 @@
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.4.0%2B-1f1f2e?style=for-the-badge" alt="VISE 0.4.0+"></a>
-  <img src="https://img.shields.io/badge/status-work%20in%20progress-1f1f2e?style=for-the-badge" alt="Work in progress">
   <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
 </p>
 
@@ -27,6 +26,9 @@ Frisuren der Leute auf der Straße, Bärte, Brauen und Make-up, die kein Shop ve
 davon einen normalen Shop-Artikel.** Sie stehen neben den Styles des Spiels, mit eigenem Tab **NPCs** beim Friseur,
 einem Namen, dem Logo des Mods auf der Kachel und der passenden Kamera, und sie bleiben an deiner Figur wie alles, was
 du kaufst.
+
+**Gemacht, als wäre es Teil des Originalspiels.** Kein kompliziertes Extra-Menü: alles steckt in den echten Shops,
+sieht aus und funktioniert wie im Spiel und fügt sich ins normale Spielen ein, statt sich wie ein Cheat anzufühlen.
 
 Dazu öffnet der Mod alles, was das Spiel in seinen Shops versteckt: Styles hinter Magazinen, Story-Kapiteln, Editionen
 und Packs, die Auswahl aller anderen Filialen und die Hälfte der Styles, die sonst nur die andere Figur bekommt.
@@ -61,16 +63,13 @@ und Packs, die Auswahl aller anderen Filialen und die Hälfte der Styles, die so
 Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die vollständigen Listen stehen in
 [`docs/styles`](docs/styles).
 
-> [!WARNING]
-> **In Arbeit.** Rechne mit Fehlern, fehlenden Styles und gelegentlichen Abstürzen. **Sichere deine Spielstände,
-> bevor du es ausprobierst.**
-
 > Singleplayer-Mod. Nicht mit Rockstar Games oder Take-Two verbunden oder von ihnen unterstützt.
 
 ## Inhalt
 
 - [Screenshots](#screenshots)
 - [Funktionen](#funktionen)
+- [Deine Wahl](#deine-wahl)
 - [Voraussetzungen](#voraussetzungen)
 - [Installation](#installation)
   - [Aktualisieren](#aktualisieren)
@@ -83,7 +82,7 @@ Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die voll
   - [Logo und Symbol](#logo-und-symbol)
   - [Dateien](#dateien)
 - [Andere Mods](#andere-mods)
-- [Bekannte Einschränkungen](#bekannte-einschränkungen)
+- [Bekannte Probleme](#bekannte-probleme)
 - [Alle Styles im Überblick](#alle-styles-im-überblick)
 - [Wie es funktioniert](#wie-es-funktioniert)
 - [Selbst bauen](#selbst-bauen)
@@ -121,13 +120,26 @@ Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die voll
   damit die Styles der anderen Figur nicht zwischen deinen eigenen landen
 - **Gekaufte Styles bleiben:** NPC-Styles landen wie echte im Inventar, und der Mod zieht sie nach dem Laden eines
   Spielstands und nach dem Umziehen durch das Spiel wieder an
-- **"Remove Mod Styles":** eine eigene Kachel bei Friseuren und Tattoostudios, die alle Styles des Mods auf einmal
-  wieder entfernt (praktisch nach einem Tattoo zu viel)
 - **Kompatibel mit anderen Mods:** zieht ein Charakter-Editor oder Trainer die Figur um, hört ExtendedShops für diese
   Sitzung auf, seine Styles wieder anzuziehen, statt dagegen zu arbeiten; Hooks anderer Mods werden verkettet
 - **Alles in den normalen Shop-Menüs:** kein Overlay, kein Extra-Fenster; neue Tabs und Kacheln sehen aus wie die des Spiels
+- **"Remove Mod Styles":** eigene Menüpunkte bei Friseur, Tattoostudio und Nagelstudio, die die Styles des Mods
+  wieder von deiner Figur nehmen (praktisch nach einem Tattoo zu viel)
 - **Einstellungen im F4-Menü** (vise-menu) und in einer kommentierten ini; jeder Text des Mods ist änderbar
 - **Updates bei laufendem Spiel** über VISEs Plugin-Watch
+
+## Deine Wahl
+
+Standardmäßig bekommst du alles. Wer das Spielgefühl des Originals behalten will, entscheidet in den Einstellungen:
+
+| | |
+|---|---|
+| **Verteilung auf die Shops** | Jeder Style in jedem Shop, oder auf die Shops verteilt wie im Originalspiel (zufällig, aber pro Shop immer gleich). *Neu in diesem Release.* |
+| **Preise** | An oder aus. Mit Preisen kosten die Styles des Mods etwa so viel wie vergleichbare Artikel des Spiels. *Neu in diesem Release.* |
+| **Jason ↔ Lucia** | Die Styles der anderen Figur in deinen Shops tragen (`cross_character`), in einem eigenen Tab oder dazwischen, oder beide getrennt halten. |
+| **Remove Mod Styles** | Die Styles des Mods mit einem Klick wieder abnehmen, direkt im Shop (`remove_entry`, siehe [unten](#mod-styles-wieder-entfernen)). |
+
+Alles Weitere steht unter [Einstellungen](#einstellungen).
 
 ## Voraussetzungen
 
@@ -162,8 +174,8 @@ nur einmal pro Sitzung erweitert, neue Styles brauchen also in jedem Fall einen 
 
 ### Deinstallieren
 
-1. Empfohlen: im Spiel für Jason und für Lucia [Remove Mod Styles](#mod-styles-wieder-entfernen) benutzen und
-   speichern, damit deine Spielstände keine NPC-Styles behalten, die das Spiel ohne den Mod nicht zeigen kann.
+1. Empfohlen: im Spiel beim Friseur und im Tattoostudio für Jason und für Lucia
+   [Remove Mod Styles](#mod-styles-wieder-entfernen) benutzen und speichern, damit deine Spielstände keine NPC-Styles behalten, die das Spiel ohne den Mod nicht zeigen kann.
 2. Spiel schließen, `bin\plugins\ExtendedShops.asi` und den Ordner `bin\plugins\ExtendedShops\` löschen.
 
 ## Im Spiel
@@ -172,18 +184,26 @@ Es gibt kein neues Menü zu lernen. In den Shop gehen, hinsetzen und stöbern:
 
 | Shop | Was neu ist |
 |---|---|
-| Friseur / Haarsalon | Jede Frisur, jeder Bart, jede Farbe und jedes Make-up des Spiels, ein Tab **NPCs** mit den NPC-Frisuren, NPC-Farben, -Brauen, -Bärte und -Make-up neben den echten, ein Tab **Jason** bzw. **Lucia** für die Styles der anderen Figur, **Remove Mod Styles** |
-| Tattoostudio | Jedes Tattoo, Piercing und Grillz, NPC-Tattoos und -Piercings, die Gang-Gesichtstattoos unter Kopf & Hals, die Tattoos der anderen Figur, **Remove Mod Styles** |
-| Nagelstudio | Jeder Nagel-Style, dazu NPC-Nägel |
+| Friseur / Haarsalon | Jede Frisur, jeder Bart, jede Farbe und jedes Make-up des Spiels, ein Tab **NPCs** mit den NPC-Frisuren, NPC-Farben, -Brauen, -Bärte und -Make-up neben den echten, ein Tab **Jason** bzw. **Lucia** für die Styles der anderen Figur, **Remove Mod Styles** in der Hauptliste |
+| Tattoostudio | Jedes Tattoo, Piercing und Grillz, NPC-Tattoos und -Piercings, die Gang-Gesichtstattoos unter Kopf & Hals, die Tattoos der anderen Figur, **Remove Mod Tattoos / Piercings / Grillz** neben Grillz |
+| Nagelstudio | Jeder Nagel-Style, dazu ein Tab **NPCs** mit den NPC-Nägeln |
 
 NPC-Styles zeigen das Logo des Mods auf ihrer Kachel und seinen Namen als Badge, so erkennst du sie immer.
 
 ### Mod-Styles wieder entfernen
 
-Friseure und Tattoostudios haben im Menü einen eigenen Punkt **Remove Mod Styles** des Mods mit einer einzigen Kachel. Markieren zeigt dich in der Vorschau ohne die Styles des Mods,
-Kaufen (kostenlos) nimmt sie endgültig ab. Das entfernt alle NPC-Styles, die der Mod bei dieser Figur behält, und die
-über den Mod gekauften Styles der anderen Figur. Echte Shop-Artikel bleiben. Im Nagelstudio gibt es den Punkt noch
-nicht.
+Einschalten mit `remove_entry=1` (in dieser Version noch im Test, deshalb standardmäßig aus). Nach dem nächsten
+Spielstart haben die Shops eigene Menüpunkte des Mods mit je einer Kachel:
+
+| Shop | Menüpunkt | Nimmt ab |
+|---|---|---|
+| Friseur / Haarsalon | **Remove Mod Styles**, in der Hauptliste | Haare, Bärte, Brauen und Make-up |
+| Tattoostudio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, neben Grillz | je eine Art |
+| Nagelstudio | **Remove Mod Nails**, ein Tab (braucht zusätzlich `remove_nails_entry=1`) | Nägel |
+
+Markieren zeigt dich in der Vorschau ohne diese Styles, Kaufen (kostenlos) nimmt sie ab. NPC-Styles verschwinden aus
+der Liste des Mods für diese Figur; die Styles der anderen Figur bleiben in deinem Inventar, werden aber abgenommen
+(das Spiel löscht nie einen Style, den es dir verkauft hat). Echte Shop-Artikel deiner eigenen Figur bleiben unberührt.
 
 ## Einstellungen
 
@@ -265,18 +285,21 @@ Alle in `bin\plugins\ExtendedShops\`:
 - **Andere Mods, die die Textsuche des Spiels hooken,** werden verkettet, nicht ersetzt.
 - **vise-menu** ist optional; ohne geht alles über die ini.
 
-## Bekannte Einschränkungen
+## Bekannte Probleme
 
+- **Nicht jeder Style passt zu jedem Charaktermodell.** NPC-Styles sind für NPC-Köpfe und -Körper gemacht, manche
+  Styles der anderen Figur für deren Körper. Bei Jason oder Lucia können Haare über dem Kopf schweben oder durch ihn
+  ragen, und Grillz können an der falschen Stelle sitzen. Schau dir einen Style
+  in der Vorschau an, bevor du ihn kaufst.
 - **Spielstand laden:** der Spielstand behält gekaufte NPC-Styles im Inventar, aber das Spiel zieht beim Laden nicht
   immer alle wieder an (zum Beispiel Gesichtstattoos, weil deren Kits erst etwas später geladen sind). Mit
   `redress_after_load` zieht der Mod sie ein paar Sekunden nach dem Laden an, kurz siehst du deine Figur also ohne sie.
 - **Manche NPC-Styles kommen und gehen:** knapp die Hälfte der NPC-Styles hält der Mod geladen; die anderen gibt es
   nur, solange das Spiel einen NPC geladen hat, der sie trägt, und sie erscheinen im Shop, sobald das der Fall ist.
-- **Nicht jeder NPC-Style passt:** NPC-Frisuren sind für NPC-Köpfe gemacht, manche schweben oder ragen bei Jason und
-  Lucia durch. Das gilt auch für manche Styles der anderen Figur.
 - **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
   erscheinen erst nach einem Neustart.
-- **Remove Mod Styles** gibt es im Nagelstudio noch nicht, und wo der Punkt im Friseur-Menü sitzt, kann sich noch ändern.
+- **Remove Mod Styles** ist noch im Test (standardmäßig aus); der Punkt im Nagelstudio hat das Spiel einmal abstürzen
+  lassen und hat einen eigenen Schalter. Ein neuer Menüpunkt erscheint erst nach einem Spielstart.
 - **Badge beim Wechseln:** das Badge des Mods wird nur aktualisiert, wenn das Spiel es aktualisiert. Direkt nach einem
   Neuladen des Plugins oder beim Wechsel von einem Spiel-Artikel auf einen Mod-Artikel kann kurz noch das Badge des
   vorigen Artikels stehen.
