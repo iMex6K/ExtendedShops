@@ -22,4 +22,10 @@ enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 // there already is only moved behind `sibling` if it is somewhere else among the same tabs.
 TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab);
 
+// Gives `shop_type` the nodes only `other_type` has (the same shop for the other character): empty nodes of the
+// same key at the same place, behind the shop's own. Lucia's barber gets Facial Hair Style, Facial Hair Color and
+// Shaves this way, Jason's Makeup. Their items are the other character's (GET_ITEM_SET_ENTRIES hook). Script thread.
+// Returns how many nodes were added (0 when they are there already), -1 while the catalog is not loaded.
+int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_type);
+
 } // namespace extshops

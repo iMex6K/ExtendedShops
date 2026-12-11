@@ -349,6 +349,31 @@ void add_npc_tab()
     g_npc_tab.store(added);
 }
 
+// The tabs only the other character's shop has (beards at Lucia's barber, make-up at Jason's ...).
+void add_missing_tabs()
+{
+    static bool done = false;
+    if (done || !g_game_base)
+        return;
+    const RuleSettings& s = g_rules->settings();
+    if (!s.enabled || !s.missing_tabs)
+        return;
+    for (uint32_t type : {kBarberJason, kBarberLucia, kTattooJason, kTattooLucia}) {
+        const uint32_t partner = g_rules->partner_type(type);
+        if (!partner)
+            return; // other character's styles are off
+        const int added = share_missing_tabs(g_game_base, type, partner);
+        if (added < 0)
+            return; // the shop catalog is not loaded yet
+        if (g_log) {
+            char line[120];
+            std::snprintf(line, sizeof line, "tabs of the other character's shop for %08X: %d added", type, added);
+            g_log(line);
+        }
+    }
+    done = true;
+}
+
 std::wstring g_logo_file, g_symbol_file;
 
 void detour_subsets(NativeCallContext* c)
@@ -356,6 +381,7 @@ void detour_subsets(NativeCallContext* c)
     const HookTimer timer(Timed::ItemLists);
     // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     add_npc_tab();
+    add_missing_tabs();
     if (g_rules->settings().enabled && g_rules->settings().npc_styles && g_rules->settings().logo &&
         !g_logo_file.empty() && g_log)
         mod_picture_load(g_game_base, g_logo_file, g_symbol_file, g_log);
@@ -381,7 +407,8 @@ void detour_set_entries(NativeCallContext* c)
         g_orig_set_entries(c);
     }
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
-    if (span->stride != sizeof(SetEntry))
+    const bool nothing = span->count == 0 || !span->entries; // a node without items may come without a stride
+    if (span->stride != sizeof(SetEntry) && !(nothing && span->stride == 0))
         return;
     const uint32_t partner = g_rules->partner_type(type);
     if (partner) // other lists (clothes, a shop without a partner ...) do not change whose shop the player is in
@@ -398,13 +425,15 @@ void detour_set_entries(NativeCallContext* c)
     } else if (style_shop) {
         set_current_studio(0);
     }
-    const bool npc = style_shop && g_rules->settings().enabled && g_rules->settings().npc_styles && span->entries &&
-                     span->count > 0;
+    // A tab taken over from the other character's shop has no items of its own: they come from the partner below.
+    const bool has_own = span->entries && span->count > 0;
+    const bool npc = style_shop && g_rules->settings().enabled && g_rules->settings().npc_styles &&
+                     (has_own || (partner && !npc_tab));
     // NPC hairstyles: in the mod's own tab, or in the Special tab when there is none.
-    const bool npc_hair = npc && barber && (npc_tab || (node == kHairstyleSpecialNode && !g_npc_tab.load()));
+    const bool npc_hair = npc && has_own && barber && (npc_tab || (node == kHairstyleSpecialNode && !g_npc_tab.load()));
     if (npc_hair)
         set_hair_template(span->entries[0].item); // this barber's own Special hairstyle stands in
-    face_list = face_list && npc;
+    face_list = face_list && npc && has_own;
     if (!partner && !npc) {
         if (npc_tab)
             span->count = 0;
@@ -500,6 +529,7 @@ void detour_set_entries(NativeCallContext* c)
     if (!it->second.empty()) {
         span->entries = it->second.data();
         span->count = static_cast<uint32_t>(it->second.size());
+        span->stride = sizeof(SetEntry);
     } else if (npc_tab) {
         span->count = 0;
     }

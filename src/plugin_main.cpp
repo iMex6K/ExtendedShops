@@ -16,6 +16,7 @@
 #include "kept_styles.hpp"
 #include "mod_picture.hpp"
 #include "native_hooks.hpp"
+#include "start_message.hpp"
 #include "style_dump.hpp"
 #include "style_rules.hpp"
 #include "virtual_hair.hpp"
@@ -32,7 +33,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.18.1";
+constexpr const char* kVersion = "0.19.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -224,6 +225,7 @@ void save_catalog_if_changed(double dt)
 
 uint32_t g_saved_hair_template = 0;
 double g_since_tables = 0.0;
+std::string g_start_title, g_start_text;
 
 void VISE_CALL on_tick(void*, double dt)
 {
@@ -236,6 +238,8 @@ void VISE_CALL on_tick(void*, double dt)
     const bool npc_styles = s.enabled && s.npc_styles;
     extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos}, &log_line);
     extshops::kept_styles_tick(vise::Host(g_host), dt);
+    if (s.enabled && s.start_message)
+        extshops::start_message_tick(vise::Host(g_host), dt, g_start_title, g_start_text, &log_line);
     if (s.developer) {
         static double since_core = 0.0;
         static bool dumped = false;
@@ -303,6 +307,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
     g_rules.set_logger(&log_line);
+    // The title carries the version, so the text in the ini never goes out of date.
+    g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops") + " " + kVersion;
+    g_start_text = extshops::load_text(g_ini, L"start_message",
+                                       L"Loaded. Barbers, tattoo parlours and nail salons offer every style.");
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"));
     g_saved_hair_template = extshops::load_hair_template(g_ini);

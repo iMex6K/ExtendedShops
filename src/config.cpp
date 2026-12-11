@@ -57,6 +57,12 @@ constexpr Switch kSwitches[] = {
     {L"face_tattoos", L"face_tattoo_npcs", &RuleSettings::face_tattoos,
      "1: the gang face tattoos. The game only has them while an NPC outfit that holds them is loaded, so the mod\n"
      ";    asks the game to keep one outfit of nine NPC models loaded (no NPC is created)."},
+    {L"start_message", nullptr, &RuleSettings::start_message,
+     "1: a few seconds after the game has loaded, the game's hint box says that the mod is loaded (its text:\n"
+     ";    [Texts] start_message)."},
+    {L"missing_tabs", nullptr, &RuleSettings::missing_tabs,
+     "1: with cross_character on, a shop also gets the menu tabs only the other character's shop has (Lucia's\n"
+     ";    barber: Facial Hair Style, Facial Hair Color, Shaves; Jason's: Makeup; some piercing and tattoo tabs)."},
     {L"developer", nullptr, &RuleSettings::developer,
      "1 (for development): extra diagnostic lines in the log, and a menu action that writes the data the\n"
      ";    generators in the source's tools folder read."},
@@ -176,7 +182,7 @@ void save_switches(const std::wstring& ini_path, const RuleSettings& s)
 // A text of the [Texts] section; written with its default when missing, so it can be found and changed.
 std::string load_text(const std::wstring& ini_path, const wchar_t* key, const wchar_t* fallback)
 {
-    wchar_t text[64] = {};
+    wchar_t text[200] = {};
     GetPrivateProfileStringW(L"Texts", key, L"", text, static_cast<DWORD>(std::size(text)), ini_path.c_str());
     if (!text[0]) {
         WritePrivateProfileStringW(L"Texts", key, fallback, ini_path.c_str());

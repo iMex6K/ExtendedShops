@@ -4,6 +4,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 namespace extshops {
 
@@ -72,24 +73,124 @@ bool find_list_of(NodeList l, uint32_t key, int depth, NodeList& found, uint16_t
     return false;
 }
 
-} // namespace
-
-TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab)
+// The root nodes of a shop type. False with `ready` false while the catalog is not loaded.
+bool roots_of(uintptr_t image_base, uint32_t shop_type, NodeList& roots, bool& ready)
 {
+    ready = false;
     auto* catalog = *reinterpret_cast<uint8_t**>(image_base + kCatalogRva);
     if (!catalog || !readable(catalog, 0x20))
-        return TabResult::NotReady;
+        return false;
     auto* types = *reinterpret_cast<uint8_t**>(catalog + 0x10);
     const uint16_t type_count = *reinterpret_cast<const uint16_t*>(catalog + 0x18);
     if (!types || !type_count || !readable(types, type_count * kTypeBytes))
-        return TabResult::NotReady;
-    uint8_t* type = nullptr;
-    for (uint16_t i = 0; i < type_count && !type; ++i)
-        if (*reinterpret_cast<const uint32_t*>(types + i * kTypeBytes) == shop_type)
-            type = types + i * kTypeBytes;
-    if (!type)
-        return TabResult::NotFound;
-    const NodeList roots{reinterpret_cast<uint8_t**>(type + 8), reinterpret_cast<uint16_t*>(type + 0x10)};
+        return false;
+    ready = true;
+    for (uint16_t i = 0; i < type_count; ++i)
+        if (*reinterpret_cast<const uint32_t*>(types + i * kTypeBytes) == shop_type) {
+            uint8_t* type = types + i * kTypeBytes;
+            roots = {reinterpret_cast<uint8_t**>(type + 8), reinterpret_cast<uint16_t*>(type + 0x10)};
+            return true;
+        }
+    return false;
+}
+
+NodeList children_of(uint8_t* node)
+{
+    return {reinterpret_cast<uint8_t**>(node + 0x18), reinterpret_cast<uint16_t*>(node + 0x20)};
+}
+
+uint32_t key_of(const uint8_t* node) { return *reinterpret_cast<const uint32_t*>(node); }
+
+uint8_t* find_in(const NodeList& l, uint32_t key)
+{
+    for (uint16_t i = 0; i < *l.count; ++i)
+        if (uint8_t* node = node_at(l, i); node && key_of(node) == key)
+            return node;
+    return nullptr;
+}
+
+// A node like `model` (key, kind, flags) and its child nodes, all without items. Never freed.
+uint8_t* empty_copy(uint8_t* model, int depth)
+{
+    auto* node = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
+    if (!node)
+        return nullptr;
+    std::memcpy(node, model, 0x18);
+    const NodeList theirs = children_of(model);
+    if (depth >= kDeepest || !list_ok(theirs) || *theirs.count == 0)
+        return node;
+    auto** nodes = static_cast<uint8_t**>(std::calloc(*theirs.count, sizeof(void*)));
+    if (!nodes)
+        return node;
+    uint16_t n = 0;
+    for (uint16_t i = 0; i < *theirs.count; ++i)
+        if (uint8_t* child = node_at(theirs, i))
+            if (uint8_t* copy = empty_copy(child, depth + 1))
+                nodes[n++] = copy;
+    *reinterpret_cast<uint8_t***>(node + 0x18) = nodes;
+    reinterpret_cast<uint16_t*>(node + 0x20)[0] = n;
+    reinterpret_cast<uint16_t*>(node + 0x20)[1] = n;
+    return node;
+}
+
+// Appends empty copies of the nodes `from` has and `to` lacks; goes down into the nodes both have.
+int add_missing(NodeList to, NodeList from, int depth)
+{
+    if (depth > kDeepest || !list_ok(to) || !list_ok(from))
+        return 0;
+    int added = 0;
+    std::vector<uint8_t*> missing;
+    for (uint16_t i = 0; i < *from.count; ++i) {
+        uint8_t* theirs = node_at(from, i);
+        if (!theirs)
+            continue;
+        if (uint8_t* ours = find_in(to, key_of(theirs)))
+            added += add_missing(children_of(ours), children_of(theirs), depth + 1);
+        else
+            missing.push_back(theirs);
+    }
+    const uint16_t count = *to.count;
+    if (missing.empty() || count + missing.size() > kMostChildren || !readable(to.nodes, 8, true) ||
+        !readable(to.count, 4, true))
+        return added;
+    auto** nodes = static_cast<uint8_t**>(std::malloc((count + missing.size()) * sizeof(void*)));
+    if (!nodes)
+        return added;
+    if (count)
+        std::memcpy(nodes, *to.nodes, count * sizeof(void*));
+    uint16_t n = count;
+    for (uint8_t* theirs : missing)
+        if (uint8_t* copy = empty_copy(theirs, depth))
+            nodes[n++] = copy;
+    *to.nodes = reinterpret_cast<uint8_t*>(nodes); // the game's old array stays as it is
+    to.count[0] = n;
+    to.count[1] = n;
+    return added + (n - count);
+}
+
+} // namespace
+
+int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_type)
+{
+    NodeList ours{}, theirs{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, ours, ready) || !roots_of(image_base, other_type, theirs, ready))
+        return ready ? 0 : -1;
+    if (!list_ok(ours) || !list_ok(theirs))
+        return 0;
+    // The two barbers have one root node each, with different keys ("Barber", "Hair & Makeup"): the same place.
+    if (*ours.count == 1 && *theirs.count == 1 && node_at(ours, 0) && node_at(theirs, 0) &&
+        key_of(node_at(ours, 0)) != key_of(node_at(theirs, 0)))
+        return add_missing(children_of(node_at(ours, 0)), children_of(node_at(theirs, 0)), 1);
+    return add_missing(ours, theirs, 0);
+}
+
+TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return ready ? TabResult::NotFound : TabResult::NotReady;
     NodeList list{};
     uint16_t at = 0;
     if (find_list_of(roots, tab, 0, list, at)) {

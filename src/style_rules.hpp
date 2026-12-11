@@ -39,6 +39,8 @@ struct RuleSettings {
     bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)
     bool npc_outfits = true;           // keep an outfit of every NPC model loaded that brings NPC styles
     bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos
+    bool start_message = true;         // hint box after the game has loaded: the mod is loaded
+    bool missing_tabs = true;          // tabs only the other character's shop has (needs cross_character)
     bool developer = false;            // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup
 };
