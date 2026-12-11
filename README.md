@@ -140,16 +140,15 @@ There is no extra menu to learn. Walk into a shop, sit down and browse:
 
 | Shop | What's new |
 |---|---|
-| Barber / hair salon | Every hairstyle, beard, colour and make-up of the game, an **NPCs** tab with the NPC hairstyles, NPC colours, brows, beards and make-up next to the real ones, a **Jason** or **Lucia** tab for the other character's styles, a **Remove Mod Styles** tab at the end of Creative Styles |
-| Tattoo studio | Every tattoo, piercing and grillz, NPC tattoos and piercings, the gang face tattoos under Head & Neck, the other character's tattoos, **Remove Mod Styles** beside Grillz |
+| Barber / hair salon | Every hairstyle, beard, colour and make-up of the game, an **NPCs** tab with the NPC hairstyles, NPC colours, brows, beards and make-up next to the real ones, a **Jason** or **Lucia** tab for the other character's styles, **Remove Mod Styles** |
+| Tattoo studio | Every tattoo, piercing and grillz, NPC tattoos and piercings, the gang face tattoos under Head & Neck, the other character's tattoos, **Remove Mod Styles** |
 | Nail salon | Every nail style, plus NPC nails |
 
 NPC styles show the mod's logo on their tile and its name as badge, so you can always tell them from the game's own.
 
 ### Removing the mod's styles again
 
-In the barber, *Creative Styles* has an extra tab **Remove Mod Styles** at the end; in the tattoo studio there is an entry
-**Remove Mod Styles** beside *Grillz*. Both hold a single tile. Highlight it to preview yourself without the mod's styles, buy it (free) to
+Barbers and tattoo studios have an entry **Remove Mod Styles** of the mod's own in their menu, with a single tile. Highlight it to preview yourself without the mod's styles, buy it (free) to
 take them off for good. This removes every NPC style the mod keeps on this character and the other character's
 styles bought through the mod. Real shop items you bought stay. The nail salon has no such entry yet.
 
@@ -197,7 +196,7 @@ the mod another name.
 | `mod_name` | `ExtendedShops` (badge and source line of NPC styles, title of the start message) |
 | `npc_tab` | `NPCs` |
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
-| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles` (tattoo studio entry), `Remove Mod Styles` (barber tab), `Remove all mod styles` (tile) |
+| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles` (menu entry and its tab), `Remove all mod styles` (tile) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Loaded. Barbers, tattoo parlours and nail salons offer every style.` |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
@@ -230,14 +229,17 @@ All in `bin\plugins\ExtendedShops\`:
 
 ## Known limitations
 
-- **Saved games:** bought NPC styles can be gone after loading a save. The cause is still being looked for; until
-  then `redress_after_load` puts them back on a few seconds after loading. Styles bought with a very old version are
-  not in `KeptStyles.txt` and have to be bought again once.
+- **Loading a save:** the save keeps bought NPC styles in the inventory, but the game does not always put all of them
+  back on when it loads (face tattoos for example, since their kits are only loaded a little later). With
+  `redress_after_load` the mod puts them on a few seconds after loading, so for a moment you can see your character
+  without them.
 - **Not every NPC style fits:** NPC hairstyles are made for NPC heads, some float or clip on Jason and Lucia. The same
   goes for some of the other character's styles.
 - **Game restart for new styles:** the item tables are extended once per session, so new styles from an update only
   appear after a restart.
-- **Remove Mod Styles** is not in the nail salon yet.
+- **Remove Mod Styles** is not in the nail salon yet, and where it sits in the barber's menu may still change.
+- **Badge after switching items:** the mod's badge is only refreshed when the game refreshes it, so right after a hot
+  reload, or when you move from a game item to a mod item, the badge of the previous item can stay for a moment.
 - **Other look mods** that dress the player by other routes than the inventory natives are not detected.
 - **Memory:** `npc_outfits` keeps about 130 NPC outfits loaded. If you notice stutter or crashes in busy areas, try
   `npc_outfits=0`.
