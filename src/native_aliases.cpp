@@ -162,6 +162,7 @@ size_t g_apply_item_collection = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
 size_t g_kit_exists = SIZE_MAX;
 size_t g_included_kits = SIZE_MAX;
+thread_local uint32_t t_kit_asked = 0; // the kit _DOES_KIT_EXIST was last asked about on this thread
 size_t g_fillout_ui_data = SIZE_MAX;
 size_t g_add_to_ped = SIZE_MAX;
 size_t g_apply_to_ped = SIZE_MAX;
@@ -582,6 +583,8 @@ void detour(NativeCallContext* c)
                 g_dev_log("dev: remove tile: its kit was asked for and answered as there");
             return;
         }
+        if (c->arg_count >= 2 && c->args)
+            t_kit_asked = low(c->args[1]); // see _GET_INCLUDED_KITS_FOR_MODEL below
         g_orig[I](c);
         return;
     }
@@ -592,21 +595,30 @@ void detour(NativeCallContext* c)
     // exists: it failed, and an answer without kits still counts as "wears them all". So a style the shop's look
     // does not wear is answered with the kits of a beard colour of the game's that look does not wear either; a
     // worn one is left as the game answers (applied).
+    //
+    // 0.27.45: the script first asks whether the item's name is a kit (shared.cs func_378981: _DOES_KIT_EXIST, then
+    // _DOES_OUTFIT_EXIST). An NPC style IS a kit, so the outfit it then asks the kits of is 0, which fails: applied.
+    // Outfit 0 is therefore taken as the style whose kit was asked for last on this thread, and answered as found
+    // when the shop's look does not wear it (the script then checks outfit 0 itself: nothing worn, not applied).
     if (I == g_included_kits) {
         g_orig[I](c);
         if (c->arg_count >= 1 && c->args && c->result && !c->result[0]) {
-            const uint32_t key = low(c->args[0]);
-            if (is_virtual_item(key) && !is_reset_item(key)) {
+            const uint32_t asked = low(c->args[0]);
+            const uint32_t key = asked ? asked : t_kit_asked;
+            if (key && is_virtual_item(key) && !is_reset_item(key)) {
                 const int worn = npc_style_applied(key);
-                const uint32_t stand_in = worn == 0 ? unworn_game_beard_colour() : 0;
+                const uint32_t stand_in = worn == 0 && asked ? unworn_game_beard_colour() : 0;
                 if (stand_in)
                     call_as(I, c, stand_in);
+                else if (worn == 0)
+                    c->result[0] = 1;
                 static std::atomic<int> lines{0};
                 if (g_dev_log && worn >= 0 && lines.fetch_add(1) < 12) {
-                    char line[190];
-                    std::snprintf(line, sizeof line, "dev: the kits of NPC style %08X were asked for a model: none; %s %08X -> %lld",
-                                  key, worn ? "worn, left as it is (applied)" : "answered with the kits of unworn beard colour",
-                                  stand_in, static_cast<long long>(c->result[0]));
+                    char line[200];
+                    std::snprintf(line, sizeof line, "dev: the kits of %s %08X were asked for a model: none; %s -> %lld",
+                                  asked ? "NPC style" : "outfit 0, last kit asked for", key,
+                                  worn ? "worn, left as it is (applied)" : "answered as found (not applied)",
+                                  static_cast<long long>(c->result[0]));
                     g_dev_log(line);
                 }
             }
