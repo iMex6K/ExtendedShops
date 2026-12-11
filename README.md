@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.17.1** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
+Version **0.17.2** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
 
 ## Screenshots
 
@@ -50,10 +50,11 @@ Version **0.17.1** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
 2. Copy the contents of the `bin` folder into your emulator's `bin` folder (the folder with `vise.ini`):
 
    ```
-   bin\plugins\ExtendedShops.asi   the mod
+   bin\plugins\ExtendedShops.asi        the mod
+   bin\plugins\ExtendedShops\logo.png   picture for the tiles of NPC styles
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.17.1`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.17.2`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -83,7 +84,8 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `whole_shop_lists` | 1 | A shop offers every style its lists know, not only the known hair and tattoo items |
 | `cross_character` | 0 | *Experiment:* the other character's styles (most are made for one body and look wrong) |
 | `npc_styles` | 1 | NPC styles as extra shop items |
-| `logo` | 0 | Experimental: Tiles of NPC styles show `logo.png` from the mod's folder (PNG, at most 512 x 512) |
+| `logo` | 1 | Tiles of NPC styles, which have no picture in the game, show `logo.png` from the mod's folder (PNG, at most 512 x 512; your own picture works too) |
+| `logo_size` | 75 | How much of the tile the logo fills, in percent (20 to 100). Takes effect after a game restart. |
 | `npc_tab` | 1 | The barbers get a tab of their own for the NPC hairstyles (title: `npc_tab` in `[Texts]`); 0: they are in "Special" |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | Bought NPC styles are put back on after loading a save and after the game dresses the player again (shops, wardrobe) |

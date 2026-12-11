@@ -32,7 +32,7 @@ struct RuleSettings {
     bool whole_shop_lists = true;      // items of every shop of the same kind, not only known ones
     bool cross_character = false;      // experiment: Jason's styles in Lucia's shops and the other way round
     bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
-    bool logo = false;                 // tiles of NPC styles show logo.png from the mod's folder
+    bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder
     bool npc_tab = true;               // NPC hairstyles in a tab of their own instead of the Special tab
     bool book_npc_styles = true;       // a bought NPC style goes into the inventory (item_tables.cpp)
     bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)

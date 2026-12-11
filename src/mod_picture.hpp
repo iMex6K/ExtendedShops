@@ -27,7 +27,7 @@ uint64_t mod_picture_key();
 // The asset lookup's answer for the logo (the game's handle for drawing it); nullptr when it cannot be given.
 void* mod_picture_asset(void* context, void* data, void* place);
 
-// The logo's size in pixels.
-void mod_picture_size(uint16_t& width, uint16_t& height);
+// How much of a tile the logo fills, in percent (20 to 100); the rest is a clear margin. Set before the load.
+void mod_picture_fill(int percent);
 
 } // namespace extshops

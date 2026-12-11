@@ -5,6 +5,7 @@
 #include <objbase.h>
 #include <wincodec.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdio>
@@ -51,7 +52,6 @@ constexpr uint32_t kLargest = 512; // larger pictures crash the game's image cod
 
 uintptr_t g_base = 0;
 std::atomic<bool> g_loaded{false};
-std::atomic<uint32_t> g_size{0}; // width << 16 | height
 
 bool matches(const GameFn& f)
 {
@@ -60,7 +60,11 @@ bool matches(const GameFn& f)
 
 template <typename Fn> Fn game_fn(uint32_t rva) { return reinterpret_cast<Fn>(g_base + rva); }
 
-// The PNG as rows of red, green, blue, alpha bytes, top row first.
+// How much of the tile the logo fills, in percent; the rest is a clear margin around it.
+std::atomic<int> g_fill_percent{100};
+
+// The PNG as rows of red, green, blue, alpha bytes, top row first. With a fill below 100 percent the picture keeps
+// its size and holds the logo scaled down in its middle.
 bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height)
 {
     const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -68,6 +72,7 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
     IWICBitmapDecoder* decoder = nullptr;
     IWICBitmapFrameDecode* frame = nullptr;
     IWICFormatConverter* converter = nullptr;
+    IWICBitmapScaler* scaler = nullptr;
     bool ok = false;
     if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory,
                                    reinterpret_cast<void**>(&factory))) &&
@@ -78,9 +83,22 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
                                         WICBitmapPaletteTypeCustom)) &&
         SUCCEEDED(converter->GetSize(&width, &height)) && width >= 1 && height >= 1 && width <= kLargest &&
         height <= kLargest) {
-        pixels.resize(static_cast<size_t>(width) * height * 4);
-        ok = SUCCEEDED(converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data()));
+        pixels.assign(static_cast<size_t>(width) * height * 4, 0);
+        const uint32_t percent = static_cast<uint32_t>(g_fill_percent.load());
+        const uint32_t w = std::max<uint32_t>(1, width * percent / 100), h = std::max<uint32_t>(1, height * percent / 100);
+        if (w == width && h == height) {
+            ok = SUCCEEDED(
+                converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data()));
+        } else if (SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
+                   SUCCEEDED(scaler->Initialize(converter, w, h, WICBitmapInterpolationModeFant))) {
+            // Copied straight into the middle of the clear picture: the row step is the whole picture's.
+            const size_t first = (static_cast<size_t>((height - h) / 2) * width + (width - w) / 2) * 4;
+            ok = SUCCEEDED(scaler->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size() - first),
+                                              pixels.data() + first));
+        }
     }
+    if (scaler)
+        scaler->Release();
     if (converter)
         converter->Release();
     if (frame)
@@ -149,7 +167,6 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, void (*log
         tried = false; // again at the next menu
         return;
     }
-    g_size.store(width << 16 | height);
     if (game_fn<bool (*)(void*, uint64_t)>(kKeyExists.rva)(store, kModPictureKey)) {
         g_loaded.store(true);
         log("logo: still in the texture store from before the mod was loaded again (a changed logo.png needs a "
@@ -213,11 +230,6 @@ void* mod_picture_asset(void* context, void* data, void* place)
     return game_fn<StoreLookup>(kStoreLookupRva)(renderer, part, kModPictureKey, kTextureName, place_copy.data());
 }
 
-void mod_picture_size(uint16_t& width, uint16_t& height)
-{
-    const uint32_t size = g_size.load();
-    width = static_cast<uint16_t>(size >> 16);
-    height = static_cast<uint16_t>(size);
-}
+void mod_picture_fill(int percent) { g_fill_percent.store(std::clamp(percent, 20, 100)); }
 
 } // namespace extshops
