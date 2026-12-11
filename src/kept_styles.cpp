@@ -1728,30 +1728,61 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
 }
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
-// Whether the look a shop menu shows (its own ped, else the player) wears an NPC style: 1 yes, 0 no, -1 when the
-// answer is switched off ([Developer] applied_fix=0) or the ped cannot be read. Asked once per tile: the ped's kits
-// are read at most every 400 ms.
+// What the look a shop menu shows (its own ped, else the player) wears, read at most every 400 ms.
+namespace {
+std::mutex g_shop_look_mutex;
+std::vector<uint32_t> g_shop_look_kits;
+bool g_shop_look_ok = false;
+
+void read_shop_look()
+{
+    static uint64_t read_ms = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - read_ms <= 400)
+        return;
+    read_ms = now;
+    EntityHandle ped = shop_ped();
+    if (!ped.valid())
+        ped = EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    std::vector<uint32_t> parts;
+    g_shop_look_kits.clear();
+    g_shop_look_ok = ped.valid() && ped_worn_kits(ped, g_shop_look_kits, parts);
+}
+} // namespace
+
+// Whether that look wears an NPC style: 1 yes, 0 no, -1 when the answer is switched off ([Developer]
+// applied_fix=0) or the ped cannot be read.
 int npc_style_applied(uint32_t kit)
 {
     if (!g_options.applied_fix)
         return -1;
-    static std::mutex mutex;
-    static std::vector<uint32_t> kits;
-    static uint64_t read_ms = 0;
-    static bool ok = false;
-    std::lock_guard<std::mutex> g(mutex);
-    if (const uint64_t now = GetTickCount64(); now - read_ms > 400) {
-        read_ms = now;
-        EntityHandle ped = shop_ped();
-        if (!ped.valid())
-            ped = EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
-        std::vector<uint32_t> parts;
-        kits.clear();
-        ok = ped.valid() && ped_worn_kits(ped, kits, parts);
-    }
-    if (!ok)
+    std::lock_guard<std::mutex> g(g_shop_look_mutex);
+    read_shop_look();
+    if (!g_shop_look_ok)
         return -1;
-    return std::find(kits.begin(), kits.end(), kit) != kits.end() ? 1 : 0;
+    return std::find(g_shop_look_kits.begin(), g_shop_look_kits.end(), kit) != g_shop_look_kits.end() ? 1 : 0;
+}
+
+// A beard colour of the game's that look does not wear, 0 when none is found: its outfit's kits stand in for an
+// NPC style's when a shop asks which kits a style puts on (the answer must name kits the ped does not wear).
+uint32_t unworn_game_beard_colour()
+{
+    constexpr uint32_t kColours[] = {0x0F893530u, 0x30808F68u, 0x0A583C2Eu, 0xFF32A24Au, 0x4C110104u};
+    std::lock_guard<std::mutex> g(g_shop_look_mutex);
+    read_shop_look();
+    if (!g_shop_look_ok)
+        return 0;
+    for (uint32_t item : kColours) {
+        const std::vector<uint32_t> kits = kits_of_item(item);
+        if (kits.empty())
+            continue;
+        bool worn = false;
+        for (uint32_t kit : kits)
+            worn = worn || std::find(g_shop_look_kits.begin(), g_shop_look_kits.end(), kit) != g_shop_look_kits.end();
+        if (!worn)
+            return item;
+    }
+    return 0;
 }
 
 uint32_t known_inventory() { return g_inventory.load(std::memory_order_relaxed); }

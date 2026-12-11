@@ -585,23 +585,28 @@ void detour(NativeCallContext* c)
         g_orig[I](c);
         return;
     }
-    // MISC::_GET_INCLUDED_KITS_FOR_MODEL(outfit, model, out) -> bool. A shop tile reads "Applied" when this fails
-    // for the outfit its item names (shared.cs, the tile builder before func_605A5B: no kits for the model = nothing
-    // left to put on). An NPC style names its own kit there and no outfit of that name exists, so every NPC beard
-    // colour read "Applied". Answered as found unless the shop's look really wears the style.
+    // MISC::_GET_INCLUDED_KITS_FOR_MODEL(outfit, model, out) -> bool: the kits an item's outfit puts on a model.
+    // The shops call a beard colour "Applied" (tick on the tile, no "Buy") when this fails for the outfit its item
+    // names, or when the ped wears every kit it hands out (shared.cs tile builder func_9BBCBD, func_605A5B;
+    // native program func_0050A0, func_00580F). An NPC style names its own kit there and no outfit of that name
+    // exists: it failed, and an answer without kits still counts as "wears them all". So a style the shop's look
+    // does not wear is answered with the kits of a beard colour of the game's that look does not wear either; a
+    // worn one is left as the game answers (applied).
     if (I == g_included_kits) {
         g_orig[I](c);
         if (c->arg_count >= 1 && c->args && c->result && !c->result[0]) {
             const uint32_t key = low(c->args[0]);
             if (is_virtual_item(key) && !is_reset_item(key)) {
                 const int worn = npc_style_applied(key);
-                if (worn == 0)
-                    c->result[0] = 1;
+                const uint32_t stand_in = worn == 0 ? unworn_game_beard_colour() : 0;
+                if (stand_in)
+                    call_as(I, c, stand_in);
                 static std::atomic<int> lines{0};
                 if (g_dev_log && worn >= 0 && lines.fetch_add(1) < 12) {
-                    char line[150];
-                    std::snprintf(line, sizeof line, "dev: the kits of NPC style %08X were asked for a model: none, answered %s",
-                                  key, worn ? "as none (the style is worn: applied)" : "as found (not applied)");
+                    char line[190];
+                    std::snprintf(line, sizeof line, "dev: the kits of NPC style %08X were asked for a model: none; %s %08X -> %lld",
+                                  key, worn ? "worn, left as it is (applied)" : "answered with the kits of unworn beard colour",
+                                  stand_in, static_cast<long long>(c->result[0]));
                     g_dev_log(line);
                 }
             }
