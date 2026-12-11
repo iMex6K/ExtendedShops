@@ -226,7 +226,8 @@ constexpr NodeKind kNodeKinds[] = {
 // so where they are not known yet (for the list's items or the NPC style), the Z-ROX group and page decide, and
 // `incomplete` tells the caller to put the list together again next time.
 size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have, size_t own, uint32_t node,
-                      uint32_t studio, bool& incomplete, int whole_group = -1, uint64_t whole_pages = ~0ull)
+                      uint32_t studio, bool& incomplete, int whole_group = -1, uint64_t whole_pages = ~0ull,
+                      const std::vector<SetEntry>* more_models = nullptr)
 {
     incomplete = false;
     std::unordered_map<uint32_t, SetEntry> page_model; // group/page -> first real entry of it
@@ -259,6 +260,16 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         model_of.emplace(style_slot(cat, a ? a : zone_item), merged[i]);
         model_of.emplace(style_slot(cat, nullptr), merged[i]); // for nodes whose zone is not known
     }
+    // Models of the same row in the other character's studio: kit categories only that shop sells in this zone
+    // (Fire, Barbed Wire, Anchor ... are Jason's only), so their NPC tattoos find this zone too. The row's own
+    // items come first and win.
+    if (more_models)
+        for (const SetEntry& e : *more_models) {
+            if (const uint32_t cat = kit_category(e.item))
+                model_of.emplace(style_slot(cat, nullptr), e);
+            else
+                incomplete = true;
+        }
     if (model_of.empty() && page_model.empty() && !(whole_group >= 0 && own))
         return 0;
     size_t added = 0;
@@ -880,10 +891,25 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
             made.model = merged[0].item;
             made.model_worn = inventory_item_worn(inventory, made.model); // every own item is worn: nothing better
         }
+        // A studio's zone row: the other studio's items of the same row lend their kit categories too.
+        std::vector<SetEntry> other_models;
+        if (studio && t->group < 0 && g_rules->settings().other_studio_zones) {
+            const uint32_t other = type == kTattooJason ? kTattooLucia : kTattooJason;
+            std::vector<TabItem> other_items;
+            std::vector<uint32_t> other_nodes;
+            if (items_below(g_game_base, other, t->row, other_items, other_nodes))
+                for (const TabItem& item : other_items) {
+                    if (have.count(item.item))
+                        continue;
+                    SetEntry e;
+                    std::memcpy(&e, &item, sizeof e);
+                    other_models.push_back(e);
+                }
+        }
         bool incomplete = false;
         const bool wanted = g_rules->settings().enabled && g_rules->settings().npc_styles;
         size_t added = wanted && own ? add_npc_styles(merged, have, own, t->row, studio ? type : 0, incomplete, t->group,
-                                                      t->pages) : 0;
+                                                      t->pages, other_models.empty() ? nullptr : &other_models) : 0;
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
         made.complete = own != 0 && !incomplete;

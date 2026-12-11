@@ -78,6 +78,9 @@ constexpr Switch kSwitches[] = {
      ";    asks the game to keep one outfit of nine NPC models loaded (no NPC is created)."},
     {L"npc_body_tattoos", nullptr, &RuleSettings::npc_body_tattoos,
      "1: the NPC tattoos below the head (arms, chest, back, legs ...) as well. 0: only those of head and neck."},
+    {L"other_studio_zones", nullptr, &RuleSettings::other_studio_zones,
+     "1: an NPC tattoo whose kind only the other character's studio sells (Fire, Barbed Wire, Anchor ...) still\n"
+     ";    goes into the body zone tab where that studio has it. 0: only by the kinds of this studio's own tattoos."},
     {L"preload_npc_outfits", nullptr, &RuleSettings::preload_npc_outfits,
      "0: an NPC outfit is loaded when one of its styles is shown in a shop or worn. 1: all of them (about 500)\n"
      ";    right after the game start, as before 0.29; the game stopped with an error in the one session that tried it."},
