@@ -29,7 +29,7 @@
 namespace {
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.17.0";
+constexpr const char* kVersion = "0.17.1";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -318,6 +318,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         return VISE_ERR_UNAVAILABLE;
     }
     extshops::set_logo_file(g_dir + L"logo.png");
+    if (s.developer)
+        extshops::set_logo_test(static_cast<int>(GetPrivateProfileIntW(L"Developer", L"logo_test", 0, g_ini.c_str())));
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
     log_line(r.details);
     g_hooked = r.installed > 0;

@@ -811,6 +811,10 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
 // below answers. So the mod's key reads as a picture of the game's own that the shop menus have loaded anyway; what
 // is drawn is still decided by the picture lookup.
 // (Hooked at the inner function: the outer one, 0x4F66960, starts with a thread-local read that LarpCity rewrites.)
+// Developer: parts of the logo's way left to the game ([Developer] logo_test in the ini; 1 size, 2 loaded test,
+// 4 picture lookup), to find the step that keeps the logo from being drawn.
+int g_logo_test = 0;
+
 constexpr uint32_t kAssetEntryRva = 0x04F66AC0u;
 constexpr uint8_t kAssetEntryCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x80, 0x3D};
 constexpr uint64_t kStandInPictureKey = 0x0A8BC6139C4FB713ull;
@@ -840,7 +844,8 @@ AssetLookupFn g_orig_asset_lookup = nullptr;
 void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 {
     if (key == kModPictureKey && mod_picture_key()) {
-        void* const answer = mod_picture_asset(context, data, place);
+        void* const answer = (g_logo_test & 4) ? g_orig_asset_lookup(context, data, key, place)
+                                               : mod_picture_asset(context, data, place);
         static std::atomic<int> lines{0};
         if (developer() && lines.fetch_add(1) < 5)
             g_log(answer ? "dev: logo asked for at the picture lookup, answered" :
@@ -890,6 +895,12 @@ int detour_picture_ready(void* reference)
         std::memcpy(&key, static_cast<const uint8_t*>(reference) + 8, sizeof key);
         if (key == kModPictureKey) {
             static std::atomic<int> lines{0};
+            if (g_logo_test & 2) {
+                const int game = g_orig_picture_ready(reference);
+                if (lines.fetch_add(1) < 6)
+                    g_log("dev: logo test: loaded test left to the game, it says " + std::to_string(game & 0xFF));
+                return game;
+            }
             if (developer() && lines.fetch_add(1) < 3)
                 g_log("dev: logo asked for at the loaded test");
             return kPictureLoaded;
@@ -900,6 +911,16 @@ int detour_picture_ready(void* reference)
 
 bool detour_picture_size(void* out, uint64_t key)
 {
+    if (out && key == kModPictureKey && mod_picture_key() && (g_logo_test & 1)) {
+        const bool game = g_orig_picture_size(out, key);
+        uint16_t size[2];
+        std::memcpy(size, out, sizeof size);
+        static std::atomic<int> lines{0};
+        if (lines.fetch_add(1) < 3)
+            g_log("dev: logo test: size left to the game, it says " + std::to_string(game) + ", " +
+                  std::to_string(size[0]) + " x " + std::to_string(size[1]));
+        return game;
+    }
     if (out && key == kModPictureKey && mod_picture_key()) {
         uint16_t size[2];
         mod_picture_size(size[0], size[1]);
@@ -914,6 +935,8 @@ bool detour_picture_size(void* out, uint64_t key)
 
 
 } // namespace
+
+void set_logo_test(int parts) { g_logo_test = parts; }
 
 bool is_other_characters_style_here(uint32_t item)
 {
