@@ -403,6 +403,48 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
     return TabResult::Added;
 }
 
+TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab, bool at_end)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return ready ? TabResult::NotFound : TabResult::NotReady;
+    NodeList list{};
+    uint16_t at = 0;
+    if (!find_list_of(roots, row, 0, list, at))
+        return TabResult::NotFound;
+    uint8_t* const node = node_at(list, at);
+    if (!node)
+        return TabResult::NotFound;
+    const NodeList tabs = children_of(node);
+    if (!list_ok(tabs) || *tabs.count == 0)
+        return TabResult::NotFound;
+    if (find_in(tabs, tab))
+        return TabResult::AlreadyThere;
+    const uint8_t* const sibling = node_at(tabs, at_end ? static_cast<uint16_t>(*tabs.count - 1) : 0);
+    if (!sibling)
+        return TabResult::NotFound;
+    return add_tab_after(image_base, shop_type, key_of(sibling), tab);
+}
+
+bool items_below(uintptr_t image_base, uint32_t shop_type, uint32_t row, std::vector<TabItem>& items,
+                 std::vector<uint32_t>& nodes)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return false;
+    NodeList list{};
+    uint16_t at = 0;
+    if (!find_list_of(roots, row, 0, list, at))
+        return false;
+    uint8_t* const node = node_at(list, at);
+    if (!node)
+        return false;
+    collect(node, 0, items, &nodes);
+    return true;
+}
+
 bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key)
 {
     NodeList roots{};

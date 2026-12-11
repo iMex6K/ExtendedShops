@@ -107,6 +107,9 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     texts.push_back({kNpcNailsTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     texts.push_back({kNpcHairColorTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     texts.push_back({kNpcMakeupTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
+    for (uint32_t zone = 0; zone < kNpcTattooZones; ++zone)
+        texts.push_back({kNpcTattooTabNode + zone, npc_tab.empty() ? "NPCs" : npc_tab, {}});
+    texts.push_back({kNpcPiercingTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     char name[48];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
     size_t n = 0;

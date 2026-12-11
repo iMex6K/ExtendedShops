@@ -390,21 +390,37 @@ void add_npc_nails_tab()
               (r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already"));
 }
 
-// The barbers' tabs of the mod's own for one kind of NPC style each: NPC hair colours and NPC make-up. Like the
-// nail salon's: the tab's items are made from the row's own tabs (their first item is the model of an entry).
+// Tabs of the mod's own for one kind of NPC style each, in a row of tabs of the game's: the barbers' NPC hair
+// colours and NPC make-up, the studios' NPC tattoos (one tab per body zone) and NPC piercings. A tab's items are made
+// from the items of the row's own tabs (models of an entry), read from the shop's tree.
 struct NpcKindTab {
-    uint32_t node;      // the tab's own node
-    uint32_t behind;    // the game's tab it stands behind
-    uint32_t models[3]; // the row's own tabs
-    StyleGroup group;
-    int page; // the Z-ROX page of the kind within the group, -1: the whole group
+    uint32_t node;   // the tab's own node
+    uint32_t row;    // the node whose tabs it joins
+    bool studio;     // a tattoo studio's row, else a barber's
+    bool at_end;     // behind the row's tabs, else behind the first one
+    int group;       // every NPC style of this StyleGroup goes into the tab ...
+    int page;        // ... of this Z-ROX page (-1: the whole group); group -1: what fits the row's own items
     const char* name;
 };
 constexpr NpcKindTab kNpcKindTabs[] = {
-    {kNpcHairColorTabNode, 0x99274D80u, {0xAE2A46D2u, 0x99274D80u, 0}, StyleGroup::Hair, 1, "hair colours"},
-    {kNpcMakeupTabNode, 0x847F5FEBu, {0x77101E3Fu, 0x6EA386E6u, 0x847F5FEBu}, StyleGroup::Makeup, -1, "make-up"},
+    {kNpcHairColorTabNode, 0x692ECC91u, false, true, static_cast<int>(StyleGroup::Hair), 1, "hair colours"},
+    {kNpcMakeupTabNode, 0x114C7BD5u, false, true, static_cast<int>(StyleGroup::Makeup), -1, "make-up"},
+    {kNpcTattooTabNode + 0, 0x3F83FAF0u, true, false, -1, -1, "tattoos, head and neck"},
+    {kNpcTattooTabNode + 1, 0x70A61001u, true, false, -1, -1, "tattoos, torso"},
+    {kNpcTattooTabNode + 2, 0x12D4399Au, true, false, -1, -1, "tattoos, back"},
+    {kNpcTattooTabNode + 3, 0x0B11EA18u, true, false, -1, -1, "tattoos, left arm"},
+    {kNpcTattooTabNode + 4, 0xD3205979u, true, false, -1, -1, "tattoos, right arm"},
+    {kNpcTattooTabNode + 5, 0x1EDAB085u, true, false, -1, -1, "tattoos, legs front"},
+    {kNpcTattooTabNode + 6, 0x46FFBF1Eu, true, false, -1, -1, "tattoos, legs back"},
+    {kNpcTattooTabNode + 7, 0xEFDD9DB8u, true, false, -1, -1, "tattoos, left leg"},
+    {kNpcTattooTabNode + 8, 0x362DF68Bu, true, false, -1, -1, "tattoos, right leg"},
+    {kNpcTattooTabNode + 9, 0xB4A6AD3Eu, true, false, -1, -1, "tattoos, left leg back"},
+    {kNpcTattooTabNode + 10, 0x04E63643u, true, false, -1, -1, "tattoos, right leg back"},
+    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, true, -1, -1, "piercings"},
 };
-std::atomic<bool> g_npc_kind_tab[std::size(kNpcKindTabs)] = {};
+// shop type << 32 | node: the nodes of the game's whose NPC styles are in a tab of the mod's instead.
+std::mutex g_kind_rows_mutex;
+std::unordered_set<uint64_t> g_kind_row_nodes;
 
 void add_npc_kind_tabs()
 {
@@ -412,40 +428,46 @@ void add_npc_kind_tabs()
     if (tried || !g_game_base)
         return;
     const RuleSettings& s = g_rules->settings();
-    const bool wanted = s.enabled && s.npc_styles && s.npc_tab;
-    for (size_t k = 0; k < std::size(kNpcKindTabs); ++k) {
-        const NpcKindTab& t = kNpcKindTabs[k];
-        bool there = false;
-        for (uint32_t type : {kBarberJason, kBarberLucia}) {
+    const bool wanted = s.enabled && s.npc_styles && s.npc_tab && s.npc_kind_tabs;
+    std::unordered_set<uint64_t> covered;
+    for (const NpcKindTab& t : kNpcKindTabs) {
+        for (uint32_t type : {t.studio ? kTattooJason : kBarberJason, t.studio ? kTattooLucia : kBarberLucia}) {
             if (!wanted) {
                 remove_node(g_game_base, type, t.node);
                 continue;
             }
-            const TabResult r = add_tab_after(g_game_base, type, t.behind, t.node);
+            const TabResult r = add_tab_in_row(g_game_base, type, t.row, t.node, t.at_end);
             if (r == TabResult::NotReady)
                 return; // the shop catalog is not loaded yet
-            there = there || r != TabResult::NotFound;
+            if (r != TabResult::NotFound) {
+                std::vector<TabItem> items;
+                std::vector<uint32_t> nodes;
+                if (items_below(g_game_base, type, t.row, items, nodes))
+                    for (uint32_t n : nodes)
+                        if (n != t.node)
+                            covered.insert((static_cast<uint64_t>(type) << 32) | n);
+            }
             if (g_log) {
                 char line[140];
-                std::snprintf(line, sizeof line, "NPC tab for %s of barber %08X: %s", t.name, type,
-                              r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already");
+                std::snprintf(line, sizeof line, "NPC tab for %s of shop %08X: %s", t.name, type,
+                              r == TabResult::Added ? "added" : r == TabResult::NotFound ? "the shop has no such row" :
+                              "there already");
                 g_log(line);
             }
         }
-        g_npc_kind_tab[k].store(there);
+    }
+    {
+        std::lock_guard<std::mutex> g(g_kind_rows_mutex);
+        g_kind_row_nodes = std::move(covered);
     }
     tried = true;
 }
 
 // Whether `node` is a tab of the game's whose NPC styles the mod shows in a tab of their own instead.
-bool node_has_npc_kind_tab(uint32_t node)
+bool node_has_npc_kind_tab(uint32_t type, uint32_t node)
 {
-    for (size_t k = 0; k < std::size(kNpcKindTabs); ++k)
-        if (g_npc_kind_tab[k].load(std::memory_order_relaxed))
-            for (uint32_t m : kNpcKindTabs[k].models)
-                if (m && m == node)
-                    return true;
-    return false;
+    std::lock_guard<std::mutex> g(g_kind_rows_mutex);
+    return g_kind_row_nodes.count((static_cast<uint64_t>(type) << 32) | node) != 0;
 }
 
 // The menu entries that take the mod's styles off again (mod_actions.hpp).
@@ -753,63 +775,75 @@ void answer_npc_nails(NativeCallContext* c)
 
 bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
 {
-    if (type != kBarberJason && type != kBarberLucia)
+    const bool barber = type == kBarberJason || type == kBarberLucia;
+    const bool studio = type == kTattooJason || type == kTattooLucia;
+    if (!barber && !studio)
         return false;
-    size_t k = 0;
-    while (k < std::size(kNpcKindTabs) && kNpcKindTabs[k].node != node)
-        ++k;
-    if (k == std::size(kNpcKindTabs))
+    const NpcKindTab* t = nullptr;
+    for (const NpcKindTab& known : kNpcKindTabs)
+        if (known.node == node && known.studio == studio)
+            t = &known;
+    if (!t)
         return false;
-    const NpcKindTab& t = kNpcKindTabs[k];
-    static std::vector<SetEntry> lists[std::size(kNpcKindTabs)];
-    static bool complete[std::size(kNpcKindTabs)] = {};
-    static int builds[std::size(kNpcKindTabs)] = {};
+    struct Made {
+        std::vector<SetEntry> list;
+        bool complete = false;
+        int builds = 0;
+        size_t faces = 0;
+    };
+    static std::unordered_map<uint64_t, Made> made_lists;
+    const bool head = t->row == kHeadNeckNode;
+    const std::vector<uint32_t> faces = head ? loaded_face_tattoos() : std::vector<uint32_t>{};
     std::lock_guard<std::mutex> g(g_merged_mutex);
-    std::vector<SetEntry>& list = lists[k];
-    if (!complete[k] && builds[k] < 20) {
-        ++builds[k];
-        std::vector<SetEntry> merged;
-        const uint64_t asked_type = c->args[0], asked = c->args[1];
-        // The row's own tabs at either barber (Jason's has no make-up of its own).
-        for (uint32_t shop : {type, type == kBarberJason ? kBarberLucia : kBarberJason}) {
-            for (uint32_t tab : t.models) {
-                if (!tab)
-                    continue;
-                c->args[0] = shop;
-                c->args[1] = tab;
-                g_orig_set_entries(c);
-                const auto* own = reinterpret_cast<const SetEntrySpan*>(c->result);
-                if (own->entries && own->count && own->stride == sizeof(SetEntry))
-                    merged.insert(merged.end(), own->entries, own->entries + own->count);
-            }
-            if (!merged.empty())
-                break;
+    Made& made = made_lists[(static_cast<uint64_t>(type) << 32) | node];
+    if ((!made.complete && made.builds < 20) || made.faces != faces.size()) {
+        ++made.builds;
+        made.faces = faces.size();
+        // The items of the row's own tabs; a row this shop only took over from the other character's has none of
+        // its own, so the other shop's are the models then.
+        std::vector<TabItem> items;
+        std::vector<uint32_t> nodes;
+        items_below(g_game_base, type, t->row, items, nodes);
+        if (items.empty()) {
+            const uint32_t other = type == kBarberJason ? kBarberLucia : type == kBarberLucia ? kBarberJason :
+                                   type == kTattooJason ? kTattooLucia : kTattooJason;
+            nodes.clear();
+            items_below(g_game_base, other, t->row, items, nodes);
         }
-        c->args[0] = asked_type;
-        c->args[1] = asked;
+        std::vector<SetEntry> merged;
         std::unordered_set<uint32_t> have;
-        for (const SetEntry& e : merged)
-            have.insert(e.item);
+        for (const TabItem& item : items) {
+            if (!have.insert(item.item).second)
+                continue;
+            SetEntry e;
+            std::memcpy(&e, &item, sizeof e);
+            merged.push_back(e);
+        }
         const size_t own = merged.size();
         bool incomplete = false;
         const bool wanted = g_rules->settings().enabled && g_rules->settings().npc_styles;
-        const size_t added =
-            wanted && own ? add_npc_styles(merged, have, own, t.models[0], 0, incomplete, static_cast<int>(t.group), t.page) : 0;
-        complete[k] = own != 0 && !incomplete;
-        g_retired_lists.push_back(std::move(list)); // the game may still read the span it was given
-        list.assign(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end());
+        size_t added = wanted && own ? add_npc_styles(merged, have, own, t->row, studio ? type : 0, incomplete, t->group,
+                                                      t->page) : 0;
+        if (wanted && own && head)
+            added += add_face_tattoos(type, merged, have, faces);
+        made.complete = own != 0 && !incomplete;
+        g_retired_lists.push_back(std::move(made.list)); // the game may still read the span it was given
+        made.list.assign(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end());
         if (g_log) {
             char line[180];
-            std::snprintf(line, sizeof line, "NPC tab for %s of barber %08X: %zu NPC styles (the row's own tabs: %zu items)%s",
-                          t.name, type, added, own, complete[k] ? "" : ", kit data still missing");
+            std::snprintf(line, sizeof line, "NPC tab for %s of shop %08X: %zu NPC styles (the row's own tabs: %zu items)%s",
+                          t->name, type, added, own, made.complete ? "" : ", kit data still missing");
             g_log(line);
         }
     }
     on_style_shop_visit();
-    set_current_studio(0);
+    set_current_studio(studio ? type : 0);
+    if (studio)
+        g_last_studio_node.store(node);
+    g_list_type.store(type, std::memory_order_relaxed);
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
-    span->entries = list.empty() ? nullptr : list.data();
-    span->count = static_cast<uint32_t>(list.size());
+    span->entries = made.list.empty() ? nullptr : made.list.data();
+    span->count = static_cast<uint32_t>(made.list.size());
     span->stride = sizeof(SetEntry);
     return true;
 }
@@ -997,12 +1031,12 @@ void answer_set_entries(NativeCallContext* c)
         }
         bool incomplete = false;
         // The NPC styles of a row with an NPC tab of its own are in that tab only.
-        size_t style_count = npc && !npc_tab && !(barber && node_has_npc_kind_tab(node)) ? add_npc_styles(merged, have, own, node, tattoo_studio ? type : 0, incomplete) : 0;
+        size_t style_count = npc && !npc_tab && !node_has_npc_kind_tab(type, node) ? add_npc_styles(merged, have, own, node, tattoo_studio ? type : 0, incomplete) : 0;
         if (incomplete)
             g_incomplete_lists.insert(key);
         else
             g_incomplete_lists.erase(key);
-        if (face_list)
+        if (face_list && !node_has_npc_kind_tab(type, node))
             style_count += add_face_tattoos(type, merged, have, faces);
         it = g_merged.emplace(key, std::move(merged)).first;
         if (g_log) {
