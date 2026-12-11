@@ -43,7 +43,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.22.1";
+constexpr const char* kVersion = "0.22.3";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -350,7 +350,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
     g_removed_text = extshops::load_text(g_ini, L"removed_message", L"The mod's styles were taken off this character.");
     extshops::item_texts_add(extshops::kResetNode, extshops::load_text(g_ini, L"remove_entry", L"Remove Mod Styles"));
-    extshops::item_texts_add(extshops::kResetTabNode, extshops::load_text(g_ini, L"remove_tab", L"Reset"));
+    extshops::item_texts_add(extshops::kResetTabNode, extshops::load_text(g_ini, L"remove_tab", L"Remove Mod Styles"));
     for (uint32_t tile : {extshops::kResetItemBarber, extshops::kResetItemStudio})
         extshops::item_texts_add(extshops::name_label_of(tile),
                                  extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles"));
