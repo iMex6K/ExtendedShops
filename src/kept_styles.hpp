@@ -29,6 +29,7 @@ struct KeptStylesOptions {
     int self_test = 0;                       // developer: 1 styles on and off again, 2 play a mod that fights the look
     bool price_rows = true;                  // [Developer] price_rows: costs written into the NPC styles' own entries
     bool menu_look_fix = true;               // [Developer] menu_look_fix: a removed style reads as not equipped at once
+    bool outfit_repair = false;              // [Developer] outfit_repair: take the player's styles out of the other character's stored outfit
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).

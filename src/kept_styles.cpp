@@ -1821,6 +1821,52 @@ void shop_ped_off_check()
     g_dressing = was_dressing;
 }
 
+// Before 0.27.36 the mod added the player's kept styles to every outfit collection the game filled, the other
+// character's stored outfit included (the character wheel draws its portrait from it, and it is saved). Once per
+// game session and player model: the player's kept styles the other character does not keep leave that outfit.
+void repair_other_characters_outfit(uint32_t model)
+{
+    constexpr uint32_t kCharacters[] = {0x072B3FF4u, 0xD058819Fu};
+    static std::unordered_set<uint32_t> done;
+    if (!model || done.count(model))
+        return;
+    uint32_t who = 0, own_outfit = 0;
+    if (!stored_outfit_of_player(&who, &own_outfit) || (who != kCharacters[0] && who != kCharacters[1]))
+        return; // not known yet: asked again at the next tick
+    done.insert(model);
+    const uint32_t other = who == kCharacters[0] ? kCharacters[1] : kCharacters[0];
+    uint32_t outfit = 0;
+    const uint32_t stored = stored_outfit_of(other, &outfit);
+    std::vector<uint32_t> mine;
+    std::unordered_set<uint32_t> theirs;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        for (const auto& [m, kits] : g_kept)
+            for (uint32_t kit : kits)
+                if (m == model)
+                    mine.push_back(kit);
+                else
+                    theirs.insert(kit);
+    }
+    if (!stored) {
+        log("the other character's stored outfit (character %08X, outfit %08X) is not known: not looked at", other, outfit);
+        return;
+    }
+    std::string found;
+    size_t n = 0;
+    g_dressing = true;
+    for (uint32_t kit : mine)
+        if (!theirs.count(kit) && remove_collection_item(stored, kit)) {
+            char hex[12];
+            std::snprintf(hex, sizeof hex, " %08X", kit);
+            found += hex;
+            ++n;
+        }
+    g_dressing = false;
+    log("the other character's stored outfit (character %08X, outfit %08X, collection %08X): %zu of the player's %zu "
+        "kept styles were in it and were taken out%s", other, outfit, stored, n, mine.size(), found.c_str());
+}
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
@@ -1877,6 +1923,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         SlowPart t("price entries");
         sync_npc_style_costs(g_options.price_rows);
     }
+    if (g_options.outfit_repair && ped.valid() && !loading && model)
+        repair_other_characters_outfit(model);
     if (ped.valid() && !loading) {
         // The map cell the player is in (150 m): the shops' ranges of the mod's styles go by it.
         constexpr uint64_t kEntityCoords = 0x6C660BB25792A0F9ull; // ENTITY::GET_ENTITY_COORDS(entity, alive) -> vec3

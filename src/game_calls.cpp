@@ -485,6 +485,20 @@ bool insert_kit(uint32_t coll, uint32_t kit)
 
 bool remove_collection_item(uint32_t coll, uint32_t item) { return call_bool(kRemoveItem, {coll, item}); }
 
+uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit)
+{
+    uint64_t res[4];
+    if (!character || !call_character(kActiveOutfit, {character, 0}, res))
+        return 0;
+    const uint32_t active = static_cast<uint32_t>(res[0]);
+    if (outfit)
+        *outfit = active;
+    if (!active || !call_character(kOutfitHandle, {character, active}, res))
+        return 0;
+    const uint32_t handle = static_cast<uint32_t>(res[0]);
+    return handle == 0xFFFFFFFFu ? 0 : handle;
+}
+
 uint32_t stored_outfit_of_player(uint32_t* character, uint32_t* outfit)
 {
     uint64_t res[4];
