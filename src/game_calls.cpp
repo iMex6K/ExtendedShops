@@ -80,7 +80,7 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
 
 // The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
 // they do not match only loses that part.
-enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kCostCount, kShopCost, kInventoryCallCount };
+enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kCostCount, kShopCost, kBuyAwardCosts, kBuyableAward, kAwardValid, kInventoryCallCount };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
     {"INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID", 0xE7A37576779202C1ull, 0x03E8A200u},
@@ -91,6 +91,9 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO", 0x4023EC4D016F5443ull, 0x03E8CF10u},
     {"ITEMDATABASE::_ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT", 0x6D2FBEBBFE02252Cull, 0x03E8D040u},
     {"ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SHOP_COST", 0xD69755B93B2427DEull, 0x03E8DA70u},
+    {"ITEMDATABASE::_ITEMDATABASE_FILLOUT_BUY_AWARD_ACQUIRE_COSTS", 0x8985F65D4AD1DF09ull, 0x03E8CCD0u},
+    {"ITEMDATABASE::ITEMDATABASE_IS_BUYABLE_AWARD_VALID", 0xC05BDDEBB318ACDFull, 0x03E8DF10u},
+    {"ITEMDATABASE::_ITEMDATABASE_IS_AWARD_VALID", 0xB3F7481910DAB0E5ull, 0x03E8DE50u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 constexpr uint32_t kAnySlot = 0xA1212100u;
@@ -346,6 +349,16 @@ bool item_shop_cost(uint32_t item, int index, uint64_t (&cells)[4])
     std::memset(cells, 0, sizeof cells);
     return call_inventory(kShopCost, {item, static_cast<uint64_t>(index), reinterpret_cast<uint64_t>(&cells[0]), 0, 1, 0}, res) &&
            (res[0] & 0xFF) != 0;
+}
+
+// Research: what the shop script's own cost reader gets (shared.cs func_378B5E).
+bool buy_award_costs(uint32_t item, uint64_t* array, bool* award_valid, uint64_t* buyable)
+{
+    uint64_t res[4];
+    *array = 0;
+    *award_valid = call_inventory(kAwardValid, {item, 0}, res) && (res[0] & 0xFF) != 0;
+    *buyable = call_inventory(kBuyableAward, {item, 0}, res) ? res[0] : ~0ull;
+    return call_inventory(kBuyAwardCosts, {item, reinterpret_cast<uint64_t>(array), 0}, res) && (res[0] & 0xFF) != 0;
 }
 
 bool inventory_mirrors_transactions()

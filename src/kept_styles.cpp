@@ -565,6 +565,50 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         log("self-test 6: %u of %u NPC styles are in the kit store now", there, all);
         return;
     }
+    if (g_options.self_test == 10) {
+        // Research: what the shop script's cost reader gets for an NPC style in both price modes, beside a game item.
+        static bool done = false;
+        if (done)
+            return;
+        done = true;
+        const bool was_on = npc_style_prices_on(), was_range = npc_style_price_range_on();
+        for (int pass = 0; pass < 2; ++pass) {
+            set_npc_style_prices(true, pass == 0);
+            log("self-test 10: %s", pass == 0 ? "prices from the range" : "prices of the style's own item");
+            for (uint32_t item : {0x024914B8u, 0x024CF158u, 0x01D2E4C8u, 0x00F9E728u, 0x52459A07u, 0x1D013211u}) {
+                uint64_t array = 0, buyable = 0;
+                bool valid = false;
+                const bool ok = buy_award_costs(item, &array, &valid, &buyable);
+                uint64_t q[14] = {};
+                SIZE_T got = 0;
+                if (array > 0x10000)
+                    ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(array), q, sizeof q, &got);
+                std::string line;
+                char word[20];
+                for (uint64_t v : q) {
+                    std::snprintf(word, sizeof word, " %llX", static_cast<unsigned long long>(v));
+                    line += word;
+                }
+                log("self-test 10:   %08X award valid %d, buyable %llX, costs %s, array %llX ->%s", item, valid ? 1 : 0,
+                    static_cast<unsigned long long>(buyable), ok ? "filled" : "NOT filled",
+                    static_cast<unsigned long long>(array), line.c_str());
+                // Each cost is four cells; cells 2 and 3 point at arrays (amounts, unlocks).
+                for (int k = 0; k < 14; ++k) {
+                    if (q[k] < 0x100000000ull || q[k] > 0x7FFFFFFFFFFFull)
+                        continue;
+                    uint64_t r[6] = {};
+                    if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(q[k]), r, sizeof r, &got))
+                        log("self-test 10:     [%d] %llX -> %llX %llX %llX %llX %llX %llX", k,
+                            static_cast<unsigned long long>(q[k]), static_cast<unsigned long long>(r[0]),
+                            static_cast<unsigned long long>(r[1]), static_cast<unsigned long long>(r[2]),
+                            static_cast<unsigned long long>(r[3]), static_cast<unsigned long long>(r[4]),
+                            static_cast<unsigned long long>(r[5]));
+                }
+            }
+        }
+        set_npc_style_prices(was_on, was_range);
+        return;
+    }
     if (g_options.self_test == 9) {
         // A purchase and a removal without a shop: an NPC hairstyle the inventory holds is put on and noted the way
         // a purchase does it, 25 s later the barber's remove tile is "bought". Every 3 s for two minutes: is the
@@ -900,6 +944,7 @@ void kept_styles_set_options(const KeptStylesOptions& o)
 }
 
 std::mutex g_preview_mutex;
+constexpr uint32_t kWatchedStyle = 0x024CF158u; // "NPC Hairstyle 2"
 std::string g_preview_line;
 uint64_t g_preview_line_ms = 0;
 std::unordered_map<uint32_t, uint64_t> g_previewed_ms; // style -> when a shop last put it into a preview
@@ -944,6 +989,10 @@ void on_preview_kit(uint32_t kit)
                 log("a remove tile is shown: the look check waits until the shop previews something else");
         }
     }
+    // Research while the price range is on (native_aliases.cpp): the texts the menu fetches while the watched
+    // style is looked at.
+    if (kit == kWatchedStyle && g_options.developer && npc_style_price_range_on())
+        watch_item_texts();
     g_last_kit.store(kit, std::memory_order_relaxed);
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
@@ -1608,6 +1657,18 @@ void shop_ped_off_check()
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
+    {
+        // Research while the price range is on: every call the game makes about one NPC hairstyle (the first tile
+        // of the barbers' NPC tab), from the moment a shop builds its lists.
+        static bool watching = false;
+        if (const bool want = g_options.developer && npc_style_price_range_on(); want != watching) {
+            watching = want;
+            watch_item_calls(want ? kWatchedStyle : 0);
+            if (want)
+                log("watch %08X: price range on, the calls and texts about this NPC hairstyle are written down",
+                    kWatchedStyle);
+        }
+    }
     if (g_state != Dress::Loading)
         shop_ped_off_check();
     if (g_state == Dress::Loading) {

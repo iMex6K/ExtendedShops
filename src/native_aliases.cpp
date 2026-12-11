@@ -357,6 +357,38 @@ void trace_call(size_t site, const NativeCallContext* c)
     g_dev_log(line);
 }
 
+// Research: every call the game makes about one style (the first NPC styles a shop previews while the price range
+// is on), with its answer. Shows which answer makes the menu call a priced NPC style sold out.
+std::atomic<uint32_t> g_watch_key{0};
+std::atomic<uint64_t> g_watch_ms{0};
+std::atomic<int> g_watch_lines{0};
+
+void log_watched_call(size_t site, const NativeCallContext* c)
+{
+    if (!g_dev_log || g_watch_lines.fetch_add(1) >= 400)
+        return;
+    char line[330];
+    const int n = static_cast<int>(c->arg_count);
+    int at = std::snprintf(line, sizeof line, "watch %08X: %s(.., %llX, %llX, %llX) -> %llX", g_watch_key.load(),
+                           kAliasSites[site].name, n > 1 ? static_cast<unsigned long long>(c->args[1]) : 0ull,
+                           n > 2 ? static_cast<unsigned long long>(c->args[2]) : 0ull,
+                           n > 3 ? static_cast<unsigned long long>(c->args[3]) : 0ull,
+                           c->result ? static_cast<unsigned long long>(c->result[0]) : 0ull);
+    if (g_cost_site[site])
+        for (int i = 1; i < n && i < 4; ++i) {
+            uint64_t cells[4];
+            SIZE_T got = 0;
+            if (c->args[i] > 0x10000 && at > 0 && at < static_cast<int>(sizeof line) - 80 &&
+                ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[i]), cells, sizeof cells, &got)) {
+                at += std::snprintf(line + at, sizeof line - at, " | cells %llX %llX %llX %llX",
+                                    static_cast<unsigned long long>(cells[0]), static_cast<unsigned long long>(cells[1]),
+                                    static_cast<unsigned long long>(cells[2]), static_cast<unsigned long long>(cells[3]));
+                break;
+            }
+        }
+    g_dev_log(line);
+}
+
 template <size_t I>
 void detour(NativeCallContext* c)
 {
@@ -415,7 +447,11 @@ void detour(NativeCallContext* c)
         on_purchase_checked(low(c->result[0]));
         return;
     }
+    const uint32_t watched = g_watch_key.load(std::memory_order_relaxed);
+    const bool watch = watched && c->args && c->arg_count >= 1 && low(c->args[0]) == watched;
     call_with_alias(I, c);
+    if (watch)
+        log_watched_call(I, c);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_collection(low(c->args[0]), low(c->args[1]));
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
@@ -506,6 +542,18 @@ void answer_as_unworn(const uint64_t (&guid)[2], uint64_t ms)
     slot->until = now + ms;
     if (g_unworn_until.load() < now + ms)
         g_unworn_until = now + ms;
+}
+void watch_item_calls(uint32_t key)
+{
+    g_watch_lines = 0;
+    g_watch_key = key;
+}
+void watch_item_texts() { g_watch_ms = GetTickCount64(); }
+bool item_calls_watched(uint32_t* key)
+{
+    if (key)
+        *key = g_watch_key.load(std::memory_order_relaxed);
+    return g_watch_key.load(std::memory_order_relaxed) && GetTickCount64() - g_watch_ms.load() < 3000;
 }
 void trace_item_natives(uint64_t ms)
 {

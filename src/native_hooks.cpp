@@ -1255,6 +1255,23 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
         }
         before[at.fetch_add(1) % 4].store(label);
     }
+    if (uint32_t watched = 0; developer() && item_calls_watched(&watched)) {
+        // The texts the menu fetches while a watched style is highlighted (its price line, "sold out" ...).
+        static std::atomic<int> lines{0};
+        if (lines.fetch_add(1) < 160) {
+            char words[41] = {};
+            SIZE_T got = 0;
+            if (e && e->words)
+                ReadProcessMemory(GetCurrentProcess(), e->words, words, 40, &got);
+            for (char& ch : words)
+                if (ch && (static_cast<unsigned char>(ch) < 0x20 || static_cast<unsigned char>(ch) > 0x7E))
+                    ch = '?';
+            char line[160];
+            std::snprintf(line, sizeof line, "watch %08X: text %08X (%s) \"%s\"", watched, label,
+                          e ? "game" : own ? "own" : "unknown", words);
+            g_log(line);
+        }
+    }
     // A style of the other character carries labels of the mod's own that read like the game's (item_marks.cpp).
     if (!e && !own)
         if (const uint32_t game_label = game_label_of(label))
