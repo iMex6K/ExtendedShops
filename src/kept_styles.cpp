@@ -1750,6 +1750,26 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     // Styles a remove tile took off stay off, in a shop too: its menu puts the look from before back on when the
     // player leaves a list. Not the style the shop is previewing right now (the player may want it back).
+    // The shop's own ped (a barber shows its menu on one): the same, whatever the mod is doing with the player.
+    static uint64_t other_checked = 0;
+    if (const EntityHandle other = shop_ped();
+        g_options.menu_look_fix && other.valid() && !(other == ped) && GetTickCount64() - other_checked >= 300) {
+        other_checked = GetTickCount64();
+        SlowPart t("off check, shop ped");
+        static int logged = 0, skipped = 0;
+        const bool was_dressing = g_dressing.exchange(true);
+        for (uint32_t kit : off_styles_worn(other, model)) {
+            if (previewed_lately(kit)) {
+                if (skipped < 20 && ++skipped)
+                    log("style %08X taken off by a remove tile is on the shop's own ped: left on, the shop previews it", kit);
+                continue;
+            }
+            take_style_off_ped(other, kit);
+            if (logged < 60 && ++logged)
+                log("style %08X taken off by a remove tile was on the shop's own ped again: taken off", kit);
+        }
+        g_dressing = was_dressing;
+    }
     static uint64_t off_checked = 0;
     if (g_state == Dress::Idle && GetTickCount64() - off_checked >= 300) {
         off_checked = GetTickCount64();
@@ -1758,15 +1778,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
         const bool in_shop = ms_since_last_preview() < kShopQuietMs;
         const uint32_t previewed = in_shop ? last_previewed_kit() : 0;
         g_dressing = true;
-        if (const EntityHandle other = shop_ped();
-            g_options.menu_look_fix && other.valid() && !(other == ped))
-            for (uint32_t kit : off_styles_worn(other, model)) {
-                if (kit == previewed || previewed_lately(kit))
-                    continue;
-                take_style_off_ped(other, kit);
-                if (logged < 40 && ++logged)
-                    log("style %08X taken off by a remove tile was on the shop's own ped again: taken off", kit);
-            }
         for (uint32_t kit : off_styles_worn(ped, model)) {
             if (kit == previewed)
                 continue;
