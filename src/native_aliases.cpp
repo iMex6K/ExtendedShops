@@ -368,16 +368,42 @@ std::atomic<uint32_t> g_watch_key{0};
 std::atomic<uint64_t> g_watch_ms{0};
 std::atomic<int> g_watch_lines{0};
 
-void log_watched_call(size_t site, const NativeCallContext* c)
+// A game item to compare with: the one whose price modifiers the menu asked for last (it asks for the item that
+// is looked at).
+std::atomic<uint32_t> g_compare_key{0};
+std::atomic<int> g_compare_lines{0}, g_compare_total{0};
+
+// Which watched key the call is about (any of its first six arguments), 0 when none.
+uint32_t watched_key_in(const NativeCallContext* c)
 {
-    if (!g_dev_log || g_watch_lines.fetch_add(1) >= 400)
+    const uint32_t a = g_watch_key.load(std::memory_order_relaxed);
+    if (!a || !c->args)
+        return 0;
+    const uint32_t b = g_compare_key.load(std::memory_order_relaxed);
+    for (uint64_t i = 0; i < c->arg_count && i < 6; ++i) {
+        const uint32_t v = low(c->args[i]);
+        if (v == a || (b && v == b))
+            return v;
+    }
+    return 0;
+}
+
+void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
+{
+    if (!g_dev_log)
         return;
-    char line[330];
+    if (key == g_watch_key.load() ? g_watch_lines.fetch_add(1) >= 700
+                                  : (g_compare_lines.fetch_add(1) >= 250 || g_compare_total.fetch_add(1) >= 3000))
+        return;
+    char line[360];
     const int n = static_cast<int>(c->arg_count);
-    int at = std::snprintf(line, sizeof line, "watch %08X: %s(.., %llX, %llX, %llX) -> %llX", g_watch_key.load(),
-                           kAliasSites[site].name, n > 1 ? static_cast<unsigned long long>(c->args[1]) : 0ull,
+    int at = std::snprintf(line, sizeof line, "watch %08X%s: %s(%llX, %llX, %llX, %llX, %llX) -> %llX", key,
+                           key == g_watch_key.load() ? "" : " (game item)", kAliasSites[site].name,
+                           n > 0 ? static_cast<unsigned long long>(c->args[0]) : 0ull,
+                           n > 1 ? static_cast<unsigned long long>(c->args[1]) : 0ull,
                            n > 2 ? static_cast<unsigned long long>(c->args[2]) : 0ull,
                            n > 3 ? static_cast<unsigned long long>(c->args[3]) : 0ull,
+                           n > 4 ? static_cast<unsigned long long>(c->args[4]) : 0ull,
                            c->result ? static_cast<unsigned long long>(c->result[0]) : 0ull);
     if (g_cost_site[site])
         for (int i = 1; i < n && i < 4; ++i) {
@@ -449,14 +475,33 @@ void detour(NativeCallContext* c)
         const uint32_t error = low(c->result[0]);
         if (error != 0 && g_purchase_fix && g_purchase_fix(error))
             c->result[0] = 0;
+        if (g_dev_log && g_watch_key.load(std::memory_order_relaxed)) {
+            static std::atomic<int> lines{0};
+            static std::atomic<uint64_t> last{~0ull};
+            uint32_t first[6] = {};
+            SIZE_T got = 0;
+            ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[1]), first, sizeof first, &got);
+            const uint64_t what = (static_cast<uint64_t>(error) << 32) ^ first[0] ^ (static_cast<uint64_t>(first[2]) << 7);
+            if (last.exchange(what) != what && lines.fetch_add(1) < 150) {
+                char line[220];
+                std::snprintf(line, sizeof line,
+                              "watch: item list checked (list starts %08X %08X %08X %08X %08X %08X): the game said %08X, "
+                              "the menu is told %08X", first[0], first[1], first[2], first[3], first[4], first[5], error,
+                              low(c->result[0]));
+                g_dev_log(line);
+            }
+        }
         on_purchase_checked(low(c->result[0]));
         return;
     }
-    const uint32_t watched = g_watch_key.load(std::memory_order_relaxed);
-    const bool watch = watched && c->args && c->arg_count >= 1 && low(c->args[0]) == watched;
+    if (g_watch_key.load(std::memory_order_relaxed) && c->args && c->arg_count >= 1 &&
+        std::strstr(kAliasSites[I].name, "PRICE_MODIFIERS") && !is_virtual_item(low(c->args[0])) &&
+        g_compare_key.exchange(low(c->args[0])) != low(c->args[0]))
+        g_compare_lines = 0;
+    const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
-    if (watch)
-        log_watched_call(I, c);
+    if (watched)
+        log_watched_call(I, c, watched);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_collection(low(c->args[0]), low(c->args[1]));
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
