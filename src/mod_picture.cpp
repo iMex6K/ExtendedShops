@@ -47,7 +47,7 @@ constexpr uint32_t kStoreLookupRva = kStoreLookup.rva;
 constexpr uint32_t kStoreRva = 0x0AB42E88u;
 constexpr uint32_t kStoreVtableRva = 0x061CF7C0u;
 
-constexpr uint32_t kTextureName = 0xE57D5A01u; // the texture's name hash inside the mod's dictionary
+constexpr uint32_t kTextureName = 0xE57D5A02u; // the texture's name hash inside the mod's dictionary
 constexpr uint32_t kRefused = 0x3FFFFFu;
 constexpr uint32_t kLargest = 512; // larger pictures crash the game's image code when answered as an asset
 
