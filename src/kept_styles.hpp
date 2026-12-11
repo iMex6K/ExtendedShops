@@ -62,7 +62,9 @@ void kept_styles_forget();
 // styles, buying it empties the character's list and dresses the player without them (done by the next tick).
 void on_preview_without_kept(uint32_t collection, uint32_t tile);
 void kept_styles_remove_all(uint32_t tile);
-void on_inventory_seen(uint32_t inventory); // the inventory a shop's purchase goes to
+void on_inventory_seen(uint32_t inventory);
+// The player's inventory as the game last named it, 0 before that.
+uint32_t known_inventory(); // the inventory a shop's purchase goes to
 
 // Group and page of a style (the game's own and the mod's), false when unknown.
 struct AppearanceItem;

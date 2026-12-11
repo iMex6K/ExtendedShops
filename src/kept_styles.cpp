@@ -1119,6 +1119,37 @@ EntityHandle shop_ped()
     return {g_other_ped_lo.load(std::memory_order_relaxed), g_other_ped_hi.load(std::memory_order_relaxed)};
 }
 
+// A barber shows its menu on a ped of its own, which is gone the moment the player stands up: the menu is closed
+// then, although the last preview is not long ago. Asked every tick while a preview was lately.
+std::atomic<uint64_t> g_shop_ped_alive_ms{0};
+std::atomic<uint64_t> g_shop_ped_gone_ms{0};
+
+void watch_shop_ped()
+{
+    if (ms_since_last_preview() >= kShopQuietMs)
+        return;
+    const EntityHandle other = shop_ped();
+    if (!other.valid())
+        return;
+    std::vector<uint32_t> on, parts;
+    const uint64_t now = GetTickCount64();
+    if (ped_worn_kits(other, on, parts)) {
+        g_shop_ped_alive_ms = now;
+    } else if (const uint64_t alive = g_shop_ped_alive_ms.exchange(0)) {
+        g_shop_ped_gone_ms = now;
+        log("the shop's own ped is gone (seen %llu ms ago): the shop's menu is closed, the look check need not wait",
+            static_cast<unsigned long long>(now - alive));
+    }
+}
+
+// Whether a shop menu is probably open: a preview lately, and the shop's own ped not gone since.
+bool shop_menu_open()
+{
+    if (ms_since_last_preview() >= kShopQuietMs)
+        return false;
+    return g_shop_ped_gone_ms.load(std::memory_order_relaxed) < g_last_kit_ms.load(std::memory_order_relaxed);
+}
+
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
 {
     if (g_dressing.load(std::memory_order_relaxed))
@@ -1584,6 +1615,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
 }
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
+uint32_t known_inventory() { return g_inventory.load(std::memory_order_relaxed); }
 
 void kept_styles_remove_all(uint32_t tile)
 {
@@ -1850,7 +1882,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         }
         g_player_dressed = false;
     }
-    if (g_state == Dress::Settling && g_waited >= kSettleSeconds && ms_since_last_preview() < kShopQuietMs)
+    watch_shop_ped();
+    if (g_state == Dress::Settling && g_waited >= kSettleSeconds && shop_menu_open())
         g_waited = kSettleSeconds - kAfterDressSeconds; // still in a shop: wait until it is quiet
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds) {
         // After a load the save's own NPC styles are in the inventory, but the game dressed the player before
@@ -1934,7 +1967,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_dressing = false;
     }
     if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || !g_options.redress_after_load ||
-        g_since_look_check < kLookCheckSeconds || ms_since_last_preview() < kShopQuietMs || remove_tile_shown())
+        g_since_look_check < kLookCheckSeconds || shop_menu_open() || remove_tile_shown())
         return;
     g_since_look_check = 0.0;
     SlowPart t("look check");

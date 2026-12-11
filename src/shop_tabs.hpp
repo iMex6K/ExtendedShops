@@ -26,6 +26,13 @@ constexpr uint32_t kNpcMakeupTabNode = 0xE57D5A23u;
 constexpr uint32_t kNpcTattooTabNode = 0xE57D5A40u; // + the zone's place, 11 zones
 constexpr uint32_t kNpcTattooZones = 11;
 constexpr uint32_t kNpcPiercingTabNode = 0xE57D5A4Eu;
+constexpr uint32_t kNpcBeardTabNode = 0xE57D5A24u;
+// Facial Hair Color and Grillz are lists without tabs in the game: each gets two tabs, one for its own items (its
+// title: [Texts] own_tab) and one for the NPC styles.
+constexpr uint32_t kBeardColorOwnTabNode = 0xE57D5A50u;
+constexpr uint32_t kNpcBeardColorTabNode = 0xE57D5A51u;
+constexpr uint32_t kGrillzOwnTabNode = 0xE57D5A52u;
+constexpr uint32_t kNpcGrillzTabNode = 0xE57D5A53u;
 
 enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 
@@ -37,6 +44,12 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
 // Adds the node `tab` to the tabs of the node `row`: at their end, or behind the first one. AlreadyThere when the row
 // holds it. Script thread.
 TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab, bool at_end);
+// Makes a list without tabs (a node with items and no child nodes) a row of two tabs: `own_tab` takes the list's
+// items, `npc_tab` is empty. AlreadyThere when the node has those tabs, NotFound when it has other child nodes or
+// the shop has no tab to model them on. Script thread.
+TabResult split_list(uintptr_t image_base, uint32_t shop_type, uint32_t list, uint32_t own_tab, uint32_t npc_tab);
+// Undoes split_list (the items go back to the list). Script thread.
+bool join_list(uintptr_t image_base, uint32_t shop_type, uint32_t list, uint32_t own_tab);
 // Every item the tree holds below the node `row` and the keys of the nodes below it (the row's included). False when
 // the shop has no such node.
 struct TabItem;
