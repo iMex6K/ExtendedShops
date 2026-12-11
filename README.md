@@ -279,7 +279,8 @@ All in `bin\plugins\ExtendedShops\`:
 
 - **Character editors and trainers** (for example the Modmee Character Editor): work side by side. As soon as another
   mod dresses the player, ExtendedShops notices it, stops putting its own styles back on for the rest of the session
-  and shows a short hint in the style shops. Set `other_look_mods=0` if you want ExtendedShops to keep re-dressing.
+  and shows a short message. It notices it in two ways: the other mod uses the game's dressing natives, or a bought NPC
+  style is taken off again three times within a minute after ExtendedShops put it back on. Set `other_look_mods=0` if you want ExtendedShops to keep re-dressing.
 - **Other mods that hook the game's text lookup** are chained, not replaced.
 - **vise-menu** is optional; without it, use the ini.
 
@@ -300,7 +301,8 @@ All in `bin\plugins\ExtendedShops\`:
   switch of its own. A new entry only shows after a game start.
 - **Badge after switching items:** the mod's badge is only refreshed when the game refreshes it, so right after a hot
   reload, or when you move from a game item to a mod item, the badge of the previous item can stay for a moment.
-- **Other look mods** that dress the player by other routes than the inventory natives are not detected.
+- **Other look mods** that only add things and never take off one of your NPC styles are not noticed. They don't get
+  in each other's way either.
 - **Memory:** `npc_outfits` keeps about 130 NPC outfits loaded. If you notice stutter or crashes in busy areas, try
   `npc_outfits=0`.
 - **Game build 1.0.2.1 only.** The mod checks every address it touches and switches the affected feature off when the
