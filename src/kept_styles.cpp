@@ -1,4 +1,5 @@
 #include "kept_styles.hpp"
+#include "npc_outfits.hpp"
 #include "item_tables.hpp"
 #include "alert_dialog.hpp"
 #include "game_image.hpp"
@@ -391,6 +392,8 @@ std::atomic<bool> g_redress_asked{false};
 int g_retries_left = 0;  // more tries after a dressing that could not take every kept style
 double g_retry_at = 0.0; // seconds until that try, 0 = none
 double g_refresh_at = 0.0; // seconds until the look is loaded again, 0 = none
+int g_start_refresh = 0; // 0 = no load seen, 1 = waiting for the NPC outfits after the first load, 2 = done
+double g_start_wait = 0.0;
 bool g_after_load = false; // the settling follows a loading screen or a new player ped
 std::vector<uint32_t> g_not_streamed; // kept styles the last dressing could not insert (the check skips them)
 double g_since_look_check = 0.0;
@@ -2272,6 +2275,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_last_ped = ped;
         g_retry_at = 0.0;
         g_refresh_at = 0.0;
+        if (g_start_refresh == 0 && loading) {
+            g_start_refresh = 1; // the first loading screen of the session
+            g_start_wait = 0.0;
+        } else if (g_start_refresh == 1 && loading) {
+            g_start_wait = 0.0;
+        }
         if (g_options.redress_after_load) {
             g_after_load = true;
             g_state = Dress::Settling;
@@ -2293,6 +2302,46 @@ void kept_styles_tick(const vise::Host& host, double dt)
         if (g_refresh_at <= 0.0) {
             g_refresh_at = 0.0;
             start_dressing(ped, model, true);
+            return;
+        }
+    }
+    // The game's start loads a save before the NPC outfits are in memory: the kept styles are in the ped's kit list,
+    // but drawn without their models (Nico, 2026-12-11: a load later in the session shows them all). Once every NPC
+    // outfit has come, the kept styles are taken off and put on again, once per session.
+    if (g_start_refresh == 1 && g_options.start_refresh) {
+        g_start_wait += 0.5;
+        size_t there = 0;
+        if (g_start_wait >= 20.0 && g_state == Dress::Idle && !shop_menu_open() &&
+            (npc_outfits_loaded(&there) || g_start_wait >= 90.0)) {
+            g_start_refresh = 2;
+            std::vector<uint32_t> kits;
+            {
+                std::lock_guard<std::mutex> g(g_mutex);
+                if (const auto it = g_kept.find(model); it != g_kept.end())
+                    kits = it->second;
+            }
+            filter_by_save(model, kits, false);
+            for (uint32_t kit : kits)
+                take_style_off_ped(ped, kit);
+            log("game start: %zu kept NPC styles of model %08X taken off to be put on again with their models loaded "
+                "(%.0f s after the load, %zu NPC styles in the kit store)", kits.size(), model, g_start_wait, there);
+            if (g_companion.valid() && entity_model(host, g_companion) == g_companion_model) {
+                std::vector<uint32_t> theirs;
+                {
+                    std::lock_guard<std::mutex> g(g_mutex);
+                    if (const auto it = g_kept.find(g_companion_model); it != g_kept.end())
+                        theirs = it->second;
+                }
+                filter_by_save(g_companion_model, theirs, false);
+                for (uint32_t kit : theirs)
+                    take_style_off_ped(g_companion, kit);
+                g_companion_due = GetTickCount64() + 3000;
+                g_companion_tries = 1;
+                log("game start: %zu kept NPC styles of the other character (model %08X) taken off as well",
+                    theirs.size(), g_companion_model);
+            }
+            if (!kits.empty())
+                g_retry_at = 1.5;
             return;
         }
     }

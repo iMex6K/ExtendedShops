@@ -38,6 +38,7 @@ struct KeptStylesOptions {
     bool wheel_look = true;                  // [Developer] wheel_look: kept styles go into the character's stored outfit
     // One make-up at a time, as in the game: a bought NPC make-up uses up the NPC make-ups bought before it.
     bool makeup_replace = true;
+    bool start_refresh = true;               // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).
