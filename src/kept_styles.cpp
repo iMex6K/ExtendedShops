@@ -421,6 +421,21 @@ uint32_t missing_kept_style(EntityHandle ped, uint32_t model)
     return missing;
 }
 
+// A style comes off the ped by its kits; for a real shop item those are not the item's key.
+void take_style_off_ped(EntityHandle ped, uint32_t item)
+{
+    remove_kit_from_ped(ped, item);
+    for (uint32_t kit : kits_of_item(item))
+        if (kit != item)
+            remove_kit_from_ped(ped, kit);
+}
+
+bool wears(const std::vector<uint32_t>& on, const std::vector<uint32_t>& parts, uint32_t kit)
+{
+    return kit && (std::find(on.begin(), on.end(), kit) != on.end() ||
+                   std::find(parts.begin(), parts.end(), kit) != parts.end());
+}
+
 // The styles of the character's "off" list the player wears right now (the game dressed them from the inventory).
 std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
 {
@@ -431,17 +446,17 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
         if (it != g_off.end())
             kits = it->second;
     }
-    if (kits.empty() || !outfit_calls_ready())
+    std::vector<uint32_t> on, parts;
+    if (kits.empty() || !ped_worn_kits(ped, on, parts))
         return worn;
-    g_dressing = true;
-    const uint32_t coll = request_outfit_collection();
-    if (coll && copy_ped_to_collection(ped, coll))
-        for (uint32_t kit : kits)
-            if (remove_collection_item(coll, kit)) // true: the copy held it
-                worn.push_back(kit);
-    if (coll)
-        release_outfit_collection(coll);
-    g_dressing = false;
+    for (uint32_t kit : kits)
+    {
+        bool is_on = wears(on, parts, kit);
+        for (uint32_t real : kits_of_item(kit))
+            is_on = is_on || wears(on, parts, real);
+        if (is_on)
+            worn.push_back(kit);
+    }
     return worn;
 }
 
@@ -836,7 +851,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     // Off the player at once. Dressing a look only puts kits on, so each is taken off the ped by the game's own call.
     g_dressing = true;
     for (uint32_t kit : g_take_off)
-        remove_kit_from_ped(ped, kit);
+        take_style_off_ped(ped, kit);
     g_dressing = false;
     log("the mod's styles removed in a shop: %zu styles taken off the player", g_take_off.size());
     g_take_off.clear();
@@ -900,16 +915,20 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     for (uint32_t kit : kits)
         if (style_is_of(kit, action->groups))
             remove_collection_item(coll, kit);
-    for (uint32_t kit : held)
+    for (uint32_t kit : held) {
         remove_collection_item(coll, kit);
+        for (uint32_t real : kits_of_item(kit))
+            if (real != kit)
+                remove_collection_item(coll, real);
+    }
     // The shop then puts the collection on the player, which takes nothing off: off the ped here.
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
     if (player.valid()) {
         for (uint32_t kit : kits)
             if (style_is_of(kit, action->groups))
-                remove_kit_from_ped(player, kit);
+                take_style_off_ped(player, kit);
         for (uint32_t kit : held)
-            remove_kit_from_ped(player, kit);
+            take_style_off_ped(player, kit);
     }
     g_dressing = false;
 }
@@ -998,7 +1017,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_take_off_now = false;
         g_dressing = true;
         for (uint32_t kit : g_take_off)
-            remove_kit_from_ped(ped, kit);
+            take_style_off_ped(ped, kit);
         g_dressing = false;
         g_take_off.clear();
     }
@@ -1036,6 +1055,32 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_since_look_check += 0.5;
     // Styles a remove tile took off are back on the look: off again. Not while a shop previews, and not for ever
     // should the look not take it.
+    if (g_options.developer) {
+        static int dumped = 0;
+        static double since_dump = 0.0;
+        since_dump += 0.5;
+        if (dumped < 2 && since_dump >= 8.0) {
+            since_dump = 0.0;
+            ++dumped;
+            std::vector<uint32_t> on, parts;
+            const bool ok = ped_worn_kits(ped, on, parts);
+            std::string line;
+            char word[16];
+            for (uint32_t kit : on) {
+                std::snprintf(word, sizeof word, " %08X", kit);
+                line += word;
+            }
+            line += " | parts";
+            for (uint32_t kit : parts) {
+                std::snprintf(word, sizeof word, " %08X", kit);
+                line += word;
+            }
+            log("dev: the player wears (%s, %zu kits, %zu parts)", ok ? "read" : "not readable", on.size(),
+                parts.size());
+            for (size_t i = 0; i < line.size(); i += 162)
+                log("dev: wears:%s", line.substr(i, 162).c_str());
+        }
+    }
     static int off_again = 0;
     if (g_state == Dress::Idle && g_since_look_check >= kLookCheckSeconds && ms_since_last_preview() >= kShopQuietMs &&
         off_again < 30) {
@@ -1044,11 +1089,18 @@ void kept_styles_tick(const vise::Host& host, double dt)
             ++off_again;
             g_since_look_check = 0.0;
             g_dressing = true;
-            for (uint32_t kit : worn)
-                remove_kit_from_ped(ped, kit);
+            for (uint32_t kit : worn) {
+                const std::vector<uint32_t> reals = kits_of_item(kit);
+                const uint32_t real = reals.empty() ? 0 : reals[0];
+                take_style_off_ped(ped, kit);
+                std::vector<uint32_t> left = off_styles_worn(ped, model);
+                const bool gone = std::find(left.begin(), left.end(), kit) == left.end();
+                log("style %08X (kit %08X) taken off by a remove tile is on the player: %s", kit, real,
+                    gone ? "taken off" : "still on after the game's removal");
+            }
             g_dressing = false;
-            log("styles taken off by a remove tile are back on the look (%zu, first %08X): taken off again%s",
-                worn.size(), worn[0], off_again == 30 ? " (30th time in this session: the mod stops trying)" : "");
+            if (off_again == 30)
+                log("30th time in this session: the mod stops taking styles off again");
             return;
         }
     }

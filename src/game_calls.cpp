@@ -2,6 +2,8 @@
 
 #include "game_image.hpp"
 
+#include <windows.h>
+
 #include <vise.hpp>
 
 #include <cstring>
@@ -78,7 +80,7 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
 
 // The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
 // they do not match only loses that part.
-enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kInventoryCallCount };
+enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kInventoryCallCount };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
     {"INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID", 0xE7A37576779202C1ull, 0x03E8A200u},
@@ -86,6 +88,7 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_EQUIP_ITEM_WITH_GUID", 0x7AD89F2F8CBCEE1Dull, 0x03E89DC0u},
     {"INVENTORY::INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS", 0x5D62B2105F6B4819ull, 0x03E8AB80u},
     {"PED::_REMOVE_OUTFIT_KIT_FROM_PED", 0xD91AA37E72B91618ull, 0x03E8F1D0u},
+    {"ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO", 0x4023EC4D016F5443ull, 0x03E8CF10u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 constexpr uint32_t kAnySlot = 0xA1212100u;
@@ -185,6 +188,128 @@ bool remove_kit_from_ped(EntityHandle ped, uint32_t kit)
 {
     uint64_t res[4];
     return kit && call_inventory(kRemoveKitFromPed, {ped.lo, ped.hi, kit}, res);
+}
+
+// What a ped wears, read from the ped itself the way PED::_REMOVE_OUTFIT_KIT_FROM_PED (inner 0x3E99E20) finds it:
+// ped object -> wearer id (+0x9C) -> wearer object (0xFE83B0); its kit list at +0xC8 holds the kits in chunks of
+// three 0x28-byte entries (entry -> kit object, hash at +0x50), a second list at +0x1FC holds the loose parts.
+namespace {
+constexpr uintptr_t kPedOfHandle = 0x0526E340, kWearerOfId = 0x00FE83B0, kWearerInfoOfId = 0x04E59150,
+                    kStoreOfModel = 0x02799490, kKitOfStore = 0x00065FB0, kPartOfStore = 0x03E479A0,
+                    kTakeKitOff = 0x039989B0, kTakePartOff = 0x03998A60;
+
+struct Wearer {
+    uintptr_t base = 0;
+    uint8_t* ped = nullptr;
+    uint8_t* wearer = nullptr;
+    uint32_t id = 0;
+};
+
+Wearer wearer_of(EntityHandle ped)
+{
+    Wearer w;
+    w.base = find_game_image();
+    if (!w.base || !ped.valid() || !inventory_calls_ready())
+        return w;
+    uint64_t handle[2] = {ped.lo, ped.hi};
+    w.ped = reinterpret_cast<uint8_t* (*)(uint64_t*)>(w.base + kPedOfHandle)(handle);
+    if (!w.ped)
+        return w;
+    w.id = *reinterpret_cast<uint32_t*>(w.ped + 0x9C);
+    w.wearer = reinterpret_cast<uint8_t* (*)(uint32_t)>(w.base + kWearerOfId)(w.id);
+    return w;
+}
+} // namespace
+
+bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts)
+{
+    kits.clear();
+    parts.clear();
+    const Wearer w = wearer_of(ped);
+    if (!w.wearer)
+        return false;
+    const uint8_t* list = w.wearer + 0xC8;
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(list + 0x98);
+    for (uint32_t i = 0; i < count && i < 1024; ++i) {
+        const uint8_t* chunk = *reinterpret_cast<uint8_t* const*>(list + 0xA0 + (i / 3) * 8);
+        if (!chunk)
+            break;
+        const uint8_t* kit = *reinterpret_cast<uint8_t* const*>(chunk + (i % 3) * 0x28);
+        if (kit)
+            kits.push_back(*reinterpret_cast<const uint32_t*>(kit + 0x50));
+    }
+    const uint32_t part_count = *reinterpret_cast<const uint32_t*>(list + 0x1FC);
+    const auto* part = *reinterpret_cast<uint32_t* const* const*>(list + 0x200);
+    for (uint32_t i = 0; part && i < part_count && i < 1024; ++i)
+        if (part[i])
+            parts.push_back(*part[i]);
+    return true;
+}
+
+int kit_known_for_ped(EntityHandle ped, uint32_t kit)
+{
+    const Wearer w = wearer_of(ped);
+    if (!w.ped)
+        return -1;
+    const uint8_t* info = *reinterpret_cast<uint8_t* const*>(w.ped + 0x20);
+    void* model = info ? *reinterpret_cast<void* const*>(info + 0x60) : nullptr;
+    const uint32_t store = reinterpret_cast<uint32_t (*)(void*)>(w.base + kStoreOfModel)(model);
+    if (reinterpret_cast<void* (*)(uint32_t, uint32_t)>(w.base + kKitOfStore)(store, kit))
+        return 1;
+    if (reinterpret_cast<void* (*)(uint32_t, uint32_t)>(w.base + kPartOfStore)(store, kit))
+        return 2;
+    return 0;
+}
+
+bool take_kit_off_wearer(EntityHandle ped, uint32_t kit)
+{
+    const Wearer w = wearer_of(ped);
+    if (!w.wearer || !kit)
+        return false;
+    const uint8_t* info = reinterpret_cast<uint8_t* (*)(uint32_t)>(w.base + kWearerInfoOfId)(w.id);
+    if (!info)
+        return false;
+    const uint8_t flag = info[0x2A];
+    reinterpret_cast<void (*)(uint8_t*, uint32_t, uint8_t, uint32_t)>(w.base + kTakeKitOff)(w.wearer, kit, flag, 0);
+    reinterpret_cast<void (*)(uint8_t*, uint32_t, uint8_t)>(w.base + kTakePartOff)(w.wearer, kit, flag);
+    return true;
+}
+
+// The kit a style item puts on the ped: the fourth cell of the game's item info (what the shop script reads before
+// it previews an item). An NPC style's kit is its key; a real shop item's kit has another hash.
+uint32_t kit_of_item(uint32_t item)
+{
+    uint64_t info[8] = {};
+    uint64_t res[4];
+    if (!item || !call_inventory(kItemInfo, {item, reinterpret_cast<uint64_t>(&info[0]), 0}, res) || !(res[0] & 0xFF))
+        return 0;
+    return static_cast<uint32_t>(info[3]);
+}
+
+// The kits a style puts on the ped. An NPC style is its own kit. A real shop item names an outfit (the game's
+// MISC::_DOES_OUTFIT_EXIST record: element count at +0x38, elements at +0x40, each a kit hash and kKitRefTag), and
+// the ped then wears the outfit's kits, not the item's hash.
+std::vector<uint32_t> kits_of_item(uint32_t item)
+{
+    constexpr uintptr_t kOutfitTables = 0x0AB56730, kOutfitOfTable = 0x03E22FC0;
+    std::vector<uint32_t> kits;
+    const uint32_t named = kit_of_item(item);
+    const uintptr_t base = find_game_image();
+    if (!named || !base)
+        return kits;
+    uint8_t* tables = *reinterpret_cast<uint8_t**>(base + kOutfitTables);
+    const uint8_t* rec =
+        tables ? reinterpret_cast<const uint8_t* (*)(uint8_t*, uint32_t)>(base + kOutfitOfTable)(tables, named) : nullptr;
+    if (rec && *reinterpret_cast<const uint32_t*>(rec) == named) {
+        const uint32_t count = *reinterpret_cast<const uint32_t*>(rec + 0x38);
+        const auto* element = *reinterpret_cast<const uint32_t* const*>(rec + 0x40);
+        for (uint32_t i = 0; element && i < count && i < 64; ++i)
+            if (element[i * 2 + 1] == kKitRefTag && element[i * 2])
+                kits.push_back(element[i * 2]);
+    }
+    if (kits.empty())
+        kits.push_back(named);
+    return kits;
 }
 
 bool inventory_mirrors_transactions()
