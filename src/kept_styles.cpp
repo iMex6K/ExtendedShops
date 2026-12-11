@@ -34,7 +34,7 @@ constexpr double kAfterDressSeconds = 2.0;   // the game dressed the player: wai
 constexpr uint64_t kShopQuietMs = 8000;      // ... and only once no shop has previewed anything for this long
 constexpr double kSecondRefreshSeconds = 15.0; // after a load: once more, for kits that were streamed in late
 constexpr double kLookCheckSeconds = 2.0;    // how often the player's look is checked for the kept styles
-constexpr int kLookCheckStrikes = 2;         // a check that still misses a style right after dressing is not trusted
+constexpr int kLookCheckStrikes = 4;         // a check that still misses a style right after dressing is not trusted
 constexpr size_t kMaxKeptPerCharacter = 64;
 
 // Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
@@ -328,6 +328,7 @@ void finish_dressing()
 }
 
 // Puts the kept styles of the player's character into a copy of their look and asks the game to load it.
+bool wears(const std::vector<uint32_t>& on, const std::vector<uint32_t>& parts, uint32_t kit);
 std::vector<uint32_t> g_test_styles; // developer self-test: put on like kept styles while it runs
 
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
@@ -351,13 +352,17 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
     size_t worn = 0;
     bool copied = false;
     g_not_streamed.clear();
+    // What the ped itself wears decides whether a style is on: the copy of the look can still list a style that
+    // was taken off the ped.
+    std::vector<uint32_t> on_ped, ped_parts;
+    const bool ped_read = ped_worn_kits(ped, on_ped, ped_parts);
     if (coll && copy_ped_to_collection(ped, coll)) {
         copied = true;
         for (uint32_t kit : take_off)
             taken_off += remove_collection_item(coll, kit) ? 1 : 0;
         for (uint32_t kit : kits) {
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
-            const bool was_on = remove_collection_item(coll, kit);
+            const bool was_on = remove_collection_item(coll, kit) && (!ped_read || wears(on_ped, ped_parts, kit));
             if (!was_on)
                 remove_slot_rivals(coll, kit);
             if (!insert_kit(coll, kit))
@@ -391,9 +396,11 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         put_on, model, worn);
 }
 
+std::vector<uint32_t> g_seen_on; // kept styles the ped was seen wearing in this session (they can go on)
+
 // The first kept style the player does not wear right now, 0 when all are on (or it cannot be told). The game
 // dresses the player from the inventory in many places (after a purchase, a cut-scene, the wardrobe) without any
-// script call to watch, so the look itself is checked: a copy of it must hold every kept style.
+// script call to watch, so the ped itself is checked: its kit list must hold every kept style.
 uint32_t missing_kept_style(EntityHandle ped, uint32_t model)
 {
     std::vector<uint32_t> kits;
@@ -403,24 +410,20 @@ uint32_t missing_kept_style(EntityHandle ped, uint32_t model)
         if (it != g_kept.end())
             kits = it->second;
     }
-    if (kits.empty() || !outfit_calls_ready())
+    std::vector<uint32_t> on, parts;
+    if (kits.empty() || !ped_worn_kits(ped, on, parts))
         return 0;
     uint32_t missing = 0;
-    g_dressing = true;
-    const uint32_t coll = request_outfit_collection();
-    if (coll && copy_ped_to_collection(ped, coll)) {
-        for (uint32_t kit : kits) {
-            if (std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end())
-                continue;
-            if (!remove_collection_item(coll, kit)) { // false: the copy did not hold it
+    for (uint32_t kit : kits) {
+        if (std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end())
+            continue;
+        if (std::find(on.begin(), on.end(), kit) == on.end() && std::find(parts.begin(), parts.end(), kit) == parts.end()) {
+            if (!missing)
                 missing = kit;
-                break;
-            }
+        } else if (std::find(g_seen_on.begin(), g_seen_on.end(), kit) == g_seen_on.end()) {
+            g_seen_on.push_back(kit);
         }
     }
-    if (coll)
-        release_outfit_collection(coll);
-    g_dressing = false;
     return missing;
 }
 
@@ -487,6 +490,31 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         {0x00F9E728u, "NPC nails"},        {0x5A5DFD5Bu, "NPC hairstyle"}, {0x01D2E4C8u, "NPC tattoo"},
         {0x8B570C29u, "Jason's beard item"}, {0x8FFBF352u, "salon nails item"},
     };
+    if (g_options.self_test == 2) {
+        // Plays a mod that wants a kept style gone: takes the first kept style off whenever it is on.
+        static uint64_t until = 0, last = 0;
+        static int taken = 0;
+        const uint64_t now = GetTickCount64();
+        if (!until) {
+            until = now + 120000;
+            log("self-test 2: taking the first kept style off the player whenever it is on, for two minutes");
+        }
+        if (now > until || now - last < 1000 || g_state != Dress::Idle)
+            return;
+        last = now;
+        uint32_t kit = 0;
+        {
+            std::lock_guard<std::mutex> g(g_mutex);
+            const auto it = g_kept.find(model);
+            if (it != g_kept.end() && !it->second.empty())
+                kit = it->second[0];
+        }
+        if (kit && style_on_ped(ped, kit)) {
+            remove_kit_from_ped(ped, kit);
+            log("self-test 2: kept style %08X taken off (%d)", kit, ++taken);
+        }
+        return;
+    }
     static int phase = 0;
     static double wait = 0.0;
     static uint32_t saved = 0;
@@ -570,6 +598,8 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
 }
 
+uint64_t g_verify_at = 0; // a moment after the mod dressed the player: note which kept styles did go on
+
 void poll_dressing(double dt)
 {
     g_waited += dt;
@@ -583,6 +613,7 @@ void poll_dressing(double dt)
         g_dressing = false;
         log("kept NPC styles %s", ok ? "put back on" : "could not be put on");
         g_just_dressed = ok;
+        g_verify_at = ok ? GetTickCount64() + 400 : 0;
         g_since_look_check = 0.0;
         finish_dressing();
         return;
@@ -713,6 +744,7 @@ void on_purchase_applied(bool ok)
 // Another mod puts looks on the player (a character editor, a trainer's wardrobe ...): from then on the mod leaves
 // the player's look alone for the rest of the game session, so the two do not undo each other's work.
 std::atomic<bool> g_other_mod{false};
+std::atomic<uint64_t> g_script_dress_ms{0}; // the game's scripts (or a mod through them) last dressed the player
 std::atomic<bool> g_shop_visited{false};
 char g_other_mod_name[64] = ""; // written once, before g_other_mod is set
 
@@ -729,8 +761,42 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
             g_options.yield_to_other_mods ? ": bought NPC styles are no longer put back on in this game session"
                                           : " (other_look_mods=0: the mod carries on)");
     }
-    if (ped_lo == g_player_lo.load(std::memory_order_relaxed) && ped_hi == g_player_hi.load(std::memory_order_relaxed))
+    if (player) {
         g_player_dressed.store(true, std::memory_order_relaxed);
+        g_script_dress_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    }
+}
+
+// Not every mod dresses the player through the script calls watched above (a character editor may hook the game's
+// own dressing code). What shows then is the outcome: a kept style the mod put back on is gone again, over and over,
+// with no shop open and no dressing by the game's scripts in between. After the third time within a minute the mod
+// takes it that another mod wants the look its way and yields like above.
+bool g_went_on = true; // the styles were on, or the mod put them on, since the last loss counted
+constexpr int kLookFights = 3;
+constexpr uint64_t kLookFightWindowMs = 60000;
+
+bool note_look_fight(uint32_t kit)
+{
+    static uint64_t lost[kLookFights] = {};
+    const uint64_t now = GetTickCount64();
+    if (now - g_script_dress_ms.load(std::memory_order_relaxed) < 10000)
+        return false; // the game dressed the player just now: its doing, not a fight
+    if (std::find(g_seen_on.begin(), g_seen_on.end(), kit) == g_seen_on.end())
+        return false; // never seen on the player: it may simply not go on
+    if (!g_went_on)
+        return false; // still the same loss as last time
+    g_went_on = false;
+    std::copy(std::begin(lost) + 1, std::end(lost), std::begin(lost));
+    lost[kLookFights - 1] = now;
+    if (!lost[0] || now - lost[0] > kLookFightWindowMs || g_other_mod.load(std::memory_order_relaxed))
+        return false;
+    std::snprintf(g_other_mod_name, sizeof g_other_mod_name, "%s", "a mod that does not use the game's script calls");
+    g_other_mod.store(true, std::memory_order_release);
+    log("kept NPC style %08X was taken off the player %d times within a minute: another mod changes the look%s", kit,
+        kLookFights,
+        g_options.yield_to_other_mods ? "; bought NPC styles are no longer put back on in this game session"
+                                      : " (other_look_mods=0: the mod carries on)");
+    return g_options.yield_to_other_mods;
 }
 
 bool other_mod_changes_look() { return g_options.yield_to_other_mods && g_other_mod.load(std::memory_order_acquire); }
@@ -1086,7 +1152,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
         static double since_warning = 1e9;
         since_warning += 0.5;
         if (g_shop_visited.exchange(false) && since_warning > 300.0 && !loading && ped.valid() &&
-            show_message(host, g_options.mod_name, g_options.other_mod_text, 9.0f, g_log))
+            (ms_since_last_preview() < kShopQuietMs
+                 ? show_shop_hint(host, g_options.mod_name, g_options.other_mod_text, 8.0f)
+                 : show_message(host, g_options.mod_name, g_options.other_mod_text, 9.0f, g_log)))
             since_warning = 0.0;
         g_last_ped = ped;
         g_state = Dress::Idle;
@@ -1194,6 +1262,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 log("dev: wears:%s", line.substr(i, 162).c_str());
         }
     }
+    if (g_verify_at && GetTickCount64() >= g_verify_at) {
+        g_verify_at = 0;
+        missing_kept_style(ped, model);
+    }
     if (g_options.developer && g_options.self_test) {
         run_self_test(host, ped, model);
         if (g_state != Dress::Idle)
@@ -1227,8 +1299,13 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_just_dressed = false;
     if (!missing) {
         g_look_strikes = 0;
+        g_went_on = true;
         return;
     }
+    if (just_dressed)
+        g_went_on = true; // the game took the look with the style in it
+    if (note_look_fight(missing))
+        return;
     if (just_dressed && ++g_look_strikes >= kLookCheckStrikes) {
         g_look_check_off = true;
         log("kept NPC style %08X still reads as missing right after dressing: look check off for this session",
