@@ -152,6 +152,7 @@ size_t g_fillout_item_info = SIZE_MAX;
 size_t g_fillout_item_by_name = SIZE_MAX;
 size_t g_insert_outfit_item = SIZE_MAX;
 size_t g_validate_item_list = SIZE_MAX;
+size_t g_is_equipped = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
 size_t g_kit_exists = SIZE_MAX;
@@ -301,6 +302,38 @@ const char* other_caller(void* return_address)
     return name;
 }
 
+// Items a remove tile just took off. The game unequips by a request it works off a moment later, but the shop's
+// menu asks what is equipped right after the purchase and would keep the style in the look it goes back to.
+struct Unworn {
+    uint64_t guid[2] = {};
+    uint64_t until = 0;
+};
+std::mutex g_unworn_mutex;
+Unworn g_unworn[16];
+std::atomic<uint64_t> g_unworn_until{0};
+
+bool answered_as_unworn(const NativeCallContext* c)
+{
+    if (GetTickCount64() >= g_unworn_until.load(std::memory_order_relaxed) || c->arg_count < 2 || !c->args ||
+        !c->result || c->args[1] < 0x10000)
+        return false;
+    uint64_t guid[2];
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[1]), guid, sizeof guid, &got))
+        return false;
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<std::mutex> g(g_unworn_mutex);
+    for (const Unworn& u : g_unworn)
+        if (now < u.until && u.guid[0] == guid[0] && u.guid[1] == guid[1]) {
+            c->result[0] = 0;
+            static std::atomic<int> lines{0};
+            if (g_dev_log && lines.fetch_add(1) < 20)
+                g_dev_log("dev: the shop asked whether a style just removed is equipped: answered no");
+            return true;
+        }
+    return false;
+}
+
 // After a removal in a shop: every inventory and outfit native the shop's script calls for a while, with its first
 // arguments. Shows what the menu does when it goes back to its main list.
 std::atomic<uint64_t> g_trace_until{0};
@@ -309,7 +342,9 @@ std::atomic<int> g_trace_lines{0};
 void trace_call(size_t site, const NativeCallContext* c)
 {
     const char* name = kAliasSites[site].name;
-    if (std::strncmp(name, "ITEMDATABASE::", 14) == 0 || std::strncmp(name, "UNLOCK::", 8) == 0 || !g_dev_log ||
+    // Calls that only read are left out: a menu makes hundreds of them a second.
+    if (std::strstr(name, "_GET_") || std::strstr(name, "_IS_") || std::strstr(name, "DOES_") || !g_dev_log ||
+        std::strncmp(name, "ITEMDATABASE::", 14) == 0 || std::strncmp(name, "UNLOCK::", 8) == 0 ||
         g_trace_lines.fetch_add(1) >= 600)
         return;
     char line[220];
@@ -329,6 +364,8 @@ void detour(NativeCallContext* c)
     const HookTimer timer(Timed::ItemNatives);
     if (g_trace_until.load(std::memory_order_relaxed) && GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
         trace_call(I, c);
+    if (I == g_is_equipped && answered_as_unworn(c))
+        return;
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_kit(low(c->args[1]));
     // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
@@ -425,6 +462,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_kit_exists = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST") == 0)
             g_validate_item_list = i;
+        else if (std::strcmp(name, "INVENTORY::INVENTORY_IS_INVENTORY_ITEM_EQUIPPED") == 0)
+            g_is_equipped = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION") == 0)
             g_apply_item_collection = i;
         else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_FILLOUT_UI_DATA") == 0)
@@ -454,6 +493,20 @@ int install_alias_hooks(uintptr_t base, std::string& details)
 void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
+void answer_as_unworn(const uint64_t (&guid)[2], uint64_t ms)
+{
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<std::mutex> g(g_unworn_mutex);
+    Unworn* slot = &g_unworn[0];
+    for (Unworn& u : g_unworn)
+        if (u.until < slot->until)
+            slot = &u;
+    slot->guid[0] = guid[0];
+    slot->guid[1] = guid[1];
+    slot->until = now + ms;
+    if (g_unworn_until.load() < now + ms)
+        g_unworn_until = now + ms;
+}
 void trace_item_natives(uint64_t ms)
 {
     g_trace_lines = 0;

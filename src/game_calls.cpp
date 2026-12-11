@@ -163,6 +163,11 @@ int inventory_item_equipped(uint32_t inventory, uint32_t item)
     return found ? found[0x44] & 1 : -1;
 }
 
+bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2])
+{
+    return inventory_calls_ready() && guid_of_item(inventory, item, guid);
+}
+
 bool inventory_item_worn(uint32_t inventory, uint32_t item) { return inventory_item_equipped(inventory, item) == 1; }
 
 // A style stays in the inventory for good (the game's removal takes other kinds of items only); what the game does
