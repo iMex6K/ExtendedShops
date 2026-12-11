@@ -18,14 +18,48 @@
 
 <p align="center"><a href="README.md">English</a> | <b>Deutsch</b></p>
 
-<p align="center"><b>Jeder Style in jedem Shop.</b> Alle Frisuren, Bärte, Haarfarben, Tattoos, Piercings, Nägel,
-Make-up und Grillz für Jason und Lucia, auch die gesperrten und die, die das Spiel nur NPCs gibt.</p>
+<p align="center"><b>Trag, was die NPCs tragen.</b> 1.630 Frisuren, Bärte, Farben, Make-up, Tattoos, Piercings,
+Nägel und Grillz, die GTA VI nur NPCs anzieht, jetzt zu kaufen beim Friseur, im Tattoostudio und im Nagelstudio, für
+Jason und Lucia.</p>
 
-Friseure, Haarsalons, Nagelstudios und Tattoostudios zeigen in GTA VI normalerweise nur einen Teil dessen, was im
-Spiel steckt. Viele Styles sind hinter Magazinen, Story-Kapiteln, Editionen und Packs gesperrt, jede Filiale hat eine
-andere Auswahl, Jason und Lucia bekommen jeweils nur ihre Hälfte, und weit über tausend Styles tragen nur NPCs.
-ExtendedShops öffnet alles davon. Alles kommt aus den Daten des Spiels und erscheint in den normalen Shop-Menüs: Du
-gehst zum Friseur und die Listen sind einfach länger, mit einem eigenen Tab **NPCs** für die NPC-Frisuren.
+Auf den Straßen von Leonida laufen jede Menge Looks herum, die du nicht bekommst: die Gesichtstattoos der Gangs, die
+Frisuren der Leute auf der Straße, Bärte, Brauen und Make-up, die kein Shop verkauft. **ExtendedShops macht aus jedem
+davon einen normalen Shop-Artikel.** Sie stehen neben den Styles des Spiels, mit eigenem Tab **NPCs** beim Friseur,
+einem Namen, dem Logo des Mods auf der Kachel und der passenden Kamera, und sie bleiben an deiner Figur wie alles, was
+du kaufst.
+
+Dazu öffnet der Mod alles, was das Spiel in seinen Shops versteckt: Styles hinter Magazinen, Story-Kapiteln, Editionen
+und Packs, die Auswahl aller anderen Filialen und die Hälfte der Styles, die sonst nur die andere Figur bekommt.
+
+- 💇 **NPC-Styles für dich:** 1.630 Looks, die bisher nur NPCs hatten, gekauft, behalten und gespeichert wie jeder
+  andere Style.
+- 🛍️ **Eingebaut in die normalen Shops:** kein Overlay, kein Extra-Menü, keine Hotkeys. Du setzt dich in den Stuhl
+  und die Listen sind länger, mit neuen Tabs, die aussehen und funktionieren wie die des Spiels.
+- 🤝 **Gemacht für das Zusammenspiel mit anderen Mods:** zieht ein Charakter-Editor oder Trainer deine Figur um, merkt
+  ExtendedShops das und hält sich zurück, statt dagegen zu arbeiten. Hooks, die andere Mods schon gesetzt haben, werden
+  verkettet, nicht ersetzt.
+
+### Auf einen Blick
+
+| | |
+|---|---:|
+| **NPC-Styles als neue Shop-Artikel** | **1.630** |
+| &nbsp;&nbsp;Frisuren | 298 |
+| &nbsp;&nbsp;Piercings | 255 |
+| &nbsp;&nbsp;Make-up | 218 |
+| &nbsp;&nbsp;Nägel | 190 |
+| &nbsp;&nbsp;Haarfarben | 184 |
+| &nbsp;&nbsp;Augenbrauen | 158 |
+| &nbsp;&nbsp;Bartfarben | 118 |
+| &nbsp;&nbsp;Bärte und Schnurrbärte | 98 |
+| &nbsp;&nbsp;Tattoos | 75 |
+| &nbsp;&nbsp;Gang-Gesichtstattoos | 30 |
+| &nbsp;&nbsp;Grillz | 6 |
+| **Spiel-Styles in Shops, die sie vorher nicht hatten** (Styles der anderen Figur, Styles ohne Shop) | **1.337** |
+| **Neu in den Shops, insgesamt** | **fast 3.000** |
+
+Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet. Die vollständigen Listen stehen in
+[`docs/styles`](docs/styles).
 
 > [!WARNING]
 > **In Arbeit.** Rechne mit Fehlern, fehlenden Styles und gelegentlichen Abstürzen. **Sichere deine Spielstände,
@@ -71,13 +105,7 @@ gehst zum Friseur und die Listen sind einfach länger, mit einem eigenen Tab **N
 
 ## Funktionen
 
-- **Gesperrte Styles offen:** Styles, die ein Magazin, ein Story-Kapitel, eine Edition oder ein Pack brauchen, sind
-  sofort kaufbar
-- **Volle Shop-Listen:** jede Filiale bietet alles, was irgendein Shop dieser Art verkauft
-- **Styles beider Figuren:** Jasons Styles in Lucias Shops und umgekehrt, mit den Tabs, die nur der Shop der anderen
-  Figur hat (Lucia bekommt Bart und Rasur, Jason Make-up), und einem eigenen Tab **Jason** / **Lucia** pro Reihe,
-  damit die Styles der anderen Figur nicht zwischen deinen eigenen landen
-- **Rund 1.600 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Augenbrauen,
+- **1.630 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Augenbrauen,
   Make-up, Tattoos, Piercings, Nägel und Grillz, die das Spiel nur NPCs anzieht. Jeder steht neben den Artikeln
   derselben Art, mit passender Kamera und Pose; die NPC-Frisuren haben einen eigenen Tab (**NPCs**)
 - **Gang-Gesichtstattoos:** die 30 Gesichtstattoos der NPCs im Tattoostudio unter Kopf & Hals
@@ -85,12 +113,19 @@ gehst zum Friseur und die Listen sind einfach länger, mit einem eigenen Tab **N
   sind, wenn kein NPC damit in der Nähe ist (dafür wird kein NPC erzeugt)
 - **Namen, Logo und Badge:** NPC-Styles bekommen lesbare Namen ("NPC Hairstyle 12"), das ExtendedShops-Logo auf der
   Kachel statt eines leeren Bildes und den Mod-Namen dort, wo das Spiel einen Pack-Namen zeigt
+- **Gesperrte Styles offen:** Styles, die ein Magazin, ein Story-Kapitel, eine Edition oder ein Pack brauchen, sind
+  sofort kaufbar
+- **Volle Shop-Listen:** jede Filiale bietet alles, was irgendein Shop dieser Art verkauft
+- **Styles beider Figuren:** Jasons Styles in Lucias Shops und umgekehrt, mit den Tabs, die nur der Shop der anderen
+  Figur hat (Lucia bekommt Bart und Rasur, Jason Make-up), und einem eigenen Tab **Jason** / **Lucia** pro Reihe,
+  damit die Styles der anderen Figur nicht zwischen deinen eigenen landen
 - **Gekaufte Styles bleiben:** NPC-Styles landen wie echte im Inventar, und der Mod zieht sie nach dem Laden eines
   Spielstands und nach dem Umziehen durch das Spiel wieder an
 - **"Remove Mod Styles":** eine eigene Kachel bei Friseuren und Tattoostudios, die alle Styles des Mods auf einmal
   wieder entfernt (praktisch nach einem Tattoo zu viel)
-- **Verträgt sich mit anderen Look-Mods:** zieht ein Charakter-Editor oder Trainer die Figur um, hört ExtendedShops für
-  diese Sitzung auf, seine Styles wieder anzuziehen, statt dagegen zu arbeiten
+- **Kompatibel mit anderen Mods:** zieht ein Charakter-Editor oder Trainer die Figur um, hört ExtendedShops für diese
+  Sitzung auf, seine Styles wieder anzuziehen, statt dagegen zu arbeiten; Hooks anderer Mods werden verkettet
+- **Alles in den normalen Shop-Menüs:** kein Overlay, kein Extra-Fenster; neue Tabs und Kacheln sehen aus wie die des Spiels
 - **Einstellungen im F4-Menü** (vise-menu) und in einer kommentierten ini; jeder Text des Mods ist änderbar
 - **Updates bei laufendem Spiel** über VISEs Plugin-Watch
 
@@ -232,6 +267,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 - **Spielstand laden:** der Spielstand behält gekaufte NPC-Styles im Inventar, aber das Spiel zieht beim Laden nicht
   immer alle wieder an (zum Beispiel Gesichtstattoos, weil deren Kits erst etwas später geladen sind). Mit
   `redress_after_load` zieht der Mod sie ein paar Sekunden nach dem Laden an, kurz siehst du deine Figur also ohne sie.
+- **Manche NPC-Styles kommen und gehen:** knapp die Hälfte der NPC-Styles hält der Mod geladen; die anderen gibt es
+  nur, solange das Spiel einen NPC geladen hat, der sie trägt, und sie erscheinen im Shop, sobald das der Fall ist.
 - **Nicht jeder NPC-Style passt:** NPC-Frisuren sind für NPC-Köpfe gemacht, manche schweben oder ragen bei Jason und
   Lucia durch. Das gilt auch für manche Styles der anderen Figur.
 - **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update

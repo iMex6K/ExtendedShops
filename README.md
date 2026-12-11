@@ -18,14 +18,44 @@
 
 <p align="center"><b>English</b> | <a href="README.de.md">Deutsch</a></p>
 
-<p align="center"><b>Every style in every shop.</b> All hairstyles, beards, hair colours, tattoos, piercings, nails,
-make-up and grillz for Jason and Lucia, including the locked ones and the ones the game only gives to NPCs.</p>
+<p align="center"><b>Wear what the NPCs wear.</b> 1,630 hairstyles, beards, colours, make-up, tattoos, piercings,
+nails and grillz that GTA VI only ever puts on NPCs, now for sale in the barber, the tattoo studio and the nail salon,
+for Jason and Lucia.</p>
 
-Barbers, hair salons, nail salons and tattoo studios in GTA VI normally show only a part of what the game has. Many
-styles are locked behind magazines, story chapters, editions and packs, every branch sells a different selection,
-Jason and Lucia each get only their own half, and well over a thousand styles are only ever worn by NPCs.
-ExtendedShops opens all of it. Everything comes from the game's own data and shows up in the game's own shop menus:
-you walk into a barber and the lists are simply longer, with an extra **NPCs** tab for the NPC hairstyles.
+The streets of Leonida are full of looks you can't get: the gang members' face tattoos, the hairstyles of the people
+on the street, beards, brows and make-up no shop sells. **ExtendedShops turns every one of them into a normal
+shop item.** They sit next to the game's own styles, with their own **NPCs** tab at the barber, a name, the mod's logo
+on their tile, the right camera, and they stay on your character like anything you bought.
+
+On top of that the mod opens up everything the game itself hides in its shops: styles locked behind magazines, story
+chapters, editions and packs, the selection of every other branch, and the other character's half of the styles.
+
+- 💇 **NPC styles for you:** 1,630 looks that were NPC-only, bought, kept and saved like any other style.
+- 🛍️ **Built into the game's own shops:** no overlay, no extra menu, no hotkeys. You sit down in the chair and the
+  lists are longer, with new tabs that look and work like the game's own.
+- 🤝 **Made to live next to other mods:** when a character editor or trainer dresses your character, ExtendedShops
+  notices it and steps back instead of fighting it. Hooks that other mods already placed are chained, not replaced.
+
+### At a glance
+
+| | |
+|---|---:|
+| **NPC styles as new shop items** | **1,630** |
+| &nbsp;&nbsp;Hairstyles | 298 |
+| &nbsp;&nbsp;Piercings | 255 |
+| &nbsp;&nbsp;Make-up | 218 |
+| &nbsp;&nbsp;Nails | 190 |
+| &nbsp;&nbsp;Hair colours | 184 |
+| &nbsp;&nbsp;Brows | 158 |
+| &nbsp;&nbsp;Beard colours | 118 |
+| &nbsp;&nbsp;Beards and moustaches | 98 |
+| &nbsp;&nbsp;Tattoos | 75 |
+| &nbsp;&nbsp;Gang face tattoos | 30 |
+| &nbsp;&nbsp;Grillz | 6 |
+| **Game styles added to shops that did not sell them** (other character's styles, styles no shop sells) | **1,337** |
+| **New in the shops, in all** | **almost 3,000** |
+
+Plus every magazine, chapter, edition and pack style unlocked. The full lists are in [`docs/styles`](docs/styles).
 
 > [!WARNING]
 > **Work in progress.** Expect bugs, missing styles and the occasional crash. **Back up your saves before you
@@ -75,12 +105,7 @@ you walk into a barber and the lists are simply longer, with an extra **NPCs** t
 
 ## Features
 
-- **Locked styles open:** styles that need a magazine, a story chapter, an edition or a pack can be bought right away
-- **Whole shop lists:** every branch offers everything any shop of its kind sells
-- **Both characters' styles:** Jason's styles in Lucia's shops and the other way round, with the menu tabs only the
-  other character's shop has (Lucia gets Facial Hair and Shaves, Jason gets Makeup) and an extra **Jason** / **Lucia**
-  tab per row, so the other character's styles don't get mixed into your own lists
-- **About 1,600 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, brows, make-up,
+- **1,630 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, brows, make-up,
   tattoos, piercings, nails and grillz that the game only puts on NPCs. Each sits next to the shop items of the same
   kind, with the right camera and pose; the NPC hairstyles get a tab of their own (**NPCs**)
 - **Gang face tattoos:** the 30 NPC face tattoos in the tattoo studio under Head & Neck
@@ -88,12 +113,18 @@ you walk into a barber and the lists are simply longer, with an extra **NPCs** t
   when no NPC wearing them is around (no NPC is spawned for that)
 - **Names, logo and badge:** NPC styles get readable names ("NPC Hairstyle 12"), the ExtendedShops logo on their tile
   instead of an empty picture, and the mod's name where the game shows a pack name
+- **Locked styles open:** styles that need a magazine, a story chapter, an edition or a pack can be bought right away
+- **Whole shop lists:** every branch offers everything any shop of its kind sells
+- **Both characters' styles:** Jason's styles in Lucia's shops and the other way round, with the menu tabs only the
+  other character's shop has (Lucia gets Facial Hair and Shaves, Jason gets Makeup) and an extra **Jason** / **Lucia**
+  tab per row, so the other character's styles don't get mixed into your own lists
 - **Bought styles stay:** NPC styles are booked into the inventory like real ones, and the mod puts them back on after
   a save is loaded and after the game dresses the player again
 - **"Remove Mod Styles":** a tile of its own in barbers and tattoo studios that takes all of the mod's styles off the
   character in one go (handy after one tattoo too many)
-- **Plays fair with other look mods:** when a character editor or trainer dresses the player, ExtendedShops stops
-  putting its styles back on for that session instead of fighting it
+- **Compatible with other mods:** when a character editor or trainer dresses the player, ExtendedShops stops
+  putting its styles back on for that session instead of fighting it, and hooks other mods placed are chained
+- **Everything inside the normal shop menus:** no overlay or extra window; new tabs and tiles look like the game's own
 - **Settings in the F4 menu** (vise-menu) and in a commented ini file; every text the mod shows can be changed
 - **Updates while the game runs** with VISE's plugin watch
 
@@ -233,6 +264,8 @@ All in `bin\plugins\ExtendedShops\`:
   back on when it loads (face tattoos for example, since their kits are only loaded a little later). With
   `redress_after_load` the mod puts them on a few seconds after loading, so for a moment you can see your character
   without them.
+- **Some NPC styles come and go:** a little under half of the NPC styles are kept loaded by the mod; the others are only in
+  the game while it has streamed an NPC that wears them, and show up in the shop once it has.
 - **Not every NPC style fits:** NPC hairstyles are made for NPC heads, some float or clip on Jason and Lucia. The same
   goes for some of the other character's styles.
 - **Game restart for new styles:** the item tables are extended once per session, so new styles from an update only
