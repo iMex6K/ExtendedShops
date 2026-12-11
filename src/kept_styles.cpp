@@ -2356,6 +2356,21 @@ void kept_styles_tick(const vise::Host& host, double dt)
                         pass, other.hash, t == TakeOff::Asked ? "asked" : "not asked", static_cast<long long>(answer), mark);
                     ++others;
                 }
+            // Off the player too: every other NPC style of the kind the ped itself wears (several were seen at once,
+            // Nico 2026-12-11 22:13), whether the kept list knows it or not.
+            if (std::vector<uint32_t> on, parts; pass == 1 && ped_worn_kits(ped, on, parts)) {
+                int taken = 0;
+                for (const AppearanceItem& other : kVirtualStyleKits)
+                    if (other.group == a.group && other.hash != mark &&
+                        std::find(on.begin(), on.end(), other.hash) != on.end()) {
+                        g_dressing = true;
+                        take_style_off_ped(ped, other.hash);
+                        g_dressing = false;
+                        ++taken;
+                    }
+                log("NPC make-up or nails, pass 1: %d older ones of the kind taken off the player (%08X stays, the player %s it)",
+                    taken, mark, std::find(on.begin(), on.end(), mark) != on.end() ? "wears" : "does not wear");
+            }
             const bool worn = inventory_item_worn(inv, mark);
             int64_t answer = -1;
             bool asked = false;
