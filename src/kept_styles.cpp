@@ -1471,6 +1471,12 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     g_dressing = true;
     for (uint32_t kit : g_take_off)
         take_style_off_ped(ped, kit);
+    {
+        // A removed style is no longer one the shop previews, however lately it was bought.
+        std::lock_guard<std::mutex> g(g_preview_mutex);
+        for (uint32_t kit : g_take_off)
+            g_previewed_ms.erase(kit);
+    }
     if (const EntityHandle other = shop_ped(); g_options.menu_look_fix && other.valid() && !(other == ped)) {
         for (uint32_t kit : g_take_off)
             take_style_off_ped(other, kit);
@@ -1564,9 +1570,46 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     g_dressing = false;
 }
 
+// The shop's own ped (a barber shows its menu on one): styles a remove tile took off stay off it too, whatever the
+// mod is doing with the player. The shop's script puts the item back on that ped about two seconds after a tile's
+// purchase, so for a while after a removal this looks every frame.
+bool g_shop_ped_refresh = false;
+
+void shop_ped_off_check()
+{
+    static uint64_t checked = 0;
+    const uint64_t now = GetTickCount64();
+    const bool after_removal = now + 100000 < g_watch_removed_until; // the first 20 s of the two minutes watched
+    if (!g_options.menu_look_fix || (!after_removal && now - checked < 300))
+        return;
+    checked = now;
+    const EntityHandle other = shop_ped();
+    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    if (!other.valid() || other == player || !model)
+        return;
+    SlowPart t("off check, shop ped");
+    static int logged = 0, skipped = 0;
+    const bool was_dressing = g_dressing.exchange(true);
+    for (uint32_t kit : off_styles_worn(other, model)) {
+        if (previewed_lately(kit)) {
+            if (skipped < 20 && ++skipped)
+                log("style %08X taken off by a remove tile is on the shop's own ped: left on, the shop previews it", kit);
+            continue;
+        }
+        take_style_off_ped(other, kit);
+        g_shop_ped_refresh = true;
+        if (logged < 60 && ++logged)
+            log("style %08X taken off by a remove tile was on the shop's own ped again: taken off", kit);
+    }
+    g_dressing = was_dressing;
+}
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
+    if (g_state != Dress::Loading)
+        shop_ped_off_check();
     if (g_state == Dress::Loading) {
         poll_dressing(dt);
         return;
@@ -1750,25 +1793,15 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     // Styles a remove tile took off stay off, in a shop too: its menu puts the look from before back on when the
     // player leaves a list. Not the style the shop is previewing right now (the player may want it back).
-    // The shop's own ped (a barber shows its menu on one): the same, whatever the mod is doing with the player.
-    static uint64_t other_checked = 0;
-    if (const EntityHandle other = shop_ped();
-        g_options.menu_look_fix && other.valid() && !(other == ped) && GetTickCount64() - other_checked >= 300) {
-        other_checked = GetTickCount64();
-        SlowPart t("off check, shop ped");
-        static int logged = 0, skipped = 0;
-        const bool was_dressing = g_dressing.exchange(true);
-        for (uint32_t kit : off_styles_worn(other, model)) {
-            if (previewed_lately(kit)) {
-                if (skipped < 20 && ++skipped)
-                    log("style %08X taken off by a remove tile is on the shop's own ped: left on, the shop previews it", kit);
-                continue;
-            }
-            take_style_off_ped(other, kit);
-            if (logged < 60 && ++logged)
-                log("style %08X taken off by a remove tile was on the shop's own ped again: taken off", kit);
+    // The shop's ped lost a style after the script put it back on: its look is loaded again, so that what is left
+    // of the style (a hairstyle's stubble on the scalp) goes too and the ped looks like the tile's preview.
+    if (g_shop_ped_refresh && (g_state == Dress::Idle || g_state == Dress::Settling)) {
+        g_shop_ped_refresh = false;
+        if (const EntityHandle other = shop_ped(); other.valid() && !(other == ped)) {
+            log("the shop's own ped: its look is loaded again without the removed styles");
+            start_dressing(other, model, true);
+            return;
         }
-        g_dressing = was_dressing;
     }
     static uint64_t off_checked = 0;
     if (g_state == Dress::Idle && GetTickCount64() - off_checked >= 300) {
