@@ -12,7 +12,6 @@
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.4.0%2B-1f1f2e?style=for-the-badge" alt="VISE 0.4.0+"></a>
-  <img src="https://img.shields.io/badge/status-work%20in%20progress-1f1f2e?style=for-the-badge" alt="Work in progress">
   <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
 </p>
 
@@ -61,10 +60,6 @@ chapters, editions and packs, the selection of every other branch, and the other
 
 Plus every magazine, chapter, edition and pack style unlocked. The full lists are in [`docs/styles`](docs/styles).
 
-> [!WARNING]
-> **Work in progress.** Expect bugs, missing styles and the occasional crash. **Back up your saves before you
-> try it.**
-
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
 ## Contents
@@ -84,7 +79,7 @@ Plus every magazine, chapter, edition and pack style unlocked. The full lists ar
   - [Logo and symbol](#logo-and-symbol)
   - [Files](#files)
 - [Other mods](#other-mods)
-- [Known limitations](#known-limitations)
+- [Known issues](#known-issues)
 - [All styles at a glance](#all-styles-at-a-glance)
 - [How it works](#how-it-works)
 - [Notes for other modders](#notes-for-other-modders)
@@ -288,16 +283,17 @@ All in `bin\plugins\ExtendedShops\`:
 - **Other mods that hook the game's text lookup** are chained, not replaced.
 - **vise-menu** is optional; without it, use the ini.
 
-## Known limitations
+## Known issues
 
+- **Not every style fits every character model.** NPC styles were made for NPC heads and bodies, and some of the other
+  character's styles for the other body. On Jason or Lucia hair can float above the head or clip through it, and grillz
+  can sit in the wrong place. Preview a style before you buy it.
 - **Loading a save:** the save keeps bought NPC styles in the inventory, but the game does not always put all of them
   back on when it loads (face tattoos for example, since their kits are only loaded a little later). With
   `redress_after_load` the mod puts them on a few seconds after loading, so for a moment you can see your character
   without them.
 - **Some NPC styles come and go:** a little under half of the NPC styles are kept loaded by the mod; the others are only in
   the game while it has streamed an NPC that wears them, and show up in the shop once it has.
-- **Not every NPC style fits:** NPC hairstyles are made for NPC heads, some float or clip on Jason and Lucia. The same
-  goes for some of the other character's styles.
 - **Game restart for new styles:** the item tables are extended once per session, so new styles from an update only
   appear after a restart.
 - **Remove Mod Styles** is still in test (off by default); the nail salon's entry crashed the game once and has a
