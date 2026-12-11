@@ -951,17 +951,11 @@ uint64_t g_preview_line_ms = 0;
 std::unordered_map<uint32_t, uint64_t> g_previewed_ms; // style -> when a shop last put it into a preview
 
 constexpr uint64_t kTileShownLongestMs = 10 * 60 * 1000;
-// The shop is showing this style (or did a moment ago): it is not to be taken off the ped the menu shows.
-bool previewed_lately(uint32_t kit)
+// A shop put this style into a preview since the last removal (a removal erases the marks of what it removed).
+bool previewed_since_removal(uint32_t kit)
 {
     std::lock_guard<std::mutex> g(g_preview_mutex);
-    const auto it = g_previewed_ms.find(kit);
-    if (it == g_previewed_ms.end())
-        return false;
-    // The style the shop put into its preview last is the one being looked at, however long the player stays on
-    // it (the hair went bald in the hairstyle list after 8 s).
-    const uint64_t ago = GetTickCount64() - it->second;
-    return ago < kShopQuietMs || (kit == g_last_kit.load(std::memory_order_relaxed) && ago < kTileShownLongestMs);
+    return g_previewed_ms.count(kit) != 0;
 }
 bool g_preview_line_has_tile = false;
 // When a remove tile was last part of the shop's preview; 0 once a preview without one followed. While it is
@@ -1634,8 +1628,11 @@ void shop_ped_off_check()
 {
     static uint64_t checked = 0;
     const uint64_t now = GetTickCount64();
+    // Only in the minute after a remove tile was bought: then the shop's script puts the removed hair back on its
+    // ped in the main menu. At any other time a style of the off list on that ped is one the player is looking at
+    // in a list (it went bald there after a few seconds).
     const bool after_removal = now + 100000 < g_watch_removed_until; // the first 20 s of the two minutes watched
-    if (!g_options.menu_look_fix || (!after_removal && now - checked < 300))
+    if (!g_options.menu_look_fix || now + 60000 >= g_watch_removed_until || (!after_removal && now - checked < 300))
         return;
     checked = now;
     const EntityHandle other = shop_ped();
@@ -1647,7 +1644,7 @@ void shop_ped_off_check()
     static int logged = 0, skipped = 0;
     const bool was_dressing = g_dressing.exchange(true);
     for (uint32_t kit : off_styles_worn(other, model)) {
-        if (previewed_lately(kit)) {
+        if (previewed_since_removal(kit)) {
             if (skipped < 20 && ++skipped)
                 log("style %08X taken off by a remove tile is on the shop's own ped: left on, the shop previews it", kit);
             continue;

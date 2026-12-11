@@ -386,7 +386,7 @@ uint32_t watched_key_in(const NativeCallContext* c)
     if (!a || !c->args)
         return 0;
     const uint32_t b = g_compare_key.load(std::memory_order_relaxed);
-    for (uint64_t i = 0; i < c->arg_count && i < 6; ++i) {
+    for (int i = 0; i < static_cast<int>(c->arg_count) && i < 6; ++i) {
         const uint32_t v = low(c->args[i]);
         if (v == a || (b && v == b))
             return v;
@@ -482,19 +482,43 @@ void detour(NativeCallContext* c)
         if (error != 0 && g_purchase_fix && g_purchase_fix(error))
             c->result[0] = 0;
         if (g_dev_log && g_watch_key.load(std::memory_order_relaxed)) {
+            // Research: what the list holds (the array object and the entries it points to) and the game's answer.
             static std::atomic<int> lines{0};
-            static std::atomic<uint64_t> last{~0ull};
-            uint32_t first[6] = {};
+            static std::mutex seen_mutex;
+            static std::unordered_map<uint64_t, int> seen;
+            uint64_t head[10] = {};
             SIZE_T got = 0;
-            ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[1]), first, sizeof first, &got);
-            const uint64_t what = (static_cast<uint64_t>(error) << 32) ^ first[0] ^ (static_cast<uint64_t>(first[2]) << 7);
-            if (last.exchange(what) != what && lines.fetch_add(1) < 150) {
-                char line[220];
-                std::snprintf(line, sizeof line,
-                              "watch: item list checked (list starts %08X %08X %08X %08X %08X %08X): the game said %08X, "
-                              "the menu is told %08X", first[0], first[1], first[2], first[3], first[4], first[5], error,
-                              low(c->result[0]));
-                g_dev_log(line);
+            ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[1]), head, sizeof head, &got);
+            std::string text;
+            uint64_t sum = error;
+            char part[40];
+            for (const uint64_t q : head) {
+                std::snprintf(part, sizeof part, " %llX", static_cast<unsigned long long>(q));
+                text += part;
+            }
+            for (const uint64_t q : head) {
+                uint32_t entry[20] = {};
+                if (q < 0x10000 || (q >> 40) == 0x7F || (q >> 47) ||
+                    !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(q), entry, sizeof entry, &got))
+                    continue;
+                text += " | entry:";
+                for (size_t i = 0; i < std::size(entry); ++i) {
+                    std::snprintf(part, sizeof part, " %08X", entry[i]);
+                    text += part;
+                    if (i >= 2 && i < 10)
+                        sum = sum * 1099511628211ull ^ entry[i];
+                }
+            }
+            bool fresh;
+            {
+                std::lock_guard<std::mutex> g(seen_mutex);
+                fresh = seen[sum]++ == 0;
+            }
+            if (fresh && lines.fetch_add(1) < 120) {
+                char line[80];
+                std::snprintf(line, sizeof line, "watch: item list checked, the game said %08X, the menu is told %08X:",
+                              error, low(c->result[0]));
+                g_dev_log(line + text);
             }
         }
         on_purchase_checked(low(c->result[0]));
