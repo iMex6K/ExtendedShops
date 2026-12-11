@@ -10,6 +10,8 @@
 // the kept NPC style of that kind.
 #pragma once
 
+#include <vector>
+
 #include <vise.hpp>
 
 #include <cstdint>
@@ -62,6 +64,8 @@ uint64_t ms_since_last_preview();
 void kept_styles_tick(const vise::Host& host, double dt);
 // Menu actions.
 void kept_styles_redress_now();
+// Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
+std::vector<uint32_t> kept_style_kits();
 void kept_styles_forget();
 // The shops' tile that takes the mod's styles off (mod_actions.hpp): its preview shows the look without the kept
 // styles, buying it empties the character's list and dresses the player without them (done by the next tick).

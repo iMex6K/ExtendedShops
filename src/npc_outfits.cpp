@@ -124,6 +124,50 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     }
     clock += dt;
     since_check += dt;
+    // The kept styles first: the game builds the character wheel's portraits while a save loads, and a style whose
+    // kit is not in the store by then is missing in the portrait (2026-12-11: Jason bald in the wheel after every
+    // game start). Their models are asked for at once and again every 2 s until the kits are there, outside the
+    // slow round below.
+    {
+        static double since_fast = 1.0, fast_asked_at[kModels];
+        static bool fast_told[kModels];
+        static bool all_there = true;
+        since_fast += dt;
+        if (wishes.all && since_fast >= 0.25) {
+            since_fast = 0.0;
+            size_t missing = 0, asked_now = 0;
+            for (const uint32_t kit : kept_style_kits()) {
+                if (kit_in_store_now(kit))
+                    continue;
+                ++missing;
+                for (size_t i = 0; i < kModels && asked_now < 8; ++i) {
+                    const NpcKitModel& m = kNpcKitModels[i];
+                    bool holds = false;
+                    for (size_t k = 0; k < m.kit_count && !holds; ++k)
+                        holds = kNpcModelKits[m.first_kit + k] == kit;
+                    if (!holds || (fast_asked_at[i] != 0.0 && clock - fast_asked_at[i] < 2.0))
+                        continue;
+                    if (request_outfit(base, m.model)) {
+                        fast_asked_at[i] = clock;
+                        ++asked_now;
+                        if (log && !fast_told[i]) {
+                            fast_told[i] = true;
+                            char text[160];
+                            std::snprintf(text, sizeof text, "NPC outfits: kept style %08X is not in the kit store, its model %s is asked for first",
+                                          kit, m.name ? m.name : "?");
+                            log(text);
+                        }
+                    }
+                    break;
+                }
+            }
+            if (log && (missing == 0) != all_there) {
+                all_there = missing == 0;
+                log(all_there ? "NPC outfits: every kept style is in the kit store" :
+                                "NPC outfits: kept styles are missing in the kit store (a load?), asked for first");
+            }
+        }
+    }
     if (since_check < kCheckSeconds)
         return;
     since_check = 0.0;

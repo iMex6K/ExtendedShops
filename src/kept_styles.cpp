@@ -2370,6 +2370,15 @@ bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, ou
 
 void kept_styles_redress_now() { g_redress_asked = true; }
 
+std::vector<uint32_t> kept_style_kits()
+{
+    std::vector<uint32_t> kits;
+    std::lock_guard<std::mutex> g(g_mutex);
+    for (const auto& [model, list] : g_kept)
+        kits.insert(kits.end(), list.begin(), list.end());
+    return kits;
+}
+
 void kept_styles_forget()
 {
     std::lock_guard<std::mutex> g(g_mutex);
