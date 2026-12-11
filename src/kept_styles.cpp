@@ -379,6 +379,28 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         if (it != g_kept.end())
             kits = it->second;
     }
+    // The list of kept styles is one per model, not per save: what this save's inventory says about each style is
+    // logged whenever it changes, and with [Developer] per_save=1 a style this save does not hold is not put on.
+    if (const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0; inv && !kits.empty()) {
+        static std::string last;
+        std::string line;
+        std::vector<uint32_t> held;
+        for (uint32_t kit : kits) {
+            const uint32_t n = inventory_item_count(inv, kit);
+            char part[40];
+            std::snprintf(part, sizeof part, " %08X:%u%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "");
+            line += part;
+            if (n)
+                held.push_back(kit);
+        }
+        if (line != last) {
+            last = line;
+            log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
+                inv, line.c_str(), g_options.per_save ? " -- styles with count 0 are not put on" : "");
+        }
+        if (g_options.per_save)
+            kits = held;
+    }
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
     if ((kits.empty() && !refresh) || !outfit_calls_ready())
         return;

@@ -30,6 +30,7 @@ struct KeptStylesOptions {
     bool price_rows = true;                  // [Developer] price_rows: costs written into the NPC styles' own entries
     bool menu_look_fix = true;               // [Developer] menu_look_fix: a removed style reads as not equipped at once
     bool outfit_repair = false;              // [Developer] outfit_repair: take the player's styles out of the other character's stored outfit
+    bool per_save = false;                   // [Developer] per_save: a kept style this save's inventory lacks is not put on
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).
