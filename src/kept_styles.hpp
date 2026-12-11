@@ -27,6 +27,7 @@ struct KeptStylesOptions {
     std::string removed_text;                // message after a shop's tile took the mod's styles off
     bool removed_alert = false;              // ... as the game's alert screen with a button, else a message card
     int self_test = 0;                       // developer: 1 styles on and off again, 2 play a mod that fights the look
+    bool menu_look_fix = true;               // [Developer] menu_look_fix: a removal also clears the shop's own looks
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).

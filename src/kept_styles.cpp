@@ -957,10 +957,68 @@ void flush_preview_line()
 // out: the hair colour and the face tattoos would vanish while another style is tried on. After each kit the shop
 // puts into its preview collection, the kept styles are put in as well, and those the previewed style replaces are
 // taken out (the shop keeps one collection for all its previews).
+// The looks a shop menu builds (each a collection the script fills kit by kit): the newest few. The menu keeps one
+// of them as the look it goes back to when a list is left, so a removal has to take its styles out of them too.
+struct SeenCollection {
+    uint32_t coll = 0;
+    uint64_t ms = 0;
+};
+std::mutex g_collections_mutex;
+SeenCollection g_collections[8];
+
+void note_collection(uint32_t coll)
+{
+    std::lock_guard<std::mutex> g(g_collections_mutex);
+    SeenCollection* oldest = &g_collections[0];
+    for (SeenCollection& c : g_collections) {
+        if (c.coll == coll) {
+            c.ms = GetTickCount64();
+            return;
+        }
+        if (c.ms < oldest->ms)
+            oldest = &c;
+    }
+    *oldest = {coll, GetTickCount64()};
+}
+
+// Called by the tick after a removal.
+void clear_shop_looks(const std::vector<uint32_t>& styles)
+{
+    constexpr uint64_t kShopVisitMs = 20 * 60 * 1000;
+    if (!g_options.menu_look_fix || !outfit_calls_ready())
+        return;
+    SeenCollection seen[std::size(g_collections)];
+    {
+        std::lock_guard<std::mutex> g(g_collections_mutex);
+        std::copy(std::begin(g_collections), std::end(g_collections), seen);
+    }
+    const uint64_t now = GetTickCount64();
+    g_dressing = true;
+    for (const SeenCollection& c : seen) {
+        if (!c.coll || now - c.ms > kShopVisitMs)
+            continue;
+        std::string line;
+        char word[12];
+        for (uint32_t style : styles) {
+            std::vector<uint32_t> kits = kits_of_item(style);
+            kits.push_back(style);
+            for (uint32_t kit : kits)
+                if (remove_collection_item(c.coll, kit)) {
+                    std::snprintf(word, sizeof word, " %08X", kit);
+                    line += word;
+                }
+        }
+        log("the mod's styles removed in a shop: the shop's look %08X (filled %llu s ago) held:%s", c.coll,
+            static_cast<unsigned long long>((now - c.ms) / 1000), line.empty() ? " none of them" : line.c_str());
+    }
+    g_dressing = false;
+}
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
         return;
+    note_collection(coll);
     std::vector<uint32_t> kits;
     {
         std::lock_guard<std::mutex> g(g_mutex);
@@ -1397,6 +1455,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     for (uint32_t kit : g_take_off)
         take_style_off_ped(ped, kit);
     g_dressing = false;
+    clear_shop_looks(g_take_off);
     log("the mod's styles removed in a shop: %zu styles taken off the player", g_take_off.size());
     g_take_off.clear();
     if (!g_options.removed_text.empty() &&
