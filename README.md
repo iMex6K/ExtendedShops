@@ -249,6 +249,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Lays `symbol.png` over the logo's bottom right corner |
 | `start_message` | 1 | Hint box a few seconds after loading that says the mod is loaded |
+| `ready_message` | 1 | A second message once all NPC styles are loaded after the game start |
 | `developer` | 0 | For development: extra log lines and a menu action that writes data for the generators in `tools/` |
 | `groups` | all | Kinds of styles to open: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
 
@@ -267,6 +268,7 @@ the mod another name.
 | `remove_nails` | `Remove Mod Nails` (nail salon's tab) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Version {version} loaded` (`{version}` = the mod's version) |
+| `ready_message` | `All {count} NPC styles are ready` (`{count}` = number of NPC styles loaded) |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
 
 ### Logo and symbol

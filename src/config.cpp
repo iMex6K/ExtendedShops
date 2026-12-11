@@ -66,6 +66,8 @@ constexpr Switch kSwitches[] = {
     {L"start_message", nullptr, &RuleSettings::start_message,
      "1: a few seconds after the game has loaded, the game's hint box says that the mod is loaded (its text:\n"
      ";    [Texts] start_message)."},
+    {L"ready_message", nullptr, &RuleSettings::ready_message,
+     "1: a second message once all NPC styles are loaded after the game start (text: [Texts] ready_message)."},
     {L"missing_tabs", nullptr, &RuleSettings::missing_tabs,
      "1: with cross_character on, a shop also gets the menu tabs only the other character's shop has (Lucia's\n"
      ";    barber: Facial Hair Style, Facial Hair Color, Shaves; Jason's: Makeup; some piercing and tattoo tabs)."},

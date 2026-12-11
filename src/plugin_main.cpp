@@ -47,7 +47,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.3";
+constexpr const char* kVersion = "0.27.4";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -240,7 +240,7 @@ void save_catalog_if_changed(double dt)
 
 uint32_t g_saved_hair_template = 0;
 double g_since_tables = 0.0;
-std::string g_start_title, g_start_text;
+std::string g_start_title, g_start_text, g_ready_text;
 
 void VISE_CALL on_tick(void*, double dt)
 {
@@ -271,6 +271,26 @@ void VISE_CALL on_tick(void*, double dt)
     }
     if (s.enabled && s.start_message)
         extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
+    // Once per game session: every NPC style is loaded. Not before the start message has had its time.
+    if (s.enabled && s.ready_message && npc_styles && s.npc_outfits) {
+        static bool done = GetEnvironmentVariableW(L"EXTENDEDSHOPS_READY_SHOWN", nullptr, 0) != 0;
+        static double since = 0.0, in_game = 0.0;
+        since += dt;
+        if (!done && since >= 1.0) {
+            in_game = extshops::player_in_game(vise::Host(g_host)) ? in_game + since : 0.0;
+            since = 0.0;
+            size_t styles = 0;
+            if (in_game >= 15.0 && extshops::npc_outfits_loaded(&styles) && styles) {
+                done = true;
+                SetEnvironmentVariableW(L"EXTENDEDSHOPS_READY_SHOWN", L"1");
+                std::string text = g_ready_text;
+                if (const size_t at = text.find("{count}"); at != std::string::npos)
+                    text.replace(at, 7, std::to_string(styles));
+                log_line("all NPC styles loaded: " + std::to_string(styles));
+                extshops::show_message(vise::Host(g_host), g_start_title, text, 6.0f, &log_line);
+            }
+        }
+    }
     if (s.developer) {
         static double since_colors = 0.0;
         static bool colors = false;
@@ -380,6 +400,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // "{version}" in the text stands for the mod's version, so the ini never goes out of date.
     g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
     g_start_text = extshops::load_text(g_ini, L"start_message", L"Version {version} loaded");
+    g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),

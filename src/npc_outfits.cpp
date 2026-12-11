@@ -12,6 +12,7 @@
 #include <windows.h>
 #include <psapi.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <iterator>
@@ -89,7 +90,17 @@ bool request_outfit(uintptr_t base, uint64_t model)
     return loading.lo == id.lo && loading.hi == id.hi && (id.lo || id.hi);
 }
 
+std::atomic<bool> g_loaded{false};
+std::atomic<size_t> g_styles_there{0};
+
 } // namespace
+
+bool npc_outfits_loaded(size_t* styles)
+{
+    if (styles)
+        *styles = g_styles_there.load(std::memory_order_relaxed);
+    return g_loaded.load(std::memory_order_relaxed);
+}
 
 void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&))
 {
@@ -148,6 +159,16 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             ++asked;
         }
     }
+    // Loaded: every model has its kits, or was asked for twice without all of them coming (a few never do).
+    {
+        bool waiting = false;
+        for (size_t i = 0; i < kModels && !waiting; ++i) {
+            const NpcKitModel& m = kNpcKitModels[i];
+            if ((wishes.all || m.face_tattoos) && asks[i] < 2 && kits_in_store(m) != m.kit_count)
+                waiting = true;
+        }
+        g_loaded.store(!waiting, std::memory_order_relaxed);
+    }
     // A bought style could not be dressed before its kit was there.
     if (face == face_all && last_face != SIZE_MAX && last_face != face)
         kept_styles_redress_now();
@@ -179,6 +200,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
                 (there ? came : left) += word;
             was[i] = there;
         }
+        g_styles_there.store(total, std::memory_order_relaxed);
         if (total != last_total || !came.empty() || !left.empty()) {
             char all_line[200];
             PROCESS_MEMORY_COUNTERS_EX mem{};

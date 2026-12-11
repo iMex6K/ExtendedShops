@@ -42,6 +42,7 @@ struct RuleSettings {
     bool npc_outfits = true;           // keep an outfit of every NPC model loaded that brings NPC styles
     bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos
     bool start_message = true;         // hint box after the game has loaded: the mod is loaded
+    bool ready_message = true;         // a second message once every NPC style is loaded
     bool missing_tabs = true;          // tabs only the other character's shop has (needs cross_character)
     bool partner_tab = true;           // the other character's styles in a tab of their own ("Jason", "Lucia")
     bool remove_entry = false;         // unfinished: the shops' menu entry that takes the mod's styles off again

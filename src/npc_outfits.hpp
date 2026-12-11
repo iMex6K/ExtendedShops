@@ -7,6 +7,7 @@
 // models and keeps the requests for the whole session. No NPC is created for it.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -20,5 +21,9 @@ struct NpcOutfitWishes {
 
 // From the plugin tick (game script thread).
 void npc_outfits_tick(uintptr_t image_base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&));
+
+// Whether the NPC outfits the mod asked for are loaded (the few that never come do not hold it up), and how many
+// NPC styles the game's kit store holds.
+bool npc_outfits_loaded(size_t* styles);
 
 } // namespace extshops
