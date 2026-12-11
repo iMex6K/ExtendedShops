@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <cstdlib>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -209,32 +210,45 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     if (tab.items.empty())
         return 0;
     const NodeList row = children_of(ours);
-    int added = 0;
-    if (!find_in(row, tab.key)) {
+    if (!list_ok(row) || *row.count == 0 || *row.count >= kMostChildren || !readable(row.nodes, 8, true) ||
+        !readable(row.count, 4, true))
+        return 0;
+    // Its place: behind the mod's NPC tab where the row has one, else behind the row's first tab.
+    uint8_t* node = find_in(row, tab.key);
+    const int added = node ? 0 : 1;
+    if (!node) {
         // A tab like the row's first tab with items, without children and items (the hook answers its items).
         uint8_t* model = nullptr;
         for (uint16_t i = 0; i < *row.count && !model; ++i)
             if (uint8_t* child = node_at(row, i); child && item_count(child) != 0)
                 model = child;
-        const uint16_t count = *row.count;
-        auto* node = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
-        auto** list = static_cast<uint8_t**>(std::malloc((count + 1u) * sizeof(void*)));
-        if (!model || !node || !list || count >= kMostChildren || !readable(row.nodes, 8, true) ||
-            !readable(row.count, 4, true)) {
-            std::free(node);
-            std::free(list);
+        node = model ? static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8)) : nullptr;
+        if (!node)
             return 0;
-        }
         std::memcpy(node, model, 0x18);
         *reinterpret_cast<uint32_t*>(node) = tab.key;
-        std::memcpy(list, *row.nodes, count * sizeof(void*));
-        list[count] = node;
-        *row.nodes = reinterpret_cast<uint8_t*>(list);
-        row.count[0] = static_cast<uint16_t>(count + 1);
-        row.count[1] = static_cast<uint16_t>(count + 1);
-        added = 1;
         if (g_added_keys)
             g_added_keys->push_back(tab.key);
+    }
+    std::vector<uint8_t*> order;
+    auto** old = reinterpret_cast<uint8_t**>(*row.nodes);
+    for (uint16_t i = 0; i < *row.count; ++i)
+        if (old[i] != node)
+            order.push_back(old[i]);
+    size_t behind = 0;
+    for (size_t i = 0; i < order.size(); ++i)
+        if (readable(order[i], kNodeBytes) && key_of(order[i]) == kNpcTabNode)
+            behind = i;
+    order.insert(order.begin() + static_cast<std::ptrdiff_t>(std::min(behind + 1, order.size())), node);
+    if (added || std::memcmp(old, order.data(), *row.count * sizeof(void*)) != 0) {
+        // A new array: the game's own stays as it is, and so does an earlier one of the mod's (never freed).
+        auto** list = static_cast<uint8_t**>(std::malloc(order.size() * sizeof(void*)));
+        if (!list)
+            return 0;
+        std::memcpy(list, order.data(), order.size() * sizeof(void*));
+        *row.nodes = reinterpret_cast<uint8_t*>(list);
+        row.count[0] = static_cast<uint16_t>(order.size());
+        row.count[1] = static_cast<uint16_t>(order.size());
     }
     g_partner_tabs->tabs.push_back(std::move(tab));
     return added;

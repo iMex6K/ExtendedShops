@@ -32,7 +32,7 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
 // `added_keys` gets the keys of the added nodes.
 //
 // With `partner_tabs`, a row of tabs both shops have (Hairstyle, Hair Color, a tattoo zone, Piercings ...) is not
-// filled up tab by tab: it gets ONE tab at its end for every item only the other character's row has. The tab's
+// filled up tab by tab: it gets ONE tab (behind the NPC tab, else behind the first tab) for every item only the other character's row has. The tab's
 // title is the text whose label is PartnerTab::key (the caller makes it: "Jason" at Lucia's, "Lucia" at Jason's),
 // its items are answered from PartnerTab::items in the GET_ITEM_SET_ENTRIES hook, and the nodes listed in
 // `covered` no longer get the other character's items mixed in.
