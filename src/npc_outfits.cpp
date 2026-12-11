@@ -4,6 +4,7 @@
 #include "game_calls.hpp"
 #include "kept_styles.hpp"
 #include "npc_kit_models.hpp"
+#include "virtual_hair.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
 
@@ -145,6 +146,22 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     if (face == face_all && last_face != SIZE_MAX && last_face != face)
         kept_styles_redress_now();
     last_face = face;
+    // All NPC styles the mod knows, also those no kit file names: a line whenever the number in the store changes
+    // (they come with NPCs the game loads and may leave with them).
+    if (log && wishes.all) {
+        static size_t last_total = SIZE_MAX;
+        size_t total = 0, known = std::size(kVirtualHairKits) + std::size(kVirtualStyleKits);
+        for (uint32_t kit : kVirtualHairKits)
+            total += kit_in_store_now(kit) ? 1 : 0;
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            total += kit_in_store_now(a.hash) ? 1 : 0;
+        if (total != last_total) {
+            char all_line[120];
+            std::snprintf(all_line, sizeof all_line, "NPC styles in the game's kit store: %zu of %zu", total, known);
+            log(all_line);
+            last_total = total;
+        }
+    }
     if (!log || (count == last_count && !asked))
         return;
     last_count = count;

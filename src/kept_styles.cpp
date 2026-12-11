@@ -540,6 +540,31 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
             }
         return;
     }
+    if (g_options.self_test == 6) {
+        // How many of the NPC styles the mod knows are in the game's kit store right now, by group (every 60 s).
+        static uint64_t last = 0;
+        if (last && GetTickCount64() - last < 60000)
+            return;
+        last = GetTickCount64();
+        std::map<uint32_t, std::pair<uint32_t, uint32_t>> groups; // group -> there, all
+        auto note = [&](uint32_t key, uint32_t group) {
+            auto& g = groups[group];
+            g.first += kit_in_store_now(key) ? 1 : 0;
+            ++g.second;
+        };
+        for (uint32_t key : kVirtualHairKits)
+            note(key, static_cast<uint32_t>(StyleGroup::Hair));
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            note(a.hash, (static_cast<uint32_t>(a.group) << 8) | a.sub_page);
+        uint32_t there = 0, all = 0;
+        for (const auto& [group, g] : groups) {
+            log("self-test 6: NPC styles of group %u page %u: %u of %u in the kit store", group >> 8, group & 0xFF, g.first, g.second);
+            there += g.first;
+            all += g.second;
+        }
+        log("self-test 6: %u of %u NPC styles are in the kit store now", there, all);
+        return;
+    }
     if (g_options.self_test == 5) {
         // What the NPC styles cost, by group: number, lowest, highest, how many different prices, and a few of them.
         static bool done = false;
