@@ -561,9 +561,15 @@ void log_subsets(const NativeCallContext* c)
     g_log(text + (line.empty() ? std::string(" (none)") : line) + " ->" + (answer.empty() ? " nothing" : answer));
 }
 
+// The shop trees are the game's own data, and more than one script asks for them at a time (the barber's and the
+// nail salon's menus were seen in the same moment). The mod changes the trees, so both natives that read them take
+// turns: without this, a tab being moved by one call was read half-moved by the other, and a barber showed no menu.
+std::recursive_mutex g_tree_mutex;
+
 void detour_subsets(NativeCallContext* c)
 {
     const HookTimer timer(Timed::ItemLists);
+    std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     add_npc_tab();
     add_missing_tabs();
@@ -577,6 +583,7 @@ void detour_subsets(NativeCallContext* c)
 void detour_set_entries(NativeCallContext* c)
 {
     const HookTimer timer(Timed::ItemLists);
+    std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     if (c->arg_count < 2 || !c->result)
         return g_orig_set_entries(c);
     const uint32_t type = arg_u32(c, 0);

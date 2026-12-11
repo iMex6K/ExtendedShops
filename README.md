@@ -178,7 +178,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `face_tattoos` | 1 | Keeps the outfits loaded that hold the 30 gang face tattoos |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
-| `remove_entry` | 1 | The **Remove Mod Styles** tile in barbers and tattoo studios |
+| `remove_entry` | 0 | Unfinished: the **Remove Mod Styles** tile in barbers and tattoo studios (the menus do not show it yet) |
 | `other_look_mods` | 1 | Steps back when another mod dresses the player (see [Other mods](#other-mods)) |
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Lays `symbol.png` over the logo's bottom right corner |
