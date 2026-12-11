@@ -19,6 +19,14 @@ constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
 // The nail salon's tab that holds the NPC nails (behind the salon's own three tabs).
 constexpr uint32_t kNpcNailsTabNode = 0xE57D5A21u;
 
+// The tabs that hold one kind of NPC style each: the barbers' NPC hair colours and NPC make-up, the studios' NPC
+// tattoos (one tab per body zone) and NPC piercings.
+constexpr uint32_t kNpcHairColorTabNode = 0xE57D5A22u;
+constexpr uint32_t kNpcMakeupTabNode = 0xE57D5A23u;
+constexpr uint32_t kNpcTattooTabNode = 0xE57D5A40u; // + the zone's place, 11 zones
+constexpr uint32_t kNpcTattooZones = 11;
+constexpr uint32_t kNpcPiercingTabNode = 0xE57D5A4Eu;
+
 enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 
 // Adds the node `tab` behind the node `sibling` (same parent) in the tree of `shop_type`. The menu shows the text
@@ -26,6 +34,14 @@ enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 // `tab`. The tree is the game's own data: call it on the script thread. A tab that is
 // there already is only moved behind `sibling` if it is somewhere else among the same tabs.
 TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab);
+// Adds the node `tab` to the tabs of the node `row`: at their end, or behind the first one. AlreadyThere when the row
+// holds it. Script thread.
+TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab, bool at_end);
+// Every item the tree holds below the node `row` and the keys of the nodes below it (the row's included). False when
+// the shop has no such node.
+struct TabItem;
+bool items_below(uintptr_t image_base, uint32_t shop_type, uint32_t row, std::vector<TabItem>& items,
+                 std::vector<uint32_t>& nodes);
 // Takes a node the mod added out of its list again (the tree keeps its other nodes in order). Script thread.
 bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key);
 

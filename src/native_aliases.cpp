@@ -190,6 +190,40 @@ void call_as(size_t site, NativeCallContext* c, uint32_t key)
     c->args[0] = original;
 }
 
+// Research (camera of the NPC face tattoos): what the game learns from a kit's properties, once per kit, property
+// and answer. The studio picks a tattoo's pose and camera from them.
+void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
+{
+    if (!g_dev_log || c->arg_count < 3 || !c->result)
+        return;
+    const auto readable = [](const void* p, size_t n) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(p, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+            return false;
+        return reinterpret_cast<uintptr_t>(p) + n <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    };
+    char line[400];
+    int n = std::snprintf(line, sizeof line, "dev: kit property %08X of %08X%s (asked as %08X) -> %llX:", low(c->args[1]),
+                          key, is_virtual_item(key) ? " (NPC style)" : "", asked_as,
+                          static_cast<unsigned long long>(*c->result));
+    uint64_t sum = (uint64_t(key) << 32) ^ low(c->args[1]) ^ (uint64_t(asked_as) << 13);
+    const auto* out = reinterpret_cast<const uint64_t*>(c->args[2]);
+    if (out && readable(out, 8)) {
+        const auto* cells = reinterpret_cast<const uint64_t*>(*out);
+        if (cells && readable(cells, 8 * 8))
+            for (int i = 0; i < 8 && n < 360; ++i) {
+                n += std::snprintf(line + n, sizeof line - static_cast<size_t>(n), " %llX",
+                                   static_cast<unsigned long long>(cells[i]));
+                sum = sum * 1099511628211ull ^ cells[i];
+            }
+    }
+    static std::mutex mutex;
+    static std::unordered_map<uint64_t, int> seen;
+    std::lock_guard<std::mutex> g(mutex);
+    if (seen.size() < 3000 && seen.emplace(sum, 1).second)
+        g_dev_log(line);
+}
+
 void call_with_alias(size_t site, NativeCallContext* c)
 {
     if (c->arg_count < 1 || !c->args) {
@@ -211,6 +245,7 @@ void call_with_alias(size_t site, NativeCallContext* c)
         // one from their template.
         if (const uint32_t own = pose_stand_in(key)) {
             call_as(site, c, own);
+            log_kit_property(c, key, own);
             return;
         }
         // A tile that takes the mod's styles off has no kit: the properties of the item it stands on (the nail
@@ -220,6 +255,7 @@ void call_with_alias(size_t site, NativeCallContext* c)
             call_as(site, c, tmpl);
         else
             g_orig[site](c);
+        log_kit_property(c, key, tmpl ? tmpl : key);
         return;
     }
     if (g_dev_log && (site == g_has_tag || site == g_has_any_tag)) {
@@ -341,6 +377,46 @@ struct Unworn {
 std::mutex g_unworn_mutex;
 Unworn g_unworn[16];
 std::atomic<uint64_t> g_unworn_until{0};
+
+// INVENTORY::_ADD_INVENTORY_ITEM_TO_PED(ped lo, ped hi, id, item guid*): about 2 s after a remove tile was bought,
+// the shop's script puts the hair it still holds as equipped back on the ped its menu shows. Leaving that call out
+// keeps the removed style off from the first moment (before, the mod took it off again a moment later).
+bool removed_style_put_back(const NativeCallContext* c)
+{
+    if (GetTickCount64() >= g_unworn_until.load(std::memory_order_relaxed) || c->arg_count < 4 || !c->args)
+        return false;
+    uint64_t guid[2] = {};
+    SIZE_T got = 0;
+    bool match = false;
+    int which = -1;
+    const uint64_t now = GetTickCount64();
+    for (int a = 2; a < 4 && !match; ++a) {
+        if (c->args[a] < 0x10000 || (c->args[a] >> 47) ||
+            !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[a]), guid, sizeof guid, &got))
+            continue;
+        std::lock_guard<std::mutex> g(g_unworn_mutex);
+        for (const Unworn& u : g_unworn)
+            if (now < u.until && u.guid[0] == guid[0] && u.guid[1] == guid[1]) {
+                match = true;
+                which = a;
+            }
+    }
+    static std::atomic<int> lines{0};
+    if (g_dev_log && lines.fetch_add(1) < 30) {
+        char line[220];
+        std::snprintf(line, sizeof line,
+                      "dev: after a removal the game puts an item on a ped (%016llX %016llX, %llX, item %016llX %016llX): %s",
+                      static_cast<unsigned long long>(c->args[0]), static_cast<unsigned long long>(c->args[1]),
+                      static_cast<unsigned long long>(c->args[2]), static_cast<unsigned long long>(guid[0]),
+                      static_cast<unsigned long long>(guid[1]),
+                      match ? (which == 3 ? "a style just removed, the call is left out" : "a style just removed (argument 3), left out")
+                            : "not one of the removed styles");
+        g_dev_log(line);
+    }
+    if (match && c->result)
+        c->result[0] = 0;
+    return match;
+}
 
 bool answered_as_unworn(const NativeCallContext* c)
 {
@@ -480,6 +556,8 @@ void detour(NativeCallContext* c)
     if (g_trace_until.load(std::memory_order_relaxed) && GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
         trace_call(I, c);
     if (I == g_is_equipped && answered_as_unworn(c))
+        return;
+    if (I == g_add_to_ped && removed_style_put_back(c))
         return;
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_kit(low(c->args[1]));

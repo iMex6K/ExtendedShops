@@ -54,4 +54,7 @@ void set_player_cell(uint32_t cell);
 // Self-test: how many items a list holds for a shop at this place (0 = where the player is), and a sum over them.
 size_t styles_listed_at(uint32_t type, uint32_t node, uint32_t location, uint32_t* fingerprint);
 
+// Research: writes the stand-in picture's asset entry to the log when it changed (call it about once a second).
+void logo_research_tick();
+
 } // namespace extshops

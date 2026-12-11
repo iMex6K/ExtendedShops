@@ -49,7 +49,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.24";
+constexpr const char* kVersion = "0.27.31";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -212,6 +212,13 @@ void try_register_menu(double dt)
                          &on_toggle<&S::redress_after_load>, nullptr, next_handle());
     ext->register_toggle(page, "Other character's styles", "Jason's styles for Lucia and the other way round",
                          s.cross_character, &on_toggle<&S::cross_character>, nullptr, next_handle());
+    ext->register_toggle(page, "NPC styles cost money", "Off: every NPC style is free. The game's own styles keep their prices",
+                         s.prices, &on_toggle<&S::prices>, nullptr, next_handle());
+    ext->register_toggle(page, "Varied NPC prices", "NPC styles cost as much as different styles of the game of their kind",
+                         s.price_range, &on_toggle<&S::price_range>, nullptr, next_handle());
+    ext->register_toggle(page, "Every shop sells everything",
+                         "Off: like in the game, every shop has its own range of the mod's styles",
+                         s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, nullptr, next_handle());
     ext->register_action(page, "Load the player's look again", "Loads the look again and puts on kept NPC styles that are missing",
                          &on_redress_now, nullptr, next_handle());
     ext->register_action(page, "Forget kept NPC styles", "Empties the list of bought NPC styles (KeptStyles.txt)",
@@ -358,6 +365,10 @@ void VISE_CALL on_tick(void*, double dt)
         g_saved_hair_template = hair;
         extshops::save_hair_template(g_ini, hair);
     }
+    if (static double since = 0.0; (since += dt) >= 1.0) {
+        since = 0.0;
+        extshops::logo_research_tick();
+    }
     g_since_tables += dt;
     if (g_since_tables >= 1.0 && s.enabled && s.npc_styles && s.book_npc_styles) {
         g_since_tables = 0.0;
@@ -434,6 +445,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             extshops::item_texts_add(a.node, title);
             extshops::item_texts_add(extshops::name_label_of(a.item),
                                      a.shop == extshops::ResetShop::Barber ? extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles") : title);
+            if (a.all_item)
+                extshops::item_texts_add(extshops::name_label_of(a.all_item),
+                                         a.item == 0xE57D5A32u ? extshops::load_text(g_ini, L"remove_all_tattoos", L"Remove All Tattoos")
+                                                               : extshops::load_text(g_ini, L"remove_all_piercings", L"Remove All Piercings"));
             ++i;
         }
     }
