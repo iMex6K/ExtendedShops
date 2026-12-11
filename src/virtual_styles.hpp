@@ -3016,6 +3016,8 @@ inline constexpr AppearanceItem kExtraTemplateItems[] = {
     {0x673142A6u, StyleGroup::FacialHair, 5},
     {0x515A57C5u, StyleGroup::Makeup, 11},
     {0x052BB0D0u, StyleGroup::Grills, 45},
+    {0x622E5027u, StyleGroup::Nails, 18},
+    {0x622E5027u, StyleGroup::Nails, 19},
 };
 
 } // namespace extshops

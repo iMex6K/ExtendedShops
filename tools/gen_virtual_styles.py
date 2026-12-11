@@ -81,6 +81,10 @@ BEARD_TEMPLATE = 0x673142A6
 # could not be bought. They borrow a make-up look of Lucia's barber ("Smoke & Gloss") and a grill set of the studios.
 MAKEUP_TEMPLATE = 0x515A57C5
 GRILLZ_TEMPLATE = 0x052BB0D0
+# NPC nails: their Z-ROX neighbours are items of another category, which fits another inventory slot (6D815602)
+# than the salon's nails (908CE235). The salon's "Remove Polish" and its one-pair-at-a-time purchase only look at
+# 908CE235, so NPC nails borrow a salon nail ("Pale Brown Gel", category 2610E645).
+NAILS_TEMPLATE = 0x622E5027
 print("from the kit store:", extra, "templates:", len(template_items))
 rows = ["    {0x%08Xu, StyleGroup::%s, %d}," % (k, GROUPS[g], s) for k, (g, s) in sorted(kits.items())]
 with open(sys.argv[2], "w") as f:
@@ -96,6 +100,7 @@ with open(sys.argv[2], "w") as f:
                 ["    {0x%08Xu, StyleGroup::Tattoos, 20}," % FACE_TATTOO_TEMPLATE] +
                 ["    {0x%08Xu, StyleGroup::FacialHair, %d}," % (BEARD_TEMPLATE, p) for p in (3, 5)] +
                 ["    {0x%08Xu, StyleGroup::Makeup, 11}," % MAKEUP_TEMPLATE,
-                 "    {0x%08Xu, StyleGroup::Grills, 45}," % GRILLZ_TEMPLATE])))
+                 "    {0x%08Xu, StyleGroup::Grills, 45}," % GRILLZ_TEMPLATE] +
+                ["    {0x%08Xu, StyleGroup::Nails, %d}," % (NAILS_TEMPLATE, p) for p in (18, 19)])))
 from collections import Counter
 print(len(kits), Counter(GROUPS[g] for g, s in kits.values()))
