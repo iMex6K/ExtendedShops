@@ -1361,6 +1361,23 @@ std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop)
     return {items.begin(), items.end()};
 }
 
+std::vector<uint32_t> own_styles_of_this_character(ResetShop shop)
+{
+    const uint32_t here = g_list_type.load(std::memory_order_relaxed);
+    const bool lucia = here == kBarberLucia || here == kTattooLucia;
+    const bool jason = here == kBarberJason || here == kTattooJason;
+    uint32_t type = kNailSalon;
+    if (shop != ResetShop::NailSalon) {
+        if (!lucia && !jason)
+            return {};
+        type = shop == ResetShop::Barber ? (lucia ? kBarberLucia : kBarberJason) : (lucia ? kTattooLucia : kTattooJason);
+    }
+    for (const SeedShopType& own : kSeedShopTypes)
+        if (own.key == type)
+            return {own.items, own.items + own.count};
+    return {};
+}
+
 void set_layout_research(bool on)
 {
     g_layout_research = on;

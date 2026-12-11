@@ -578,8 +578,9 @@ void check_removals()
     g_removal_check_at = 0;
     const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
     for (uint32_t item : g_removal_check)
-        log("the mod's styles removed in a shop: item %08X, 4 s later: %s", item,
-            inventory_item_worn(inventory, item) ? "still worn" : "no longer worn");
+        log("the mod's styles removed in a shop: item %08X, 4 s later: %s, the inventory holds %u", item,
+            inventory_item_worn(inventory, item) ? "STILL WORN" : "no longer worn",
+            inventory_item_count(inventory, item));
     g_removal_check.clear();
 }
 
@@ -633,8 +634,9 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             size_t held = 0;
             const auto look = [&](uint32_t item, const char* what) {
                 const uint32_t n = inventory_item_count(inventory, item);
-                if (n && held++ < 40)
-                    log("dev: remove tile: inventory holds %u of %08X (%s)", n, item, what);
+                if (n && held++ < 80)
+                    log("dev: remove tile: inventory holds %u of %08X (%s), %s", n, item, what,
+                        inventory_item_worn(inventory, item) ? "WORN" : "not worn");
             };
             for (uint32_t item : partner)
                 look(item, "the other character's, listed by this kind of shop");
@@ -647,7 +649,23 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             log("dev: remove tile: %zu styles of the other character listed by this kind of shop", partner.size());
         }
         const size_t others = items.size();
-        items.insert(items.end(), kept.begin(), kept.end());
+        // NPC styles of the tile's kinds: those on the mod's list, and any other the inventory still holds from an
+        // earlier purchase (booked like a real item, so the game keeps wearing it).
+        {
+            std::unordered_set<uint32_t> have(items.begin(), items.end());
+            const auto add = [&](uint32_t kit) {
+                if (!is_reset_item(kit) && have.insert(kit).second)
+                    items.push_back(kit);
+            };
+            for (uint32_t kit : kept)
+                add(kit);
+            if (action->groups & group_bit(StyleGroup::Hair))
+                for (uint32_t kit : kVirtualHairKits)
+                    add(kit);
+            for (const AppearanceItem& a : kVirtualStyleKits)
+                if (action->groups & group_bit(a.group))
+                    add(a.hash);
+        }
         items.push_back(tile);
         for (size_t i = 0; i < items.size(); ++i) {
             const uint32_t item = items[i];
@@ -669,6 +687,42 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             }
             if (i < others)
                 g_take_off.push_back(item); // an item's kit has the item's key
+        }
+        // A hairstyle of the mod's took the place of the character's own: without it one of the game's own must
+        // be worn again, or the head stays bare. The first own hairstyle the inventory holds is put on.
+        if (action->shop == ResetShop::Barber && removed) {
+            uint32_t own_hair = 0;
+            bool wears_own = false;
+            for (uint32_t item : own_styles_of_this_character(action->shop)) {
+                const AppearanceItem* a = nullptr;
+                for (const AppearanceItem& known : kAppearanceItems)
+                    if (known.hash == item) {
+                        a = &known;
+                        break;
+                    }
+                const bool hairstyle = a && a->group == StyleGroup::Hair && a->sub_page == 0;
+                const uint32_t n = inventory_item_count(inventory, item);
+                const bool worn = n && inventory_item_worn(inventory, item);
+                if (n && g_options.developer)
+                    log("dev: remove tile: own style %08X (%s): held, %s", item,
+                        hairstyle ? "hairstyle" : a ? "other kind" : "kind unknown", worn ? "WORN" : "not worn");
+                if (!n || !hairstyle)
+                    continue;
+                if (worn)
+                    wears_own = true;
+                else if (!own_hair)
+                    own_hair = item;
+            }
+            if (!wears_own && own_hair) {
+                int64_t answer = -1;
+                const bool asked = put_on_inventory_item(inventory, own_hair, &answer);
+                log("the mod's styles removed in a shop: no own hairstyle worn, own hairstyle %08X: %s (request %lld)",
+                    own_hair, asked ? "the game was asked to put it on" : "could not be put on",
+                    static_cast<long long>(answer));
+            } else {
+                log("the mod's styles removed in a shop: own hairstyle: %s",
+                    wears_own ? "one is worn" : "the inventory holds none");
+            }
         }
     }
     if (!g_removal_check.empty())

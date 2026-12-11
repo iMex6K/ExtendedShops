@@ -74,6 +74,8 @@ enum class TakeOff { CallsMissing, NotFound, NotWorn, Asked };
 // number of the game's request, which it works off later.
 TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
 bool inventory_item_worn(uint32_t inventory, uint32_t item);
+// Asks the game to equip an item the inventory holds and the player does not wear; false: not held, or calls missing.
+bool put_on_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
 
 // True when every outfit call above was found (the re-dress after loading needs them all).
 bool outfit_calls_ready();

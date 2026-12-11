@@ -160,6 +160,20 @@ TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game
     return TakeOff::Asked;
 }
 
+bool put_on_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer)
+{
+    constexpr uint32_t kEquipReason = 0xC2BB4AFAu; // the script's own equip call passes this
+    if (game_answer)
+        *game_answer = -1;
+    uint64_t guid[2], res[4];
+    if (!inventory_calls_ready() || !guid_of_item(inventory, item, guid) ||
+        !call_inventory(kEquipByGuid, {inventory, reinterpret_cast<uint64_t>(&guid[0]), 1, kEquipReason}, res))
+        return false;
+    if (game_answer)
+        *game_answer = static_cast<int64_t>(static_cast<int32_t>(res[0]));
+    return true;
+}
+
 bool resolve_game_calls(uintptr_t image_base, std::string& details)
 {
     for (size_t i = 0; i < kInventoryCallCount; ++i) {
