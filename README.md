@@ -129,7 +129,8 @@ Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *Extende
 
 - **1,630 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, brows, make-up,
   tattoos, piercings, nails and grillz that the game only puts on NPCs. Each sits next to the shop items of the same
-  kind, with the right camera and pose; the NPC hairstyles get a tab of their own (**NPCs**)
+  kind, with the right camera and pose. NPC hairstyles, hair colours, make-up, nails, piercings and the tattoos of
+  each body zone get tabs of their own (**NPCs**)
 - **Gang face tattoos:** the 30 NPC face tattoos in the tattoo studio under Head & Neck
 - **Always available:** the mod keeps one outfit of about 200 NPC models loaded, so NPC styles are in the shop even
   when no NPC wearing them is around (no NPC is spawned for that)
@@ -218,16 +219,19 @@ start):
 | Shop | Entry | Takes off |
 |---|---|---|
 | Barber / hair salon | **Remove Mod Styles**, in the main list | hair, beards, brows and make-up |
-| Tattoo studio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, beside Grillz | one kind each |
+| Tattoo studio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, beside Grillz | one kind each; tattoos and piercings have a second tile that takes off **all** of them, the game's own too |
 | Nail salon | **Remove Mod Nails**, a tab (also needs `remove_nails_entry=1`) | nails |
 
 Highlight the tile to preview yourself without those styles, buy it (free) to take them off. NPC styles leave the
 mod's list for this character; the other character's styles stay in your inventory but are taken off (the game never
-deletes a style it sold you). Real shop items of your own character are not touched.
+deletes a style it sold you). NPC styles your character wears without the mod knowing them (from an older save, for
+example) come off too. Real shop items of your own character are only taken off by the second tile in the tattoo
+studio (**Remove All Tattoos**, **Remove All Piercings**); they stay yours.
 
 ## Settings
 
-In game: <kbd>F4</kbd> → *Extensions & Custom Menus* → *ExtendedShops*. The page has the main switches and two actions:
+In game: <kbd>F4</kbd> → *Extensions & Custom Menus* → *ExtendedShops*. The page has the main switches (among them **NPC styles cost money**,
+**Varied NPC prices** and **Every shop sells everything**) and two actions:
 **Load the player's look again** (puts kept NPC styles back on now) and **Forget kept NPC styles** (empties the list).
 
 Everything else is in `bin\plugins\ExtendedShops\ExtendedShops.ini`. Changes in the ini are read at the next game
@@ -247,6 +251,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `partner_tab` | 1 | With `missing_tabs`: the other character's styles go into an extra tab per row (**Jason** / **Lucia**) instead of being mixed in |
 | `npc_styles` | 1 | NPC styles as extra shop items |
 | `npc_tab` | 1 | NPC hairstyles (barber) and NPC nails (nail salon) get a tab of their own; `0` puts them into *Special* and the salon's own tabs |
+| `npc_kind_tabs` | 1 | More NPC tabs: hair colours and make-up at the barber, every tattoo zone and the piercings in the tattoo studio. The NPC styles then leave the game's own tabs. Grillz and beard colours have no NPC tab yet |
 | `npc_outfits` | 1 | Keeps one outfit of about 200 NPC models loaded so every NPC style is available. `0` saves memory, but many NPC styles only appear when an NPC wearing them is nearby |
 | `face_tattoos` | 1 | Keeps the outfits loaded that hold the 30 gang face tattoos |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
@@ -255,6 +260,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `prices` | 1 | An NPC style costs what the shop item it stands on costs. 0: NPC styles are free. The game's own styles keep their prices |
 | `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ. |
 | `remove_entry` | 1 | Menu entries that take the mod's styles off the current character again, one at the barbers (hair, beards, brows, make-up) and three in the tattoo studios (tattoos, piercings, grillz) |
+| `remove_all_tiles` | 1 | With `remove_entry`: **Remove Mod Tattoos** and **Remove Mod Piercings** get a second tile that takes off every tattoo or piercing, the game's own too (they stay in your inventory) |
 | `remove_nails_entry` | 0 | In test: with `remove_entry` on, the nail salon gets such an entry too (a tab with one tile) |
 | `other_look_mods` | 1 | Steps back when another mod dresses the player (see [Other mods](#other-mods)) |
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
@@ -280,6 +286,7 @@ the mod another name.
 | `remove_entry`, `remove_tile` | `Remove Mod Styles` (barber's menu entry), `Remove all mod styles` (its tile) |
 | `remove_tattoos`, `remove_piercings`, `remove_grillz` | `Remove Mod Tattoos`, `Remove Mod Piercings`, `Remove Mod Grillz` (tattoo studio's menu entries) |
 | `remove_nails` | `Remove Mod Nails` (nail salon's tab) |
+| `remove_all_tattoos`, `remove_all_piercings` | `Remove All Tattoos`, `Remove All Piercings` (the second tiles) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Version {version} loaded` (`{version}` = the mod's version) |
 | `ready_message` | `All {count} NPC styles are ready` (`{count}` = number of NPC styles loaded) |
@@ -333,6 +340,8 @@ All in `bin\plugins\ExtendedShops\`:
 - **Menus can lose their pictures:** in some sessions the shop menus suddenly show no pictures, and the game crashes a
   little later. The cause is still being looked into. If it happens to you, please send the log (see
   [Found a bug?](#found-a-bug)).
+- **New NPC tabs and Remove All tiles** (`npc_kind_tabs`, `remove_all_tiles`) are new in this version and not
+  tested much in game yet.
 - **Remove Mod Nails** in the nail salon is still in test (off by default, `remove_nails_entry`); it crashed the game
   once. New menu entries only show after a game start.
 - **Badge after switching items:** the mod's badge is only refreshed when the game refreshes it, so right after a hot
