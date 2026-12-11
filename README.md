@@ -131,7 +131,7 @@ Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *Extende
   tattoos, piercings, nails and grillz that the game only puts on NPCs. Each sits next to the shop items of the same
   kind, with the right camera and pose; the NPC hairstyles get a tab of their own (**NPCs**)
 - **Gang face tattoos:** the 30 NPC face tattoos in the tattoo studio under Head & Neck
-- **Always available:** the mod keeps one outfit of about 130 NPC models loaded, so NPC styles are in the shop even
+- **Always available:** the mod keeps one outfit of about 200 NPC models loaded, so NPC styles are in the shop even
   when no NPC wearing them is around (no NPC is spawned for that)
 - **Names, logo and badge:** NPC styles get readable names ("NPC Hairstyle 12"), the ExtendedShops logo on their tile
   instead of an empty picture, and the mod's name where the game shows a pack name
@@ -247,7 +247,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `partner_tab` | 1 | With `missing_tabs`: the other character's styles go into an extra tab per row (**Jason** / **Lucia**) instead of being mixed in |
 | `npc_styles` | 1 | NPC styles as extra shop items |
 | `npc_tab` | 1 | NPC hairstyles (barber) and NPC nails (nail salon) get a tab of their own; `0` puts them into *Special* and the salon's own tabs |
-| `npc_outfits` | 1 | Keeps one outfit of about 130 NPC models loaded so every NPC style is available. `0` saves memory, but many NPC styles only appear when an NPC wearing them is nearby |
+| `npc_outfits` | 1 | Keeps one outfit of about 200 NPC models loaded so every NPC style is available. `0` saves memory, but many NPC styles only appear when an NPC wearing them is nearby |
 | `face_tattoos` | 1 | Keeps the outfits loaded that hold the 30 gang face tattoos |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
@@ -328,8 +328,6 @@ All in `bin\plugins\ExtendedShops\`:
   back on when it loads (face tattoos for example, since their kits are only loaded a little later). With
   `redress_after_load` the mod puts them on a few seconds after loading, so for a moment you can see your character
   without them.
-- **Some NPC styles come and go:** about 60 NPC styles, mostly hairstyles and beards, only show up while the game has
-  an NPC loaded that wears them. Keeping them loaded all the time (0.27.3) led to crashes and was taken back.
 - **Game restart for new styles:** the item tables are extended once per session, so new styles from an update only
   appear after a restart.
 - **Remove Mod Styles** is still in test (off by default); the nail salon's entry crashed the game once and has a
@@ -338,7 +336,7 @@ All in `bin\plugins\ExtendedShops\`:
   reload, or when you move from a game item to a mod item, the badge of the previous item can stay for a moment.
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed. They don't get
   in each other's way either.
-- **Memory:** `npc_outfits` keeps about 130 NPC outfits loaded. If you notice stutter or crashes in busy areas, try
+- **Memory:** `npc_outfits` keeps about 200 NPC outfits loaded. If you notice stutter or crashes in busy areas, try
   `npc_outfits=0`.
 - **Game build 1.0.2.1 only.** The mod checks every address it touches and switches the affected feature off when the
   code does not match, but it will not do anything useful on other builds.
