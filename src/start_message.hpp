@@ -18,7 +18,8 @@ bool player_in_game(const vise::Host& host);
 bool show_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds);
 // A short message that takes no input and does not cover the screen: one of the game's message cards with the
 // mod's logo; without the logo the objective line (VISE::_SHOW_OBJECTIVE), then the hint box.
-bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds);
+bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds,
+                  void (*log)(const std::string&) = nullptr);
 
 // Call every tick. `log` gets one line when the message was shown or could not be.
 void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,

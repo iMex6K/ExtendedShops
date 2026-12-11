@@ -680,7 +680,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         start_dressing(ped, model, true);
     if (!g_options.removed_text.empty() &&
         !(g_options.removed_alert && show_alert(find_game_image(), g_options.removed_text, g_log)))
-        show_message(host, g_options.mod_name, g_options.removed_text, 5.0f);
+        show_message(host, g_options.mod_name, g_options.removed_text, 7.0f, g_log);
 }
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }

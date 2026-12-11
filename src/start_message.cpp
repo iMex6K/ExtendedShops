@@ -47,12 +47,18 @@ bool show_hint(const vise::Host& host, const std::string& title, const std::stri
     return host.invoke_native(show, c) == VISE_OK && c.return_i32() != 0;
 }
 
-bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds)
+bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds,
+                  void (*log)(const std::string&))
 {
     static const uintptr_t image_base = find_game_image();
-    if (mod_picture_key() && image_base &&
-        show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, nullptr))
-        return true;
+    if (mod_picture_key() && image_base) {
+        const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, log);
+        if (log)
+            log(id ? "message shown as a card with the logo (message id " + std::to_string(id) + ")"
+                   : "message: the game did not take the card");
+        if (id)
+            return true;
+    }
     uint64_t objective = 0;
     if (host.resolve_native_name(kShowObjective, &objective) == VISE_OK && objective) {
         const std::string line = title + ": " + body;
