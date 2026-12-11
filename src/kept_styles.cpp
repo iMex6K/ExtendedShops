@@ -308,14 +308,18 @@ void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_
 // ---- dressing the player ----------------------------------------------------------------------------------------
 
 // Every style of the slot of a non-tattoo style (the real ones the game may have put on, other NPC ones).
-void remove_slot_rivals(uint32_t coll, uint32_t kit)
+void remove_slot_rivals(uint32_t coll, uint32_t kit, std::vector<uint32_t>* removed = nullptr)
 {
     AppearanceItem a{};
     if (!describe(kit, a) || a.group == StyleGroup::Tattoos || a.group == StyleGroup::Piercings)
         return;
+    auto take = [&](uint32_t other) {
+        if (remove_collection_item(coll, other) && removed)
+            removed->push_back(other);
+    };
     auto rival = [&](const AppearanceItem& b) {
         if (b.hash != kit && b.group == a.group && b.sub_page == a.sub_page)
-            remove_collection_item(coll, b.hash);
+            take(b.hash);
     };
     for (const AppearanceItem& b : kAppearanceItems)
         rival(b);
@@ -324,7 +328,7 @@ void remove_slot_rivals(uint32_t coll, uint32_t kit)
     if (a.group == StyleGroup::Hair && a.sub_page == 0)
         for (uint32_t h : kVirtualHairKits)
             if (h != kit)
-                remove_collection_item(coll, h);
+                take(h);
 }
 
 enum class Dress { Idle, Settling, Loading };
@@ -1029,6 +1033,18 @@ bool in_style_shop()
     return at && GetTickCount64() - at < kListWithinMs && g_shop_ped_gone_ms.load(std::memory_order_relaxed) < at;
 }
 
+// What the mod did to an outfit collection the game is filling, so that it can be undone: a shop's preview holds
+// styles only, a whole look (the other character standing by, a portrait, a cutscene) holds clothes too and is
+// not the mod's to change.
+struct FilledCollection {
+    int others = 0;                // kits put in that are no styles
+    bool whole_look = false;
+    std::vector<uint32_t> put_in;  // kept styles the mod put in that were not there
+    std::vector<uint32_t> taken;   // kits of the game's the mod took out for them
+};
+std::mutex g_filled_mutex;
+std::unordered_map<uint32_t, FilledCollection> g_filled;
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
@@ -1039,6 +1055,28 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             log("the game fills an outfit collection outside a style shop (collection %08X, item %08X): left as it is", coll, kit);
         return;
     }
+    constexpr int kOthersOfAWholeLook = 3;
+    std::lock_guard<std::mutex> fg(g_filled_mutex);
+    if (g_filled.size() > 64)
+        g_filled.clear();
+    FilledCollection& filled = g_filled[coll];
+    AppearanceItem known{};
+    if (!is_reset_item(kit) && !is_virtual_item(kit) && !describe(kit, known) && !filled.whole_look &&
+        ++filled.others >= kOthersOfAWholeLook) {
+        filled.whole_look = true;
+        g_dressing = true;
+        for (uint32_t ours : filled.put_in)
+            remove_collection_item(coll, ours);
+        for (uint32_t theirs : filled.taken)
+            insert_kit(coll, theirs);
+        g_dressing = false;
+        log("the game fills collection %08X with a whole look (clothes too), not a shop preview: left as it is, %zu "
+            "kept styles taken out again, %zu of its kits put back", coll, filled.put_in.size(), filled.taken.size());
+        filled.put_in.clear();
+        filled.taken.clear();
+    }
+    if (filled.whole_look)
+        return;
     std::vector<uint32_t> kits;
     {
         std::lock_guard<std::mutex> g(g_mutex);
@@ -1058,13 +1096,24 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             continue;
         const bool replaced = previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category;
         const bool was_on = remove_collection_item(coll, kept);
-        if (replaced)
+        const bool ours = std::find(filled.put_in.begin(), filled.put_in.end(), kept) != filled.put_in.end();
+        if (replaced) {
+            if (was_on && !ours)
+                filled.taken.push_back(kept);
             continue;
+        }
         if (!was_on)
-            remove_slot_rivals(coll, kept);
-        insert_kit(coll, kept);
+            remove_slot_rivals(coll, kept, &filled.taken);
+        if (insert_kit(coll, kept) && !was_on && !ours)
+            filled.put_in.push_back(kept);
     }
     g_dressing = false;
+    // Once per collection: what the mod added to it (to tell a preview from a look that is not the player's).
+    static std::unordered_set<uint32_t> told;
+    if (!filled.put_in.empty() && told.size() < 400 && told.insert(coll).second)
+        log("collection %08X the game fills in a style shop (first seen with item %08X): %zu kept styles of model %08X "
+            "added, %zu kits taken out for them", coll, kit, filled.put_in.size(),
+            g_player_model.load(std::memory_order_relaxed), filled.taken.size());
 }
 
 uint32_t last_previewed_kit() { return g_last_kit.load(std::memory_order_relaxed); }
