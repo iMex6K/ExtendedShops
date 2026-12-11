@@ -39,7 +39,37 @@ chapters, editions and packs, the selection of every other branch, and the other
 - 🤝 **Made to live next to other mods:** when a character editor or trainer dresses your character, ExtendedShops
   notices it and steps back instead of fighting it. Hooks that other mods already placed are chained, not replaced.
 
-### At a glance
+> Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
+
+## Contents
+
+- [In numbers](#in-numbers)
+- [Your choice](#your-choice)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Installation](#installation)
+  - [Requirements](#requirements)
+  - [Install](#install)
+  - [Updating](#updating)
+  - [Uninstalling](#uninstalling)
+- [Using it in game](#using-it-in-game)
+  - [Removing the mod's styles again](#removing-the-mods-styles-again)
+- [Settings](#settings)
+  - [Switches](#switches)
+  - [Texts](#texts)
+  - [Logo and symbol](#logo-and-symbol)
+  - [Files](#files)
+- [Other mods](#other-mods)
+- [Known issues](#known-issues)
+- [All styles at a glance](#all-styles-at-a-glance)
+- [For modders](#for-modders)
+  - [How it works](#how-it-works)
+  - [Notes for other modders](#notes-for-other-modders)
+  - [Building](#building)
+- [Copyright and notes](#copyright-and-notes)
+- [Credits and license](#credits-and-license)
+
+## In numbers
 
 | | |
 |---|---:|
@@ -60,32 +90,19 @@ chapters, editions and packs, the selection of every other branch, and the other
 
 Plus every magazine, chapter, edition and pack style unlocked. The full lists are in [`docs/styles`](docs/styles).
 
-> Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
+## Your choice
 
-## Contents
+Out of the box the mod plays like the original game: every shop has its own range of the new styles, and they cost
+money. The settings let you change that:
 
-- [Screenshots](#screenshots)
-- [Features](#features)
-- [Your choice](#your-choice)
-- [Requirements](#requirements)
-- [Installation](#installation)
-  - [Updating](#updating)
-  - [Uninstalling](#uninstalling)
-- [Using it in game](#using-it-in-game)
-  - [Removing the mod's styles again](#removing-the-mods-styles-again)
-- [Settings](#settings)
-  - [Switches](#switches)
-  - [Texts](#texts)
-  - [Logo and symbol](#logo-and-symbol)
-  - [Files](#files)
-- [Other mods](#other-mods)
-- [Known issues](#known-issues)
-- [All styles at a glance](#all-styles-at-a-glance)
-- [How it works](#how-it-works)
-- [Notes for other modders](#notes-for-other-modders)
-- [Building](#building)
-- [Copyright and notes](#copyright-and-notes)
-- [Credits and license](#credits-and-license)
+| | Default | Your choice |
+|---|---|---|
+| **Shop spread** | Each shop sells a fixed part (about 40 %) of the mod's styles, chosen by where the shop is and always the same, so it pays to visit other shops | `all_styles_everywhere=1`: every style in every shop |
+| **Prices** | An NPC style costs what one of the game's own styles of the same kind costs, so the price range matches the originals | `prices=0`: NPC styles are free |
+| **Jason ↔ Lucia** | The other character's styles are in your shops, in a tab of their own | `partner_tab=0`: mixed into your own tabs; `cross_character=0`: kept separate |
+| **Remove Mod Styles** | Off while in test | `remove_entry=1`: take the mod's styles off again in one go, right in the shop (see [below](#removing-the-mods-styles-again)) |
+
+Change these in the F4 menu (*Extensions & Custom Menus* → *ExtendedShops*) or in `ExtendedShops.ini`; every switch is listed under [Settings](#settings).
 
 ## Screenshots
 
@@ -131,27 +148,15 @@ Plus every magazine, chapter, edition and pack style unlocked. The full lists ar
 - **Settings in the F4 menu** (vise-menu) and in a commented ini file; every text the mod shows can be changed
 - **Updates while the game runs** with VISE's plugin watch
 
-## Your choice
+## Installation
 
-Out of the box the mod plays like the original game: every shop has its own range of the new styles, and they cost
-money. The settings let you change that:
-
-| | Default | Your choice |
-|---|---|---|
-| **Shop spread** | Each shop sells a fixed part (about 40 %) of the mod's styles, chosen by where the shop is and always the same, so it pays to visit other shops | `all_styles_everywhere=1`: every style in every shop |
-| **Prices** | An NPC style costs what one of the game's own styles of the same kind costs, so the price range matches the originals | `prices=0`: NPC styles are free |
-| **Jason ↔ Lucia** | The other character's styles are in your shops, in a tab of their own | `partner_tab=0`: mixed into your own tabs; `cross_character=0`: kept separate |
-| **Remove Mod Styles** | Off while in test | `remove_entry=1`: take the mod's styles off again in one go, right in the shop (see [below](#removing-the-mods-styles-again)) |
-
-Everything else is in [Settings](#settings).
-
-## Requirements
+### Requirements
 
 - GTA VI, Xbox Series build **1.0.2.1**, running on a LarpCity-based emulator (tested with CNF / LarpCity v1.2.6)
 - [VISE](https://github.com/letilav0/VISE) **0.4.0** or newer
 - Optional: `vise-menu.asi` (comes with VISE) for the settings page in the F4 menu
 
-## Installation
+### Install
 
 1. Download the latest [release](https://github.com/iMex6K/ExtendedShops/releases/latest) (or build it yourself,
    see [Building](#building)).
@@ -321,7 +326,11 @@ All in `bin\plugins\ExtendedShops\`:
 style items (with the shops that sell them and the shops the mod adds them to) and 1,630 NPC styles (kind, shop and
 which NPC models wear them). GitHub shows the CSV files as searchable tables.
 
-## How it works
+## For modders
+
+How the mod works inside, what we found out about the game and how to build it.
+
+### How it works
 
 The shops ask the game a few questions through natives: which items does this list hold, is this item sold here, is
 it unlocked. ExtendedShops hooks those natives, lets the game answer first and then turns a "no" into a "yes" for
@@ -364,7 +373,7 @@ collection, put the kept styles into it, let the game load it and apply it to th
 | `style_dump.cpp`, `character_kit_scan.cpp`, `ui_research.cpp`, `hook_times.cpp` | Developer tools (only with `developer=1`) |
 | `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp` | Generated tables (see `tools/`) |
 
-## Notes for other modders
+### Notes for other modders
 
 Everything we learned on the way, with the exact hashes and offsets, is in
 [`docs/modding-notes.md`](docs/modding-notes.md), including how we did the visible parts:
@@ -403,7 +412,7 @@ The short version:
 - **Saved games keep NPC items** that are in the item tables, but the game only equips at load what it can dress right
   away.
 
-## Building
+### Building
 
 With MinGW-w64 (Linux, WSL or MSYS2):
 
