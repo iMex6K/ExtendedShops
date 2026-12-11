@@ -826,8 +826,14 @@ AssetLookupFn g_orig_asset_lookup = nullptr;
 
 void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 {
-    if (key == kModPictureKey && mod_picture_key())
-        return mod_picture_asset(context, data, place);
+    if (key == kModPictureKey && mod_picture_key()) {
+        void* const answer = mod_picture_asset(context, data, place);
+        static std::atomic<int> lines{0};
+        if (developer() && lines.fetch_add(1) < 5)
+            g_log(answer ? "dev: logo asked for at the picture lookup, answered" :
+                           "dev: logo asked for at the picture lookup, NO answer (store lookup or wrap failed)");
+        return answer;
+    }
     void* result = g_orig_asset_lookup(context, data, key, place);
     if (!developer())
         return result;
@@ -868,8 +874,12 @@ int detour_picture_ready(void* reference)
     if (reference && mod_picture_key()) {
         uint64_t key;
         std::memcpy(&key, static_cast<const uint8_t*>(reference) + 8, sizeof key);
-        if (key == kModPictureKey)
+        if (key == kModPictureKey) {
+            static std::atomic<int> lines{0};
+            if (developer() && lines.fetch_add(1) < 3)
+                g_log("dev: logo asked for at the loaded test");
             return kPictureLoaded;
+        }
     }
     return g_orig_picture_ready(reference);
 }
@@ -880,6 +890,9 @@ bool detour_picture_size(void* out, uint64_t key)
         uint16_t size[2];
         mod_picture_size(size[0], size[1]);
         std::memcpy(out, size, sizeof size);
+        static std::atomic<int> lines{0};
+        if (developer() && lines.fetch_add(1) < 3)
+            g_log("dev: logo asked for at the size query");
         return true;
     }
     return g_orig_picture_size(out, key);
