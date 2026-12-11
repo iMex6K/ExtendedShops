@@ -281,7 +281,9 @@ Alle in `bin\plugins\ExtendedShops\`:
 
 - **Charakter-Editoren und Trainer** (zum Beispiel der Modmee Character Editor): laufen nebeneinander. Sobald ein
   anderer Mod die Figur umzieht, merkt ExtendedShops das, zieht seine Styles für den Rest der Sitzung nicht mehr
-  selbst an und zeigt in den Style-Shops einen kurzen Hinweis. Mit `other_look_mods=0` zieht ExtendedShops trotzdem
+  selbst an und zeigt einen kurzen Hinweis. Das erkennt der Mod auf zwei Wegen: Der andere Mod benutzt die
+  Umzieh-Natives des Spiels, oder ein gekaufter NPC-Style wird dreimal innerhalb einer Minute wieder abgenommen,
+  nachdem ExtendedShops ihn angezogen hat. Mit `other_look_mods=0` zieht ExtendedShops trotzdem
   weiter an.
 - **Andere Mods, die die Textsuche des Spiels hooken,** werden verkettet, nicht ersetzt.
 - **vise-menu** ist optional; ohne geht alles über die ini.
@@ -304,7 +306,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 - **Badge beim Wechseln:** das Badge des Mods wird nur aktualisiert, wenn das Spiel es aktualisiert. Direkt nach einem
   Neuladen des Plugins oder beim Wechsel von einem Spiel-Artikel auf einen Mod-Artikel kann kurz noch das Badge des
   vorigen Artikels stehen.
-- **Andere Look-Mods,** die die Figur nicht über die Inventar-Natives umziehen, werden nicht erkannt.
+- **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt. Sie
+  kommen sich dann aber auch nicht in die Quere.
 - **Speicher:** `npc_outfits` hält rund 130 NPC-Outfits geladen. Bei Rucklern oder Abstürzen in vollen Gegenden
   `npc_outfits=0` probieren.
 - **Nur Build 1.0.2.1.** Der Mod prüft jede Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der
