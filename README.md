@@ -170,6 +170,8 @@ outfit collection, put the kept styles into it, let the game load it and apply i
 Everything we learned on the way, with the exact hashes and offsets, is in
 [`docs/modding-notes.md`](docs/modding-notes.md). The short version:
 
+The full list of styles the mod offers, by kind (the game's own items with the shops that get them, and every NPC style with the NPC models that wear it): [docs/styles](docs/styles/README.md).
+
 - **Shop lists** come from `_ITEMDATABASE_GET_ITEM_SOURCE_LIST` (a span of 8-byte entries) and the menu tree from
   `_ITEMDATABASE_GET_ITEM_SET_ENTRIES` (24-byte entries, item key first). Handing back your own span works, as long
   as the memory stays alive: scripts keep the view for a while.
