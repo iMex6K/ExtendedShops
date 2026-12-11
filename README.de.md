@@ -105,9 +105,9 @@ sie kosten Geld. In den Einstellungen kannst du das ändern:
 | | Standard | Deine Wahl |
 |---|---|---|
 | **Verteilung auf die Shops** | Jeder Shop verkauft einen festen Teil (rund 40 %) der Styles des Mods, bestimmt durch den Ort des Shops und immer gleich; es lohnt sich also, andere Shops zu besuchen | `all_styles_everywhere=1`: jeder Style in jedem Shop |
-| **Preise** | Ein NPC-Style kostet so viel wie einer der spieleigenen Styles derselben Art, die Preisspanne passt also zu den Originalen | `prices=0`: NPC-Styles sind kostenlos |
+| **Preise** | Ein NPC-Style kostet so viel wie der spieleigene Style, auf dem er aufsetzt, die Preise bleiben also nah an den Originalen | `prices=0`: NPC-Styles sind kostenlos |
 | **Jason ↔ Lucia** | Die Styles der anderen Figur sind in deinen Shops, in einem eigenen Tab | `partner_tab=0`: zwischen deinen eigenen; `cross_character=0`: getrennt |
-| **Remove Mod Styles** | Aus, solange im Test | `remove_entry=1`: die Styles des Mods mit einem Klick wieder abnehmen, direkt im Shop (siehe [unten](#mod-styles-wieder-entfernen)) |
+| **Remove Mod Styles** | Ein Menüpunkt im Shop nimmt die Styles des Mods mit einem Klick wieder ab (siehe [unten](#mod-styles-wieder-entfernen)) | `remove_entry=0`: keine zusätzlichen Menüpunkte |
 
 Ändern kannst du das im <kbd>F4</kbd>-Menü (*Extensions & Custom Menus* → *ExtendedShops*) oder in der `ExtendedShops.ini`; alle Schalter stehen unter [Einstellungen](#einstellungen).
 
@@ -138,7 +138,7 @@ sie kosten Geld. In den Einstellungen kannst du das ändern:
   sofort kaufbar
 - **Shops mit eigenem Sortiment:** wie im Originalspiel verkauft jeder Shop seinen eigenen, festen Teil der neuen
   Styles (oder alle, wenn du willst)
-- **Echte Preise:** NPC-Styles kosten so viel wie spieleigene Styles derselben Art (oder nichts, wenn du willst)
+- **Echte Preise:** NPC-Styles kosten so viel wie der spieleigene Style, auf dem sie aufsetzen (oder nichts, wenn du willst)
 - **Volle Shop-Listen:** jede Filiale bietet alles, was irgendein Shop dieser Art verkauft
 - **Styles beider Figuren:** Jasons Styles in Lucias Shops und umgekehrt, mit den Tabs, die nur der Shop der anderen
   Figur hat (Lucia bekommt Bart und Rasur, Jason Make-up), und einem eigenen Tab **Jason** / **Lucia** pro Reihe,
@@ -212,8 +212,8 @@ Mit der Standard-Verteilung hat jeder Shop seinen eigenen Teil davon: eine ander
 
 ### Mod-Styles wieder entfernen
 
-Einschalten mit `remove_entry=1` (in dieser Version noch im Test, deshalb standardmäßig aus). Nach dem nächsten
-Spielstart haben die Shops eigene Menüpunkte des Mods mit je einer Kachel:
+Die Shops haben eigene Menüpunkte des Mods mit je einer Kachel (`remove_entry=0` schaltet sie ab dem nächsten
+Spielstart ab):
 
 | Shop | Menüpunkt | Nimmt ab |
 |---|---|---|
@@ -254,8 +254,8 @@ Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
 | `all_styles_everywhere` | 0 | 0: wie im Spiel selbst hat jeder Laden sein eigenes Sortiment. Jeder Laden verkauft einen festen Teil (rund 40 %) der Styles, die der Mod hinzufügt, bestimmt durch den Ort des Ladens und in jeder Sitzung gleich. 1: jeder Laden verkauft alle. Die Styles des Spiels bleiben unverändert |
 | `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt. 0: NPC-Styles sind kostenlos. Die Styles des Spiels behalten ihre Preise |
-| `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also. In einem Test zeigte der Laden die Styles dann als ausverkauft |
-| `remove_entry` | 0 | Im Test: Menüpunkte, die die Styles des Mods von der aktuellen Figur wieder entfernen, einer beim Friseur (Haare, Bärte, Brauen, Make-up) und drei im Tattoostudio (Tattoos, Piercings, Grillz) |
+| `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also. |
+| `remove_entry` | 1 | Menüpunkte, die die Styles des Mods von der aktuellen Figur wieder entfernen, einer beim Friseur (Haare, Bärte, Brauen, Make-up) und drei im Tattoostudio (Tattoos, Piercings, Grillz) |
 | `remove_nails_entry` | 0 | Im Test: mit `remove_entry` bekommt auch das Nagelstudio so einen Eintrag (ein Reiter mit einer Kachel) |
 | `other_look_mods` | 1 | Hält sich zurück, wenn ein anderer Mod die Figur umzieht (siehe [Andere Mods](#andere-mods)) |
 | `logo` | 1 | Kacheln von NPC-Styles zeigen `logo.png` |
@@ -333,8 +333,11 @@ Alle in `bin\plugins\ExtendedShops\`:
   `redress_after_load` zieht der Mod sie ein paar Sekunden nach dem Laden an, kurz siehst du deine Figur also ohne sie.
 - **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
   erscheinen erst nach einem Neustart.
-- **Remove Mod Styles** ist noch im Test (standardmäßig aus); der Punkt im Nagelstudio hat das Spiel einmal abstürzen
-  lassen und hat einen eigenen Schalter. Ein neuer Menüpunkt erscheint erst nach einem Spielstart.
+- **Menüs verlieren ihre Bilder:** in manchen Sitzungen zeigen die Shop-Menüs plötzlich keine Bilder mehr, und kurz
+  danach stürzt das Spiel ab. Die Ursache wird noch untersucht. Passiert dir das, schick uns bitte das Log (siehe
+  [Fehler gefunden?](#fehler-gefunden)).
+- **Remove Mod Nails** im Nagelstudio ist noch im Test (standardmäßig aus, `remove_nails_entry`); der Punkt hat das
+  Spiel einmal abstürzen lassen. Neue Menüpunkte erscheinen erst nach einem Spielstart.
 - **Badge beim Wechseln:** das Badge des Mods wird nur aktualisiert, wenn das Spiel es aktualisiert. Direkt nach einem
   Neuladen des Plugins oder beim Wechsel von einem Spiel-Artikel auf einen Mod-Artikel kann kurz noch das Badge des
   vorigen Artikels stehen.
