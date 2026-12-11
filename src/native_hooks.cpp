@@ -425,9 +425,13 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
         if (index != SIZE_MAX)
             force_style_template(index, tile.item);
         if (g_log) {
-            char line[140];
-            std::snprintf(line, sizeof line, "tile to take the mod's styles off in shop %08X: stands on item %08X",
-                          type, tile.item);
+            char line[220];
+            uint32_t f[6];
+            std::memcpy(f, &tile, sizeof f);
+            std::snprintf(line, sizeof line,
+                          "tile to take the mod's styles off in shop %08X: stands on item %08X (entry %08X %08X %08X "
+                          "%08X %08X %08X, %u entries beside it)",
+                          type, tile.item, f[0], f[1], f[2], f[3], f[4], f[5], span->count);
             g_log(line);
         }
         tile.item = key;
@@ -437,6 +441,9 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
     span->entries = &it->second;
     span->count = 1;
     span->stride = sizeof(SetEntry);
+    static std::atomic<int> asked{0};
+    if (g_log && asked.fetch_add(1) < 20)
+        g_log("dev: the remove tile's list was asked for (shop " + std::to_string(type) + ")");
     return true;
 }
 
