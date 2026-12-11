@@ -1601,6 +1601,26 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             take_style_off_ped(other, kit);
         log("the mod's styles removed in a shop: taken off the shop's own ped too");
     }
+    // The shop's script puts the character's stored outfit back on after its next purchase and reads from it what
+    // is applied: the removed styles leave it too.
+    if (g_options.menu_look_fix) {
+        uint32_t who = 0, outfit = 0;
+        if (const uint32_t stored = stored_outfit_of_player(&who, &outfit)) {
+            size_t asked = 0;
+            for (uint32_t kit : g_take_off) {
+                remove_collection_item(stored, kit);
+                ++asked;
+                for (uint32_t real : kits_of_item(kit))
+                    if (real != kit)
+                        remove_collection_item(stored, real);
+            }
+            log("the mod's styles removed in a shop: %zu styles taken out of the character's stored outfit (character "
+                "%08X, outfit %08X, collection %08X)", asked, who, outfit, stored);
+        } else {
+            log("the mod's styles removed in a shop: the character's stored outfit is not known (character %08X, "
+                "outfit %08X): the shop may put the styles back on", who, outfit);
+        }
+    }
     g_dressing = false;
     g_removed_styles = g_take_off;
     trace_item_natives(45000);

@@ -96,6 +96,30 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"ITEMDATABASE::_ITEMDATABASE_IS_AWARD_VALID", 0xB3F7481910DAB0E5ull, 0x03E8DE50u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
+// The character's stored outfit (PERSCHAR): the shops' scripts keep the look they put back on after a purchase in
+// it, so a style taken off the ped must leave it as well. Where they do not match only that part is lost.
+enum CharacterCall : size_t { kPlayerIndex, kPlayerCharacter, kActiveOutfit, kOutfitHandle, kCharacterCallCount };
+constexpr NativeSite kCharacterSites[kCharacterCallCount] = {
+    {"PLAYER::GET_PLAYER_INDEX", 0x26A8372BB81C7A4Full, 0x04501320u},
+    {"PLAYER::_GET_PLAYER_CHARACTER_HASH", 0x6BB683FC651CCE47ull, 0x04500A90u},
+    {"PERSCHAR::_GET_ACTIVE_PERSCHAR_OUTFIT_HASH", 0x191BF9A5317725A0ull, 0x03E848E0u},
+    {"PERSCHAR::_GET_HANDLE_OF_PERSCHAR_OUTFIT", 0x0E21C2761D0FB0EBull, 0x03E85A00u},
+};
+Handler g_character_handlers[kCharacterCallCount] = {};
+
+bool call_character(CharacterCall which, std::initializer_list<uint64_t> args, uint64_t (&res)[4])
+{
+    std::memset(res, 0, sizeof res);
+    for (const Handler h : g_character_handlers)
+        if (!h)
+            return false;
+    uint64_t a[6] = {};
+    std::copy(args.begin(), args.end(), a);
+    NativeCallContext c{a, res, static_cast<int32_t>(args.size()), 0};
+    g_character_handlers[which](&c);
+    return true;
+}
+
 constexpr uint32_t kAnySlot = 0xA1212100u;
 Handler g_inventory_handlers[kInventoryCallCount] = {};
 
@@ -383,6 +407,13 @@ bool put_on_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answ
 
 bool resolve_game_calls(uintptr_t image_base, std::string& details)
 {
+    for (size_t i = 0; i < kCharacterCallCount; ++i) {
+        const uintptr_t at = image_base + kCharacterSites[i].rva;
+        if (is_native_handler(at, kCharacterSites[i].hash))
+            g_character_handlers[i] = reinterpret_cast<Handler>(at);
+        else
+            details += std::string(kCharacterSites[i].name) + ": handler does not match this game build\n";
+    }
     for (size_t i = 0; i < kInventoryCallCount; ++i) {
         const uintptr_t at = image_base + kInventorySites[i].rva;
         if (is_native_handler(at, kInventorySites[i].hash))
@@ -453,6 +484,28 @@ bool insert_kit(uint32_t coll, uint32_t kit)
 }
 
 bool remove_collection_item(uint32_t coll, uint32_t item) { return call_bool(kRemoveItem, {coll, item}); }
+
+uint32_t stored_outfit_of_player(uint32_t* character, uint32_t* outfit)
+{
+    uint64_t res[4];
+    if (!call_character(kPlayerIndex, {}, res))
+        return 0;
+    const uint64_t player = res[0];
+    if (!call_character(kPlayerCharacter, {player}, res))
+        return 0;
+    const uint32_t who = static_cast<uint32_t>(res[0]);
+    if (!who || !call_character(kActiveOutfit, {who, 0}, res))
+        return 0;
+    const uint32_t active = static_cast<uint32_t>(res[0]);
+    if (character)
+        *character = who;
+    if (outfit)
+        *outfit = active;
+    if (!active || !call_character(kOutfitHandle, {who, active}, res))
+        return 0;
+    const uint32_t handle = static_cast<uint32_t>(res[0]);
+    return handle == 0xFFFFFFFFu ? 0 : handle;
+}
 
 void set_game_calls_host(const vise_host_api_v1* host) { g_host = host; }
 

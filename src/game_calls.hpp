@@ -59,6 +59,9 @@ uint32_t request_outfit_collection();                                     // MIS
 bool copy_ped_to_collection(EntityHandle ped, uint32_t coll);
 bool insert_kit(uint32_t coll, uint32_t kit);                             // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
 bool remove_collection_item(uint32_t coll, uint32_t item);                // MISC::_REMOVE_OUTFIT_COLLECTION_ITEM
+// The outfit collection the game stores the player character's look in (PERSCHAR), 0 when it cannot be told.
+// `character` and `outfit` get the character's and the active outfit's hash.
+uint32_t stored_outfit_of_player(uint32_t* character = nullptr, uint32_t* outfit = nullptr);
 bool load_outfit_collection(uint32_t coll);                               // the game's own collection load
 OutfitRequest outfit_request(uint32_t coll);                              // MISC::_GET_APPEARANCE_OF_OUTFIT_...
 bool outfit_request_loaded(const OutfitRequest& r);                       // MISC::_HAS_OUTFIT_REQUEST_LOADED
