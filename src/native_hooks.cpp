@@ -188,6 +188,9 @@ const AppearanceItem* appearance_item(uint32_t key)
     return it != std::end(kAppearanceItems) && it->hash == key ? it : nullptr;
 }
 
+// The page of NPC tattoos below the head (tools/gen_npc_styles.py BODY_PAGE): no page of the appearance table.
+constexpr uint8_t kBodyTattooPage = 24;
+
 // Same kind of style for templates and shop lists: kit category, and for tattoos also the body zone (sub page),
 // so an NPC back tattoo lands in the back list and borrows a back tattoo's item data (camera, pose).
 uint64_t style_slot(uint32_t cat, const AppearanceItem* a)
@@ -262,6 +265,9 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         const uint32_t kit = kVirtualStyleKits[i].hash;
         if (is_reset_item(kit))
             continue; // only in the mod's own menu entry
+        if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && kVirtualStyleKits[i].sub_page == kBodyTattooPage &&
+            !g_rules->settings().npc_body_tattoos)
+            continue;
         const uint32_t cat = kit_category(kit);
         // The appearance table's zones of NPC tattoos do not match the shop's (no NPC tattoo has the back's
         // zone), so NPC styles go by kind only.

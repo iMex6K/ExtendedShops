@@ -17,6 +17,7 @@ namespace extshops {
 struct NpcOutfitWishes {
     bool all = false;          // every model of the table (ini npc_outfits)
     bool face_tattoos = false; // at least the models that hold face tattoos (ini face_tattoos)
+    bool body_tattoos = false; // also the models that are in the table for body tattoos alone (ini npc_body_tattoos)
 };
 
 // From the plugin tick (game script thread).

@@ -175,7 +175,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     size_t count = 0, all = 0, face = 0, face_all = 0, asked = 0, given_up = 0;
     for (size_t i = 0; i < kModels; ++i) {
         const NpcKitModel& m = kNpcKitModels[i];
-        if (!wishes.all && !m.face_tattoos)
+        if ((!wishes.all && !m.face_tattoos) || (m.body_only && !wishes.body_tattoos))
             continue;
         const size_t there = kits_in_store(m);
         count += there;
@@ -208,7 +208,8 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         bool waiting = false;
         for (size_t i = 0; i < kModels && !waiting; ++i) {
             const NpcKitModel& m = kNpcKitModels[i];
-            if ((wishes.all || m.face_tattoos) && asks[i] < 2 && kits_in_store(m) != m.kit_count)
+            if ((wishes.all || m.face_tattoos) && (!m.body_only || wishes.body_tattoos) && asks[i] < 2 &&
+                kits_in_store(m) != m.kit_count)
                 waiting = true;
         }
         g_loaded.store(!waiting, std::memory_order_relaxed);
