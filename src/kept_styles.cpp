@@ -804,10 +804,39 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         if (it != g_kept.end())
             kits = it->second;
     }
+    // What else the tile takes off: the other character's styles and booked NPC styles the inventory holds. Asked
+    // of the inventory once per tile and half minute, not at every highlight.
+    static std::vector<uint32_t> held;
+    static uint32_t held_tile = 0;
+    static uint64_t held_at = 0;
+    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint64_t now = GetTickCount64();
+    if (inventory && inventory_calls_ready() && (held_tile != tile || now - held_at > 30000)) {
+        held.clear();
+        held_tile = tile;
+        held_at = now;
+        const auto look = [&](uint32_t item) {
+            if (!is_reset_item(item) && inventory_item_count(inventory, item))
+                held.push_back(item);
+        };
+        for (uint32_t item : other_characters_styles_of_this_character(action->shop))
+            if (action->shop == ResetShop::Barber || style_is_of(item, action->groups))
+                look(item);
+        if (action->groups & group_bit(StyleGroup::Hair))
+            for (uint32_t kit : kVirtualHairKits)
+                look(kit);
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            if (action->groups & group_bit(a.group))
+                look(a.hash);
+        if (g_options.developer)
+            log("dev: remove tile: preview without %zu styles the inventory holds", held.size());
+    }
     g_dressing = true;
     for (uint32_t kit : kits)
         if (style_is_of(kit, action->groups))
             remove_collection_item(coll, kit);
+    for (uint32_t kit : held)
+        remove_collection_item(coll, kit);
     g_dressing = false;
 }
 
