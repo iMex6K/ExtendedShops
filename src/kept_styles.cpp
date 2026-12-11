@@ -1924,6 +1924,31 @@ void read_shop_look()
 
 // Whether that look wears an NPC style: 1 yes, 0 no, -1 when the answer is switched off ([Developer]
 // applied_fix=0) or the ped cannot be read.
+void on_item_used_up(uint32_t inventory, uint32_t item)
+{
+    const uint32_t model = inventory == 0xC0000003u ? 0x1545B75Du : inventory == 0xC0000002u ? 0x3F959856u : 0;
+    if (!model || !is_virtual_item(item) || is_reset_item(item))
+        return;
+    bool kept = false;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        auto& kits = g_kept[model];
+        const auto at = std::find(kits.begin(), kits.end(), item);
+        if ((kept = at != kits.end())) {
+            kits.erase(at);
+            g_dirty = true;
+        }
+        if (g_mark_kit == item)
+            g_mark_kit = 0;
+    }
+    if (g_bought_makeup.load() == item)
+        g_bought_makeup = 0;
+    if (g_bought_nails.load() == item)
+        g_bought_nails = 0;
+    log("the game used NPC style %08X of inventory %08X up (the shop's remove): %s", item, inventory,
+        kept ? "taken off the kept list, it is not put on again" : "it was not on the kept list");
+}
+
 bool makeup_bought_just_now()
 {
     const uint64_t at = g_bought_look_ms.load();

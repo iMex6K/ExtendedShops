@@ -70,6 +70,8 @@ void kept_styles_redress_now();
 std::vector<uint32_t> kept_style_kits();
 // Research: an NPC make-up or NPC nails were bought within the last seconds.
 bool makeup_bought_just_now();
+// The game used an item of an inventory up (the barber's remove for a make-up): an NPC style is taken off the kept list.
+void on_item_used_up(uint32_t inventory, uint32_t item);
 void kept_styles_forget();
 // The shops' tile that takes the mod's styles off (mod_actions.hpp): its preview shows the look without the kept
 // styles, buying it empties the character's list and dresses the player without them (done by the next tick).
