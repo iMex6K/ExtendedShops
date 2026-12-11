@@ -2417,6 +2417,22 @@ void kept_styles_tick(const vise::Host& host, double dt)
         const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
         if (AppearanceItem a{}; mark && inv && describe(mark, a)) {
             int others = 0;
+            // The older ones of the kind leave the inventory, as the game's own styles do at a purchase (they
+            // stayed owned: small tick on the tile, not selectable; Nico's screenshot of 2026-12-11 23:16). Used
+            // up with the game's own call; nails only those of the same page (18 / 19 are two kinds of nails).
+            if (use_up_ready() && pass == 1) {
+                int gone = 0, kept_owned = 0;
+                for (const AppearanceItem& other : kVirtualStyleKits)
+                    if (other.group == a.group && other.hash != mark &&
+                        (a.group != StyleGroup::Nails || other.sub_page == a.sub_page) &&
+                        inventory_item_count(inv, other.hash)) {
+                        log("NPC make-up or nails, pass 1: %08X is still owned, the game is asked to use it up (%08X was bought after it)",
+                            other.hash, mark);
+                        const bool asked = use_up_inventory_item(inv, other.hash);
+                        asked ? ++gone : ++kept_owned;
+                    }
+                log("NPC make-up or nails, pass 1: %d older ones of the kind used up, %d could not be", gone, kept_owned);
+            }
             for (const AppearanceItem& other : kVirtualStyleKits)
                 if (other.group == a.group && other.hash != mark && inventory_item_worn(inv, other.hash)) {
                     int64_t answer = 0;

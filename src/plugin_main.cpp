@@ -56,7 +56,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.64";
+constexpr const char* kVersion = "0.27.65";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -481,6 +481,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_applied_fix = GetPrivateProfileIntW(L"Developer", L"applied_fix", 1, g_ini.c_str()) != 0;
     g_wheel_look = GetPrivateProfileIntW(L"Developer", L"wheel_look", 1, g_ini.c_str()) != 0;
     g_makeup_replace = GetPrivateProfileIntW(L"Developer", L"makeup_replace", 1, g_ini.c_str()) != 0;
+    extshops::set_use_up_enabled(GetPrivateProfileIntW(L"Developer", L"use_up_old", 1, g_ini.c_str()) != 0);
     extshops::set_logo_fallback(GetPrivateProfileIntW(L"Developer", L"logo_fallback", 1, g_ini.c_str()) != 0);
     extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
     g_per_save = GetPrivateProfileIntW(L"Developer", L"per_save", 0, g_ini.c_str()) != 0;

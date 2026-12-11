@@ -9,6 +9,7 @@
 #include <cstring>
 #include <iterator>
 #include <mutex>
+#include <atomic>
 #include <unordered_map>
 
 namespace extshops {
@@ -201,11 +202,31 @@ bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[
 bool inventory_item_worn(uint32_t inventory, uint32_t item) { return inventory_item_equipped(inventory, item) == 1; }
 
 // Make-up is a stackable item the game uses up: the barber's "remove" does exactly this call for the make-up worn.
-bool use_up_inventory_item(uint32_t, uint32_t)
+// The game's "use one of a stackable item" (the barber's and the nail salon's remove): the native takes the
+// script's record, 0x30 bytes: +0 the record's type (a pointer the scripts' runtime set, the same for every such
+// record of a session: learnt from a record the game itself made), +8 an action (518E5C1C in the shops' remove),
+// +0x10 a reason (350BCC77), +0x14 the item, +0x18 the item's instance (two cells), +0x28 the count. Seen in the
+// game's own calls on 2026-12-11; a call with an instance id instead of a record stopped the game (0.27.54).
+std::atomic<uint64_t> g_use_record_type{0};
+std::atomic<bool> g_use_up_enabled{true};
+
+void note_item_record_type(uint64_t type) { g_use_record_type.store(type, std::memory_order_relaxed); }
+void set_use_up_enabled(bool on) { g_use_up_enabled.store(on, std::memory_order_relaxed); }
+bool use_up_ready() { return g_use_up_enabled.load() && g_use_record_type.load() != 0 && inventory_calls_ready(); }
+
+bool use_up_inventory_item(uint32_t inventory, uint32_t item)
 {
-    // The native takes the script's record (item, count, instance, two more cells), not an instance id; a call
-    // with an instance id stopped the game. Not called until the record is known from a trace.
-    return false;
+    uint64_t guid[2], res[4];
+    if (!use_up_ready() || !guid_of_item(inventory, item, guid))
+        return false;
+    uint64_t record[8] = {};
+    record[0] = g_use_record_type.load(std::memory_order_relaxed);
+    record[1] = 0x518E5C1Cull;
+    record[2] = (static_cast<uint64_t>(item) << 32) | 0x350BCC77ull;
+    record[3] = guid[0];
+    record[4] = guid[1];
+    record[5] = 1;
+    return call_inventory(kUseStackable, {inventory, reinterpret_cast<uint64_t>(&record[0])}, res);
 }
 
 // A style stays in the inventory for good (the game's removal takes other kinds of items only); what the game does

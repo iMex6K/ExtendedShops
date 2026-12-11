@@ -88,6 +88,10 @@ TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game
 bool inventory_item_worn(uint32_t inventory, uint32_t item);
 // INVENTORY::_INVENTORY_USE_STACKABLE_ITEM on the item's instance: takes one of it out of the inventory.
 bool use_up_inventory_item(uint32_t inventory, uint32_t item);
+// The type of the game's own item records (learnt from one it made); the use-up call needs it.
+void note_item_record_type(uint64_t type);
+void set_use_up_enabled(bool on);
+bool use_up_ready();
 bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2]); // the item's instance
 // PED::_REMOVE_OUTFIT_KIT_FROM_PED(ped, kit): the game's own "take this kit off the ped". Applying a look
 // (apply_outfit_request) only puts kits on; a kit the look lacks stays on the ped.

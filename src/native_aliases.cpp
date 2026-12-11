@@ -158,6 +158,7 @@ size_t g_fillout_item_by_name = SIZE_MAX;
 size_t g_insert_outfit_item = SIZE_MAX;
 size_t g_validate_item_list = SIZE_MAX;
 size_t g_use_stackable = SIZE_MAX;
+size_t g_compare_guids = SIZE_MAX;
 size_t g_is_equipped = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
@@ -640,8 +641,20 @@ void detour(NativeCallContext* c)
     }
     // The barber's "remove" for a make-up uses one of it up: _INVENTORY_USE_STACKABLE_ITEM(inventory, record), the
     // record's item at +0x14 (shared.cs func_692893). An NPC make-up used up like that is no longer kept.
-    if (I == g_use_stackable && c->arg_count >= 2 && c->args && c->args[1] > 0x10000)
+    if (I == g_use_stackable && c->arg_count >= 2 && c->args && c->args[1] > 0x10000) {
+        const auto* record = reinterpret_cast<const uint64_t*>(c->args[1]);
+        // The game's own call (the mod's passes a record on its stack with the same type: nothing new to learn).
+        if (static_cast<uint32_t>(record[1]) == 0x518E5C1Cu && record[0] > 0x10000)
+            note_item_record_type(record[0]);
         on_item_used_up(low(c->args[0]), *reinterpret_cast<const uint32_t*>(c->args[1] + 0x14));
+    }
+    // A purchase's "take the old one out" record is of the same type (INVENTORY_COMPARE_GUIDS(collection, record),
+    // its second cell is the bare slot 05A6C39D): the type is learnt from it as well.
+    if (I == g_compare_guids && c->arg_count >= 2 && c->args && c->args[1] > 0x10000) {
+        const auto* record = reinterpret_cast<const uint64_t*>(c->args[1]);
+        if (record[1] == 0x05A6C39Dull && record[0] > 0x10000)
+            note_item_record_type(record[0]);
+    }
     if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
         on_inventory_seen(low(c->args[0]));
     // The menu validates the highlighted item's list the moment it is highlighted, the tile's too, so a validated
@@ -767,6 +780,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_validate_item_list = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_USE_STACKABLE_ITEM") == 0)
             g_use_stackable = i;
+        else if (std::strcmp(name, "INVENTORY::INVENTORY_COMPARE_GUIDS") == 0)
+            g_compare_guids = i;
         else if (std::strcmp(name, "INVENTORY::INVENTORY_IS_INVENTORY_ITEM_EQUIPPED") == 0)
             g_is_equipped = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION") == 0)
