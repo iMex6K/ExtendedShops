@@ -1,0 +1,304 @@
+<p align="center">
+  <img src="docs/images/banner.jpg" alt="ExtendedShops für GTA VI" width="100%">
+</p>
+
+<h1 align="center">ExtendedShops für GTA VI</h1>
+
+<p align="center">
+  <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"><img src="https://img.shields.io/github/v/release/iMex6K/ExtendedShops?style=for-the-badge&label=release&color=ff5c96" alt="Neuestes Release"></a>
+  <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="https://img.shields.io/github/downloads/iMex6K/ExtendedShops/total?style=for-the-badge&label=downloads&color=ffb347" alt="Downloads"></a>
+  <a href="https://github.com/iMex6K/ExtendedShops/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/iMex6K/ExtendedShops/build.yml?branch=main&style=for-the-badge&label=build" alt="Build status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/iMex6K/ExtendedShops?style=for-the-badge&color=8a5cff" alt="Lizenz"></a>
+  <br>
+  <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
+  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.4.0%2B-1f1f2e?style=for-the-badge" alt="VISE 0.4.0+"></a>
+  <img src="https://img.shields.io/badge/status-work%20in%20progress-1f1f2e?style=for-the-badge" alt="Work in progress">
+  <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
+</p>
+
+<p align="center"><a href="README.md">English</a> | <b>Deutsch</b></p>
+
+<p align="center"><b>Jeder Style in jedem Shop.</b> Alle Frisuren, Bärte, Haarfarben, Tattoos, Piercings, Nägel,
+Make-up und Grillz für Jason und Lucia, auch die gesperrten und die, die das Spiel nur NPCs gibt.</p>
+
+Friseure, Haarsalons, Nagelstudios und Tattoostudios zeigen in GTA VI normalerweise nur einen Teil dessen, was im
+Spiel steckt. Viele Styles sind hinter Magazinen, Story-Kapiteln, Editionen und Packs gesperrt, jede Filiale hat eine
+andere Auswahl, Jason und Lucia bekommen jeweils nur ihre Hälfte, und weit über tausend Styles tragen nur NPCs.
+ExtendedShops öffnet alles davon. Alles kommt aus den Daten des Spiels und erscheint in den normalen Shop-Menüs: Du
+gehst zum Friseur und die Listen sind einfach länger, mit einem eigenen Tab **NPCs** für die NPC-Frisuren.
+
+> [!WARNING]
+> **In Arbeit.** Rechne mit Fehlern, fehlenden Styles und gelegentlichen Abstürzen. **Sichere deine Spielstände,
+> bevor du es ausprobierst.**
+
+> Singleplayer-Mod. Nicht mit Rockstar Games oder Take-Two verbunden oder von ihnen unterstützt.
+
+## Inhalt
+
+- [Screenshots](#screenshots)
+- [Funktionen](#funktionen)
+- [Voraussetzungen](#voraussetzungen)
+- [Installation](#installation)
+  - [Aktualisieren](#aktualisieren)
+  - [Umstieg von AllStyles](#umstieg-von-allstyles)
+  - [Deinstallieren](#deinstallieren)
+- [Im Spiel](#im-spiel)
+  - [Mod-Styles wieder entfernen](#mod-styles-wieder-entfernen)
+- [Einstellungen](#einstellungen)
+  - [Schalter](#schalter)
+  - [Texte](#texte)
+  - [Logo und Symbol](#logo-und-symbol)
+  - [Dateien](#dateien)
+- [Andere Mods](#andere-mods)
+- [Bekannte Einschränkungen](#bekannte-einschränkungen)
+- [Alle Styles im Überblick](#alle-styles-im-überblick)
+- [Wie es funktioniert](#wie-es-funktioniert)
+- [Selbst bauen](#selbst-bauen)
+- [Urheberrecht und Hinweise](#urheberrecht-und-hinweise)
+- [Credits und Lizenz](#credits-und-lizenz)
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/shop-3.jpg" alt="NPC-Frisur im Haarsalon" width="49%">
+  <img src="docs/screenshots/shop-4.jpg" alt="Noch eine NPC-Frisur" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/shop-2.jpg" alt="Menü des Haarsalons" width="49%">
+  <img src="docs/screenshots/shop-1.jpg" alt="Rücken-Tattoo im Tattoostudio" width="49%">
+  <br>
+  <sub>NPC-Frisuren im Haarsalon, über 200 Frisuren statt der üblichen Auswahl und die erweiterten Tattoo-Listen.</sub>
+</p>
+
+## Funktionen
+
+- **Gesperrte Styles offen:** Styles, die ein Magazin, ein Story-Kapitel, eine Edition oder ein Pack brauchen, sind
+  sofort kaufbar
+- **Volle Shop-Listen:** jede Filiale bietet alles, was irgendein Shop dieser Art verkauft
+- **Styles beider Figuren:** Jasons Styles in Lucias Shops und umgekehrt, mit den Tabs, die nur der Shop der anderen
+  Figur hat (Lucia bekommt Bart und Rasur, Jason Make-up), und einem eigenen Tab **Jason** / **Lucia** pro Reihe,
+  damit die Styles der anderen Figur nicht zwischen deinen eigenen landen
+- **Rund 1.600 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Augenbrauen,
+  Make-up, Tattoos, Piercings, Nägel und Grillz, die das Spiel nur NPCs anzieht. Jeder steht neben den Artikeln
+  derselben Art, mit passender Kamera und Pose; die NPC-Frisuren haben einen eigenen Tab (**NPCs**)
+- **Gang-Gesichtstattoos:** die 30 Gesichtstattoos der NPCs im Tattoostudio unter Kopf & Hals
+- **Immer verfügbar:** der Mod hält je ein Outfit von rund 130 NPC-Modellen geladen, damit die NPC-Styles auch im Shop
+  sind, wenn kein NPC damit in der Nähe ist (dafür wird kein NPC erzeugt)
+- **Namen, Logo und Badge:** NPC-Styles bekommen lesbare Namen ("NPC Hairstyle 12"), das ExtendedShops-Logo auf der
+  Kachel statt eines leeren Bildes und den Mod-Namen dort, wo das Spiel einen Pack-Namen zeigt
+- **Gekaufte Styles bleiben:** NPC-Styles landen wie echte im Inventar, und der Mod zieht sie nach dem Laden eines
+  Spielstands und nach dem Umziehen durch das Spiel wieder an
+- **"Remove Mod Styles":** ein eigener Menüpunkt bei Friseuren und Tattoostudios, der alle Styles des Mods auf einmal
+  wieder entfernt (praktisch nach einem Tattoo zu viel)
+- **Verträgt sich mit anderen Look-Mods:** zieht ein Charakter-Editor oder Trainer die Figur um, hört ExtendedShops für
+  diese Sitzung auf, seine Styles wieder anzuziehen, statt dagegen zu arbeiten
+- **Einstellungen im F4-Menü** (vise-menu) und in einer kommentierten ini; jeder Text des Mods ist änderbar
+- **Updates bei laufendem Spiel** über VISEs Plugin-Watch
+
+## Voraussetzungen
+
+- GTA VI, Xbox-Series-Build **1.0.2.1**, auf einem LarpCity-basierten Emulator (getestet mit CNF / LarpCity v1.2.6)
+- [VISE](https://github.com/letilav0/VISE) **0.4.0** oder neuer
+- Optional: `vise-menu.asi` (gehört zu VISE) für die Einstellungsseite im F4-Menü
+
+## Installation
+
+1. Das neueste [Release](https://github.com/iMex6K/ExtendedShops/releases/latest) herunterladen (oder selbst bauen,
+   siehe [Selbst bauen](#selbst-bauen)).
+2. Den Inhalt des `bin`-Ordners in den `bin`-Ordner des Emulators kopieren (dort, wo `vise.ini` liegt):
+
+   ```
+   bin\plugins\ExtendedShops.asi                 der Mod, wird von VISE geladen
+   bin\plugins\ExtendedShops\logo.png            Bild für die Kacheln der NPC-Styles
+   bin\plugins\ExtendedShops\symbol.png          optionales kleines Symbol über dem Logo
+   ```
+
+3. Spiel starten. Ein paar Sekunden nach dem Laden meldet die Hinweisbox des Spiels, dass ExtendedShops geladen ist,
+   und `bin\plugins\ExtendedShops\ExtendedShops.log` beginnt mit der Versionsnummer.
+4. Zu einem Friseur, Haarsalon, Nagelstudio oder Tattoostudio gehen. Die NPC-Styles sind etwa eine Minute nach dem
+   Laden vollständig; wirkt eine Liste zu kurz, Menü schließen und neu öffnen.
+
+Beim ersten Start legt der Mod eine kommentierte `ExtendedShops.ini` in `bin\plugins\ExtendedShops\` an.
+
+### Aktualisieren
+
+Spiel schließen und die neue `ExtendedShops.asi` über die alte kopieren. Mit `enable_plugin_watch = true` in der
+`vise.ini` geht das auch bei laufendem Spiel; VISE tauscht die Version dann aus. Die Item-Tabellen des Spiels werden
+nur einmal pro Sitzung erweitert, neue Styles brauchen also in jedem Fall einen Neustart.
+
+Wer eine Version vor 0.17 hatte: `bin\plugins\ExtendedShops\ExtendedShops_core.dll` und der Ordner `live` daneben
+werden nicht mehr gebraucht und können gelöscht werden.
+
+### Umstieg von AllStyles
+
+AllStyles ist der frühere Name des Mods. Spiel schließen, `bin\plugins\AllStyles.asi` löschen und wie oben
+installieren. Die Einstellungen werden beim ersten Start aus `plugins\AllStyles\AllStyles.ini` übernommen; der alte
+Ordner kann danach weg.
+
+### Deinstallieren
+
+1. Empfohlen: im Spiel für Jason und für Lucia [Remove Mod Styles](#mod-styles-wieder-entfernen) benutzen und
+   speichern, damit deine Spielstände keine NPC-Styles behalten, die das Spiel ohne den Mod nicht zeigen kann.
+2. Spiel schließen, `bin\plugins\ExtendedShops.asi` und den Ordner `bin\plugins\ExtendedShops\` löschen.
+
+## Im Spiel
+
+Es gibt kein neues Menü zu lernen. In den Shop gehen, hinsetzen und stöbern:
+
+| Shop | Was neu ist |
+|---|---|
+| Friseur / Haarsalon | Jede Frisur, jeder Bart, jede Farbe und jedes Make-up des Spiels, ein Tab **NPCs** mit den NPC-Frisuren, NPC-Farben, -Brauen, -Bärte und -Make-up neben den echten, ein Tab **Jason** bzw. **Lucia** für die Styles der anderen Figur, **Remove Mod Styles** neben Creative Styles |
+| Tattoostudio | Jedes Tattoo, Piercing und Grillz, NPC-Tattoos und -Piercings, die Gang-Gesichtstattoos unter Kopf & Hals, die Tattoos der anderen Figur, **Remove Mod Styles** neben Grillz |
+| Nagelstudio | Jeder Nagel-Style, dazu NPC-Nägel |
+
+NPC-Styles zeigen das Logo des Mods auf ihrer Kachel und seinen Namen als Badge, so erkennst du sie immer.
+
+### Mod-Styles wieder entfernen
+
+Beim Friseur (neben *Creative Styles*) und im Tattoostudio (neben *Grillz*) gibt es den Menüpunkt
+**Remove Mod Styles** mit einer einzigen Kachel. Markieren zeigt dich in der Vorschau ohne die Styles des Mods,
+Kaufen (kostenlos) nimmt sie endgültig ab. Das entfernt alle NPC-Styles, die der Mod bei dieser Figur behält, und die
+über den Mod gekauften Styles der anderen Figur. Echte Shop-Artikel bleiben. Im Nagelstudio gibt es den Punkt noch
+nicht.
+
+## Einstellungen
+
+Im Spiel: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. Dort sind die wichtigsten Schalter und zwei
+Aktionen: **Load the player's look again** (behaltene NPC-Styles sofort wieder anziehen) und
+**Forget kept NPC styles** (Liste leeren).
+
+Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`. Änderungen in der ini gelten ab dem nächsten
+Spielstart.
+
+### Schalter
+
+Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
+
+| Schlüssel | Standard | Bedeutung |
+|---|:---:|---|
+| `enabled` | 1 | `0` schaltet den ganzen Mod ab |
+| `unlock_locked_styles` | 1 | Magazin-, Kapitel-, Editions- und Pack-Styles sind kaufbar |
+| `whole_shop_lists` | 1 | Jede Filiale bietet jeden Style ihrer Art |
+| `cross_character` | 1 | Jasons Styles in Lucias Shops und umgekehrt. Manche Styles sind für einen Körper gemacht und sehen falsch aus |
+| `missing_tabs` | 1 | Mit `cross_character`: ein Shop bekommt auch die Tabs, die nur der Shop der anderen Figur hat |
+| `partner_tab` | 1 | Mit `missing_tabs`: die Styles der anderen Figur kommen in einen eigenen Tab pro Reihe (**Jason** / **Lucia**) statt dazwischen |
+| `npc_styles` | 1 | NPC-Styles als zusätzliche Shop-Artikel |
+| `npc_tab` | 1 | Die NPC-Frisuren bekommen einen eigenen Tab; `0` packt sie unter *Special* |
+| `npc_outfits` | 1 | Hält je ein Outfit von rund 130 NPC-Modellen geladen, damit jeder NPC-Style verfügbar ist. `0` spart Speicher, dann tauchen viele NPC-Styles aber nur auf, wenn ein NPC damit in der Nähe ist |
+| `face_tattoos` | 1 | Hält die Outfits geladen, in denen die 30 Gang-Gesichtstattoos stecken |
+| `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
+| `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
+| `remove_entry` | 1 | Der Menüpunkt **Remove Mod Styles** bei Friseuren und Tattoostudios |
+| `other_look_mods` | 1 | Hält sich zurück, wenn ein anderer Mod die Figur umzieht (siehe [Andere Mods](#andere-mods)) |
+| `logo` | 1 | Kacheln von NPC-Styles zeigen `logo.png` |
+| `mod_symbol` | 0 | Legt `symbol.png` über die untere rechte Ecke des Logos |
+| `start_message` | 1 | Hinweisbox ein paar Sekunden nach dem Laden, dass der Mod geladen ist |
+| `developer` | 0 | Für die Entwicklung: zusätzliche Log-Zeilen und eine Menü-Aktion, die Daten für die Generatoren in `tools/` schreibt |
+| `groups` | alle | Welche Arten geöffnet werden: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
+
+### Texte
+
+Abschnitt `[Texts]`. Jeder Text, den der Mod im Spiel zeigt, lässt sich hier ändern, zum Beispiel zum Übersetzen
+oder um dem Mod einen anderen Namen zu geben.
+
+| Schlüssel | Standard |
+|---|---|
+| `mod_name` | `ExtendedShops` (Badge und Herkunftszeile der NPC-Styles, Titel der Startmeldung) |
+| `npc_tab` | `NPCs` |
+| `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
+| `remove_entry`, `remove_tab`, `remove_tile` | `Remove Mod Styles`, `Reset`, `Remove all mod styles` |
+| `removed_message` | `The mod's styles were taken off this character.` |
+| `start_message` | `Loaded. Barbers, tattoo parlours and nail salons offer every style.` |
+| `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
+
+### Logo und Symbol
+
+`logo.png` und `symbol.png` in `bin\plugins\ExtendedShops\` lassen sich durch eigene Bilder ersetzen (PNG, quadratisch,
+transparent, höchstens 512 × 512). Eine geänderte Datei gilt ab dem nächsten Spielstart. Quelle und Generator des Logos
+liegen in [`assets/logo`](assets/logo).
+
+### Dateien
+
+Alle in `bin\plugins\ExtendedShops\`:
+
+| Datei | Zweck |
+|---|---|
+| `ExtendedShops.ini` | Einstellungen |
+| `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung. **Bitte bei Fehlermeldungen anhängen.** |
+| `KeptStyles.txt` | Gekaufte NPC-Styles pro Figur (zum Wiederanziehen nach dem Laden) |
+| `catalog.txt` | Shop-Listen und Artikel, die der Mod beim Spielen gelernt hat |
+| `logo.png`, `symbol.png` | Kachelbild und Symbol |
+
+## Andere Mods
+
+- **Charakter-Editoren und Trainer** (zum Beispiel der Modmee Character Editor): laufen nebeneinander. Sobald ein
+  anderer Mod die Figur umzieht, merkt ExtendedShops das, zieht seine Styles für den Rest der Sitzung nicht mehr
+  selbst an und zeigt in den Style-Shops einen kurzen Hinweis. Mit `other_look_mods=0` zieht ExtendedShops trotzdem
+  weiter an.
+- **Andere Mods, die die Textsuche des Spiels hooken,** werden verkettet, nicht ersetzt.
+- **vise-menu** ist optional; ohne geht alles über die ini.
+
+## Bekannte Einschränkungen
+
+- **Spielstände:** gekaufte NPC-Styles können nach dem Laden fehlen. Die Ursache wird noch gesucht; bis dahin zieht
+  `redress_after_load` sie ein paar Sekunden nach dem Laden wieder an. Styles, die mit einer sehr alten Version gekauft
+  wurden, stehen nicht in `KeptStyles.txt` und müssen einmal neu gekauft werden.
+- **Nicht jeder NPC-Style passt:** NPC-Frisuren sind für NPC-Köpfe gemacht, manche schweben oder ragen bei Jason und
+  Lucia durch. Das gilt auch für manche Styles der anderen Figur.
+- **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
+  erscheinen erst nach einem Neustart.
+- **Remove Mod Styles** gibt es im Nagelstudio noch nicht.
+- **Andere Look-Mods,** die die Figur nicht über die Inventar-Natives umziehen, werden nicht erkannt.
+- **Speicher:** `npc_outfits` hält rund 130 NPC-Outfits geladen. Bei Rucklern oder Abstürzen in vollen Gegenden
+  `npc_outfits=0` probieren.
+- **Nur Build 1.0.2.1.** Der Mod prüft jede Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der
+  Code nicht passt, auf anderen Builds tut er aber nichts Sinnvolles.
+
+## Alle Styles im Überblick
+
+[`docs/styles`](docs/styles) listet alles, was der Mod anbietet, erzeugt aus den Dateien des Spiels: 1.466 eigene
+Style-Artikel des Spiels (mit den Shops, die sie verkaufen, und denen, die der Mod ergänzt) und 1.630 NPC-Styles
+(Art, Shop und welche NPC-Modelle sie tragen). GitHub zeigt die CSV-Dateien als durchsuchbare Tabellen.
+
+## Wie es funktioniert
+
+Die Shops fragen das Spiel über Natives: Welche Artikel hat diese Liste, wird dieser Artikel hier verkauft, ist er
+freigeschaltet. ExtendedShops hookt diese Natives, lässt das Spiel zuerst antworten und macht dann bei Style-Artikeln
+aus einem "Nein" ein "Ja" oder gibt eine längere Liste zurück.
+
+**NPC-Styles** sind Styles (Kits), die kein Shop verkauft. Der Schlüssel eines Artikels ist in diesem Spiel sein
+Kit-Hash, also zeigt ein Artikel mit dem Hash eines NPC-Kits diesen NPC-Style, wenn die Item-Datenbank ihn annimmt.
+Dafür beantwortet der Mod jede Item-, Inventar- und Unlock-Native für einen echten Artikel derselben Art (die Vorlage)
+und kopiert beim Spielstart deren Einträge in den Item-Tabellen für jeden NPC-Style mit geändertem Schlüssel. Ab dann
+bucht, speichert und zieht das Inventar einen NPC-Style an wie einen echten.
+
+Details, alle Quelldateien und die Notizen für andere Modder mit allen Hashes und Offsets stehen in der
+[englischen README](README.md#how-it-works) und in [`docs/modding-notes.md`](docs/modding-notes.md).
+
+## Selbst bauen
+
+Mit MinGW-w64 (Linux, WSL oder MSYS2):
+
+```bash
+sudo apt install g++-mingw-w64-x86-64-posix   # Debian/Ubuntu
+./build.sh                                     # -> build/ExtendedShops.asi
+```
+
+GitHub Actions baut jeden Push und Pull Request und lädt einen fertigen `bin`-Ordner (mit Logo und Symbol) als
+Artefakt hoch.
+
+## Urheberrecht und Hinweise
+
+- **Keine Spieldateien enthalten.** Der Download enthält keine Modelle, Texturen oder andere Dateien aus GTA VI. Jeder
+  Style, jeder Name und jedes Bild in den Shops kommt zur Laufzeit aus deiner eigenen Kopie des Spiels.
+- Die Screenshots zeigen Inhalte aus GTA VI, © Rockstar Games / Take-Two Interactive. GTA und Grand Theft Auto sind
+  Marken von Take-Two Interactive. Dieses Projekt ist nicht mit ihnen verbunden und wird nicht von ihnen unterstützt.
+- Für den Singleplayer gemacht.
+- Das Logo ist eigene Grafik des Projekts, gesetzt in der Schrift Anton (SIL Open Font License).
+
+## Credits und Lizenz
+
+Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook, den Z-ROX-Trainer-Daten und
+gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+Lizenziert unter der [GNU General Public License v3.0](LICENSE) (die Style-Tabellen stammen aus GPL-3.0-Daten).
