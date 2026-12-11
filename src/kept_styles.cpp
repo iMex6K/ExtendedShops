@@ -2006,6 +2006,7 @@ void repair_other_characters_outfit(uint32_t model)
 EntityHandle g_companion{};
 uint32_t g_companion_model = 0;
 uint64_t g_companion_due = 0;
+int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
 
 void kept_styles_tick(const vise::Host& host, double dt)
 {
@@ -2058,6 +2059,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_model.store(model, std::memory_order_relaxed);
     g_player_lo.store(ped.lo, std::memory_order_relaxed);
     g_player_hi.store(ped.hi, std::memory_order_relaxed);
+    if (loading && g_shop_list_ms.exchange(0, std::memory_order_relaxed))
+        log("loading screen: the shop visited before it no longer counts, the looks the game builds now are left as they are");
     if (static int turn = 0; ped.valid() && !loading && ++turn % 4 == 0) {
         // In game only: the price lists are read from the game's items on first use.
         SlowPart t("price entries");
@@ -2174,6 +2177,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 g_companion = other;
                 g_companion_model = theirs;
                 g_companion_due = GetTickCount64() + 3000;
+                g_companion_tries = 2;
             }
             log("a ped the scripts dressed has another model than the player (%08X, the player %08X): not a shop's "
                 "copy of the player, left alone", theirs, model);
@@ -2184,7 +2188,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         store_players_look(ped, model);
     }
     if (g_companion_due && GetTickCount64() >= g_companion_due && g_state == Dress::Idle) {
-        g_companion_due = 0;
+        g_companion_due = --g_companion_tries > 0 ? GetTickCount64() + 20000 : 0;
         if (entity_model(host, g_companion) == g_companion_model) {
             log("the other character's ped (model %08X): their own kept NPC styles are put on", g_companion_model);
             start_dressing(g_companion, g_companion_model, true);
