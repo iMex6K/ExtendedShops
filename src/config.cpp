@@ -40,6 +40,9 @@ constexpr Switch kSwitches[] = {
     {L"logo", nullptr, &RuleSettings::logo,
      "1: the tiles of NPC styles, which have no picture in the game, show logo.png from this folder (PNG, at most\n"
      ";    512 x 512; a changed file is used from the next game start)."},
+    {L"mod_symbol", nullptr, &RuleSettings::mod_symbol,
+     "1: with the logo on, the tiles of NPC styles show symbol.png from this folder in their top left corner and\n"
+     ";    not the game's yellow tag (a changed file is used from the next game start)."},
     {L"npc_tab", nullptr, &RuleSettings::npc_tab,
      "1: the barbers get a tab of their own for the NPC hairstyles (its title: [Texts] npc_tab); 0: they are in\n"
      ";    the Special tab."},

@@ -62,9 +62,11 @@ template <typename Fn> Fn game_fn(uint32_t rva) { return reinterpret_cast<Fn>(g_
 
 // How much of the tile the logo fills, in percent; the rest is a clear margin around it.
 std::atomic<int> g_fill_percent{100};
+// The symbol's width in percent of the tile's, and its distance from the tile's top left corner.
+constexpr uint32_t kSymbolPercent = 34, kSymbolMarginPercent = 3;
 
-// The PNG as rows of red, green, blue, alpha bytes, top row first. With a fill below 100 percent the picture keeps
-// its size and holds the logo scaled down in its middle.
+// A PNG as rows of red, green, blue, alpha bytes, top row first: in its own size (`width` and `height` 0, set here;
+// at most kLargest each way) or scaled to the given size.
 bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height)
 {
     const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -74,6 +76,7 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
     IWICFormatConverter* converter = nullptr;
     IWICBitmapScaler* scaler = nullptr;
     bool ok = false;
+    uint32_t own_width = 0, own_height = 0;
     if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory,
                                    reinterpret_cast<void**>(&factory))) &&
         SUCCEEDED(factory->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ,
@@ -81,21 +84,19 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
         SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(factory->CreateFormatConverter(&converter)) &&
         SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0,
                                         WICBitmapPaletteTypeCustom)) &&
-        SUCCEEDED(converter->GetSize(&width, &height)) && width >= 1 && height >= 1 && width <= kLargest &&
-        height <= kLargest) {
-        pixels.assign(static_cast<size_t>(width) * height * 4, 0);
-        const uint32_t percent = static_cast<uint32_t>(g_fill_percent.load());
-        const uint32_t w = std::max<uint32_t>(1, width * percent / 100), h = std::max<uint32_t>(1, height * percent / 100);
-        if (w == width && h == height) {
-            ok = SUCCEEDED(
-                converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data()));
-        } else if (SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
-                   SUCCEEDED(scaler->Initialize(converter, w, h, WICBitmapInterpolationModeFant))) {
-            // Copied straight into the middle of the clear picture: the row step is the whole picture's.
-            const size_t first = (static_cast<size_t>((height - h) / 2) * width + (width - w) / 2) * 4;
-            ok = SUCCEEDED(scaler->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size() - first),
-                                              pixels.data() + first));
+        SUCCEEDED(converter->GetSize(&own_width, &own_height)) && own_width >= 1 && own_height >= 1 &&
+        own_width <= kLargest && own_height <= kLargest) {
+        IWICBitmapSource* source = converter;
+        if (!width || !height) {
+            width = own_width;
+            height = own_height;
+        } else if ((width != own_width || height != own_height) && SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
+                   SUCCEEDED(scaler->Initialize(converter, width, height, WICBitmapInterpolationModeFant))) {
+            source = scaler;
         }
+        pixels.assign(static_cast<size_t>(width) * height * 4, 0);
+        ok = (source == scaler || (width == own_width && height == own_height)) &&
+             SUCCEEDED(source->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data()));
     }
     if (scaler)
         scaler->Release();
@@ -110,6 +111,56 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
     if (SUCCEEDED(com))
         CoUninitialize();
     return ok;
+}
+
+// Lays `top` (rows of red, green, blue, alpha) over `picture` with its top left corner at (left, up).
+void lay_over(std::vector<uint8_t>& picture, uint32_t width, uint32_t height, const std::vector<uint8_t>& top,
+              uint32_t top_width, uint32_t top_height, uint32_t left, uint32_t up)
+{
+    for (uint32_t y = 0; y < top_height && up + y < height; ++y)
+        for (uint32_t x = 0; x < top_width && left + x < width; ++x) {
+            const uint8_t* t = &top[(static_cast<size_t>(y) * top_width + x) * 4];
+            uint8_t* p = &picture[(static_cast<size_t>(up + y) * width + left + x) * 4];
+            const uint32_t a = t[3], under = p[3] * (255 - a) / 255, alpha = a + under;
+            if (!alpha)
+                continue;
+            for (int c = 0; c < 3; ++c)
+                p[c] = static_cast<uint8_t>((t[c] * a + p[c] * under) / alpha);
+            p[3] = static_cast<uint8_t>(alpha);
+        }
+}
+
+// The tile picture: the logo in the middle, scaled to the fill, and the symbol (if that file is there) in the top
+// left corner. The picture has the logo file's size.
+bool tile_picture(const std::wstring& logo_file, const std::wstring& symbol_file, std::vector<uint8_t>& pixels,
+                  uint32_t& width, uint32_t& height, bool& with_symbol)
+{
+    std::vector<uint8_t> logo;
+    width = height = 0;
+    if (!decode(logo_file, logo, width, height))
+        return false;
+    const uint32_t percent = static_cast<uint32_t>(g_fill_percent.load());
+    uint32_t w = std::max<uint32_t>(1, width * percent / 100), h = std::max<uint32_t>(1, height * percent / 100);
+    if (percent < 100 && !decode(logo_file, logo, w, h))
+        return false;
+    pixels.assign(static_cast<size_t>(width) * height * 4, 0);
+    lay_over(pixels, width, height, logo, w, h, (width - w) / 2, (height - h) / 2);
+
+    std::vector<uint8_t> symbol;
+    uint32_t sw = 0, sh = 0;
+    with_symbol = false;
+    if (!symbol_file.empty() && decode(symbol_file, symbol, sw, sh)) {
+        const uint32_t tw = std::max<uint32_t>(1, width * kSymbolPercent / 100);
+        const uint32_t th = std::max<uint32_t>(1, static_cast<uint32_t>(static_cast<uint64_t>(sh) * tw / sw));
+        sw = tw;
+        sh = th;
+        if (decode(symbol_file, symbol, sw, sh)) {
+            lay_over(pixels, width, height, symbol, sw, sh, width * kSymbolMarginPercent / 100,
+                     height * kSymbolMarginPercent / 100);
+            with_symbol = true;
+        }
+    }
+    return true;
 }
 
 // The game's texture description and pixel source, as its own callers fill them.
@@ -142,7 +193,8 @@ void drop_dictionary(uint8_t* dictionary)
 
 } // namespace
 
-void mod_picture_load(uintptr_t image_base, const std::wstring& file, void (*log)(const std::string&))
+void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std::wstring& symbol_file,
+                      void (*log)(const std::string&))
 {
     static bool tried = false;
     if (tried || !image_base)
@@ -151,7 +203,8 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, void (*log
     g_base = image_base;
     static std::vector<uint8_t> pixels; // kept: nothing says the game copies them before it has drawn once
     uint32_t width = 0, height = 0;
-    if (!decode(file, pixels, width, height)) {
+    bool with_symbol = false;
+    if (!tile_picture(file, symbol_file, pixels, width, height, with_symbol)) {
         log("logo: logo.png is missing, not a picture or larger than 512 x 512; tiles stay without it");
         return;
     }
@@ -208,8 +261,9 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, void (*log
         return;
     }
     g_loaded.store(true);
-    char line[100];
-    std::snprintf(line, sizeof line, "logo: logo.png (%u x %u) is in the texture store", width, height);
+    char line[120];
+    std::snprintf(line, sizeof line, "logo: logo.png (%u x %u%s) is in the texture store", width, height,
+                  with_symbol ? ", with symbol.png" : "");
     log(line);
 }
 

@@ -311,6 +311,43 @@ void badge_bound(void* cell)
         *static_cast<uint32_t*>(cell) = kBadgeRebind;
 }
 
+namespace {
+
+// Whether `size` bytes at `address` lie in pages known to be writable. This runs for every small value any menu
+// binds: pages found writable are remembered.
+bool writable_pages(uintptr_t address, size_t size)
+{
+    static thread_local uintptr_t pages[64] = {};
+    for (uintptr_t p : {address >> 12, (address + size - 1) >> 12}) {
+        uintptr_t& known = pages[p & 63];
+        if (known != p) {
+            if (!readable(reinterpret_cast<const void*>(p << 12), 0x1000, true))
+                return false;
+            known = p;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+bool hide_tile_tag(void* value)
+{
+    // The tile's "tag symbol" byte lies this far before the item's key (script fields f_1E and f_94).
+    constexpr size_t kKeyAfterTag = 0x76;
+    const auto at = reinterpret_cast<uintptr_t>(value);
+    if (at < 0x10000 || ((at + kKeyAfterTag) & 3) || !writable_pages(at, kKeyAfterTag + 8))
+        return false;
+    auto* tag = static_cast<uint8_t*>(value);
+    uint32_t key, second;
+    std::memcpy(&key, tag + kKeyAfterTag, 4);
+    std::memcpy(&second, tag + kKeyAfterTag + 4, 4);
+    if (*tag != 1 || second != 0 || !is_virtual_item(key))
+        return false;
+    *tag = 0;
+    return true;
+}
+
 void mark_tile_picture(void* value, size_t size, uint64_t picture)
 {
     constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;
@@ -319,16 +356,8 @@ void mark_tile_picture(void* value, size_t size, uint64_t picture)
     if (!after_key || !picture || at < 0x10000 || ((at - after_key) & 3))
         return;
     auto* model = reinterpret_cast<uint8_t*>(at - after_key); // at the item's key
-    // This runs for every small value any menu binds: pages found writable are remembered.
-    static thread_local uintptr_t pages[64] = {};
-    for (uintptr_t p : {reinterpret_cast<uintptr_t>(model) >> 12, (at + size - 1) >> 12}) {
-        uintptr_t& known = pages[p & 63];
-        if (known != p) {
-            if (!readable(reinterpret_cast<const void*>(p << 12), 0x1000, true))
-                return;
-            known = p;
-        }
-    }
+    if (!writable_pages(reinterpret_cast<uintptr_t>(model), after_key + size))
+        return;
     uint32_t key, second;
     uint64_t current;
     std::memcpy(&key, model, 4);

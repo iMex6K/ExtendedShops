@@ -28,7 +28,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
 void remove_hooks();
 
 // The PNG shown on tiles of NPC styles (see mod_picture.hpp). Call before install_hooks.
-void set_logo_file(const std::wstring& file);
+void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);
 
 // Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
 void developer_log_again();
