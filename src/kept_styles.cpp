@@ -792,14 +792,39 @@ void kept_styles_set_options(const KeptStylesOptions& o)
     g_options = o;
 }
 
+std::mutex g_preview_mutex;
+std::string g_preview_line;
+uint64_t g_preview_line_ms = 0;
+
 void on_preview_kit(uint32_t kit)
 {
     if (g_dressing.load(std::memory_order_relaxed) || !kit)
         return;
     // One line per style looked at: after a crash in a menu the log's last one names the style that was shown.
-    if (g_last_kit.exchange(kit, std::memory_order_relaxed) != kit)
-        log("preview of %s %08X", is_virtual_item(kit) ? "NPC style" : "style", kit);
+    // The shop puts the whole look into its preview, the style looked at last: gathered here, written as one line
+    // by the tick once the burst is over. After a crash in a menu the last such line names what was shown.
+    {
+        std::lock_guard<std::mutex> g(g_preview_mutex);
+        char word[12];
+        std::snprintf(word, sizeof word, " %s%08X", is_virtual_item(kit) ? "+" : "", kit);
+        if (g_preview_line.size() < 900)
+            g_preview_line += word;
+        g_preview_line_ms = GetTickCount64();
+    }
+    g_last_kit.store(kit, std::memory_order_relaxed);
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
+}
+
+void flush_preview_line()
+{
+    std::string line;
+    {
+        std::lock_guard<std::mutex> g(g_preview_mutex);
+        if (g_preview_line.empty() || GetTickCount64() - g_preview_line_ms < 100)
+            return;
+        line.swap(g_preview_line);
+    }
+    log("shop preview (+ = the mod's style, last = looked at):%s", line.c_str());
 }
 
 // The shop builds the look for a preview from the items the game holds as worn, which leaves the kept NPC styles
@@ -1327,6 +1352,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
             save_locked();
         }
     }
+    flush_preview_line();
     g_since_watch += dt;
     if (g_state == Dress::Settling)
         g_waited += dt;

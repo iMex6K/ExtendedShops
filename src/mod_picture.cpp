@@ -57,6 +57,7 @@ uint8_t* g_dictionary = nullptr; // the logo's texture dictionary (kept over a r
 constexpr wchar_t kDictionaryMark[] = L"EXTENDEDSHOPS_LOGO_DICTIONARY";
 constexpr LONG kOwnHolds = 0x4000;
 uint8_t* g_texture = nullptr;
+void (*g_log)(const std::string&) = nullptr;
 constexpr wchar_t kTextureMark[] = L"EXTENDEDSHOPS_LOGO_TEXTURE";
 constexpr SHORT kOwnTextureHolds = 0x1000;
 
@@ -205,6 +206,7 @@ void drop_dictionary(uint8_t* dictionary)
 void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std::wstring& symbol_file,
                       void (*log)(const std::string&))
 {
+    g_log = log;
     static bool tried = false;
     if (tried || !image_base)
         return;
@@ -287,9 +289,10 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
     swprintf(mark, 32, L"%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(dictionary)));
     SetEnvironmentVariableW(kDictionaryMark, mark);
     g_loaded.store(true);
-    char line[120];
-    std::snprintf(line, sizeof line, "logo: logo.png (%u x %u%s) is in the texture store", width, height,
-                  with_symbol ? ", with symbol.png" : "");
+    char line[220];
+    std::snprintf(line, sizeof line, "logo: logo.png (%u x %u%s) is in the texture store (texture %p, users %d, dictionary %p)",
+                  width, height, with_symbol ? ", with symbol.png" : "", texture, mod_picture_texture_users(),
+                  static_cast<void*>(dictionary));
     log(line);
 }
 
@@ -375,7 +378,23 @@ void* mod_picture_asset(void* context, void* data, void* place)
     // itself (it ends in the same wrap call as the asset lookup); wrapping its answer again crashes the game.
     using StoreLookup = void* (*)(void*, uint32_t, uint64_t, uint32_t, void*);
     const uint32_t part = data ? *reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(data) + 0x10) : 0;
-    return game_fn<StoreLookup>(kStoreLookupRva)(renderer, part, kModPictureKey, kTextureName, place_copy.data());
+    // A texture the game has let go of must not be handed to a menu: drawing it crashes the game's texture queue.
+    const int users = mod_picture_texture_users();
+    if (g_texture && (users <= 0 || users > 0x3000)) {
+        if (g_loaded.exchange(false) && g_log)
+            g_log("logo: its texture is gone (users " + std::to_string(users) + "): no longer handed out, tiles stay without it");
+        return nullptr;
+    }
+    void* const answer = game_fn<StoreLookup>(kStoreLookupRva)(renderer, part, kModPictureKey, kTextureName, place_copy.data());
+    static std::atomic<uint32_t> answers{0};
+    const uint32_t n = answers.fetch_add(1) + 1;
+    if (g_log && (n <= 10 || n % 200 == 0)) {
+        char line[160];
+        std::snprintf(line, sizeof line, "logo: handed to a menu, answer %u: handle %p, texture users %d, part %08X", n, answer,
+                      users, part);
+        g_log(line);
+    }
+    return answer;
 }
 
 void mod_picture_fill(int percent) { g_fill_percent.store(std::clamp(percent, 20, 100)); }

@@ -136,6 +136,8 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
     if (mod_picture_held() && image_base) {
         const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, log);
         if (log)
+            log("logo: texture users " + std::to_string(mod_picture_texture_users()) + " when the card was posted");
+        if (log)
             log(id ? "message shown as a card with the logo (message id " + std::to_string(id) + ")"
                    : "message: the game did not take the card");
         if (id)
@@ -175,6 +177,8 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
             SetEnvironmentVariableW(kShownMark, L"1");
             if (log)
                 log("start message shown as a card with the logo (message id " + std::to_string(id) + ")");
+            if (log)
+                log("logo: texture users " + std::to_string(mod_picture_texture_users()) + " when the card was posted");
             return;
         }
     }

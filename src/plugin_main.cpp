@@ -47,7 +47,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.27.6";
+constexpr const char* kVersion = "0.27.7";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -282,8 +282,9 @@ void VISE_CALL on_tick(void*, double dt)
                 log_line("logo: no longer in the game's texture store, tiles and messages go without it");
             static int last_users = INT32_MIN;
             const int users = extshops::mod_picture_texture_users();
-            if (s.developer && (holders != last || users != last_users))
-                log_line("dev: logo dictionary holders " + std::to_string(holders) + ", texture users " + std::to_string(users));
+            if (holders != last || users != last_users)
+                log_line("logo: dictionary holders " + std::to_string(holders) + ", texture users " + std::to_string(users) +
+                         (last_users != INT32_MIN ? " (were " + std::to_string(last) + ", " + std::to_string(last_users) + ")" : ""));
             last_users = users;
             static bool dumped = false;
             if (s.developer && !dumped) {
