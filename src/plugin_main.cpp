@@ -36,11 +36,12 @@
 namespace {
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
+bool g_self_test = false; // [Developer] self_test=1
 
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 {
     return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
-            g_other_mod_text, g_removed_text, s.remove_alert};
+            g_other_mod_text, g_removed_text, s.remove_alert, s.developer && g_self_test};
 }
 
 constexpr const char* kName = "ExtendedShops";
@@ -382,6 +383,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     if (g_saved_hair_template)
         extshops::set_hair_template(g_saved_hair_template);
+    g_self_test = GetPrivateProfileIntW(L"Developer", L"self_test", 0, g_ini.c_str()) != 0;
     extshops::kept_styles_configure(kept_options(s),
                                     g_dir + L"KeptStyles.txt", &log_line);
     {

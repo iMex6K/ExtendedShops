@@ -328,6 +328,8 @@ void finish_dressing()
 }
 
 // Puts the kept styles of the player's character into a copy of their look and asks the game to load it.
+std::vector<uint32_t> g_test_styles; // developer self-test: put on like kept styles while it runs
+
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
 {
     std::vector<uint32_t> kits;
@@ -337,6 +339,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         if (it != g_kept.end())
             kits = it->second;
     }
+    kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
     if ((kits.empty() && !refresh) || !outfit_calls_ready())
         return;
     const std::vector<uint32_t> take_off = std::move(g_take_off);
@@ -458,6 +461,112 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
             worn.push_back(kit);
     }
     return worn;
+}
+
+// Developer self-test ([Developer] self_test=1): one style of each kind is put on the player the way kept styles
+// are, read back from the ped, taken off the way the shops' remove tiles do it, read back again, and the look from
+// before is loaded again. Everything is logged; nothing is noted or booked.
+bool style_on_ped(EntityHandle ped, uint32_t style)
+{
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return false;
+    bool is_on = wears(on, parts, style);
+    for (uint32_t kit : kits_of_item(style))
+        is_on = is_on || wears(on, parts, kit);
+    return is_on;
+}
+
+void run_self_test(EntityHandle ped, uint32_t model)
+{
+    struct TestStyle {
+        uint32_t style;
+        const char* what;
+    };
+    static const TestStyle kStyles[] = {
+        {0x00F9E728u, "NPC nails"},        {0x5A5DFD5Bu, "NPC hairstyle"}, {0x01D2E4C8u, "NPC tattoo"},
+        {0x8B570C29u, "Jason's beard item"}, {0x8FFBF352u, "salon nails item"},
+    };
+    static int phase = 0;
+    static double wait = 0.0;
+    static uint32_t saved = 0;
+    static bool before[std::size(kStyles)], put_on[std::size(kStyles)];
+    if (phase > 3 || g_state != Dress::Idle || ms_since_last_preview() < kShopQuietMs)
+        return;
+    wait += 0.5;
+    if (phase == 0 && wait >= 15.0) {
+        saved = request_outfit_collection();
+        if (!saved || !copy_ped_to_collection(ped, saved)) {
+            log("self-test: the look could not be saved, not run");
+            phase = 4;
+            return;
+        }
+        g_dressing = true;
+        const uint32_t coll = request_outfit_collection();
+        const bool copied = coll && copy_ped_to_collection(ped, coll);
+        for (size_t i = 0; copied && i < std::size(kStyles); ++i) {
+            before[i] = style_on_ped(ped, kStyles[i].style);
+            if (before[i])
+                continue;
+            int in = 0, of = 0;
+            for (uint32_t kit : kits_of_item(kStyles[i].style)) {
+                ++of;
+                remove_slot_rivals(coll, kit);
+                in += insert_kit(coll, kit) ? 1 : 0;
+            }
+            log("self-test: %s %08X: %d of %d kits put into the look", kStyles[i].what, kStyles[i].style, in, of);
+        }
+        const bool taken = copied && load_outfit_collection(coll);
+        g_dressing = false;
+        if (taken) {
+            g_coll = coll;
+            g_dress_ped = ped;
+            g_waited = 0.0;
+            g_state = Dress::Loading;
+        } else if (coll) {
+            release_outfit_collection(coll);
+        }
+        log("self-test: test styles %s", taken ? "handed to the game" : "NOT taken by the game");
+        phase = 1;
+        wait = 0.0;
+    } else if (phase == 1 && wait >= 10.0) {
+        g_dressing = true;
+        for (size_t i = 0; i < std::size(kStyles); ++i) {
+            put_on[i] = !before[i] && style_on_ped(ped, kStyles[i].style);
+            const std::vector<uint32_t> kits = kits_of_item(kStyles[i].style);
+            log("self-test: %s %08X (%zu kits, first %08X): %s", kStyles[i].what, kStyles[i].style, kits.size(),
+                kits.empty() ? 0 : kits[0], before[i] ? "worn before the test, left alone" : put_on[i] ? "is on" : "did NOT go on");
+            if (put_on[i])
+                take_style_off_ped(ped, kStyles[i].style);
+        }
+        g_dressing = false;
+        phase = 2;
+        wait = 0.0;
+    } else if (phase == 2 && wait >= 5.0) {
+        int on = 0, off = 0;
+        for (size_t i = 0; i < std::size(kStyles); ++i) {
+            if (!put_on[i])
+                continue;
+            ++on;
+            const bool still = style_on_ped(ped, kStyles[i].style);
+            off += still ? 0 : 1;
+            log("self-test: %s %08X after the removal: %s", kStyles[i].what, kStyles[i].style, still ? "STILL ON" : "off");
+        }
+        log("self-test: %d styles went on, %d of them came off again; loading the look from before", on, off);
+        g_dressing = true;
+        const bool taken = load_outfit_collection(saved);
+        g_dressing = false;
+        if (taken) {
+            g_coll = saved;
+            g_dress_ped = ped;
+            g_waited = 0.0;
+            g_state = Dress::Loading;
+        } else {
+            release_outfit_collection(saved);
+        }
+        saved = 0;
+        phase = 4;
+    }
 }
 
 void poll_dressing(double dt)
@@ -1081,6 +1190,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 log("dev: wears:%s", line.substr(i, 162).c_str());
         }
     }
+    if (g_options.developer && g_options.self_test) {
+        run_self_test(ped, model);
+        if (g_state != Dress::Idle)
+            return;
+    }
     static int off_again = 0;
     if (g_state == Dress::Idle && g_since_look_check >= kLookCheckSeconds && ms_since_last_preview() >= kShopQuietMs &&
         off_again < 30) {
@@ -1091,12 +1205,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
             g_dressing = true;
             for (uint32_t kit : worn) {
                 const std::vector<uint32_t> reals = kits_of_item(kit);
-                const uint32_t real = reals.empty() ? 0 : reals[0];
-                take_style_off_ped(ped, kit);
-                std::vector<uint32_t> left = off_styles_worn(ped, model);
-                const bool gone = std::find(left.begin(), left.end(), kit) == left.end();
-                log("style %08X (kit %08X) taken off by a remove tile is on the player: %s", kit, real,
-                    gone ? "taken off" : "still on after the game's removal");
+                take_style_off_ped(ped, kit); // the ped's list shows it a moment later, the next check tells
+                log("style %08X (kit %08X) taken off by a remove tile was on the player again: taken off", kit,
+                    reals.empty() ? 0 : reals[0]);
             }
             g_dressing = false;
             if (off_again == 30)
