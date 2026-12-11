@@ -331,23 +331,6 @@ bool writable_pages(uintptr_t address, size_t size)
 
 } // namespace
 
-bool hide_tile_tag(void* value)
-{
-    // The tile's "tag symbol" byte lies this far before the item's key (script fields f_1E and f_94).
-    constexpr size_t kKeyAfterTag = 0x76;
-    const auto at = reinterpret_cast<uintptr_t>(value);
-    if (at < 0x10000 || ((at + kKeyAfterTag) & 3) || !writable_pages(at, kKeyAfterTag + 8))
-        return false;
-    auto* tag = static_cast<uint8_t*>(value);
-    uint32_t key, second;
-    std::memcpy(&key, tag + kKeyAfterTag, 4);
-    std::memcpy(&second, tag + kKeyAfterTag + 4, 4);
-    if (*tag != 1 || second != 0 || !is_virtual_item(key))
-        return false;
-    *tag = 0;
-    return true;
-}
-
 void mark_tile_picture(void* value, size_t size, uint64_t picture)
 {
     constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;

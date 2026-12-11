@@ -33,10 +33,6 @@ void* mark_bound_value(void* value, const void* source, bool developer, void (*l
 // Called after the bind with the cell mark_bound_value returned.
 void badge_bound(void* cell);
 
-// A bound 1-byte value that is the "tag symbol" switch of an NPC style's tile and is on: switched off. Returns
-// whether it was.
-bool hide_tile_tag(void* value);
-
 // A tile's model holds its item's key (4 bytes), 0x1C bytes on the key of its picture (8 bytes, 0: none) and 0x24
 // bytes on the switch "no picture" (1 byte). Call before a value of 8 bytes or of 1 byte is bound: when it is the
 // picture key or the switch of an NPC style's tile without a picture, the tile gets `picture`.

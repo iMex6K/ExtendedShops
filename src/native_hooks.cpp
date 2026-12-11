@@ -812,13 +812,6 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             if ((size == 8 || size == 1) && mod_picture_key())
                 mark_tile_picture(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)), size,
                                   mod_picture_key());
-            if (size == 1 && mod_picture_key() && g_rules && g_rules->settings().mod_symbol &&
-                hide_tile_tag(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source))) &&
-                developer()) {
-                static std::atomic<int> lines{0};
-                if (lines.fetch_add(1) < 3)
-                    g_log("dev: the game's tag symbol hidden on an NPC style's tile");
-            }
             if (size == sizeof(uint32_t)) { // a label is 4 bytes
                 auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
                 badge = mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
