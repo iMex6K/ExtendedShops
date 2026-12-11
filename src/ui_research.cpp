@@ -53,14 +53,16 @@ struct Pages {
     {
         const uintptr_t first = reinterpret_cast<uintptr_t>(p) >> 12;
         const uintptr_t last = (reinterpret_cast<uintptr_t>(p) + n - 1) >> 12;
-        if (first < 0x10)
+        // Only addresses a program can have: the emulator's memory query answered for others (a crash on 0.22.0).
+        if (first < 0x10 || n == 0 || n > 0x100000 || (reinterpret_cast<uintptr_t>(p) >> 47) != 0 ||
+            ((reinterpret_cast<uintptr_t>(p) + n - 1) >> 47) != 0)
             return false;
         for (uintptr_t page = first; page <= last; ++page) {
             if (ok.count(page))
                 continue;
             MEMORY_BASIC_INFORMATION mbi{};
             if (!VirtualQuery(reinterpret_cast<const void*>(page << 12), &mbi, sizeof mbi) ||
-                mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
+                mbi.State != MEM_COMMIT || mbi.Protect == 0 || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
                 return false;
             ok.insert(page);
         }

@@ -289,6 +289,7 @@ bool g_look_check_off = false;
 // Styles the next dressing takes out of the look (the shops' "remove the mod's styles" tile). Script thread only.
 std::vector<uint32_t> g_take_off;
 std::atomic<bool> g_remove_all_asked{false};
+std::atomic<uint32_t> g_inventory{0}; // the inventory id of the last purchase check
 
 void finish_dressing()
 {
@@ -580,12 +581,31 @@ void remove_all(const vise::Host& host, EntityHandle ped, uint32_t model)
             g_dirty = true;
         }
     }
-    log("the mod's styles removed in a shop: %zu kept NPC styles of model %08X taken off", count, model);
-    if (count)
+    // The other character's styles are real items: they are in the inventory, which would put them back on.
+    size_t owned = 0, removed = 0;
+    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    if (inventory && inventory_calls_ready()) {
+        for (uint32_t item : other_characters_styles_of_this_character()) {
+            if (inventory_item_count(inventory, item) == 0)
+                continue;
+            ++owned;
+            if (remove_inventory_item(inventory, item)) {
+                ++removed;
+                g_take_off.push_back(item); // an item's kit has the item's key
+            }
+        }
+    }
+    log("the mod's styles removed in a shop: %zu kept NPC styles of model %08X taken off; the other character's "
+        "styles: %zu of %zu taken out of inventory %08X%s",
+        count, model, removed, owned, inventory,
+        !inventory ? " (no purchase seen yet, inventory not known)" : inventory_calls_ready() ? "" : " (inventory calls missing)");
+    if (count || removed)
         start_dressing(ped, model, true);
     if (!g_options.removed_text.empty())
         show_hint(host, g_options.mod_name, g_options.removed_text, 6.0f);
 }
+
+void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
 
 void kept_styles_remove_all()
 {

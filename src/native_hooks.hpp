@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -34,6 +35,10 @@ void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);
 void load_logo();
 // Titles of the tabs for the other character's styles: `jason` is shown in Lucia's shops, `lucia` in Jason's.
 void set_partner_tab_titles(const std::string& jason, const std::string& lucia);
+
+// Every style the mod shows in the shops of the character whose shop was asked for last, although the game sells it
+// to the other character only. Empty when no style shop was visited yet.
+std::vector<uint32_t> other_characters_styles_of_this_character();
 
 // Developer: watch the game's menu layout parser (ui_research.hpp). Call before the hooks are installed.
 void set_layout_research(bool on);

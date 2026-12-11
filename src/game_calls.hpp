@@ -65,6 +65,12 @@ bool apply_outfit_request(EntityHandle ped, const OutfitRequest& r);      // INV
 bool kit_in_store_now(uint32_t kit);        // like kit_category() != 0, but asked afresh every time
 void release_outfit_collection(uint32_t coll);                            // MISC::_RELEASE_OUTFIT_COLLECTION
 
+// The inventory (for the shops' tile that takes the mod's styles off): how many of an item an inventory holds, and
+// taking one out for good. `inventory` is the id the game's scripts pass to the INVENTORY natives.
+bool inventory_calls_ready();
+uint32_t inventory_item_count(uint32_t inventory, uint32_t item);
+bool remove_inventory_item(uint32_t inventory, uint32_t item);
+
 // True when every outfit call above was found (the re-dress after loading needs them all).
 bool outfit_calls_ready();
 

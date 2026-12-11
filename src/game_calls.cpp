@@ -76,10 +76,59 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
     return call(which, args, res) && (res[0] & 0xFF) != 0;
 }
 
+// The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
+// they do not match only loses that part.
+enum InventoryCall : size_t { kItemQuantity, kFindGuid, kRemoveByGuid, kInventoryCallCount };
+constexpr NativeSite kInventorySites[kInventoryCallCount] = {
+    {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
+    {"INVENTORY::_INVENTORY_FIND_GUID_FROM_ITEMID", 0xAAD84E6D43647EEBull, 0x03E89E90u},
+    {"INVENTORY::_REMOVE_INVENTORY_ITEM_BY_GUID", 0x3785B81DE362C478ull, 0x04A8BFA0u},
+};
+Handler g_inventory_handlers[kInventoryCallCount] = {};
+
+bool call_inventory(InventoryCall which, uint64_t a0, uint64_t a1, uint64_t a2, int count, uint64_t (&res)[4])
+{
+    std::memset(res, 0, sizeof res);
+    if (!inventory_calls_ready())
+        return false;
+    uint64_t a[4] = {a0, a1, a2, 0};
+    NativeCallContext c{a, res, count, 0};
+    g_inventory_handlers[which](&c);
+    return true;
+}
+
 } // namespace
+
+bool inventory_calls_ready()
+{
+    return g_inventory_handlers[kItemQuantity] && g_inventory_handlers[kFindGuid] &&
+           g_inventory_handlers[kRemoveByGuid];
+}
+
+uint32_t inventory_item_count(uint32_t inventory, uint32_t item)
+{
+    uint64_t res[4];
+    return call_inventory(kItemQuantity, inventory, item, 1, 3, res) ? static_cast<uint32_t>(res[0]) : 0;
+}
+
+bool remove_inventory_item(uint32_t inventory, uint32_t item)
+{
+    uint64_t guid[4];
+    if (!call_inventory(kFindGuid, inventory, item, 0, 2, guid) || (guid[0] == 0 && guid[1] == 0))
+        return false;
+    uint64_t res[4];
+    return call_inventory(kRemoveByGuid, inventory, reinterpret_cast<uint64_t>(&guid[0]), 0, 2, res);
+}
 
 bool resolve_game_calls(uintptr_t image_base, std::string& details)
 {
+    for (size_t i = 0; i < kInventoryCallCount; ++i) {
+        const uintptr_t at = image_base + kInventorySites[i].rva;
+        if (is_native_handler(at, kInventorySites[i].hash))
+            g_inventory_handlers[i] = reinterpret_cast<Handler>(at);
+        else
+            details += std::string(kInventorySites[i].name) + ": handler does not match this game build\n";
+    }
     bool all = true;
     for (size_t i = 0; i < kCallCount; ++i) {
         const uintptr_t at = image_base + kSites[i].rva;

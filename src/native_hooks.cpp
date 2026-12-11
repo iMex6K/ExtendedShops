@@ -1174,6 +1174,28 @@ bool is_other_characters_style_here(uint32_t item)
     return it != g_partner_items.end() && it->second.count(item) != 0;
 }
 
+std::vector<uint32_t> other_characters_styles_of_this_character()
+{
+    const uint32_t here = g_list_type.load(std::memory_order_relaxed);
+    const bool lucia = here == kBarberLucia || here == kTattooLucia;
+    const bool jason = here == kBarberJason || here == kTattooJason;
+    if (!lucia && !jason)
+        return {};
+    const uint32_t types[2] = {lucia ? kBarberLucia : kBarberJason, lucia ? kTattooLucia : kTattooJason};
+    std::unordered_set<uint32_t> items;
+    std::lock_guard<std::mutex> g(g_partner_mutex);
+    for (uint32_t type : types) {
+        const auto it = g_partner_items.find(type);
+        if (it != g_partner_items.end())
+            items.insert(it->second.begin(), it->second.end());
+        for (const PartnerTab& tab : g_partner_tabs.tabs)
+            if (tab.shop_type == type)
+                for (const TabItem& e : tab.items)
+                    items.insert(e.item);
+    }
+    return {items.begin(), items.end()};
+}
+
 void set_layout_research(bool on)
 {
     g_layout_research = on;

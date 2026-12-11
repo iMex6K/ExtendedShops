@@ -169,6 +169,8 @@ void detour(NativeCallContext* c)
             c->result[0] = 1;
         return;
     }
+    if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
+        on_inventory_seen(low(c->args[0]));
     if (I == g_validate_item_list && c->arg_count >= 2 && c->result && is_reset_item(last_previewed_kit()) &&
         ms_since_last_preview() < 120000) {
         // Buying it: the mod does the work, the game books and charges nothing (any error ends the purchase).
