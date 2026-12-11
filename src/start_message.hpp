@@ -14,6 +14,9 @@ namespace extshops {
 // No loading screen, and the player has a character.
 bool player_in_game(const vise::Host& host);
 
+// The game's hint box (VISE::_SHOW_HINT); false when this VISE has none or the game turned the hint down.
+bool show_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds);
+
 // Call every tick. `log` gets one line when the message was shown or could not be.
 void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
                         void (*log)(const std::string&));

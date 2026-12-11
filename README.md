@@ -12,7 +12,7 @@ walk into a barber and the lists are simply longer.
 
 > Single-player mod. Not affiliated with or endorsed by Rockstar Games or Take-Two.
 
-Version **0.20.2** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
+Version **0.21.0** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
 
 ## Screenshots
 
@@ -55,7 +55,7 @@ Version **0.20.2** · Game build **1.0.2.1** · Built for **VISE 0.4.0**
    bin\plugins\ExtendedShops\symbol.png the small mark on those tiles
    ```
 
-3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.20.2`.
+3. Start the game. `bin\plugins\ExtendedShops\ExtendedShops.log` should start with `ExtendedShops 0.21.0`.
 4. Visit a barber or a tattoo studio. The extra lists are complete about 30 seconds after the game has loaded;
    if a list looks short, leave the menu and open it again.
 
@@ -95,6 +95,7 @@ In game: **F4** → *Extensions & Custom Menus* → *ExtendedShops*. The same sw
 | `face_tattoos` | 1 | With `npc_outfits=0`: keeps at least the outfits loaded that hold the gang face tattoos |
 | `missing_tabs` | 1 | With `cross_character=1`: a shop also gets the menu tabs only the other character's shop has (Lucia's barber: Facial Hair Style, Facial Hair Color; Jason's: Makeup) |
 | `partner_tab` | 1 | With `missing_tabs=1`: the other character's styles are not mixed into a shop's own tabs; every row of tabs gets one more tab for them, named after that character (`jason_tab`, `lucia_tab` in `[Texts]`) |
+| `other_look_mods` | 1 | When another mod puts a look on the player (a character editor, a trainer's wardrobe), the mod stops putting bought NPC styles back on for the rest of the game session and says so in the shops (text: `other_mod_message` in `[Texts]`) |
 | `start_message` | 1 | A few seconds after the game has loaded, one of the game's message cards with the logo says the mod is loaded (text: `start_message` in `[Texts]`); without the logo it is the game's hint box |
 | `developer` | 0 | For development: extra diagnostic lines in the log and a menu action that writes the data the generators in `tools/` read |
 | `groups` | all | Kinds of styles to open: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |

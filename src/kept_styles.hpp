@@ -21,6 +21,9 @@ struct KeptStylesOptions {
     bool remember = true;      // note bought NPC styles
     bool redress_after_load = true;
     bool developer = false;    // log what the inventory holds of the kept styles
+    bool yield_to_other_mods = true; // stop putting styles back on once another mod dresses the player
+    std::string mod_name = "ExtendedShops"; // title of the hint shown in a shop then
+    std::string other_mod_text;              // its text
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).
@@ -33,7 +36,13 @@ void on_preview_collection(uint32_t collection, uint32_t kit); // after the game
 void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
 void on_purchase_applied(bool ok);        // _INVENTORY_APPLY_ITEM_COLLECTION ran
 void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NPC style up
-void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi); // _ADD_/_APPLY_INVENTORY_ITEM_TO_PED
+// _ADD_/_APPLY_INVENTORY_ITEM_TO_PED ran. `other_mod`: the module that called it when that was neither the game
+// nor this mod, else null.
+void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod);
+void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
+
+// Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
+bool other_mod_changes_look();
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
 uint32_t last_previewed_kit();

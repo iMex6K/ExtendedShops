@@ -32,8 +32,16 @@
 
 namespace {
 
+std::string g_mod_name = "ExtendedShops", g_other_mod_text;
+
+extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
+{
+    return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
+            g_other_mod_text};
+}
+
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.20.2";
+constexpr const char* kVersion = "0.21.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -107,7 +115,7 @@ void apply_settings(const extshops::RuleSettings& s)
 {
     g_rules.configure(s);
     extshops::save_switches(g_ini, s);
-    extshops::kept_styles_set_options({s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer});
+    extshops::kept_styles_set_options(kept_options(s));
 }
 
 template <bool extshops::RuleSettings::*Field>
@@ -193,7 +201,7 @@ void try_register_menu(double dt)
     ext->register_toggle(page, "Put NPC styles back on after loading",
                          "Bought NPC styles are put on again after a saved game was loaded", s.redress_after_load,
                          &on_toggle<&S::redress_after_load>, nullptr, next_handle());
-    ext->register_toggle(page, "Other character's styles", "Experiment: Jason's styles for Lucia and the other way round",
+    ext->register_toggle(page, "Other character's styles", "Jason's styles for Lucia and the other way round",
                          s.cross_character, &on_toggle<&S::cross_character>, nullptr, next_handle());
     ext->register_action(page, "Load the player's look again", "Loads the look again and puts on kept NPC styles that are missing",
                          &on_redress_now, nullptr, next_handle());
@@ -324,6 +332,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_rules.set_logger(&log_line);
     extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
                                      extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
+    g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
+    g_other_mod_text = extshops::load_text(
+        g_ini, L"other_mod_message",
+        L"Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.");
     // The title carries the version, so the text in the ini never goes out of date.
     g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops") + " " + kVersion;
     g_start_text = extshops::load_text(g_ini, L"start_message",
@@ -333,7 +345,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     if (g_saved_hair_template)
         extshops::set_hair_template(g_saved_hair_template);
-    extshops::kept_styles_configure({s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer},
+    extshops::kept_styles_configure(kept_options(s),
                                     g_dir + L"KeptStyles.txt", &log_line);
     {
         const extshops::Catalog c = extshops::load_catalog_file(g_dir + L"catalog.txt");

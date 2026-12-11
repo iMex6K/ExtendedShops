@@ -10,6 +10,7 @@
 #include "virtual_items.hpp"
 
 #include <MinHook.h>
+#include <windows.h>
 
 #include <array>
 #include <string>
@@ -128,9 +129,34 @@ void call_with_alias(size_t site, NativeCallContext* c)
     }
 }
 
+// Who called a native: null for the game itself and for this mod, else the calling module's file name (another
+// mod, or VISE on behalf of a script or plugin).
+uintptr_t g_game_from = 0, g_game_to = 0;
+const char* other_caller(void* return_address)
+{
+    const auto at = reinterpret_cast<uintptr_t>(return_address);
+    if (at >= g_game_from && at < g_game_to)
+        return nullptr;
+    HMODULE caller = nullptr, self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       static_cast<LPCWSTR>(return_address), &caller);
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&other_caller), &self);
+    if (caller == self)
+        return nullptr;
+    static thread_local char name[64];
+    char path[MAX_PATH] = "";
+    if (!caller || !GetModuleFileNameA(caller, path, sizeof path))
+        return "code outside any module";
+    const char* file = std::strrchr(path, '\\');
+    std::snprintf(name, sizeof name, "%s", file ? file + 1 : path);
+    return name;
+}
+
 template <size_t I>
 void detour(NativeCallContext* c)
 {
+    void* const caller = __builtin_return_address(0);
     const HookTimer timer(Timed::ItemNatives);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
         on_preview_kit(low(c->args[1]));
@@ -149,7 +175,7 @@ void detour(NativeCallContext* c)
         on_purchase_applied(c->result[0] != 0);
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
     if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
-        on_ped_dressed(c->args[0], c->args[1]);
+        on_ped_dressed(c->args[0], c->args[1], other_caller(caller));
 }
 
 template <size_t... I>
@@ -165,6 +191,12 @@ bool starts_with(const char* s, const char* prefix) { return std::strncmp(s, pre
 int install_alias_hooks(uintptr_t base, std::string& details)
 {
     static const auto detours = make_detours(std::make_index_sequence<kSites>{});
+    {
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+        g_game_from = base;
+        g_game_to = base + nt->OptionalHeader.SizeOfImage;
+    }
     int hooked = 0;
     for (size_t i = 0; i < kSites; ++i) {
         const char* name = kAliasSites[i].name;

@@ -1,5 +1,6 @@
 #include "kept_styles.hpp"
 #include "native_hooks.hpp"
+#include "start_message.hpp"
 
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
@@ -520,12 +521,35 @@ void on_purchase_applied(bool ok)
         note_bought(model, kit);
 }
 
-void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi)
+// Another mod puts looks on the player (a character editor, a trainer's wardrobe ...): from then on the mod leaves
+// the player's look alone for the rest of the game session, so the two do not undo each other's work.
+std::atomic<bool> g_other_mod{false};
+std::atomic<bool> g_shop_visited{false};
+char g_other_mod_name[64] = ""; // written once, before g_other_mod is set
+
+void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
 {
     if (g_dressing.load(std::memory_order_relaxed))
         return;
+    const bool player = ped_lo == g_player_lo.load(std::memory_order_relaxed) &&
+                        ped_hi == g_player_hi.load(std::memory_order_relaxed);
+    if (other_mod && player && !g_other_mod.load(std::memory_order_relaxed)) {
+        std::snprintf(g_other_mod_name, sizeof g_other_mod_name, "%s", other_mod);
+        g_other_mod.store(true, std::memory_order_release);
+        log("another mod (%s) put a look on the player%s", other_mod,
+            g_options.yield_to_other_mods ? ": bought NPC styles are no longer put back on in this game session"
+                                          : " (other_look_mods=0: the mod carries on)");
+    }
     if (ped_lo == g_player_lo.load(std::memory_order_relaxed) && ped_hi == g_player_hi.load(std::memory_order_relaxed))
         g_player_dressed.store(true, std::memory_order_relaxed);
+}
+
+bool other_mod_changes_look() { return g_options.yield_to_other_mods && g_other_mod.load(std::memory_order_acquire); }
+
+void on_style_shop_visit()
+{
+    if (other_mod_changes_look())
+        g_shop_visited.store(true, std::memory_order_relaxed);
 }
 
 void kept_styles_tick(const vise::Host& host, double dt)
@@ -562,6 +586,21 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_player_hi.store(ped.hi, std::memory_order_relaxed);
     if (g_options.developer)
         developer_watch_inventory(host, ped, model, loading);
+    if (other_mod_changes_look()) {
+        // Only what the player asks for by hand; and a word in the shop, at most every five minutes.
+        static double since_warning = 1e9;
+        since_warning += 0.5;
+        if (g_shop_visited.exchange(false) && since_warning > 300.0 && !loading && ped.valid() &&
+            show_hint(host, g_options.mod_name, g_options.other_mod_text, 9.0f))
+            since_warning = 0.0;
+        g_last_ped = ped;
+        g_state = Dress::Idle;
+        g_retry_at = g_refresh_at = 0.0;
+        g_player_dressed = false;
+        if (g_redress_asked.exchange(false) && ped.valid() && !loading)
+            start_dressing(ped, model, true);
+        return;
+    }
     if (loading || !ped.valid() || !(ped == g_last_ped)) {
         g_last_ped = ped;
         g_retry_at = 0.0;

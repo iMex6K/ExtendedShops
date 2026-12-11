@@ -31,6 +31,20 @@ bool player_in_game(const vise::Host& host)
     return h.lo != 0 || h.hi != 0;
 }
 
+bool show_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds)
+{
+    uint64_t show = 0;
+    if (host.resolve_native_name(kShowHint, &show) != VISE_OK || !show)
+        return false;
+    vise::NativeCall c;
+    c.push_u64(reinterpret_cast<uint64_t>(title.c_str()));
+    c.push_u64(reinterpret_cast<uint64_t>(body.c_str()));
+    c.push_f32(seconds);
+    for (int i = 0; i < 4; ++i)
+        c.push_u32(0);
+    return host.invoke_native(show, c) == VISE_OK && c.return_i32() != 0;
+}
+
 void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
                         void (*log)(const std::string&))
 {
@@ -63,13 +77,7 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
             log("start message: this VISE has no VISE::_SHOW_HINT, nothing shown");
         return;
     }
-    vise::NativeCall c;
-    c.push_u64(reinterpret_cast<uint64_t>(title.c_str()));
-    c.push_u64(reinterpret_cast<uint64_t>(body.c_str()));
-    c.push_f32(kShownSeconds);
-    for (int i = 0; i < 4; ++i)
-        c.push_u32(0);
-    const bool shown = host.invoke_native(show, c) == VISE_OK && c.return_i32() != 0;
+    const bool shown = show_hint(host, title, body, kShownSeconds);
     if (!shown && ++tries < kMostTries) {
         quiet = kQuietSeconds - 3.0; // once more in three seconds
         return;

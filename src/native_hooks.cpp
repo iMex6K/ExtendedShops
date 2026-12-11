@@ -562,6 +562,8 @@ void detour_set_entries(NativeCallContext* c)
     } else if (style_shop) {
         set_current_studio(0);
     }
+    if (style_shop)
+        on_style_shop_visit();
     // A tab taken over from the other character's shop has no items of its own: they come from the partner below.
     const bool has_own = span->entries && span->count > 0;
     const bool npc = style_shop && g_rules->settings().enabled && g_rules->settings().npc_styles &&
