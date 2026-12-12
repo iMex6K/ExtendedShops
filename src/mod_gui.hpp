@@ -1,0 +1,63 @@
+// ExtendedShops - the mod's own menu window (0.32.137, Nico 2026-12-12: "ein eigenes GUI"). A centered window with
+// the banner, pages as tabs, one row per setting with its explanation below the list and the recommended value. It
+// shows by itself on the first game start with the mod (setup: Nico's defaults preselected) and opens any time from
+// the one entry the mod keeps in the VISE menu.
+//
+// Controller and keyboard, keys shown for the device in use: up / down move, left / right change a value, A / cross
+// or Enter selects, LB / RB (L1 / R1) or Q / E switch pages, B / circle, Esc or Backspace close. While the window is
+// open the game gets none of these: every pad button is hidden through VISE's proxy mask and the gameplay controls
+// are switched off each frame (PAD::DISABLE_CONTROL_ACTION, the same list as VISE's ui_kit).
+//
+// The window only draws: plugin_main.cpp builds the pages from the live settings (gui_set_content) and carries out
+// what gui_tick returns.
+#pragma once
+
+#include <vise.hpp>
+
+#include <string>
+#include <vector>
+
+namespace extshops {
+
+enum class GuiKind : unsigned char { Section, Toggle, Choice, Action, Info, Progress };
+
+struct GuiRow {
+    GuiKind kind = GuiKind::Info;
+    std::string id;          // what gui_tick reports
+    std::string label;
+    std::string help;        // explanation under the list while the row is selected
+    std::string value;       // Choice: the value; Toggle: a note beside the switch; Info / Progress: the text right
+    bool on = false;         // Toggle
+    int progress = -1;       // Progress: 0..1000
+    std::string recommended; // "On", "Off", a value; empty = none
+    bool changed = false;    // differs from the recommended value (a small mark)
+};
+
+struct GuiPage {
+    std::string name;  // tab
+    std::string intro; // one line under the title
+    std::vector<GuiRow> rows;
+};
+
+struct GuiInput {
+    std::string id;
+    int dir = 0; // 0 select (A / Enter), -1 left, +1 right
+};
+
+void gui_start(void (*log)(const std::string&));
+void gui_stop();
+// Any thread. `setup`: the first-start setup (title, steps, closing finishes it).
+void gui_open(bool setup);
+void gui_close();
+bool gui_is_open();    // any thread; other input users (random look panel) stay quiet while true
+bool gui_in_setup();
+// Plugin thread, every frame: reads the keys, hides them from the game, returns what was chosen. A closed window
+// returns {"__closed", setup ? 1 : 0} once. `vise_menu_open`: the VISE menu is still open (opened from there): the
+// window waits for it to close (and closes it with its Insert key once).
+std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu_open);
+// Plugin thread: what the window shows; redrawn only when it changed.
+void gui_set_content(const std::string& title, const std::string& version, std::vector<GuiPage> pages);
+// The page shown (index), e.g. to jump to the last page.
+void gui_set_page(int page);
+
+} // namespace extshops
