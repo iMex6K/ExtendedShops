@@ -61,7 +61,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.12";
+constexpr const char* kVersion = "0.32.13";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -147,14 +147,17 @@ void load_random_options(const extshops::RuleSettings& s)
     };
     g_random.tattoos_max = num(L"tattoos_max", 8, 0, 30);
     g_random.piercings_max = num(L"piercings_max", 4, 0, 12);
-    g_random.npc_chance = num(L"npc_chance", 65, 0, 100);
+    g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
     g_random.replace_all = num(L"replace_all", 1, 0, 1) != 0;
     // Written once with comments, so the keys can be found.
     if (GetPrivateProfileIntW(L"Random", L"tattoos_max", -1, g_ini.c_str()) == static_cast<UINT>(-1)) {
         WritePrivateProfileStringW(L"Random", L"tattoos_max", std::to_wstring(g_random.tattoos_max).c_str(), g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"piercings_max", std::to_wstring(g_random.piercings_max).c_str(), g_ini.c_str());
-        WritePrivateProfileStringW(L"Random", L"npc_chance", std::to_wstring(g_random.npc_chance).c_str(), g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"replace_all", g_random.replace_all ? L"1" : L"0", g_ini.c_str());
+    }
+    if (GetPrivateProfileIntW(L"Random", L"npc_weight", 0, g_ini.c_str()) == 0) {
+        WritePrivateProfileStringW(L"Random", L"npc_chance", nullptr, g_ini.c_str()); // 0.32.11's key
+        WritePrivateProfileStringW(L"Random", L"npc_weight", std::to_wstring(g_random.npc_weight).c_str(), g_ini.c_str());
     }
     apply_random_options(s);
 }
@@ -180,8 +183,6 @@ void VISE_CALL on_toggle(void*, int32_t on)
     apply_settings(s);
 }
 
-void VISE_CALL on_redress_now(void*) { extshops::kept_styles_redress_now(); }
-void VISE_CALL on_forget_kept(void*) { extshops::kept_styles_forget(); }
 
 bool g_dump_requested = false;
 void VISE_CALL on_dump(void*) { g_dump_requested = true; }
@@ -250,29 +251,18 @@ void try_register_menu(double dt)
                          s.unlock_locked_styles, &on_toggle<&S::unlock_locked_styles>, nullptr, next_handle());
     ext->register_toggle(page, "NPC styles", "NPC hair, tattoos, beards, make-up ... as extra shop items", s.npc_styles,
                          &on_toggle<&S::npc_styles>, nullptr, next_handle());
-    ext->register_toggle(page, "Keep bought NPC styles", "A bought NPC style goes into the inventory",
-                         s.book_npc_styles, &on_toggle<&S::book_npc_styles>, nullptr, next_handle());
-    ext->register_toggle(page, "Put NPC styles back on after loading",
-                         "Bought NPC styles are put on again after a saved game was loaded", s.redress_after_load,
-                         &on_toggle<&S::redress_after_load>, nullptr, next_handle());
     ext->register_toggle(page, "Other character's styles", "Jason's styles for Lucia and the other way round",
                          s.cross_character, &on_toggle<&S::cross_character>, nullptr, next_handle());
     ext->register_toggle(page, "NPC styles cost money", "Off: every NPC style is free. The game's own styles keep their prices",
                          s.prices, &on_toggle<&S::prices>, nullptr, next_handle());
-    ext->register_toggle(page, "Varied NPC prices", "NPC styles cost as much as different styles of the game of their kind",
-                         s.price_range, &on_toggle<&S::price_range>, nullptr, next_handle());
     ext->register_toggle(page, "Every shop sells everything",
                          "Off: like in the game, every shop has its own range of the mod's styles",
                          s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, nullptr, next_handle());
     ext->register_action(page, "Random look",
-                         "A random hairstyle and hair colour, a random number of tattoos and piercings (free; NPC styles come up a bit more often)",
+                         "A random hairstyle and hair colour, a random number of tattoos and piercings (free; each NPC style 1.5 times as likely as a game style)",
                          &on_random_look, nullptr, next_handle());
     ext->register_toggle(page, "Random look: beard too", "The random look also gives Jason a beard with a random colour",
                          s.random_beard, &on_toggle<&S::random_beard>, nullptr, next_handle());
-    ext->register_action(page, "Load the player's look again", "Loads the look again and puts on kept NPC styles that are missing",
-                         &on_redress_now, nullptr, next_handle());
-    ext->register_action(page, "Forget kept NPC styles", "Empties the list of bought NPC styles (KeptStyles.txt)",
-                         &on_forget_kept, nullptr, next_handle());
     if (s.developer)
         ext->register_action(page, "Write style data (developer)", "ExtendedShops_dump.txt for the generators in tools/",
                              &on_dump, nullptr, next_handle());

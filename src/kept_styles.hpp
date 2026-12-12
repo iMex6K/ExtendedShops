@@ -45,13 +45,13 @@ struct KeptStylesOptions {
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
 // piercings, optionally a beard with a random colour. Picks from every NPC style the game has loaded and from the
-// game's own styles the character owns (those are put on through the inventory, so the game keeps them); an NPC style
-// is picked with `npc_chance` percent when both kinds are there. Free; NPC styles go onto the kept list like bought ones.
+// game's own styles the character owns (those are put on through the inventory, so the game keeps them); each NPC style
+// weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
 struct RandomLookOptions {
     bool beard = false;         // also a beard and a beard colour (Jason only)
     int tattoos_max = 8;        // 0..tattoos_max tattoos
     int piercings_max = 4;      // 0..piercings_max piercings
-    int npc_chance = 65;        // percent
+    int npc_weight = 150;       // an NPC style's weight against a game style's 100
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
 };
 void kept_styles_set_random(const RandomLookOptions& o);

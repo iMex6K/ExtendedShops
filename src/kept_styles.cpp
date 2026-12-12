@@ -67,6 +67,8 @@ std::atomic<bool> g_dressing{false}; // our own collection calls are running (th
 
 SafeMutex g_mutex;
 std::map<uint32_t, std::vector<uint32_t>> g_kept; // ped model -> bought NPC style kits, oldest first
+// Kept styles the random look gave (not bought, so no inventory holds them): per_save never leaves them out.
+std::map<uint32_t, std::vector<uint32_t>> g_free; // guarded by g_mutex like g_kept
 // ped model -> styles a remove tile took off the character although the inventory holds them (the game never gives
 // a style up, and dresses the player from the inventory): the mod takes them off the look whenever they are back
 // on it. Buying one again takes it off this list. Guarded by g_mutex.
@@ -148,6 +150,20 @@ void save_locked()
             std::snprintf(line, sizeof line, "%08X %08X\n", model, k);
             text += line;
         }
+    bool free_header = false;
+    for (const auto& [model, kits] : g_free) {
+        const auto kept = g_kept.find(model);
+        for (uint32_t k : kits) {
+            if (kept == g_kept.end() || std::find(kept->second.begin(), kept->second.end(), k) == kept->second.end())
+                continue;
+            if (!free_header) {
+                text += "; \"free\": kept styles the random look gave (kept on whatever the save's inventory holds).\n";
+                free_header = true;
+            }
+            std::snprintf(line, sizeof line, "free %08X %08X\n", model, k);
+            text += line;
+        }
+    }
     if (!g_off.empty())
         text += "; \"off\": styles a remove tile took off the character (bought again = worn again).\n";
     for (const auto& [model, kits] : g_off)
@@ -170,12 +186,19 @@ void load_locked()
 {
     g_kept.clear();
     g_off.clear();
+    g_free.clear();
     FILE* f = _wfopen(g_file.c_str(), L"r");
     if (!f)
         return;
     char line[128];
     while (std::fgets(line, sizeof line, f)) {
         unsigned model = 0, kit = 0;
+        if (std::sscanf(line, "free %x %x", &model, &kit) == 2 && model && kit) {
+            auto& kits = g_free[model];
+            if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
+                kits.push_back(kit);
+            continue;
+        }
         if (std::sscanf(line, "off %x %x", &model, &kit) == 2 && model && kit) {
             auto& kits = g_off[model];
             if (kits.size() < 4 * kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
@@ -452,14 +475,21 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     static std::string last;
     std::string line;
     std::vector<uint32_t> held;
+    std::vector<uint32_t> free;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_free.find(model); it != g_free.end())
+            free = it->second;
+    }
     for (uint32_t kit : kits) {
         const uint32_t n = inventory_item_count(inv, kit);
+        const bool is_free = std::find(free.begin(), free.end(), kit) != free.end();
         if (tell) {
             char part[40];
-            std::snprintf(part, sizeof part, " %08X:%u%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "");
+            std::snprintf(part, sizeof part, " %08X:%u%s%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "", is_free ? "f" : "");
             line += part;
         }
-        if (n)
+        if (n || is_free)
             held.push_back(kit);
     }
     if (tell && line != last) {
@@ -2190,12 +2220,15 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         }
     std::mt19937 rng(static_cast<uint32_t>(__rdtsc() ^ (started * 2654435761ull)));
     const auto roll = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
-    const auto pick_from = [&](const std::vector<uint32_t>& v) { return v.empty() ? 0u : v[roll(0, int(v.size()) - 1)]; };
-    // An NPC style with npc_chance percent while both kinds have one.
+    // Every style has a weight: a game style 100, an NPC style npc_weight (150 = one and a half times as likely).
+    // Per style, not per kind: a character owning one tattoo got it in nearly every roll with a 35 % kind chance.
     const auto pick = [&](const RandomPools& p) -> uint32_t {
-        if (p.npc.empty() || p.game.empty())
-            return pick_from(p.npc.empty() ? p.game : p.npc);
-        return roll(1, 100) <= g_random.npc_chance ? pick_from(p.npc) : pick_from(p.game);
+        const uint64_t w = static_cast<uint64_t>(std::max(1, g_random.npc_weight));
+        const uint64_t npc_total = p.npc.size() * w, total = npc_total + p.game.size() * 100;
+        if (!total)
+            return 0;
+        const uint64_t r = std::uniform_int_distribution<uint64_t>(0, total - 1)(rng);
+        return r < npc_total ? p.npc[r / w] : p.game[(r - npc_total) / 100];
     };
     std::vector<uint32_t> picks;
     const auto add = [&](uint32_t key) {
@@ -2265,6 +2298,14 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     size_t npc = 0, own = 0, own_asked = 0;
     for (uint32_t key : picks) {
         note_bought(model, key); // kept when an NPC style; drops kept styles of its slot either way
+        if (is_virtual_item(key)) {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            auto& free = g_free[model];
+            if (std::find(free.begin(), free.end(), key) == free.end())
+                free.push_back(key);
+            if (free.size() > kMaxKeptPerCharacter)
+                free.erase(free.begin());
+        }
         char word[24];
         const bool is_npc = is_virtual_item(key);
         std::snprintf(word, sizeof word, " %s%08X", is_npc ? "+" : "", key);
@@ -3173,6 +3214,7 @@ void kept_styles_forget()
     std::lock_guard<SafeMutex> g(g_mutex);
     g_kept.clear();
     g_off.clear();
+    g_free.clear();
     g_dirty = true;
     g_look_check_off = false;
     g_look_strikes = 0;
