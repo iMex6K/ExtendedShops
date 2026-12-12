@@ -2532,6 +2532,62 @@ void kept_styles_tick(const vise::Host& host, double dt)
             return;
         }
     }
+    // A kept NPC grill the inventory still holds but no longer marks as worn was taken off by the player (the
+    // studio's Grillz list): it leaves the kept list and the ped, or the look check and the shop previews put it
+    // back on for ever (Nico 2026-12-12 04:13: grill owned, not equipped, still shown). The worn mark can drop for a
+    // few seconds while the game re-dresses, so it must read "not worn" on every check for 20 s, outside shops.
+    // [Developer] unworn_grillz=0 off.
+    if ((g_start_refresh == 2 || !g_options.start_refresh) && g_options.unworn_grillz && g_state == Dress::Idle) {
+        static std::unordered_map<uint32_t, int> unworn_checks; // kit -> checks in a row that read held, not worn
+        const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+        if (shop_menu_open() || !inv) {
+            unworn_checks.clear();
+        } else {
+            std::vector<uint32_t> grillz;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(model); it != g_kept.end())
+                    for (uint32_t kit : it->second)
+                        if (AppearanceItem a{}; describe(kit, a) && a.group == StyleGroup::Grills)
+                            grillz.push_back(kit);
+            }
+            std::erase_if(unworn_checks, [&](const auto& e) {
+                return std::find(grillz.begin(), grillz.end(), e.first) == grillz.end();
+            });
+            std::vector<uint32_t> taken;
+            for (uint32_t kit : grillz) {
+                if (!inventory_item_count(inv, kit) || inventory_item_worn(inv, kit)) {
+                    unworn_checks.erase(kit);
+                    continue;
+                }
+                if (++unworn_checks[kit] >= 40) // the tick runs every 0.5 s
+                    taken.push_back(kit);
+            }
+            if (!taken.empty()) {
+                {
+                    std::lock_guard<SafeMutex> g(g_mutex);
+                    if (const auto it = g_kept.find(model); it != g_kept.end()) {
+                        std::erase_if(it->second, [&](uint32_t k) {
+                            return std::find(taken.begin(), taken.end(), k) != taken.end();
+                        });
+                        if (it->second.empty())
+                            g_kept.erase(it);
+                    }
+                    g_dirty = true;
+                }
+                g_dressing = true;
+                for (uint32_t kit : taken) {
+                    take_style_off_ped(ped, kit);
+                    unworn_checks.erase(kit);
+                    std::erase(g_seen_on, kit);
+                    log("kept NPC grill %08X: the inventory holds it but has not marked it worn for 20 s (taken off in "
+                        "the studio): taken off the kept list and off the player", kit);
+                }
+                g_dressing = false;
+                return;
+            }
+        }
+    }
     // The game's start loads a save before the NPC outfits are in memory: the kept styles are in the ped's kit list,
     // but drawn without their models (Nico, 2026-12-11: a load later in the session shows them all). Once every NPC
     // outfit has come, the kept styles are taken off and put on again, once per session.
