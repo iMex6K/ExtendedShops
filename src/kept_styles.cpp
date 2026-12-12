@@ -1,3 +1,4 @@
+#include "safe_lock.hpp"
 #include "kept_styles.hpp"
 #include "npc_outfits.hpp"
 #include "item_tables.hpp"
@@ -62,7 +63,7 @@ std::atomic<uint32_t> g_bought_makeup{0}, g_bought_nails{0};
 std::atomic<uint64_t> g_bought_look_ms{0}; // when one of them was bought last (research: what the menu asks then)
 std::atomic<bool> g_dressing{false}; // our own collection calls are running (the preview observer ignores them)
 
-std::mutex g_mutex;
+SafeMutex g_mutex;
 std::map<uint32_t, std::vector<uint32_t>> g_kept; // ped model -> bought NPC style kits, oldest first
 // ped model -> styles a remove tile took off the character although the inventory holds them (the game never gives
 // a style up, and dresses the player from the inventory): the mod takes them off the look whenever they are back
@@ -204,7 +205,7 @@ void note_bought(uint32_t model, uint32_t kit)
 {
     const uint64_t slot = slot_of(kit);
     const bool npc = is_virtual_item(kit);
-    std::lock_guard<std::mutex> g(g_mutex);
+    std::lock_guard<SafeMutex> g(g_mutex);
     if (const auto off = g_off.find(model); off != g_off.end()) {
         const auto at = std::find(off->second.begin(), off->second.end(), kit);
         if (at != off->second.end()) {
@@ -285,7 +286,7 @@ bool loading_screen_active(const vise::Host& host)
 struct SlowPart {
     const char* name;
     LARGE_INTEGER from;
-    explicit SlowPart(const char* n) : name(n) { QueryPerformanceCounter(&from); }
+    explicit SlowPart(const char* n) : name(n) { QueryPerformanceCounter(&from); tick_step(n); }
     ~SlowPart()
     {
         if (!g_options.developer)
@@ -317,7 +318,7 @@ void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_
         return;
     std::vector<uint32_t> kits;
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         const auto it = g_kept.find(model);
         if (it != g_kept.end())
             kits = it->second;
@@ -436,7 +437,7 @@ std::vector<uint32_t> g_test_styles; // developer self-test: put on like kept st
 // save's and is left out ([Developer] per_save=1). What the inventory says about each style is logged whenever it
 // changes (`tell`). Everything that asks "which kept styles should the ped wear" goes through here, the look check
 // too: it took a left-out style for one "taken off" and raised a false "another mod" alarm (2026-12-11 20:31).
-std::mutex g_not_held_mutex;
+SafeMutex g_not_held_mutex;
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_not_held; // per model: kept styles this save does not hold
 
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
@@ -463,7 +464,7 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
             inv, line.c_str(), g_options.per_save ? " -- styles with count 0 are not put on" : "");
     }
     {
-        std::lock_guard<std::mutex> g(g_not_held_mutex);
+        std::lock_guard<SafeMutex> g(g_not_held_mutex);
         std::vector<uint32_t>& gone = g_not_held[model];
         gone.clear();
         for (uint32_t kit : kits)
@@ -480,7 +481,7 @@ void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits)
 {
     if (!g_options.per_save)
         return;
-    std::lock_guard<std::mutex> g(g_not_held_mutex);
+    std::lock_guard<SafeMutex> g(g_not_held_mutex);
     const auto it = g_not_held.find(model);
     if (it == g_not_held.end())
         return;
@@ -560,7 +561,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
 {
     std::vector<uint32_t> kits;
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         const auto it = g_kept.find(model);
         if (it != g_kept.end())
             kits = it->second;
@@ -641,7 +642,7 @@ uint32_t missing_kept_style(EntityHandle ped, uint32_t model)
 {
     std::vector<uint32_t> kits;
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         const auto it = g_kept.find(model);
         if (it != g_kept.end())
             kits = it->second;
@@ -684,7 +685,7 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
 {
     std::vector<uint32_t> kits, worn;
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         const auto it = g_off.find(model);
         if (it != g_off.end())
             kits = it->second;
@@ -1137,7 +1138,7 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         last = now;
         uint32_t kit = 0;
         {
-            std::lock_guard<std::mutex> g(g_mutex);
+            std::lock_guard<SafeMutex> g(g_mutex);
             const auto it = g_kept.find(model);
             if (it != g_kept.end() && !it->second.empty())
                 kit = it->second[0];
@@ -1261,7 +1262,7 @@ void poll_dressing(double dt)
 
 void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log_fn)(const std::string&))
 {
-    std::lock_guard<std::mutex> g(g_mutex);
+    std::lock_guard<SafeMutex> g(g_mutex);
     g_options = o;
     g_file = file;
     g_log = log_fn;
@@ -1275,11 +1276,11 @@ void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file,
 
 void kept_styles_set_options(const KeptStylesOptions& o)
 {
-    std::lock_guard<std::mutex> g(g_mutex);
+    std::lock_guard<SafeMutex> g(g_mutex);
     g_options = o;
 }
 
-std::mutex g_preview_mutex;
+SafeMutex g_preview_mutex;
 constexpr uint32_t kWatchedStyle = 0x024CF158u; // "NPC Hairstyle 2"
 std::string g_preview_line;
 uint64_t g_preview_line_ms = 0;
@@ -1289,7 +1290,7 @@ constexpr uint64_t kTileShownLongestMs = 10 * 60 * 1000;
 // A shop put this style into a preview since the last removal (a removal erases the marks of what it removed).
 bool previewed_since_removal(uint32_t kit)
 {
-    std::lock_guard<std::mutex> g(g_preview_mutex);
+    std::lock_guard<SafeMutex> g(g_preview_mutex);
     return g_previewed_ms.count(kit) != 0;
 }
 bool g_preview_line_has_tile = false;
@@ -1311,7 +1312,7 @@ void on_preview_kit(uint32_t kit)
     // The shop puts the whole look into its preview, the style looked at last: gathered here, written as one line
     // by the tick once the burst is over. After a crash in a menu the last such line names what was shown.
     {
-        std::lock_guard<std::mutex> g(g_preview_mutex);
+        std::lock_guard<SafeMutex> g(g_preview_mutex);
         char word[12];
         std::snprintf(word, sizeof word, " %s%08X", is_virtual_item(kit) ? "+" : "", kit);
         if (g_preview_line.size() < 900)
@@ -1338,7 +1339,7 @@ void flush_preview_line()
 {
     std::string line;
     {
-        std::lock_guard<std::mutex> g(g_preview_mutex);
+        std::lock_guard<SafeMutex> g(g_preview_mutex);
         if (g_preview_line.empty() || GetTickCount64() - g_preview_line_ms < 100)
             return;
         line.swap(g_preview_line);
@@ -1375,7 +1376,7 @@ struct FilledCollection {
     std::vector<uint32_t> put_in;  // kept styles the mod put in that were not there
     std::vector<uint32_t> taken;   // kits of the game's the mod took out for them
 };
-std::mutex g_filled_mutex;
+SafeMutex g_filled_mutex;
 std::unordered_map<uint32_t, FilledCollection> g_filled;
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
@@ -1391,7 +1392,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         return;
     }
     constexpr int kOthersOfAWholeLook = 3;
-    std::lock_guard<std::mutex> fg(g_filled_mutex);
+    std::lock_guard<SafeMutex> fg(g_filled_mutex);
     if (g_filled.size() > 64)
         g_filled.clear();
     FilledCollection& filled = g_filled[coll];
@@ -1414,7 +1415,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         return;
     std::vector<uint32_t> kits;
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         if (!g_options.redress_after_load)
             return;
         const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed));
@@ -1472,7 +1473,7 @@ void on_purchase_checked(uint32_t error)
             log("watch %08X: NPC make-up at the purchase check (answer %08X), the calls about it are written down", kit, error);
         }
     }
-    std::lock_guard<std::mutex> g(g_mutex);
+    std::lock_guard<SafeMutex> g(g_mutex);
     g_pending_kit = error == 0 && ms_since_last_preview() <= kPurchaseWindowMs ? last_previewed_kit() : 0;
     g_pending_ms = GetTickCount64();
 }
@@ -1499,7 +1500,7 @@ void on_purchase_applied(bool ok)
 {
     uint32_t kit = 0;
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         if (g_pending_kit && GetTickCount64() - g_pending_ms < 10000)
             kit = g_pending_kit;
         g_pending_kit = 0;
@@ -1814,7 +1815,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     }
     std::vector<uint32_t> kept; // the NPC styles taken off the list
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         const auto it = g_kept.find(model);
         if (it != g_kept.end()) {
             std::vector<uint32_t> stay;
@@ -1922,7 +1923,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             }
             g_take_off.push_back(item); // an item's kit has the item's key
             if (item != tile && !own_styles.count(item)) {
-                std::lock_guard<std::mutex> g(g_mutex);
+                std::lock_guard<SafeMutex> g(g_mutex);
                 auto& off = g_off[model];
                 if (std::find(off.begin(), off.end(), item) == off.end()) {
                     off.push_back(item);
@@ -1988,7 +1989,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
                 g_take_off.push_back(kit);
                 log("the mod's styles removed in a shop: NPC style %08X is on the player without being on the mod's "
                     "list or worn in the inventory: taken off as well", kit);
-                std::lock_guard<std::mutex> g(g_mutex);
+                std::lock_guard<SafeMutex> g(g_mutex);
                 auto& off = g_off[model];
                 if (std::find(off.begin(), off.end(), kit) == off.end()) {
                     off.push_back(kit);
@@ -2009,7 +2010,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         take_style_off_ped(ped, kit);
     {
         // A removed style is no longer one the shop previews, however lately it was bought.
-        std::lock_guard<std::mutex> g(g_preview_mutex);
+        std::lock_guard<SafeMutex> g(g_preview_mutex);
         for (uint32_t kit : g_take_off)
             g_previewed_ms.erase(kit);
     }
@@ -2054,7 +2055,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
 // What the look a shop menu shows (its own ped, else the player) wears, read at most every 400 ms.
 namespace {
-std::mutex g_shop_look_mutex;
+SafeMutex g_shop_look_mutex;
 std::vector<uint32_t> g_shop_look_kits;
 bool g_shop_look_ok = false;
 
@@ -2083,7 +2084,7 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
         return;
     bool kept = false;
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         auto& kits = g_kept[model];
         const auto at = std::find(kits.begin(), kits.end(), item);
         if ((kept = at != kits.end())) {
@@ -2118,7 +2119,7 @@ int npc_style_applied(uint32_t kit)
         if (last)
             return kit == last ? 1 : 0; // one make-up, one set of nails at a time: the one bought last
     }
-    std::lock_guard<std::mutex> g(g_shop_look_mutex);
+    std::lock_guard<SafeMutex> g(g_shop_look_mutex);
     read_shop_look();
     if (!g_shop_look_ok)
         return -1;
@@ -2130,7 +2131,7 @@ int npc_style_applied(uint32_t kit)
 uint32_t unworn_game_beard_colour()
 {
     constexpr uint32_t kColours[] = {0x0F893530u, 0x30808F68u, 0x0A583C2Eu, 0xFF32A24Au, 0x4C110104u};
-    std::lock_guard<std::mutex> g(g_shop_look_mutex);
+    std::lock_guard<SafeMutex> g(g_shop_look_mutex);
     read_shop_look();
     if (!g_shop_look_ok)
         return 0;
@@ -2168,7 +2169,7 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         return;
     std::vector<uint32_t> kits;
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed));
         if (it != g_kept.end())
             kits = it->second;
@@ -2283,7 +2284,7 @@ void repair_other_characters_outfit(uint32_t model)
     std::vector<uint32_t> mine;
     std::unordered_set<uint32_t> theirs;
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         for (const auto& [m, kits] : g_kept)
             for (uint32_t kit : kits)
                 if (m == model)
@@ -2339,7 +2340,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_since_save += dt;
     if (g_since_save >= 2.0) {
         g_since_save = 0.0;
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         if (g_dirty) {
             g_dirty = false;
             save_locked();
@@ -2496,7 +2497,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
             g_start_refresh = 2;
             std::vector<uint32_t> kits;
             {
-                std::lock_guard<std::mutex> g(g_mutex);
+                std::lock_guard<SafeMutex> g(g_mutex);
                 if (const auto it = g_kept.find(model); it != g_kept.end())
                     kits = it->second;
             }
@@ -2508,7 +2509,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
             if (g_companion.valid() && entity_model(host, g_companion) == g_companion_model) {
                 std::vector<uint32_t> theirs;
                 {
-                    std::lock_guard<std::mutex> g(g_mutex);
+                    std::lock_guard<SafeMutex> g(g_mutex);
                     if (const auto it = g_kept.find(g_companion_model); it != g_kept.end())
                         theirs = it->second;
                 }
@@ -2574,7 +2575,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     {
         std::vector<uint32_t> old_ones;
         {
-            std::lock_guard<std::mutex> g(g_mutex);
+            std::lock_guard<SafeMutex> g(g_mutex);
             if (!g_use_up.empty() && GetTickCount64() >= g_use_up_ms && g_use_up_model == model)
                 old_ones.swap(g_use_up);
             else if (!g_use_up.empty() && g_use_up_model != model)
@@ -2601,7 +2602,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         // mod's own remove tiles: off the player, off the shop's ped, out of the character's stored outfit.
         std::vector<uint32_t> used;
         {
-            std::lock_guard<std::mutex> g(g_mutex);
+            std::lock_guard<SafeMutex> g(g_mutex);
             used.swap(g_used_up);
         }
         if (!used.empty()) {
@@ -2616,7 +2617,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 if (stored)
                     remove_collection_item(stored, kit);
                 {
-                    std::lock_guard<std::mutex> g(g_preview_mutex);
+                    std::lock_guard<SafeMutex> g(g_preview_mutex);
                     g_previewed_ms.erase(kit);
                 }
                 log("NPC style %08X used up by the shop's remove: taken off the player%s, %s", kit,
@@ -2632,7 +2633,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         uint32_t mark = 0;
         int pass = 0;
         {
-            std::lock_guard<std::mutex> g(g_mutex);
+            std::lock_guard<SafeMutex> g(g_mutex);
             if (g_mark_kit && GetTickCount64() >= g_mark_ms) {
                 if (g_mark_model == model) {
                     mark = g_mark_kit;
@@ -2693,7 +2694,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 pass, mark, worn ? "marked worn" : "not marked worn", others, asked ? ", asked to be worn" : "",
                 static_cast<long long>(answer));
             if ((worn && !others) || pass >= 8) {
-                std::lock_guard<std::mutex> g(g_mutex);
+                std::lock_guard<SafeMutex> g(g_mutex);
                 if (g_mark_kit == mark)
                     g_mark_kit = 0;
             }
@@ -2829,7 +2830,7 @@ void kept_styles_redress_now() { g_redress_asked = true; }
 std::vector<uint32_t> kept_style_kits()
 {
     std::vector<uint32_t> kits;
-    std::lock_guard<std::mutex> g(g_mutex);
+    std::lock_guard<SafeMutex> g(g_mutex);
     for (const auto& [model, list] : g_kept)
         kits.insert(kits.end(), list.begin(), list.end());
     return kits;
@@ -2837,7 +2838,7 @@ std::vector<uint32_t> kept_style_kits()
 
 void kept_styles_forget()
 {
-    std::lock_guard<std::mutex> g(g_mutex);
+    std::lock_guard<SafeMutex> g(g_mutex);
     g_kept.clear();
     g_off.clear();
     g_dirty = true;

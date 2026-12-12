@@ -1,4 +1,5 @@
 // ExtendedShops - developer research: what the game's menus are built from. See ui_research.hpp.
+#include "safe_lock.hpp"
 #include "ui_research.hpp"
 
 #include <windows.h>
@@ -40,7 +41,7 @@ constexpr size_t kMostPerTree = 3000;
 constexpr int kDeepest = 12;
 constexpr unsigned kMostChildren = 256;
 
-std::mutex g_mutex;
+SafeMutex g_mutex;
 std::wstring g_folder;
 void (*g_log)(const std::string&) = nullptr;
 std::unordered_set<const void*> g_written;
@@ -167,7 +168,7 @@ void write_element(std::string& f, Pages& pages, const void* element, int depth,
 
 void ui_research_configure(const std::wstring& folder, void (*log)(const std::string&))
 {
-    std::lock_guard<std::mutex> g(g_mutex);
+    std::lock_guard<SafeMutex> g(g_mutex);
     g_folder = folder;
     g_log = log;
 }
@@ -176,7 +177,7 @@ void ui_research_layout(void* element)
 {
     if (!element)
         return;
-    std::lock_guard<std::mutex> g(g_mutex);
+    std::lock_guard<SafeMutex> g(g_mutex);
     if (g_folder.empty() || g_elements >= kMostElements || g_written.count(element))
         return;
     // The parser reads every kind of game data (tunables, hair shading ...): only trees of the interface are kept.
@@ -205,7 +206,7 @@ void ui_research_layout(void* element)
 
 bool ui_research_colors(uintptr_t image_base)
 {
-    std::lock_guard<std::mutex> g(g_mutex);
+    std::lock_guard<SafeMutex> g(g_mutex);
     if (g_folder.empty() || g_colors_written)
         return true;
     Pages pages;

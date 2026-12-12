@@ -5,6 +5,7 @@
 //   VISE tick  vise-menu page, item tables, the face tattoo kits and the re-dress after loading
 //   rules      style_rules.cpp decides which "no" of the game becomes a "yes"
 #include "catalog_file.hpp"
+#include "safe_lock.hpp"
 #include "character_kit_scan.hpp"
 #include "config.hpp"
 #include "npc_outfits.hpp"
@@ -58,7 +59,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.29.8";
+constexpr const char* kVersion = "0.29.9";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -265,12 +266,19 @@ void VISE_CALL on_tick(void*, double dt)
     const extshops::RuleSettings& s = g_rules.settings();
     extshops::hook_times_tick(dt, &log_line); // before the timer below: this tick is in the next second's line
     const extshops::HookTimer timer(extshops::Timed::Tick);
+    extshops::tick_began();
+    struct TickEnd {
+        ~TickEnd() { extshops::tick_ended(); }
+    } tick_end;
     if (!g_menu_done)
         try_register_menu(dt);
     save_catalog_if_changed(dt);
     const bool npc_styles = s.enabled && s.npc_styles;
+    extshops::tick_step("NPC outfits");
     extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos, npc_styles && s.preload_npc_outfits}, &log_line);
+    extshops::tick_step("kept styles");
     extshops::kept_styles_tick(vise::Host(g_host), dt);
+    extshops::tick_step("shop hint");
     extshops::shop_hint_tick(vise::Host(g_host));
     // The logo is in the game's picture store two seconds after the player is in the game: the start message's
     // card shows it, and the first shop menu need not wait for it.
@@ -420,6 +428,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     CreateDirectoryW(g_dir.c_str(), nullptr);
     open_log();
     log_line(std::string("ExtendedShops ") + kVersion);
+    extshops::tick_watch_start([](const char* text) { log_line(text); });
 
     // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
     const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
@@ -550,6 +559,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
+    extshops::tick_watch_stop();
     if (vise_handle_valid(g_tick))
         h.unregister_tick(g_tick);
     unregister_menu();

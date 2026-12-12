@@ -1,3 +1,4 @@
+#include "safe_lock.hpp"
 #include "item_tables.hpp"
 #include "item_texts.hpp"
 
@@ -222,7 +223,7 @@ const uint8_t* extend_table(uint8_t* db, const DbTable& t, const std::vector<Vir
 }
 
 bool g_templates_worked_out = false;
-std::mutex g_extend_mutex;
+SafeMutex g_extend_mutex;
 std::wstring g_kit_dump_path; // empty: no dump
 uint64_t g_first_try_ms = 0;
 
@@ -395,7 +396,7 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
 // style's entry is a copy of its template's, so natively it costs what the template costs. Answering the cost
 // natives for another item (native_aliases) made script and game disagree: the menu showed "Sold Out". Here the
 // entry itself gets the costs of the item whose price the style shows, so every reader sees the same.
-std::mutex g_cost_mutex;
+SafeMutex g_cost_mutex;
 std::unordered_map<uint32_t, uint32_t> g_cost_source; // NPC style -> the item whose costs its entry holds now
 uintptr_t g_image_for_costs = 0;
 std::atomic<size_t> g_own_costs{0};
@@ -419,7 +420,7 @@ bool npc_style_has_own_costs(uint32_t key)
 {
     if (!g_own_costs.load(std::memory_order_relaxed))
         return false;
-    std::lock_guard<std::mutex> lock(g_cost_mutex);
+    std::lock_guard<SafeMutex> lock(g_cost_mutex);
     return g_cost_source.count(key) != 0;
 }
 
@@ -441,7 +442,7 @@ size_t sync_npc_style_costs(bool enabled)
     if (db != st.db || !readable(db, 0x58))
         return not_now("the game rebuilt its item database");
     size_t changed = 0, missing = 0, entries = 0, same = 0;
-    std::lock_guard<std::mutex> lock(g_cost_mutex);
+    std::lock_guard<SafeMutex> lock(g_cost_mutex);
     for (const VirtualPair& p : known_virtual_pairs()) {
         if (is_reset_item(p.key))
             continue;
@@ -495,7 +496,7 @@ bool g_fresh_session = false; // this copy extended the first table itself (no e
 
 bool extend_tables(uintptr_t image_base)
 {
-    std::lock_guard<std::mutex> lock(g_extend_mutex);
+    std::lock_guard<SafeMutex> lock(g_extend_mutex);
     bool all_done = true;
     const std::vector<VirtualPair> pairs = known_virtual_pairs();
     if (pairs.empty())

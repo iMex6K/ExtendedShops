@@ -1,3 +1,4 @@
+#include "safe_lock.hpp"
 #include "item_texts.hpp"
 #include "mod_actions.hpp"
 
@@ -47,7 +48,7 @@ std::atomic<bool> g_ready{false};
 constexpr size_t kMostLateTexts = 96;
 OwnText g_late_texts[kMostLateTexts];
 std::atomic<size_t> g_late_count{0};
-std::mutex g_late_mutex;
+SafeMutex g_late_mutex;
 
 OwnText* late_text(uint32_t label)
 {
@@ -141,7 +142,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
 
 void item_texts_add(uint32_t label, const std::string& words)
 {
-    std::lock_guard<std::mutex> g(g_late_mutex);
+    std::lock_guard<SafeMutex> g(g_late_mutex);
     const size_t n = g_late_count.load(std::memory_order_relaxed);
     if (late_text(label) || n >= kMostLateTexts)
         return;

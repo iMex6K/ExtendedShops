@@ -1,3 +1,4 @@
+#include "safe_lock.hpp"
 #include "item_marks.hpp"
 #include "npc_outfits.hpp"
 #include "mod_actions.hpp"
@@ -199,7 +200,7 @@ struct BadgeCell {
     uintptr_t at;
     uint32_t raw; // the script's last value
 };
-std::mutex g_badge_mutex;
+SafeMutex g_badge_mutex;
 BadgeCell g_badge_cells[16] = {};
 unsigned g_badge_next = 0;
 
@@ -276,7 +277,7 @@ void* mark_bound_value(void* value, const void* source, bool developer, void (*l
         return nullptr;
     uint32_t raw = v;
     {
-        std::lock_guard<std::mutex> g(g_badge_mutex);
+        std::lock_guard<SafeMutex> g(g_badge_mutex);
         BadgeCell* slot = nullptr;
         for (BadgeCell& c : g_badge_cells)
             if (c.at == at)

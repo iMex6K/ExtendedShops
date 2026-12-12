@@ -1,4 +1,5 @@
 // ExtendedShops - research trace for the character wheel's portraits (see wheel_trace.hpp).
+#include "safe_lock.hpp"
 #include "wheel_trace.hpp"
 
 #include <MinHook.h>
@@ -21,7 +22,7 @@ constexpr int kMostLines = 6000;
 
 Handler g_orig[kSites] = {};
 void (*g_log)(const std::string&) = nullptr;
-std::mutex g_mutex;
+SafeMutex g_mutex;
 std::unordered_set<uint64_t> g_seen;
 std::atomic<int> g_lines{0};
 
@@ -43,7 +44,7 @@ void detour(NativeCallContext* c)
         h = mix(h, v);
     h = mix(h, res);
     {
-        std::lock_guard<std::mutex> g(g_mutex);
+        std::lock_guard<SafeMutex> g(g_mutex);
         if (!g_seen.insert(h).second)
             return;
     }

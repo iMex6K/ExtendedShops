@@ -1,3 +1,4 @@
+#include "safe_lock.hpp"
 #include "native_hooks.hpp"
 #include "alert_dialog.hpp"
 #include "mod_actions.hpp"
@@ -160,9 +161,9 @@ struct SetEntrySpan {
 
 // Merged nodes stay alive for the whole session: scripts copy the entries but may keep the view a while.
 uintptr_t g_game_base = 0;
-std::mutex g_merged_mutex;
+SafeMutex g_merged_mutex;
 // Styles of the other character per shop type, and the shop type a list was asked for last.
-std::mutex g_partner_mutex;
+SafeMutex g_partner_mutex;
 std::unordered_map<uint32_t, std::unordered_set<uint32_t>> g_partner_items;
 std::atomic<uint32_t> g_list_type{0};
 std::unordered_map<uint64_t, std::vector<SetEntry>> g_merged;
@@ -461,7 +462,7 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, -1, kAllPages, "piercings"},
 };
 // shop type << 32 | node: the nodes of the game's whose NPC styles are in a tab of the mod's instead.
-std::mutex g_kind_rows_mutex;
+SafeMutex g_kind_rows_mutex;
 std::unordered_set<uint64_t> g_kind_row_nodes;
 
 void add_npc_kind_tabs()
@@ -503,7 +504,7 @@ void add_npc_kind_tabs()
         }
     }
     {
-        std::lock_guard<std::mutex> g(g_kind_rows_mutex);
+        std::lock_guard<SafeMutex> g(g_kind_rows_mutex);
         g_kind_row_nodes = std::move(covered);
     }
     tried = true;
@@ -512,7 +513,7 @@ void add_npc_kind_tabs()
 // Whether `node` is a tab of the game's whose NPC styles the mod shows in a tab of their own instead.
 bool node_has_npc_kind_tab(uint32_t type, uint32_t node)
 {
-    std::lock_guard<std::mutex> g(g_kind_rows_mutex);
+    std::lock_guard<SafeMutex> g(g_kind_rows_mutex);
     return g_kind_row_nodes.count((static_cast<uint64_t>(type) << 32) | node) != 0;
 }
 
@@ -597,10 +598,10 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
             action = &a;
     if (!action)
         return false;
-    static std::mutex mutex;
+    static SafeMutex mutex;
     // By shop type and entry; the game keeps the address it is given.
     static std::unordered_map<uint64_t, std::array<SetEntry, 2>> tiles;
-    std::lock_guard<std::mutex> g(mutex);
+    std::lock_guard<SafeMutex> g(mutex);
     const uint64_t slot = (uint64_t(type) << 32) | node;
     auto it = tiles.find(slot);
     if (it == tiles.end()) {
@@ -674,7 +675,7 @@ void add_missing_tabs()
             return; // the shop catalog is not loaded yet
         {
             const bool lucias = type == kBarberLucia || type == kTattooLucia;
-            std::lock_guard<std::mutex> g(g_partner_mutex);
+            std::lock_guard<SafeMutex> g(g_partner_mutex);
             for (PartnerTab& t : tabs.tabs) {
                 item_texts_add(t.key, lucias ? g_jason_tab : g_lucia_tab);
                 if (g_log && s.developer) {
@@ -752,10 +753,10 @@ void log_subsets(const NativeCallContext* c)
                       static_cast<unsigned long long>(c->result[1]));
         answer = text;
     }
-    static std::mutex m;
+    static SafeMutex m;
     static std::unordered_set<uint64_t> seen;
     {
-        std::lock_guard<std::mutex> g(m);
+        std::lock_guard<SafeMutex> g(m);
         if (!seen.insert(seen_key).second || seen.size() > 200)
             return;
     }
@@ -791,7 +792,7 @@ void answer_npc_nails(NativeCallContext* c)
     static std::vector<SetEntry> list;
     static bool complete = false;
     static int builds = 0;
-    std::lock_guard<std::mutex> g(g_merged_mutex);
+    std::lock_guard<SafeMutex> g(g_merged_mutex);
     if (!complete && builds < 20) {
         ++builds;
         std::vector<SetEntry> merged;
@@ -852,7 +853,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
     static std::unordered_map<uint64_t, Made> made_lists;
     const bool head = t->row == kHeadNeckNode;
     const std::vector<uint32_t> faces = head ? loaded_face_tattoos() : std::vector<uint32_t>{};
-    std::lock_guard<std::mutex> g(g_merged_mutex);
+    std::lock_guard<SafeMutex> g(g_merged_mutex);
     Made& made = made_lists[(static_cast<uint64_t>(type) << 32) | node];
     // The menu reads "applied" for an NPC style from the item it borrows its data from, so that must be one the
     // character does not wear: the list is made again when it has been put on.
@@ -1026,12 +1027,12 @@ void answer_set_entries(NativeCallContext* c)
     const bool tattoo_studio = type == kTattooLucia || type == kTattooJason;
     // The tab for the other character's styles: its items are the mod's list, made when the tab was added.
     if (partner) {
-        std::lock_guard<std::mutex> pg(g_partner_mutex);
+        std::lock_guard<SafeMutex> pg(g_partner_mutex);
         if (const PartnerTab* tab = partner_tab(type, node)) {
             if (tattoo_studio)
                 set_current_studio(type);
             const uint64_t key = ((static_cast<uint64_t>(type) << 32) | node) ^ 0x0800000000000000ull;
-            std::lock_guard<std::mutex> g(g_merged_mutex);
+            std::lock_guard<SafeMutex> g(g_merged_mutex);
             auto it = g_merged.find(key);
             if (it == g_merged.end()) {
                 std::vector<SetEntry> list;
@@ -1098,7 +1099,7 @@ void answer_set_entries(NativeCallContext* c)
                          (npc ? 0x4000000000000000ull : 0) ^ (face_list ? 0x2000000000000000ull : 0) ^
                          (npc_hair ? 0x1000000000000000ull : 0);
     const std::vector<uint32_t> faces = face_list ? loaded_face_tattoos() : std::vector<uint32_t>{};
-    std::lock_guard<std::mutex> g(g_merged_mutex);
+    std::lock_guard<SafeMutex> g(g_merged_mutex);
     auto it = g_merged.find(key);
     if (it != g_merged.end()) {
         // Put together again when kit data was missing last time, or more face tattoos have loaded since. The old
@@ -1128,7 +1129,7 @@ void answer_set_entries(NativeCallContext* c)
         // Rows with a tab for the other character's styles keep their own tabs as the game has them.
         bool in_partner_row = false;
         if (partner && has_own) {
-            std::lock_guard<std::mutex> pg(g_partner_mutex);
+            std::lock_guard<SafeMutex> pg(g_partner_mutex);
             in_partner_row = g_partner_tabs.covered.count((static_cast<uint64_t>(type) << 32) | node) != 0;
         }
         if (partner && !npc_tab && !in_partner_row) {
@@ -1142,7 +1143,7 @@ void answer_set_entries(NativeCallContext* c)
                     if (have.insert(other->entries[i].item).second) {
                         merged.push_back(other->entries[i]);
                         {
-                            std::lock_guard<std::mutex> g(g_partner_mutex);
+                            std::lock_guard<SafeMutex> g(g_partner_mutex);
                             g_partner_items[type].insert(other->entries[i].item);
                         }
                         if (tattoo_studio && span->entries && span->count > 0) {
@@ -1328,16 +1329,16 @@ bool purchase_check_fix(uint32_t error)
 // Developer diagnostics (developer=1): who looks NPC styles up and which unlock tests refuse them, once per
 // (key, caller), to find out why a loaded save can lose bought NPC styles.
 
-std::mutex g_seen_mutex;
+SafeMutex g_seen_mutex;
 std::unordered_set<uint64_t> g_seen;
 
 void log_once(const char* what, uint32_t key, uintptr_t caller, const char* result)
 {
-    std::mutex& m = g_seen_mutex;
+    SafeMutex& m = g_seen_mutex;
     std::unordered_set<uint64_t>& seen = g_seen;
     const uintptr_t rva = caller - g_game_base;
     {
-        std::lock_guard<std::mutex> g(m);
+        std::lock_guard<SafeMutex> g(m);
         if (seen.size() >= 4000 || !seen.insert((uint64_t(key) << 32) ^ rva ^ (uint64_t(what[0]) << 28)).second)
             return;
     }
@@ -1353,7 +1354,7 @@ bool developer() { return g_log && g_rules && g_rules->settings().developer; }
 
 void developer_log_again()
 {
-    std::lock_guard<std::mutex> g(g_seen_mutex);
+    std::lock_guard<SafeMutex> g(g_seen_mutex);
     g_seen.clear();
 }
 
@@ -1685,7 +1686,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
     {
         // Every 3 s while menus bind values: how the mod's tiles were found (a line only when it changed).
         static std::atomic<uint64_t> next{0};
-        static std::mutex mutex;
+        static SafeMutex mutex;
         static std::string last;
         const uint64_t now = GetTickCount64();
         uint64_t due = next.load(std::memory_order_relaxed);
@@ -1693,7 +1694,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             std::string line = tile_picture_counts();
             if (!mod_picture_key())
                 line += "; the logo's picture key is NOT set";
-            std::lock_guard<std::mutex> g(mutex);
+            std::lock_guard<SafeMutex> g(mutex);
             if (line != last) {
                 last = line;
                 g_log(line);
@@ -1727,7 +1728,7 @@ void log_stand_in_entry()
 {
     if (!g_orig_asset_entry)
         return;
-    static std::mutex mutex;
+    static SafeMutex mutex;
     static std::string last;
     static int lines = 0;
     void* const entry = g_orig_asset_entry(kStandInPictureKey);
@@ -1741,7 +1742,7 @@ void log_stand_in_entry()
     for (const uint64_t c : cells)
         if (at > 0 && at < static_cast<int>(sizeof text) - 20)
             at += std::snprintf(text + at, sizeof text - at, " %llX", static_cast<unsigned long long>(c));
-    std::lock_guard<std::mutex> g(mutex);
+    std::lock_guard<SafeMutex> g(mutex);
     // Compared without the count of asks: only a change of the entry itself is news.
     const std::string body = std::strchr(text, ':') ? std::strchr(std::strchr(text, ')'), ':') : text;
     if (body != last && lines < 400) {
@@ -1798,9 +1799,9 @@ void pin_lent_slot(const void* entry)
     const uint32_t slot = static_cast<uint32_t>(cell >> 48);
     if (!slot)
         return;
-    static std::mutex mutex;
+    static SafeMutex mutex;
     static std::unordered_set<uint32_t> pinned;
-    std::lock_guard<std::mutex> g(mutex);
+    std::lock_guard<SafeMutex> g(mutex);
     if (pinned.count(slot) || pinned.size() >= 64)
         return;
     uint64_t table = 0;
@@ -1936,10 +1937,10 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
     void* result = g_orig_asset_lookup(context, data, key, place);
     if (!developer())
         return result;
-    static std::mutex mutex;
+    static SafeMutex mutex;
     static uint64_t seen[400] = {};
     static size_t count = 0;
-    std::lock_guard<std::mutex> g(mutex);
+    std::lock_guard<SafeMutex> g(mutex);
     bool known = false;
     for (size_t i = 0; i < count && !known; ++i)
         known = seen[i] == key;
@@ -1968,7 +1969,7 @@ void set_face_camera(int choice)
 
 bool is_other_characters_style_here(uint32_t item)
 {
-    std::lock_guard<std::mutex> g(g_partner_mutex);
+    std::lock_guard<SafeMutex> g(g_partner_mutex);
     const auto it = g_partner_items.find(g_list_type.load(std::memory_order_relaxed));
     return it != g_partner_items.end() && it->second.count(item) != 0;
 }
@@ -1996,7 +1997,7 @@ std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop)
         for (uint32_t i = 0; i < own.count; ++i)
             items.erase(own.items[i]);
     }
-    std::lock_guard<std::mutex> g(g_partner_mutex);
+    std::lock_guard<SafeMutex> g(g_partner_mutex);
     const auto it = g_partner_items.find(type);
     if (it != g_partner_items.end())
         items.insert(it->second.begin(), it->second.end());

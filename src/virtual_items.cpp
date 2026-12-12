@@ -1,3 +1,4 @@
+#include "safe_lock.hpp"
 #include "virtual_items.hpp"
 
 #include "virtual_hair.hpp"
@@ -30,14 +31,14 @@ size_t virtual_style_index(uint32_t key)
 }
 
 namespace {
-std::mutex g_pose_mutex;
+SafeMutex g_pose_mutex;
 std::unordered_map<uint64_t, uint32_t> g_pose_stand_ins; // studio << 32 | item -> own item
 std::atomic<uint32_t> g_current_studio{0};                // read on every kit property call: no lock when 0
 }
 
 void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item)
 {
-    std::lock_guard<std::mutex> g(g_pose_mutex);
+    std::lock_guard<SafeMutex> g(g_pose_mutex);
     g_pose_stand_ins[(uint64_t(studio) << 32) | item] = own_item;
 }
 
@@ -48,7 +49,7 @@ uint32_t pose_stand_in(uint32_t item)
     const uint32_t studio = g_current_studio.load(std::memory_order_relaxed);
     if (!studio)
         return 0;
-    std::lock_guard<std::mutex> g(g_pose_mutex);
+    std::lock_guard<SafeMutex> g(g_pose_mutex);
     const auto it = g_pose_stand_ins.find((uint64_t(studio) << 32) | item);
     return it == g_pose_stand_ins.end() ? 0 : it->second;
 }

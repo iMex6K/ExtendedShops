@@ -1,3 +1,4 @@
+#include "safe_lock.hpp"
 #include "native_aliases.hpp"
 #include "mod_actions.hpp"
 
@@ -93,8 +94,8 @@ thread_local bool t_building_price_lists = false;
 const PriceLists& price_lists()
 {
     static PriceLists lists;
-    static std::once_flag once;
-    std::call_once(once, [] {
+    static SafeOnce once;
+    once.run([] {
         t_building_price_lists = true;
         static const char* const kNames[] = {"hairstyles", "hair colours", "facial hair", "make-up",
                                              "nails",      "tattoos",      "piercings",   "grillz"};
@@ -134,10 +135,10 @@ uint32_t price_item(uint32_t key, uint32_t tmpl)
         return tmpl; // like every other answer about the style: the item it stands on
     if (t_building_price_lists)
         return tmpl; // asked from inside price_lists(): never wait for it on its own thread
-    static std::mutex mutex;
+    static SafeMutex mutex;
     static std::unordered_map<uint32_t, uint32_t> known;
     {
-        std::lock_guard<std::mutex> g(mutex);
+        std::lock_guard<SafeMutex> g(mutex);
         const auto it = known.find(key);
         if (it != known.end())
             return it->second;
@@ -157,7 +158,7 @@ uint32_t price_item(uint32_t key, uint32_t tmpl)
     }
     if (!item)
         item = tmpl && cash_price_of(tmpl) ? tmpl : kPricedItem;
-    std::lock_guard<std::mutex> g(mutex);
+    std::lock_guard<SafeMutex> g(mutex);
     return known[key] = item;
 }
 
@@ -232,9 +233,9 @@ void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
                 sum = sum * 1099511628211ull ^ cells[i];
             }
     }
-    static std::mutex mutex;
+    static SafeMutex mutex;
     static std::unordered_map<uint64_t, int> seen;
-    std::lock_guard<std::mutex> g(mutex);
+    std::lock_guard<SafeMutex> g(mutex);
     if (seen.size() < 3000 && seen.emplace(sum, 1).second)
         g_dev_log(line);
 }
@@ -389,7 +390,7 @@ struct Unworn {
     uint64_t guid[2] = {};
     uint64_t until = 0;
 };
-std::mutex g_unworn_mutex;
+SafeMutex g_unworn_mutex;
 Unworn g_unworn[16];
 std::atomic<uint64_t> g_unworn_until{0};
 
@@ -409,7 +410,7 @@ bool removed_style_put_back(const NativeCallContext* c)
         if (c->args[a] < 0x10000 || (c->args[a] >> 47) ||
             !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[a]), guid, sizeof guid, &got))
             continue;
-        std::lock_guard<std::mutex> g(g_unworn_mutex);
+        std::lock_guard<SafeMutex> g(g_unworn_mutex);
         for (const Unworn& u : g_unworn)
             if (now < u.until && u.guid[0] == guid[0] && u.guid[1] == guid[1]) {
                 match = true;
@@ -443,7 +444,7 @@ bool answered_as_unworn(const NativeCallContext* c)
     if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[1]), guid, sizeof guid, &got))
         return false;
     const uint64_t now = GetTickCount64();
-    std::lock_guard<std::mutex> g(g_unworn_mutex);
+    std::lock_guard<SafeMutex> g(g_unworn_mutex);
     for (const Unworn& u : g_unworn)
         if (now < u.until && u.guid[0] == guid[0] && u.guid[1] == guid[1]) {
             c->result[0] = 0;
@@ -540,9 +541,9 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
         !std::strstr(name, "ITEMS_FOR_SLOT") && !std::strstr(name, "GUID_FROM_ITEMID"))
         return;
     {
-        static std::mutex mutex;
+        static SafeMutex mutex;
         static std::unordered_map<uint64_t, int> times;
-        std::lock_guard<std::mutex> g(mutex);
+        std::lock_guard<SafeMutex> g(mutex);
         if (times[(static_cast<uint64_t>(key) << 16) ^ site]++ >= 2)
             return;
     }
@@ -692,7 +693,7 @@ void detour(NativeCallContext* c)
         if (g_dev_log && g_watch_key.load(std::memory_order_relaxed)) {
             // Research: what the list holds (the array object and the entries it points to) and the game's answer.
             static std::atomic<int> lines{0};
-            static std::mutex seen_mutex;
+            static SafeMutex seen_mutex;
             static std::unordered_map<uint64_t, int> seen;
             uint64_t head[10] = {};
             SIZE_T got = 0;
@@ -719,7 +720,7 @@ void detour(NativeCallContext* c)
             }
             bool fresh;
             {
-                std::lock_guard<std::mutex> g(seen_mutex);
+                std::lock_guard<SafeMutex> g(seen_mutex);
                 fresh = seen[sum]++ == 0;
             }
             if (fresh && lines.fetch_add(1) < 120) {
@@ -827,7 +828,7 @@ void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
 void answer_as_unworn(const uint64_t (&guid)[2], uint64_t ms)
 {
     const uint64_t now = GetTickCount64();
-    std::lock_guard<std::mutex> g(g_unworn_mutex);
+    std::lock_guard<SafeMutex> g(g_unworn_mutex);
     Unworn* slot = &g_unworn[0];
     for (Unworn& u : g_unworn)
         if (u.until < slot->until)

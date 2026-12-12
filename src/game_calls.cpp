@@ -1,3 +1,4 @@
+#include "safe_lock.hpp"
 #include "game_calls.hpp"
 #include "npc_kit_categories.hpp"
 
@@ -58,7 +59,7 @@ constexpr uint8_t kCollectionLoadOwner = 6;
 using CollectionLoadFn = bool (*)(uint32_t collection, uint8_t owner, const void* on_loaded, const void* on_failed);
 CollectionLoadFn g_collection_load = nullptr;
 
-std::mutex g_category_mutex;
+SafeMutex g_category_mutex;
 std::unordered_map<uint32_t, uint32_t> g_kit_categories;
 
 // Calls a handler with up to 6 argument cells; the result cells are returned in `res`.
@@ -361,10 +362,10 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
 {
     constexpr uintptr_t kOutfitTables = 0x0AB56730, kOutfitOfTable = 0x03E22FC0;
     // An item's kits are fixed data, and asking the game costs up to 0.2 s per item: asked once per session.
-    static std::mutex known_mutex;
+    static SafeMutex known_mutex;
     static std::unordered_map<uint32_t, std::vector<uint32_t>> known;
     {
-        std::lock_guard<std::mutex> g(known_mutex);
+        std::lock_guard<SafeMutex> g(known_mutex);
         const auto it = known.find(item);
         if (it != known.end())
             return it->second;
@@ -388,7 +389,7 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
     if (!found)
         kits.push_back(named);
     if (found || named == item) { // an outfit not found yet may be found later: not remembered
-        std::lock_guard<std::mutex> g(known_mutex);
+        std::lock_guard<SafeMutex> g(known_mutex);
         known[item] = kits;
     }
     return kits;
@@ -485,7 +486,7 @@ bool resolve_game_calls(uintptr_t image_base, std::string& details)
 uint32_t kit_category(uint32_t kit)
 {
     {
-        std::lock_guard<std::mutex> g(g_category_mutex);
+        std::lock_guard<SafeMutex> g(g_category_mutex);
         const auto it = g_kit_categories.find(kit);
         if (it != g_kit_categories.end())
             return it->second;
@@ -504,7 +505,7 @@ uint32_t kit_category(uint32_t kit)
     const uint32_t cat = static_cast<uint32_t>(res[0]);
     if (!cat)
         return 0; // not remembered: the kit store may not have it yet
-    std::lock_guard<std::mutex> g(g_category_mutex);
+    std::lock_guard<SafeMutex> g(g_category_mutex);
     g_kit_categories.emplace(kit, cat);
     return cat;
 }
