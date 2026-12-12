@@ -859,14 +859,15 @@ void VISE_CALL on_tick(void*, double dt)
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
     if (const int ch = extshops::kept_styles_take_tag_change(); ch >= 0) {
         // 0.32.102: a tag switched in the panel menu: ini and menu follow
-        const int tag = ch & 255;
+        // 0.32.134: a group row switches many tags at once: every toggle follows its tag
         write_tags_off();
-        if (g_menu_ext && g_menu_ext->set_toggle_state && g_menu_tags_page && tag < extshops::kRandomTagCount &&
-            g_tag_items[tag] < g_menu_items.size() && g_menu_items[g_tag_items[tag]]) {
-            ++g_menu_echo;
-            g_menu_ext->set_toggle_state(g_menu_items[g_tag_items[tag]], (ch & 256) ? 1 : 0);
-            --g_menu_echo;
-        }
+        for (int tag = 0; tag < extshops::kRandomTagCount; ++tag)
+            if (g_menu_ext && g_menu_ext->set_toggle_state && g_menu_tags_page && g_tag_items[tag] < g_menu_items.size() &&
+                g_menu_items[g_tag_items[tag]]) {
+                ++g_menu_echo;
+                g_menu_ext->set_toggle_state(g_menu_items[g_tag_items[tag]], extshops::kept_styles_random_tag(tag) ? 1 : 0);
+                --g_menu_echo;
+            }
     }
     if (const int ch = extshops::kept_styles_take_include_change(); ch >= 0) {
         // 0.32.98: a kind switched in or out of "Everything" on the controller: ini and menu follow.
