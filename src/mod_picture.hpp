@@ -48,6 +48,8 @@ void mod_picture_size(uint32_t& width, uint32_t& height);
 
 // Whether red and blue are swapped before the pixels go to the game (default yes, see mod_picture.cpp).
 void mod_picture_swap_red_blue(bool on);
+// Whether logo pixels get red and blue swapped (same switch for the tiles and the mod's own windows).
+bool mod_picture_swaps_red_blue();
 
 // How much of a tile the logo fills, in percent (20 to 100); the rest is a clear margin. Set before the load.
 void mod_picture_fill(int percent);
