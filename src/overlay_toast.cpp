@@ -24,7 +24,9 @@ constexpr COLORREF kAccent = RGB(232, 74, 160); // the pink of the game's menus
 struct Text {
     std::wstring title, line;
     UINT ms;
+    bool list = false; // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
 };
+std::atomic<uint64_t> g_list_until{0}; // a list is on screen until then (GetTickCount64): messages wait
 
 HANDLE g_thread = nullptr;
 std::atomic<DWORD> g_thread_id{0};
@@ -98,19 +100,22 @@ void build(const Text& t)
     const int logo = unit * 6;
     HFONT title_font = CreateFontW(-(unit * 21 / 10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                                    ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    HFONT line_font = CreateFontW(-(unit * 19 / 10), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+    HFONT line_font = CreateFontW(-(t.list ? unit * 15 / 10 : unit * 19 / 10), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                                   ANTIALIASED_QUALITY, 0, L"Segoe UI");
 
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
     // Measure: the line wraps at about a quarter of the screen's width.
-    const int max_text = std::max(unit * 26, screen_w / 4);
+    const int max_text = t.list ? std::max(unit * 40, screen_w * 9 / 20) : std::max(unit * 26, screen_w / 4);
+    const UINT line_flags = t.list ? DT_NOPREFIX | DT_EXPANDTABS | DT_END_ELLIPSIS : DT_WORDBREAK | DT_NOPREFIX;
     HGDIOBJ old_font = SelectObject(mem, title_font);
     RECT title_r{0, 0, max_text, 0};
     DrawTextW(mem, t.title.c_str(), -1, &title_r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(mem, line_font);
     RECT line_r{0, 0, max_text, 0};
-    DrawTextW(mem, t.line.c_str(), -1, &line_r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    DrawTextW(mem, t.line.c_str(), -1, &line_r, DT_CALCRECT | line_flags);
+    line_r.right = std::min<LONG>(line_r.right, max_text);
+    line_r.bottom = std::min<LONG>(line_r.bottom, screen_h * 3 / 4);
     const int text_w = std::max(title_r.right, line_r.right);
     const int text_h = title_r.bottom + unit / 3 + line_r.bottom;
     const int has_logo = g_logo_size ? 1 : 0;
@@ -144,7 +149,7 @@ void build(const Text& t)
     DeleteObject(accent);
     SetBkMode(mem, TRANSPARENT);
     const int text_x = unit / 2 + pad + (has_logo ? logo + pad : 0);
-    const int text_y = (h - text_h) / 2;
+    const int text_y = t.list ? pad : (h - text_h) / 2;
     SelectObject(mem, title_font);
     SetTextColor(mem, kTitle);
     RECT tr{text_x, text_y, text_x + text_w, text_y + title_r.bottom};
@@ -152,13 +157,13 @@ void build(const Text& t)
     SelectObject(mem, line_font);
     SetTextColor(mem, kLine);
     RECT lr{text_x, tr.bottom + unit / 3, text_x + text_w, h};
-    DrawTextW(mem, t.line.c_str(), -1, &lr, DT_WORDBREAK | DT_NOPREFIX);
+    DrawTextW(mem, t.line.c_str(), -1, &lr, line_flags);
     GdiFlush();
 
     // The logo, scaled to its square by nearest pixel, laid over the panel.
     auto* px = static_cast<uint8_t*>(bits); // BGRA
     if (has_logo) {
-        const int lx = unit / 2 + pad, ly = (h - logo) / 2;
+        const int lx = unit / 2 + pad, ly = t.list ? pad : (h - logo) / 2;
         for (int y = 0; y < logo; ++y)
             for (int x = 0; x < logo; ++x) {
                 const uint8_t* s = &g_logo[(static_cast<size_t>(y * g_logo_size / logo) * g_logo_size +
@@ -306,7 +311,8 @@ void overlay_stop()
 
 bool overlay_ready() { return g_thread_id.load() != 0 && g_window != nullptr; }
 
-bool overlay_show(const std::string& title, const std::string& line, float seconds)
+namespace {
+bool post_text(const std::string& title, const std::string& line, float seconds, bool list)
 {
     const DWORD id = g_thread_id.load();
     if (!id || !g_window)
@@ -316,12 +322,30 @@ bool overlay_show(const std::string& title, const std::string& line, float secon
     GetWindowThreadProcessId(GetForegroundWindow(), &front);
     if (front != GetCurrentProcessId())
         return false;
-    auto* t = new Text{wide(title), wide(line), static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f)};
+    const UINT ms = static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f);
+    auto* t = new Text{wide(title), wide(line), ms, list};
     if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
         delete t;
         return false;
     }
+    if (list)
+        g_list_until = GetTickCount64() + ms;
     return true;
 }
+} // namespace
+
+bool overlay_show(const std::string& title, const std::string& line, float seconds)
+{
+    if (GetTickCount64() < g_list_until.load())
+        return false; // the worn-styles list is up: the message waits
+    return post_text(title, line, seconds, false);
+}
+
+bool overlay_show_list(const std::string& title, const std::string& lines, float seconds)
+{
+    return post_text(title, lines, seconds, true);
+}
+
+void overlay_end_list() { g_list_until = 0; }
 
 } // namespace extshops

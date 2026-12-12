@@ -33,6 +33,7 @@
 #include "vise_menu_ext.hpp"
 #include "notify.hpp"
 #include "overlay_toast.hpp"
+#include "worn_styles.hpp"
 
 #include <vise.hpp>
 
@@ -70,7 +71,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.34";
+constexpr const char* kVersion = "0.32.41";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -242,6 +243,7 @@ void VISE_CALL on_toggle(void*, int32_t on)
 
 bool g_dump_requested = false;
 void VISE_CALL on_dump(void*) { g_dump_requested = true; }
+void VISE_CALL on_worn_styles(void*) { extshops::worn_styles_request(); }
 void VISE_CALL on_fit_test(void*) { extshops::fit_test_request(1); }
 void VISE_CALL on_fit_undo(void*) { extshops::fit_test_request(2); }
 
@@ -330,6 +332,10 @@ void try_register_menu(double dt)
     g_random_loop_item = g_menu_items.size() - 1;
     ext->register_toggle(page, "Random look: beard too", "The random look also gives Jason a beard with a random colour",
                          s.random_beard, &on_toggle<&S::random_beard>, nullptr, next_handle());
+    ext->register_action(page, "Show worn styles (debug)",
+                         "Lists every style you wear (name, number, kind, game or NPC style) and saves it to "
+                         "ExtendedShops_worn_styles.txt for bug reports",
+                         &on_worn_styles, nullptr, next_handle());
     if (s.developer)
         ext->register_action(page, "Write style data (developer)", "ExtendedShops_dump.txt for the generators in tools/",
                              &on_dump, nullptr, next_handle());
@@ -427,6 +433,7 @@ void VISE_CALL on_tick(void*, double dt)
         }
     }
     extshops::tick_step("notices");
+    extshops::worn_styles_tick(vise::Host(g_host), dt);
     extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
@@ -614,6 +621,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
     const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
     g_ini = g_dir + L"ExtendedShops.ini";
+    extshops::worn_styles_configure(g_dir + L"ExtendedShops_worn_styles.txt", &log_line);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
     g_rules.set_logger(&log_line);

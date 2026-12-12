@@ -681,6 +681,42 @@ bool npc_style_has_own_ui_data(uint32_t key)
     return arr && find_entry(arr, n, t.stride, key) != nullptr;
 }
 
+bool ui_text_labels(uintptr_t image_base, uint32_t item, uint32_t& name, uint32_t& title)
+{
+    name = title = 0;
+    if (!image_base)
+        return false;
+    auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
+    if (!db || !readable(db, 0x120))
+        return false;
+    const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + 0x110);
+    const size_t n = *reinterpret_cast<const uint16_t*>(db + 0x118);
+    if (!arr || !n || !readable(arr, n * 0x30))
+        return false;
+    const uint8_t* e = find_entry(arr, n, 0x30, item);
+    if (!e)
+        return false;
+    const auto* labels = *reinterpret_cast<const UiLabel* const*>(e + 0x10);
+    const uint16_t count = *reinterpret_cast<const uint16_t*>(e + 0x18);
+    if (!labels || !count || count > 8 || !readable(labels, count * sizeof(UiLabel)))
+        return false;
+    uint32_t line = 0;
+    for (uint16_t i = 0; i < count; ++i) {
+        if (!labels[i].values || !labels[i].count || !readable(labels[i].values, 4))
+            continue;
+        const uint32_t v = labels[i].values[0];
+        if (labels[i].type == kUiName)
+            name = v;
+        else if (labels[i].type == kUiTitle)
+            title = v;
+        else if (labels[i].type == kUiLine)
+            line = v;
+    }
+    if (!name)
+        name = line;
+    return name || title;
+}
+
 void set_kit_dump_path(const std::wstring& path) { g_kit_dump_path = path; }
 
 // Developer: the UI data of an item (name, image ...) as it lies in object B: +0x110 entries (48 bytes, sorted by

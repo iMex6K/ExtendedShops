@@ -18,5 +18,8 @@ void overlay_stop();
 // Whether the window is there (shown messages then cover nothing and take no keys).
 bool overlay_ready();
 bool overlay_show(const std::string& title, const std::string& line, float seconds);
+// A list ('\n' between entries, '\t' for columns) in a smaller font, for `seconds`; other messages wait meanwhile.
+bool overlay_show_list(const std::string& title, const std::string& lines, float seconds);
+void overlay_end_list(); // messages may show again
 
 } // namespace extshops
