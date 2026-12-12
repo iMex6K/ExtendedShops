@@ -13,6 +13,8 @@ namespace extshops {
 
 void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&));
 void body_fit_set(bool on);
+// Reads "<original> <converted> <rig>" lines (hex hashes) of models converted for the other body.
+void body_fit_load_converted(const std::wstring& file);
 // Developer test: also give swapped grills a material set that is known to work on the other body's grill.
 void body_fit_material_test(bool on);
 // Game thread, from kept_styles_tick: the player's ped and model. Returns kits the player wears whose model was
