@@ -164,13 +164,15 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.piercings_max = num(L"piercings_max", 4, 0, 12);
     g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
-    g_random.loop_seconds = num(L"loop_seconds", 5, 3, 3600);
-    // 0.32.63 (Nico): 5 s; an ini still on the old default 10 is moved once.
-    if (g_random.loop_seconds == 10 && GetPrivateProfileIntW(L"Random", L"loop_5s_done", 0, g_ini.c_str()) == 0) {
-        g_random.loop_seconds = 5;
-        WritePrivateProfileStringW(L"Random", L"loop_seconds", L"5", g_ini.c_str());
+    g_random.loop_seconds = num(L"loop_seconds", 3, 3, 3600);
+    // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
+    if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
+        GetPrivateProfileIntW(L"Random", L"loop_3s_done", 0, g_ini.c_str()) == 0) {
+        g_random.loop_seconds = 3;
+        WritePrivateProfileStringW(L"Random", L"loop_seconds", L"3", g_ini.c_str());
     }
-    WritePrivateProfileStringW(L"Random", L"loop_5s_done", L"1", g_ini.c_str());
+    WritePrivateProfileStringW(L"Random", L"loop_5s_done", nullptr, g_ini.c_str());
+    WritePrivateProfileStringW(L"Random", L"loop_3s_done", L"1", g_ini.c_str());
     g_random.replace_all = num(L"replace_all", 1, 0, 1) != 0;
     // Controller buttons by name, '+' for several ("none" = off).
     const auto buttons = [&](const wchar_t* key, const wchar_t* def) -> uint16_t {
@@ -212,14 +214,18 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_style = buttons(L"pad_style", L"lb");
     g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
     {
-        // natural | balanced | bold | wild
+        // clean | natural | balanced | glam | bold | inked | punk | wild
         wchar_t text[32] = {};
         GetPrivateProfileStringW(L"Random", L"style", L"", text, 32, g_ini.c_str());
         if (!text[0]) {
             WritePrivateProfileStringW(L"Random", L"style", L"balanced", g_ini.c_str());
             wcscpy_s(text, L"balanced");
         }
-        g_random.style = _wcsicmp(text, L"natural") == 0 ? 0 : _wcsicmp(text, L"bold") == 0 ? 2 : _wcsicmp(text, L"wild") == 0 ? 3 : 1;
+        static const wchar_t* names[] = {L"clean", L"natural", L"balanced", L"glam", L"bold", L"inked", L"punk", L"wild"};
+        g_random.style = 2;
+        for (int i = 0; i < 8; ++i)
+            if (_wcsicmp(text, names[i]) == 0)
+                g_random.style = i;
     }
     // 0.32.58: sound volume, face camera (make-up / piercings only); written once so they can be found.
     const auto num_once = [&](const wchar_t* key, int def, int lo, int hi) {
@@ -532,12 +538,12 @@ void try_register_menu(double dt)
                          "Puts on another random look now (switches Random look on if it is off)",
                          &on_random_look, nullptr, next_handle());
     ext->register_action(page, "Random look: next style",
-                         "Natural (few tattoos and piercings), Balanced, Bold, Wild (many). Start value: [Random] style in the ini",
+                         "Clean, Natural, Balanced, Glam (make-up), Bold, Inked (tattoos), Punk (piercings), Wild. Start value: [Random] style in the ini",
                          &on_random_style, nullptr, next_handle());
     ext->register_toggle(page, "Underwear only",
                          "Takes the clothes off so tattoos can be seen (saved first); off puts them back. Controller while random look is on: R3 + RB",
                          0, &on_underwear, nullptr, next_handle());
-    ext->register_toggle(page, "Random look changes on its own", "A new random look every 5 s until switched off (time: [Random] loop_seconds in the ini)",
+    ext->register_toggle(page, "Random look changes on its own", "A new random look every 3 s until switched off (time: [Random] loop_seconds in the ini)",
                          0, &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;
     ext->register_toggle(page, "Random look includes a beard", "Jason also gets a random beard and beard colour",

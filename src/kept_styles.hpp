@@ -54,7 +54,7 @@ struct KeptStylesOptions {
 // weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
 // What a roll changes (0.32.45): everything, or one kind only.
 // 0.32.63: how much the random look puts on (tattoo / piercing counts, make-up chance).
-enum class RandomStyle { Natural, Balanced, Bold, Wild, Count };
+enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Count };
 enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Count };
 const char* random_what_name(RandomWhat w);
 
@@ -62,7 +62,7 @@ struct RandomLookOptions {
     bool beard = false;         // also a beard and a beard colour (Jason only)
     int tattoos_max = 8;        // 0..tattoos_max tattoos
     int piercings_max = 4;      // 0..piercings_max piercings
-    int loop_seconds = 5;       // the loop's interval (0.32.63: 5 s, Nico)
+    int loop_seconds = 3;       // the loop's interval (0.32.65: 3 s, Nico)
     int makeup_chance = 80;     // percent: one make-up
     int npc_weight = 150;       // an NPC style's weight against a game style's 100
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
@@ -76,7 +76,7 @@ struct RandomLookOptions {
     uint16_t pad_prev = 0x0002;   // D-pad down: previous kind
     uint16_t pad_back = 0x0004;   // with pad_hold (R3 + left): the look before (0.32.63)
     uint16_t pad_keep = 0x0008;   // with pad_hold (R3 + right): keep this look, random mode off without restoring
-    int style = 1;                // RandomStyle at start
+    int style = 2;                // RandomStyle at start (Balanced)
     uint16_t pad_style = 0x0100;  // with pad_hold (R3 + LB): next style (0.32.65)
     uint16_t pad_underwear = 0x0200; // with pad_hold (R3 + RB): underwear only on/off
     uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)

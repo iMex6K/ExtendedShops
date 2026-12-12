@@ -503,7 +503,24 @@ void side_build()
         int hy = y + ts.cy;
         right = std::max<int>(right, head_x + ts.cx);
         size_t i = 0;
-        for (; i < lines.size() && lines[i].size() > 1 && lines[i][0] == L'~'; ++i) {
+        for (; i < lines.size() && lines[i].size() > 1 && (lines[i][0] == L'~' || lines[i][0] == L'%'); ++i) {
+            if (lines[i][0] == L'%') {
+                const int frac = std::clamp(_wtoi(lines[i].c_str() + 1), 0, 1000);
+                const int bh = std::max(2, u * 4 / 10), bw = u * 16;
+                if (draw) {
+                    RECT back{head_x, hy + u / 4, head_x + bw, hy + u / 4 + bh};
+                    HBRUSH b1 = CreateSolidBrush(kSep);
+                    FillRect(mem, &back, b1);
+                    DeleteObject(b1);
+                    RECT fill{head_x, hy + u / 4, head_x + bw * frac / 1000, hy + u / 4 + bh};
+                    HBRUSH b2 = CreateSolidBrush(kGreen);
+                    FillRect(mem, &fill, b2);
+                    DeleteObject(b2);
+                }
+                right = std::max(right, head_x + bw);
+                hy += bh + u / 2;
+                continue;
+            }
             const bool on = lines[i][1] == L'+';
             const std::wstring t = lines[i].substr(2);
             const SIZE ss = measure(f_status, t);
@@ -535,6 +552,22 @@ void side_build()
                     DeleteObject(b);
                 }
                 y += u * 3 / 2;
+            } else if (k == L'%') {
+                // a thin progress bar (0..1000), as wide as the panel's text
+                const int frac = std::clamp(_wtoi(rest.c_str()), 0, 1000);
+                const int bh = std::max(2, u * 4 / 10), bw = u * 22;
+                if (draw) {
+                    RECT back{x0, y, x0 + bw, y + bh};
+                    HBRUSH b1 = CreateSolidBrush(kSep);
+                    FillRect(mem, &back, b1);
+                    DeleteObject(b1);
+                    RECT fill{x0, y, x0 + bw * frac / 1000, y + bh};
+                    HBRUSH b2 = CreateSolidBrush(kGreen);
+                    FillRect(mem, &fill, b2);
+                    DeleteObject(b2);
+                }
+                right = std::max(right, x0 + bw);
+                y += bh + u / 2;
             } else if (k == L'=') {
                 const SIZE s2 = measure(f_label, rest);
                 if (draw)
