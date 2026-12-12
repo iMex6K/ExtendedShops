@@ -10,7 +10,7 @@ import json
 import re
 import sys
 
-WANT = re.compile(r"^(PED|INVENTORY|HUD|DATABINDING|UIEVENTS|GRAPHICS|STREAMING|CAMERA|MISC|PLAYER|ITEMDATABASE)::")
+WANT = re.compile(r"^(PED|INVENTORY|HUD|DATABINDING|UIEVENTS|GRAPHICS|STREAMING|CAMERA|MISC|PLAYER|ITEMDATABASE|TASK|ENTITY|PERSCHAR|ANIMSCRIPT|OBJECT|SCRIPT)::")
 hooked = set()
 for p in sys.argv[2:4]:
     hooked |= set(re.findall(r'\{"([A-Z_0-9:]+)"', open(p).read()))

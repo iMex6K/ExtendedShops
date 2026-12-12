@@ -22,5 +22,11 @@ void wide_trace_tick(double dt);
 // The alias hooks' detours report their calls here (they hold those natives, so the wide trace cannot hook them).
 void wide_trace_alias_call(size_t alias_index, const char* name, const NativeCallContext* c, uintptr_t caller);
 bool wide_trace_running();
+// 0.32.109 focus trace (camera research): a file camera_trace.request beside the ini at load installs the hooks
+// and arms it for 20 minutes; each studio kit-property read opens a 1.5 s window of logged native calls.
+bool wide_trace_focus_requested(const std::wstring& dir);
+void wide_trace_arm_focus(const std::wstring& dir);
+bool wide_trace_focus_armed();
+void wide_trace_focus(uint32_t key, bool npc_tattoo);
 
 } // namespace extshops
