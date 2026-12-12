@@ -5223,6 +5223,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         if ((probe_check += dt) >= 2.0 && !probe_kit && g_state == Dress::Idle) {
             probe_check = 0.0;
             const size_t slash = g_file.find_last_of(L"\\/");
+            body_fit_stream_test(slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1));
             if (const uint32_t kit = body_fit_probe_begin(slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1))) {
                 std::vector<uint32_t> worn, parts;
                 probe_was_worn = ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), kit) != worn.end();

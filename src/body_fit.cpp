@@ -150,8 +150,94 @@ std::string load_state(uint64_t hash)
     uint32_t str = 0xFFFFFFFF;
     reinterpret_cast<MakeIdx>(g_base + 0x4D9EDB0)(base, &str, idx);
     const bool loaded = reinterpret_cast<IsLoaded>(g_base + 0x4E51F40)(str) != 0;
-    snprintf(out, sizeof out, "%016llX slot %u str %u %s", (unsigned long long)hash, idx, str, loaded ? "LOADED" : "not loaded");
+    // per-index file handle (SetObjectHandle 0x5561790 writes it) and resource bit (SetResourceFlag 0x55AEC40)
+    uintptr_t harr = 0, rarr = 0;
+    uint32_t handle = 0xFFFFFFFF, bits = 0;
+    if (rd(g_base + 0xABCC598, harr) && harr)
+        rd(harr + uintptr_t(str & 0xFFFFFFF) * 4, handle);
+    if (rd(g_base + 0xABCC5B0, rarr) && rarr)
+        rd(rarr + uintptr_t((str & 0xFFFFFFF) >> 5) * 4, bits);
+    snprintf(out, sizeof out, "%016llX slot %u str %u %s handle %08X rsc %u", (unsigned long long)hash, idx, str,
+             loaded ? "LOADED" : "not loaded", handle, (bits >> (str & 31)) & 1);
     return out;
+}
+// Stream test (0.32.115): plugins\ExtendedShops\stream_test.request, lines
+//   register <path>            RawStreamer GetEntryIndex (vtbl +0x2A8) + RegisterStreamingFile 0x258E220
+//   replace <hash64> <path>    the model's slot gets the file's handle (SetObjectHandle, SetResourceFlag) if not loaded
+//   restore                    replaced slots get their own handles back
+std::vector<std::pair<uint32_t, uint32_t>> g_replaced; // str index, old handle
+uint32_t raw_entry(const char* path)
+{
+    uintptr_t inst = 0, vt = 0, fn = 0;
+    if (!rd(g_base + 0x7BC7FC0, inst) || !inst || !rd(inst, vt) || !rd(vt + 0x2A8, fn) || !fn)
+        return 0xFFFF;
+    using GetIdx = uint32_t (*)(void*, const char*);
+    return reinterpret_cast<GetIdx>(fn)(reinterpret_cast<void*>(inst), path) & 0xFFFF;
+}
+uint32_t str_of(uint64_t hash)
+{
+    using GetModule = void* (*)(uint32_t);
+    struct Key { uint32_t kind, pad; uint64_t hash; };
+    using Find = void (*)(void*, uint32_t*, const Key*);
+    using MakeIdx = uint32_t* (*)(uint32_t, uint32_t*, uint32_t);
+    void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(4);
+    uintptr_t vt = 0, fn = 0;
+    uint32_t base = 0;
+    if (!module || !rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0x10, fn) || !rd(reinterpret_cast<uintptr_t>(module) + 8, base))
+        return 0xFFFFFFFF;
+    uint32_t idx = 0x3FFFFF;
+    const Key key{4, 0, hash};
+    reinterpret_cast<Find>(fn)(module, &idx, &key);
+    if (idx == 0x3FFFFF)
+        return 0xFFFFFFFF;
+    uint32_t str = 0xFFFFFFFF;
+    reinterpret_cast<MakeIdx>(g_base + 0x4D9EDB0)(base, &str, idx);
+    return str;
+}
+void stream_test_line(const char* line)
+{
+    char cmd[16] = {}, a[300] = {}, b[300] = {};
+    const int n = sscanf(line, "%15s %299s %299s", cmd, a, b);
+    char out[700];
+    if (n >= 2 && !strcmp(cmd, "register")) {
+        const uint32_t raw = raw_entry(a);
+        uint32_t str = 0xFFFFFFFF;
+        if (raw != 0xFFFF)
+            reinterpret_cast<uint32_t* (*)(uint32_t*, uint32_t)>(g_base + 0x258E220)(&str, raw);
+        snprintf(out, sizeof out, "stream test: register %s -> raw entry %u, str %u", a, raw, str);
+    } else if (n == 3 && !strcmp(cmd, "replace")) {
+        const uint64_t h = strtoull(a, nullptr, 16);
+        const uint32_t str = str_of(h);
+        const bool loaded = str != 0xFFFFFFFF && reinterpret_cast<uint8_t (*)(uint32_t)>(g_base + 0x4E51F40)(str);
+        uint32_t raw = 0xFFFF;
+        uintptr_t harr = 0;
+        uint32_t old = 0;
+        if (str != 0xFFFFFFFF && !loaded && (raw = raw_entry(b)) != 0xFFFF && rd(g_base + 0xABCC598, harr) && harr &&
+            rd(harr + uintptr_t(str & 0xFFFFFFF) * 4, old)) {
+            g_replaced.push_back({str, old});
+            uint32_t s2 = str;
+            reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, raw);
+            reinterpret_cast<void (*)(uint32_t, uint8_t)>(g_base + 0x55AEC40)(str, 1);
+        }
+        snprintf(out, sizeof out, "stream test: replace %016llX (str %u, loaded %d, old handle %08X) with %s -> raw entry %u",
+                 (unsigned long long)h, str, int(loaded), old, b, raw);
+    } else if (!strcmp(cmd, "restore")) {
+        int k = 0;
+        for (auto& r : g_replaced)
+            if (!reinterpret_cast<uint8_t (*)(uint32_t)>(g_base + 0x4E51F40)(r.first)) {
+                uint32_t s2 = r.first;
+                reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, r.second);
+                ++k;
+            }
+        snprintf(out, sizeof out, "stream test: %d of %zu replaced slots got their own file back", k, g_replaced.size());
+        g_replaced.clear();
+    } else if (!strcmp(cmd, "state") && n >= 2) {
+        snprintf(out, sizeof out, "stream test: state %s", load_state(strtoull(a, nullptr, 16)).c_str());
+    } else {
+        snprintf(out, sizeof out, "stream test: line not understood: %s", line);
+    }
+    if (g_log)
+        g_log(out);
 }
 const RigPair* pair_for(uint64_t model, int rig)
 {
@@ -338,6 +424,26 @@ void body_fit_probe_end(uint32_t kit)
     g_probe = RigPair{};
     g_probe_added = false;
     g_done.clear();
+}
+
+void body_fit_stream_test(const std::wstring& dir)
+{
+    const std::wstring file = dir + L"stream_test.request";
+    FILE* f = _wfopen(file.c_str(), L"r");
+    if (!f)
+        return;
+    std::vector<std::string> lines;
+    char line[700];
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (*line)
+            lines.push_back(line);
+    }
+    fclose(f);
+    DeleteFileW(file.c_str());
+    std::lock_guard<std::mutex> l(g_mx);
+    for (const std::string& x : lines)
+        stream_test_line(x.c_str());
 }
 
 void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&))
