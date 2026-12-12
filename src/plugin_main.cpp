@@ -13,6 +13,7 @@
 #include "game_image.hpp"
 #include "hook_times.hpp"
 #include "item_tables.hpp"
+#include "tattoo_camera.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "kept_styles.hpp"
@@ -294,6 +295,8 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::kept_styles_tick(vise::Host(g_host), dt);
     extshops::tick_step("shop hint");
     extshops::shop_hint_tick(vise::Host(g_host));
+    if (npc_styles)
+        extshops::tattoo_camera_tick(vise::Host(g_host));
     // The logo is in the game's picture store two seconds after the player is in the game: the start message's
     // card shows it, and the first shop menu need not wait for it.
     if (s.enabled && s.logo) {
@@ -554,6 +557,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         host_log(VISE_LOG_ERROR, "game image 1.0.2.1 not found - plugin disabled");
         return VISE_ERR_UNAVAILABLE;
     }
+    extshops::tattoo_camera_load(g_dir + L"TattooCameras.txt", &log_line);
     extshops::set_logo_file(g_dir + L"logo.png", s.mod_symbol ? g_dir + L"symbol.png" : std::wstring());
     extshops::mod_picture_swap_red_blue(GetPrivateProfileIntW(L"Developer", L"logo_swap_red_blue", 1, g_ini.c_str()) != 0);
     extshops::mod_picture_fill(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 75, g_ini.c_str())));

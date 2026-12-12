@@ -1562,6 +1562,45 @@ bool developer() { return g_log && g_rules && g_rules->settings().developer; }
 
 } // namespace
 
+// Cameras the player can pick from for an NPC tattoo of the studio's row asked for last (tattoo_camera.cpp): one
+// game item per position of that row's tattoos (both studios), at Head & Neck the face cameras first.
+std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
+{
+    const uint32_t node = g_last_studio_node.load();
+    uint32_t row = 0;
+    for (const NpcKindTab& k : kNpcKindTabs)
+        if (k.studio && k.node == node && k.row != 0x9AB9D8BEu)
+            row = k.row;
+    std::vector<uint32_t> out;
+    if (!row || !g_game_base || (studio != kTattooJason && studio != kTattooLucia))
+        return out;
+    if (row == kHeadNeckRow) {
+        // Right brow bar (the default at Jason's), left and right beauty mark studs (left / right cheek), Medusa
+        // stud, nose stud, then the four head positions (Wings, Double Dollars, L Script, Wasted).
+        for (uint32_t face : {0x1CFB2342u, 0xC92FF404u, 0x1A6C4856u, 0x81A63180u, 0x2BED3F5Au})
+            out.push_back(face);
+    }
+    static const std::unordered_map<uint32_t, uint32_t> of_item = [] {
+        std::unordered_map<uint32_t, uint32_t> m;
+        for (const TattooPosition& p : kTattooItemPositions)
+            m.emplace(p.key, p.position);
+        return m;
+    }();
+    std::unordered_set<uint32_t> positions;
+    std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
+    for (uint32_t type : {studio, studio == kTattooJason ? kTattooLucia : kTattooJason}) {
+        std::vector<TabItem> items;
+        std::vector<uint32_t> nodes;
+        items_below(g_game_base, type, row, items, nodes);
+        for (const TabItem& item : items) {
+            const auto p = of_item.find(item.item);
+            if (p != of_item.end() && positions.insert(p->second).second)
+                out.push_back(item.item);
+        }
+    }
+    return out;
+}
+
 void developer_log_again()
 {
     std::lock_guard<SafeMutex> g(g_seen_mutex);

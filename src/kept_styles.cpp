@@ -1335,6 +1335,13 @@ void on_preview_kit(uint32_t kit)
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
+uint32_t last_previewed_kit(uint64_t* at_ms)
+{
+    if (at_ms)
+        *at_ms = g_last_kit_ms.load(std::memory_order_relaxed);
+    return g_last_kit.load(std::memory_order_relaxed);
+}
+
 void flush_preview_line()
 {
     std::string line;
