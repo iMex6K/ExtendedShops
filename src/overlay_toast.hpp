@@ -20,5 +20,7 @@ bool overlay_ready();
 // `key` (optional): the setting the message is about; a newer message with the same key replaces the shown one
 // at once. Up to four messages show at a time, stacked from the corner.
 bool overlay_show(const std::string& title, const std::string& line, float seconds, const std::string& key = {});
+// A list ('\n' between entries) in a smaller font, for `seconds`; queued like any message.
+bool overlay_show_list(const std::string& title, const std::string& lines, float seconds);
 
 } // namespace extshops
