@@ -30,6 +30,7 @@
 #include <map>
 #include <optional>
 #include <random>
+#include <thread>
 #include <intrin.h>
 #include <mutex>
 #include <vector>
@@ -150,6 +151,7 @@ uint64_t slot_of(uint32_t kit)
 // the file, so neither a game start nor a save loaded later brings it back.
 bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<uint32_t>& off);
 
+std::unordered_set<uint32_t> g_rolled; // every NPC style a random look gave this session (never put back)
 std::map<uint32_t, std::vector<uint32_t>> g_dropped_free; // "free" kits dropped at load: taken off the ped at a restore
 
 void save_locked()
@@ -227,6 +229,7 @@ void load_locked()
                 if (const auto at = std::find(it->second.begin(), it->second.end(), kit); at != it->second.end()) {
                     it->second.erase(at);
                     g_dropped_free[model].push_back(kit);
+                    g_rolled.insert(kit);
                     ++dropped;
                 }
     if (!g_free.empty()) {
@@ -2622,6 +2625,9 @@ struct LookBackup {
     std::vector<uint32_t> kept, free, off; // the mod's lists of that character
     std::vector<uint32_t> own_worn;        // the game's own styles of kRandomGroups the inventory wore
     bool own_known = true;                 // a file without an "own" line leaves the game's own styles alone
+    // 0.32.30: NPC styles the ped wore (also those the inventory wore but no kept list holds) and NPC styles the
+    // inventory marked worn: the random look's reset takes the latter off through the inventory.
+    std::vector<uint32_t> ped_npc, inv_npc;
 };
 SafeMutex g_backup_mutex;
 std::optional<LookBackup> g_backup;
@@ -2652,6 +2658,8 @@ void save_backup_file(const LookBackup& b)
     write_list(f, "free", b.free);
     write_list(f, "off", b.off);
     write_list(f, "own", b.own_worn);
+    write_list(f, "ped", b.ped_npc);
+    write_list(f, "invnpc", b.inv_npc);
     std::fclose(f);
 }
 
@@ -2685,6 +2693,10 @@ void load_backup_file()
             b.free = list;
         else if (key == "off")
             b.off = list;
+        else if (key == "ped")
+            b.ped_npc = list;
+        else if (key == "invnpc")
+            b.inv_npc = list;
         else if (key == "own") {
             b.own_worn = list;
             b.own_known = true;
@@ -2715,7 +2727,7 @@ void set_list(std::map<uint32_t, std::vector<uint32_t>>& m, uint32_t model, cons
 }
 
 // Once per random mode, before its first roll.
-void take_look_backup(uint32_t model, uint32_t inventory)
+void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
 {
     {
         std::lock_guard<SafeMutex> g(g_backup_mutex);
@@ -2735,9 +2747,28 @@ void take_look_backup(uint32_t model, uint32_t inventory)
             if ((kRandomGroups & group_bit(a.group)) && inventory_item_count(inventory, a.hash) > 0 &&
                 inventory_item_worn(inventory, a.hash))
                 b.own_worn.push_back(a.hash);
+    {
+        std::vector<uint32_t> kits, parts;
+        if (ped_worn_kits(ped, kits, parts))
+            for (uint32_t k : kits)
+                if (is_virtual_item(k) && !g_rolled.count(k))
+                    b.ped_npc.push_back(k);
+    }
+    if (inventory && inventory_calls_ready()) {
+        const auto look = [&](uint32_t k) {
+            if (!g_rolled.count(k) && inventory_item_count(inventory, k) > 0 && inventory_item_worn(inventory, k))
+                b.inv_npc.push_back(k);
+        };
+        for (uint32_t k : kVirtualHairKits)
+            look(k);
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            if (kRandomGroups & group_bit(a.group))
+                look(a.hash);
+    }
     save_backup_file(b);
-    log("random look: backup of the look of model %08X: %zu kept NPC styles, %zu free, %zu off, %zu own styles worn",
-        model, b.kept.size(), b.free.size(), b.off.size(), b.own_worn.size());
+    log("random look: backup of the look of model %08X: %zu kept NPC styles, %zu free, %zu off, %zu own styles worn, "
+        "%zu NPC styles on the ped, %zu worn in the inventory",
+        model, b.kept.size(), b.free.size(), b.off.size(), b.own_worn.size(), b.ped_npc.size(), b.inv_npc.size());
     std::lock_guard<SafeMutex> g(g_backup_mutex);
     g_backup = std::move(b);
 }
@@ -2851,6 +2882,24 @@ bool restore_look(EntityHandle ped, uint32_t model)
                 put_on_inventory_item(inventory, item))
                 ++own_on;
     }
+    // NPC styles the inventory wore (the reset took them off there) and NPC styles the ped wore without a kept list.
+    size_t inv_on = 0, extra = 0;
+    if (inventory && inventory_calls_ready())
+        for (uint32_t k : b.inv_npc)
+            if (!g_rolled.count(k) && inventory_item_count(inventory, k) > 0 && !inventory_item_worn(inventory, k) &&
+                put_on_inventory_item(inventory, k))
+                ++inv_on;
+    {
+        std::vector<uint32_t> on, parts;
+        ped_worn_kits(ped, on, parts);
+        for (uint32_t k : b.ped_npc)
+            if (!g_rolled.count(k) && !in(b.kept, k) && !wears(on, parts, k) &&
+                std::find(g_put_on_extra.begin(), g_put_on_extra.end(), k) == g_put_on_extra.end()) {
+                g_put_on_extra.push_back(k);
+                ++extra;
+            }
+    }
+    log("random look: put back: %zu NPC styles worn again in the inventory, %zu more NPC styles onto the ped", inv_on, extra);
     // Kept NPC styles whose outfit is not loaded: asked for, the ped is dressed again when they come.
     {
         std::lock_guard<SafeMutex> g(g_random_wait_mutex);
@@ -2928,7 +2977,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         inventory = g_inventory.load(std::memory_order_relaxed);
     const bool can_own = inventory && inventory_calls_ready();
     if (g_random_on.load(std::memory_order_relaxed))
-        take_look_backup(model, inventory);
+        take_look_backup(ped, model, inventory);
     // The pools: NPC styles the game has loaded now (others cannot go on), the game's own styles this character owns.
     RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings, makeup;
     for (uint32_t kit : kVirtualHairKits)
@@ -3046,6 +3095,9 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
     std::string line;
     size_t npc = 0, own = 0, own_asked = 0;
+    for (uint32_t key : picks)
+        if (is_virtual_item(key))
+            g_rolled.insert(key);
     for (uint32_t key : picks) {
         note_bought(model, key); // kept when an NPC style; drops kept styles of its slot either way
         if (is_virtual_item(key)) {
@@ -3370,25 +3422,80 @@ uint32_t g_companion_model = 0;
 uint64_t g_companion_due = 0;
 int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
 
-// ---- random mode on the controller: hold `pad_hold` (default View/Back) and press a D-pad direction ---------------
+// ---- random mode on the controller (0.32.30) --------------------------------------------------------------------
+// A thread reads the pad every 4 ms through VISE's proxy (raw state, before any mask) and hides the combo's buttons
+// from the game with the proxy's suppress mask, so the game never sees them: while pad_hold (R3) is held, R3 and the
+// D-pad; while random mode is on, pad_new and pad_loop (D-pad right / left). pad_hold + pad_toggle (D-pad up)
+// switches random mode on or off (the loop stays as it is: off unless switched on with pad_loop).
 
+using RawStateFn = DWORD(WINAPI*)(DWORD, void*);
+using SetMaskFn = void(WINAPI*)(uint16_t);
+using GetMaskFn = uint32_t(__cdecl*)(void);
 struct PadState {
     DWORD packet;
     WORD buttons;
     BYTE rest[10];
 };
+RawStateFn g_raw_state = nullptr;
+SetMaskFn g_set_mask = nullptr;
+GetMaskFn g_get_mask = nullptr;
+std::thread g_pad_thread;
+std::atomic<bool> g_pad_stop{false};
+std::atomic<uint32_t> g_pad_events{0}; // 1 toggle, 2 new look, 4 loop
+uint16_t g_my_mask = 0;
 
-WORD pad_buttons()
+void set_my_mask(uint16_t want)
 {
-    using GetState = DWORD(WINAPI*)(DWORD, PadState*);
-    static const GetState get = [] {
-        HMODULE pad = GetModuleHandleW(L"xinput1_4.dll");
-        if (!pad)
-            pad = GetModuleHandleW(L"xinput1_3.dll");
-        return pad ? reinterpret_cast<GetState>(reinterpret_cast<void*>(GetProcAddress(pad, "XInputGetState"))) : nullptr;
-    }();
-    PadState state{};
-    return get && get(0, &state) == 0 ? state.buttons : 0;
+    if (!g_set_mask || want == g_my_mask)
+        return;
+    const uint16_t now = g_get_mask ? static_cast<uint16_t>(g_get_mask()) : g_my_mask;
+    g_set_mask(static_cast<uint16_t>((now & ~g_my_mask) | want)); // another mod's bits stay
+    g_my_mask = want;
+}
+
+void pad_thread_main()
+{
+    WORD last = 0;
+    while (!g_pad_stop.load(std::memory_order_relaxed)) {
+        Sleep(4);
+        const RandomLookOptions o = g_random;
+        PadState st{};
+        const WORD now = o.pad_hold && g_raw_state && g_raw_state(0, &st) == 0 ? st.buttons : 0;
+        const WORD pressed = static_cast<WORD>(now & ~last);
+        last = now;
+        uint16_t want = 0;
+        if (o.pad_hold && (now & o.pad_hold) == o.pad_hold) {
+            want = static_cast<uint16_t>(o.pad_hold | 0x000F);
+            if (pressed & o.pad_toggle)
+                g_pad_events.fetch_or(1);
+        } else if (g_random_on.load(std::memory_order_relaxed)) {
+            want = static_cast<uint16_t>(o.pad_new | o.pad_loop);
+            if (pressed & o.pad_new)
+                g_pad_events.fetch_or(2);
+            else if (pressed & o.pad_loop)
+                g_pad_events.fetch_or(4);
+        }
+        set_my_mask(want);
+    }
+    set_my_mask(0);
+}
+
+void pad_thread_start()
+{
+    if (g_pad_thread.joinable())
+        return;
+    if (HMODULE proxy = GetModuleHandleW(L"xinput1_4.dll")) {
+        g_raw_state = reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_raw_state")));
+        g_set_mask = reinterpret_cast<SetMaskFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_set_suppress_mask")));
+        g_get_mask = reinterpret_cast<GetMaskFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_suppress_mask")));
+        if (!g_raw_state)
+            g_raw_state = reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "XInputGetState")));
+    }
+    log("random look controller: raw pad %s, button mask %s", g_raw_state ? "yes" : "NO", g_set_mask ? "yes" : "no (the game sees the buttons)");
+    if (!g_raw_state)
+        return;
+    g_pad_stop = false;
+    g_pad_thread = std::thread(pad_thread_main);
 }
 
 void random_message(const vise::Host& host, const std::string& line)
@@ -3401,38 +3508,25 @@ void set_random_loop(bool on, bool from_pad);
 
 void random_pad_tick(const vise::Host& host)
 {
-    // Hold pad_hold (RB) and press pad_first, then pad_second (D-pad up, then down) within 1.5 s: random mode on/off.
-    // While it is on, plain pad_new (D-pad right) rolls a new look and pad_loop (D-pad left) switches the loop.
-    static WORD last = 0;
-    static uint64_t first_at = 0;
-    const WORD now = g_random.pad_hold ? pad_buttons() : 0;
-    const WORD pressed = static_cast<WORD>(now & ~last);
-    last = now;
-    if (!pressed || shop_menu_open())
+    pad_thread_start();
+    const uint32_t ev = g_pad_events.exchange(0);
+    if (!ev || shop_menu_open())
         return;
-    const bool holding = (now & g_random.pad_hold) == g_random.pad_hold;
-    if (holding) {
-        if (pressed & g_random.pad_first) {
-            first_at = GetTickCount64();
-        } else if ((pressed & g_random.pad_second) && first_at && GetTickCount64() - first_at < 1500) {
-            first_at = 0;
-            const bool on = !g_random_on.load(std::memory_order_relaxed);
-            log("random look switched %s on the controller", on ? "on" : "off");
-            kept_styles_random_mode(on);
-            random_message(host, on ? "Random look on: D-pad right = new look, left = loop on/off"
-                                    : "Random look off: your look is back");
-        } else if (pressed & 0x000F) {
-            first_at = 0;
-        }
+    if (ev & 1) {
+        const bool on = !g_random_on.load(std::memory_order_relaxed);
+        log("random look switched %s on the controller", on ? "on" : "off");
+        kept_styles_random_mode(on);
+        random_message(host, on ? "Random look on: D-pad right = new look, left = loop on/off"
+                                : "Random look off: your look is back");
         return;
     }
     if (!g_random_on.load(std::memory_order_relaxed))
         return;
-    if (pressed & g_random.pad_new) {
+    if (ev & 2) {
         g_random_asked = true;
         log("random look: new look asked on the controller");
         random_message(host, "New random look");
-    } else if (pressed & g_random.pad_loop) {
+    } else if (ev & 4) {
         const bool on = !g_random_loop.load(std::memory_order_relaxed);
         set_random_loop(on, true);
         random_message(host, on ? "Random look loop on (every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s)"
@@ -4052,6 +4146,13 @@ void kept_styles_random_mode(bool on)
 }
 
 void kept_styles_on_random_state(void (*fn)(bool on, bool loop)) { g_random_state_changed = fn; }
+
+void kept_styles_shutdown()
+{
+    g_pad_stop = true;
+    if (g_pad_thread.joinable())
+        g_pad_thread.join();
+}
 
 std::vector<uint32_t> kept_style_kits()
 {
