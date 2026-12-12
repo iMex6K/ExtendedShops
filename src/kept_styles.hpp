@@ -60,12 +60,13 @@ struct RandomLookOptions {
     int makeup_chance = 80;     // percent: one make-up
     int npc_weight = 150;       // an NPC style's weight against a game style's 100
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
-    // 0.32.17, controller while random mode is on: hold pad_hold (XInput button bits, 0 = off) and press a D-pad
-    // direction: pad_new a new look, pad_loop loop on/off, pad_off random mode off (look back).
-    uint16_t pad_hold = 0x0020; // View/Back
-    uint16_t pad_new = 0x0008;  // D-pad right
-    uint16_t pad_loop = 0x0002; // D-pad down
-    uint16_t pad_off = 0x0004;  // D-pad left
+    // 0.32.18, controller: hold pad_hold and press pad_first then pad_second = random mode on/off; while on, plain
+    // pad_new = a new look, pad_loop = loop on/off (XInput button bits, pad_hold 0 = no controller).
+    uint16_t pad_hold = 0x0200;   // RB
+    uint16_t pad_first = 0x0001;  // D-pad up
+    uint16_t pad_second = 0x0002; // D-pad down
+    uint16_t pad_new = 0x0008;    // D-pad right
+    uint16_t pad_loop = 0x0004;   // D-pad left
     bool pad_messages = true;   // a card with the logo for each
 };
 void kept_styles_set_random(const RandomLookOptions& o);

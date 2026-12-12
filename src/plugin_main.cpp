@@ -70,7 +70,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.25";
+constexpr const char* kVersion = "0.32.27";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -180,10 +180,19 @@ void load_random_options(const extshops::RuleSettings& s)
                     bits |= bit;
         return bits;
     };
-    g_random.pad_hold = buttons(L"pad_hold", L"back");
+    // 0.32.17's View + D-pad could not be pressed together: its keys are replaced once.
+    if (GetPrivateProfileIntW(L"Random", L"pad_first", 0, g_ini.c_str()) == 0) {
+        wchar_t probe[8] = {};
+        GetPrivateProfileStringW(L"Random", L"pad_first", L"", probe, 8, g_ini.c_str());
+        if (!probe[0])
+            for (const wchar_t* k : {L"pad_hold", L"pad_new", L"pad_loop", L"pad_off"})
+                WritePrivateProfileStringW(L"Random", k, nullptr, g_ini.c_str());
+    }
+    g_random.pad_hold = buttons(L"pad_hold", L"rb");
+    g_random.pad_first = buttons(L"pad_first", L"up");
+    g_random.pad_second = buttons(L"pad_second", L"down");
     g_random.pad_new = buttons(L"pad_new", L"right");
-    g_random.pad_loop = buttons(L"pad_loop", L"down");
-    g_random.pad_off = buttons(L"pad_off", L"left");
+    g_random.pad_loop = buttons(L"pad_loop", L"left");
     g_random.pad_messages = num(L"pad_messages", 1, 0, 1) != 0;
     if (GetPrivateProfileIntW(L"Random", L"pad_messages", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
         WritePrivateProfileStringW(L"Random", L"pad_messages", L"1", g_ini.c_str());
@@ -308,8 +317,8 @@ void try_register_menu(double dt)
                          "Off: like in the game, every shop has its own range of the mod's styles",
                          s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, nullptr, next_handle());
     ext->register_toggle(page, "Random look",
-                         "On: your look is saved, everything reset, a random look put on (free). Controller: hold View + "
-                         "D-pad right = new look, down = loop on/off, left = off. Off: your look comes back",
+                         "On: your look is saved, everything reset, a random look put on (free). Off: your look comes back. "
+                         "Controller: hold RB, press up then down = on/off; while on: right = new look, left = loop on/off",
                          0, &on_random_mode, nullptr, next_handle());
     g_random_mode_item = g_menu_items.size() - 1;
     ext->register_action(page, "New random look",
