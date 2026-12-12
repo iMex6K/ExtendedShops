@@ -164,7 +164,13 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.piercings_max = num(L"piercings_max", 4, 0, 12);
     g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
-    g_random.loop_seconds = num(L"loop_seconds", 10, 3, 3600);
+    g_random.loop_seconds = num(L"loop_seconds", 5, 3, 3600);
+    // 0.32.63 (Nico): 5 s; an ini still on the old default 10 is moved once.
+    if (g_random.loop_seconds == 10 && GetPrivateProfileIntW(L"Random", L"loop_5s_done", 0, g_ini.c_str()) == 0) {
+        g_random.loop_seconds = 5;
+        WritePrivateProfileStringW(L"Random", L"loop_seconds", L"5", g_ini.c_str());
+    }
+    WritePrivateProfileStringW(L"Random", L"loop_5s_done", L"1", g_ini.c_str());
     g_random.replace_all = num(L"replace_all", 1, 0, 1) != 0;
     // Controller buttons by name, '+' for several ("none" = off).
     const auto buttons = [&](const wchar_t* key, const wchar_t* def) -> uint16_t {
@@ -201,6 +207,18 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_next = buttons(L"pad_next", L"up");
     g_random.pad_prev = buttons(L"pad_prev", L"down");
     g_random.pad_hide = buttons(L"pad_hide", L"down");
+    g_random.pad_back = buttons(L"pad_back", L"left");
+    g_random.pad_keep = buttons(L"pad_keep", L"right");
+    {
+        // natural | balanced | bold | wild
+        wchar_t text[32] = {};
+        GetPrivateProfileStringW(L"Random", L"style", L"", text, 32, g_ini.c_str());
+        if (!text[0]) {
+            WritePrivateProfileStringW(L"Random", L"style", L"balanced", g_ini.c_str());
+            wcscpy_s(text, L"balanced");
+        }
+        g_random.style = _wcsicmp(text, L"natural") == 0 ? 0 : _wcsicmp(text, L"bold") == 0 ? 2 : _wcsicmp(text, L"wild") == 0 ? 3 : 1;
+    }
     // 0.32.58: sound volume, face camera (make-up / piercings only); written once so they can be found.
     const auto num_once = [&](const wchar_t* key, int def, int lo, int hi) {
         if (static_cast<int>(GetPrivateProfileIntW(L"Random", key, -12345, g_ini.c_str())) == -12345)
@@ -239,6 +257,12 @@ void load_random_options(const extshops::RuleSettings& s)
 void menu_message(const std::string& line, const std::string& key = {});
 // The menu sets a toggle from code too (on_random_state): that echo is no use of the menu and gets no message.
 std::atomic<int> g_menu_echo{0};
+void VISE_CALL on_random_style(void*)
+{
+    extshops::kept_styles_random_style_next();
+    menu_message(std::string("Random look style: ") + extshops::kept_styles_random_style_name(), "random-style");
+}
+
 void VISE_CALL on_random_look(void*)
 {
     extshops::kept_styles_random_look();
@@ -498,7 +522,10 @@ void try_register_menu(double dt)
     ext->register_action(page, "Random look: new look now",
                          "Puts on another random look now (switches Random look on if it is off)",
                          &on_random_look, nullptr, next_handle());
-    ext->register_toggle(page, "Random look changes on its own", "A new random look every 10 s until switched off (time: [Random] loop_seconds in the ini)",
+    ext->register_action(page, "Random look: next style",
+                         "Natural (few tattoos and piercings), Balanced, Bold, Wild (many). Start value: [Random] style in the ini",
+                         &on_random_style, nullptr, next_handle());
+    ext->register_toggle(page, "Random look changes on its own", "A new random look every 5 s until switched off (time: [Random] loop_seconds in the ini)",
                          0, &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;
     ext->register_toggle(page, "Random look includes a beard", "Jason also gets a random beard and beard colour",

@@ -3086,6 +3086,28 @@ void random_look_end_at_loading()
     log("random look: loading screen, random look ended and the kept lists of model %08X put back as before it", b.model);
 }
 
+// 0.32.63: the looks of this random session, to go back (R3 + left); a forced entry is put on again as it was.
+struct RolledLook {
+    RandomWhat what;
+    bool beard;
+    std::vector<uint32_t> picks;
+};
+std::vector<RolledLook> g_history;      // script thread
+size_t g_history_pos = 0;               // the look on now (index into g_history)
+std::optional<RolledLook> g_forced;     // the next roll puts this on instead of rolling
+std::atomic<int> g_random_style{1};     // RandomStyle
+
+const char* random_style_title(int s)
+{
+    switch (static_cast<RandomStyle>(s)) {
+    case RandomStyle::Natural: return "Natural";
+    case RandomStyle::Balanced: return "Balanced";
+    case RandomStyle::Bold: return "Bold";
+    case RandomStyle::Wild: return "Wild";
+    default: return "?";
+    }
+}
+
 void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
     const uint64_t started = GetTickCount64();
@@ -3144,27 +3166,58 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             picks.push_back(key);
     };
     // 0.32.45: what this roll changes (controller D-pad up/down while random mode is on).
-    const RandomWhat what = static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
+    std::optional<RolledLook> forced;
+    forced.swap(g_forced);
+    const RandomWhat what = forced ? forced->what : static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
     const bool all = what == RandomWhat::All;
-    const bool do_hair = all || what == RandomWhat::Hair, do_makeup = all || what == RandomWhat::Makeup;
+    // 0.32.63, style (Nico: good looks): how many tattoos and piercings, how likely make-up.
+    const auto style = static_cast<RandomStyle>(g_random_style.load());
+    struct Range {
+        int lo, hi;
+        bool low; // two rolls, the lower one counts: fewer more often
+    };
+    const int tmax = std::max(1, g_random.tattoos_max), pmax = std::max(1, g_random.piercings_max);
+    const Range tat = style == RandomStyle::Natural    ? Range{0, std::min(2, tmax), true}
+                      : style == RandomStyle::Balanced ? Range{0, std::min(4, tmax), true}
+                      : style == RandomStyle::Bold     ? Range{std::min(2, tmax), std::min(7, tmax), false}
+                                                       : Range{std::min(5, tmax), std::max(tmax, 10), false};
+    const Range pie = style == RandomStyle::Natural    ? Range{0, 1, true}
+                      : style == RandomStyle::Balanced ? Range{0, std::min(2, pmax), true}
+                      : style == RandomStyle::Bold     ? Range{1, std::min(3, pmax), false}
+                                                       : Range{std::min(2, pmax), std::max(pmax, 4), false};
+    const int makeup_chance = style == RandomStyle::Natural    ? std::min(g_random.makeup_chance, 50)
+                              : style == RandomStyle::Balanced ? g_random.makeup_chance
+                              : style == RandomStyle::Bold     ? std::max(g_random.makeup_chance, 90)
+                                                               : 100;
+    // 0.32.63: hair style and hair colour (beard and beard colour) also on their own, as the shops split them.
+    const bool do_hair_style = all || what == RandomWhat::Hair, do_hair_colour = all || what == RandomWhat::Hair || what == RandomWhat::HairColour;
+    const bool do_hair = do_hair_style || do_hair_colour, do_makeup = all || what == RandomWhat::Makeup;
     const bool do_tattoos = all || what == RandomWhat::Tattoos, do_piercings = all || what == RandomWhat::Piercings;
-    if (do_hair) {
+    if (do_hair_style && !forced)
         add(pick(hair));
+    if (do_hair_colour && !forced)
         add(pick(hair_colour));
-    }
     // One make-up (the game lets a character wear one at a time), with makeup_chance percent (always when only
     // make-up is rolled).
-    const bool makeup_rolled = do_makeup && (!all || roll(1, 100) <= g_random.makeup_chance);
+    const bool makeup_rolled = !forced && do_makeup && (!all || roll(1, 100) <= makeup_chance);
     if (makeup_rolled)
         add(pick(makeup));
-    const bool beard_wanted = model != kLuciaModel && (all ? g_random.beard : what == RandomWhat::Beard);
-    if (beard_wanted) {
-        add(pick(beard));
+    const bool beard_colour_only = what == RandomWhat::BeardColour;
+    const bool beard_wanted = model != kLuciaModel &&
+                              (forced ? forced->beard : all ? g_random.beard : what == RandomWhat::Beard || beard_colour_only);
+    if (beard_wanted && !forced) {
+        if (!beard_colour_only)
+            add(pick(beard));
         add(pick(beard_colour));
     }
     // Tattoos and piercings: one per body position (kit category), so none hides another.
-    const auto several = [&](const RandomPools& p, int max, int least) {
-        const int want = roll(std::min(least, std::max(0, max)), std::max(0, max));
+    const auto several = [&](const RandomPools& p, Range r, int least) {
+        if (forced)
+            return std::make_pair(0, 0);
+        const int lo = std::max(least, r.lo), hi = std::max(lo, r.hi);
+        int want = roll(lo, hi);
+        if (r.low)
+            want = std::min(want, roll(lo, hi));
         std::vector<uint32_t> places;
         int got = 0;
         for (int tries = 0; got < want && tries < want * 25; ++tries) {
@@ -3209,9 +3262,20 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
     // Only tattoos (or only piercings): at least one.
     const auto [tattoos_wanted, tattoos_got] =
-        do_tattoos ? several(tattoos, g_random.tattoos_max, all ? 0 : 1) : std::make_pair(0, 0);
+        do_tattoos ? several(tattoos, tat, all ? 0 : 1) : std::make_pair(0, 0);
     const auto [piercings_wanted, piercings_got] =
-        do_piercings ? several(piercings, g_random.piercings_max, all ? 0 : 1) : std::make_pair(0, 0);
+        do_piercings ? several(piercings, pie, all ? 0 : 1) : std::make_pair(0, 0);
+    if (forced)
+        picks = forced->picks;
+    else {
+        // Into the history (a new roll after going back drops the looks after this one).
+        if (g_history_pos + 1 < g_history.size())
+            g_history.resize(g_history_pos + 1);
+        g_history.push_back({what, beard_wanted, picks});
+        if (g_history.size() > 30)
+            g_history.erase(g_history.begin());
+        g_history_pos = g_history.size() - 1;
+    }
     uint32_t rolled_groups = (do_hair ? group_bit(StyleGroup::Hair) : 0u) | (do_makeup ? group_bit(StyleGroup::Makeup) : 0u) |
                              (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) |
                              (do_piercings ? group_bit(StyleGroup::Piercings) : 0u) |
@@ -3222,10 +3286,19 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // NPC styles an earlier roll gave that the inventory still wears (the game booked them when they were dressed).
     if (inventory && inventory_calls_ready())
         for (uint32_t k : inventory_worn_styles(inventory, rolled_groups))
-            if (is_virtual_item(k) && g_rolled.count(k) && std::find(picks.begin(), picks.end(), k) == picks.end())
+            if (is_virtual_item(k) && g_rolled.count(k) && std::find(picks.begin(), picks.end(), k) == picks.end()) {
+                // Only a colour rolled: an earlier rolled hairstyle / beard stays.
+                AppearanceItem d{};
+                if ((what == RandomWhat::HairColour || what == RandomWhat::BeardColour) && describe_style(k, d) &&
+                    d.sub_page != (what == RandomWhat::HairColour ? 1 : 4))
+                    continue;
                 take_off_inventory_item(inventory, k);
+            }
     if (g_random.replace_all)
-        reset_style_groups(ped, model, inventory, rolled_groups & ~group_bit(StyleGroup::Hair), picks);
+        reset_style_groups(ped, model, inventory,
+                           rolled_groups & ~group_bit(StyleGroup::Hair) &
+                               ~(what == RandomWhat::BeardColour ? group_bit(StyleGroup::FacialHair) : 0u),
+                           picks);
 
     // Kept NPC styles a pick replaces come off the ped (dressing only puts kits on).
     std::vector<uint32_t> kept_before;
@@ -3299,9 +3372,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             log("random look: %zu rolled NPC styles are not loaded yet, their outfits are asked for", g_random_wait_kits.size());
     }
     start_dressing(ped, model, true);
-    log("random look for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
+    log("random look (%s, %s%s) for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
         "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d wanted, piercings %d of %d; "
         "%zu NPC styles kept, %zu own styles (%zu put on through inventory %08X), %zu older kept styles taken off; %llu ms",
+        random_what_name(what), random_style_title(static_cast<int>(style)), forced ? ", put on again from the history" : "",
         model, line.c_str(), hair.npc.size(), hair.game.size(), hair_colour.npc.size(), hair_colour.game.size(),
         beard.npc.size(), beard.game.size(), beard_wanted ? "on" : "off", beard_colour.npc.size(), beard_colour.game.size(),
         tattoos.npc.size(), tattoos.game.size(), piercings.npc.size(), piercings.game.size(), makeup.npc.size(),
@@ -3622,6 +3696,10 @@ void pad_thread_main()
                 g_pad_events.fetch_or(1);
             else if (o.pad_hide && (pressed & o.pad_hide) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(32);
+            else if (o.pad_back && (pressed & o.pad_back) && g_random_on.load(std::memory_order_relaxed))
+                g_pad_events.fetch_or(64);
+            else if (o.pad_keep && (pressed & o.pad_keep) && g_random_on.load(std::memory_order_relaxed))
+                g_pad_events.fetch_or(128);
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev);
             if (pressed & o.pad_new)
@@ -3686,6 +3764,8 @@ const char* random_what_title(RandomWhat w)
     switch (w) {
     case RandomWhat::All: return "Everything";
     case RandomWhat::Hair: return "Hair";
+    case RandomWhat::HairColour: return "Hair colour";
+    case RandomWhat::BeardColour: return "Beard colour";
     case RandomWhat::Tattoos: return "Tattoos";
     case RandomWhat::Piercings: return "Piercings";
     case RandomWhat::Makeup: return "Make-up";
@@ -3700,7 +3780,8 @@ void random_panel_tick()
     static int last = -1;
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
-    const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0)) : 0;
+    const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
+                            (g_random_style.load() << 8)) : 0;
     if (state == last)
         return;
     static uint64_t tried = 0;
@@ -3717,7 +3798,7 @@ void random_panel_tick()
     std::string chips;
     int lit = 0, n = 0;
     for (int i = 0; i < static_cast<int>(RandomWhat::Count); ++i) {
-        if (i == static_cast<int>(RandomWhat::Beard) && lucia)
+        if ((i == static_cast<int>(RandomWhat::Beard) || i == static_cast<int>(RandomWhat::BeardColour)) && lucia)
             continue;
         if (i == static_cast<int>(what))
             lit = n;
@@ -3727,10 +3808,13 @@ void random_panel_tick()
     const std::string text =
         (g_random_loop.load() ? "~+Loop on \xC2\xB7 every " + std::to_string(std::max(3, o.loop_seconds)) + " s"
                               : std::string("~-Loop off")) +
+        "\n~+Style: " + random_style_title(g_random_style.load()) +
         "\n=RANDOMIZES\n^" + random_what_title(what) + "\n*" + std::to_string(lit) + chips + "\n-\n" +
         ">" + pad_name(o.pad_new) + "|New look\n" +
         ">" + pad_name(o.pad_next) + " " + pad_name(o.pad_prev) + "|What to randomize\n" +
         ">" + pad_name(o.pad_loop) + "|Loop on / off\n" +
+        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_back) + "|Look before\n" +
+        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_keep) + "|Keep this look\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_toggle) + "|Random look off";
     if (overlay_side_panel("Random look", text))
@@ -3792,7 +3876,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     }
     const auto what = static_cast<RandomWhat>(g_random_what.load());
     const bool want = g_random.face_camera && g_random_on.load() && in_game && ped.valid() && !shop_menu_open() &&
-                      (what == RandomWhat::Makeup || what == RandomWhat::Piercings);
+                      what != RandomWhat::All && what != RandomWhat::Tattoos;
     if (!want) {
         if (g_face_cam) {
             face_cam_off(host, true);
@@ -3819,7 +3903,11 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         return true;
     };
     vise::Vec3 eye{}, face{};
-    if (!at(0.0f, g_random.face_distance, g_random.face_height + 0.03f, eye) || !at(0.0f, 0.0f, g_random.face_height, face))
+    // Hair (0.32.63, Nico): a little further and higher, so the whole hairdo is in the picture; a bit from the side.
+    const bool hair = what == RandomWhat::Hair || what == RandomWhat::HairColour;
+    const float dist = g_random.face_distance * (hair ? 1.35f : 1.0f), lift = hair ? 0.06f : 0.0f;
+    if (!at(hair ? dist * 0.35f : 0.0f, dist, g_random.face_height + 0.03f + lift, eye) ||
+        !at(0.0f, 0.0f, g_random.face_height + lift, face))
         return;
     const bool fresh = !g_face_cam;
     if (fresh) {
@@ -3895,13 +3983,34 @@ void random_pad_tick(const vise::Host& host)
         log("random look: panel %s", hide ? "hidden" : "shown");
         return;
     }
+    if (ev & 64) {
+        if (g_history_pos > 0 && g_history_pos < g_history.size()) {
+            --g_history_pos;
+            g_forced = g_history[g_history_pos];
+            g_random_asked = true;
+            play_sound_cue(SoundCue::Down);
+            log("random look: back to look %zu of %zu", g_history_pos + 1, g_history.size());
+            random_message(host, "Look before (" + std::to_string(g_history_pos + 1) + " of " + std::to_string(g_history.size()) + ")");
+        } else {
+            play_sound_cue(SoundCue::Tick);
+            random_message(host, "No look before this one");
+        }
+        return;
+    }
+    if (ev & 128) {
+        play_sound_cue(SoundCue::On);
+        kept_styles_keep_random_look();
+        random_message(host, "Look kept: random look off, this look stays");
+        return;
+    }
     if (ev & (8 | 16)) {
         const int n = static_cast<int>(RandomWhat::Count);
         int w = g_random_what.load();
         for (int i = 0; i < n; ++i) {
             w = (w + ((ev & 8) ? 1 : n - 1)) % n;
             // No beard for Lucia.
-            if (!(w == static_cast<int>(RandomWhat::Beard) && g_player_model.load() == kLuciaModel))
+            if (!((w == static_cast<int>(RandomWhat::Beard) || w == static_cast<int>(RandomWhat::BeardColour)) &&
+                  g_player_model.load() == kLuciaModel))
                 break;
         }
         g_random_what = w;
@@ -4506,13 +4615,19 @@ void kept_styles_tick(const vise::Host& host, double dt)
 bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, out); }
 
 void kept_styles_redress_now() { g_redress_asked = true; }
-void kept_styles_set_random(const RandomLookOptions& o) { g_random = o; }
+void kept_styles_set_random(const RandomLookOptions& o)
+{
+    g_random = o;
+    g_random_style = std::clamp(o.style, 0, static_cast<int>(RandomStyle::Count) - 1);
+}
 
 const char* random_what_name(RandomWhat w)
 {
     switch (w) {
     case RandomWhat::All: return "everything";
     case RandomWhat::Hair: return "hair";
+    case RandomWhat::HairColour: return "hair colour";
+    case RandomWhat::BeardColour: return "beard colour";
     case RandomWhat::Tattoos: return "tattoos";
     case RandomWhat::Piercings: return "piercings";
     case RandomWhat::Makeup: return "make-up";
@@ -4552,6 +4667,9 @@ void kept_styles_random_mode(bool on)
     g_random_on = on;
     if (on) {
         g_panel_hidden = false; // Nico: the panel is back each time random mode goes on
+        g_history.clear();
+        g_history_pos = 0;
+        g_forced.reset();
         g_restore_asked = false;
         g_random_asked = true; // the backup is taken right before this roll
     } else {
@@ -4565,6 +4683,51 @@ void kept_styles_random_mode(bool on)
 }
 
 void kept_styles_on_random_state(void (*fn)(bool on, bool loop)) { g_random_state_changed = fn; }
+
+// 0.32.63: keep the look on now. Random mode ends without putting the old look back: the backup goes, the rolled NPC
+// styles become normal kept styles of this character (they were kept + "free" while random was on).
+void kept_styles_keep_random_look()
+{
+    if (!g_random_on.load())
+        return;
+    uint32_t model = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_backup_mutex);
+        if (g_backup)
+            model = g_backup->model;
+        g_backup.reset();
+        g_backup_from_file = false;
+    }
+    DeleteFileW(backup_file().c_str());
+    size_t n = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_free.find(model); it != g_free.end()) {
+            n = it->second.size();
+            g_free.erase(it);
+        }
+        g_dropped_free.erase(model);
+        g_dirty = true;
+    }
+    g_rolled.clear();
+    g_random_on = false;
+    g_random_loop = false;
+    g_random_asked = false;
+    g_restore_asked = false;
+    log("random look: look kept on model %08X (%zu rolled NPC styles are kept styles now), random mode off", model, n);
+    if (g_random_state_changed)
+        g_random_state_changed(false, false);
+}
+
+void kept_styles_random_style_next()
+{
+    const int n = static_cast<int>(RandomStyle::Count);
+    g_random_style = (g_random_style.load() + 1) % n;
+    play_sound_cue(SoundCue::Tick);
+    log("random look: style %s", random_style_title(g_random_style.load()));
+}
+
+const char* kept_styles_random_style_name() { return random_style_title(g_random_style.load()); }
 
 void kept_styles_shutdown()
 {
