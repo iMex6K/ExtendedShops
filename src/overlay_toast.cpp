@@ -604,25 +604,40 @@ void side_build()
                 }
                 y += rows_h + u / 2;
             } else if (k == L'[' && rest.size() >= 2) {
-                // 0.32.102: a menu row "[<sel><type>|label|value": type c = tick on, o = tick off, v = value
+                // 0.32.102 menu row "[<sel><type>|label|value": type c = tick on, o = tick off, v = value, b = button.
+                // 0.32.126 (Nico 14:55: Tailwind-like): every row spans the full panel width, same height, rounded-md;
+                // the selected row gets a filled pink "hover" state with a bright left edge, buttons are full-width
+                // neutral fields that turn solid pink when selected, values sit right-aligned.
                 const bool sel = rest[0] == L'1';
                 const wchar_t type = rest[1];
                 const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
-                const std::wstring value = parts.size() > 2 && type == L'v' ? L"\x2039 " + parts[2] + L" \x203A" : std::wstring();
-                const SIZE ls = measure(f_line, label), vs = measure(f_chip, value);
-                const int row = ls.cy + u / 2, box = ls.cy * 7 / 10;
-                const int row_w = std::max<int>({u * 26, static_cast<int>(box + u + ls.cx + u), static_cast<int>(std::max<int>(ls.cx + u * 2, u * 12) + vs.cx + u)});
+                const std::wstring value = parts.size() > 2 && type == L'v' ? L"\x2039  " + parts[2] + L"  \x203A" : std::wstring();
+                HFONT lf = type == L'b' ? f_key : f_line;
+                const SIZE ls = measure(lf, label), vs = measure(f_chip, value);
+                const int row = std::max<int>(ls.cy, vs.cy) + u * 6 / 5, box = ls.cy * 7 / 10, px = u; // px-3
+                const int rx = x0 - u / 2;
+                const int row_w = std::max<int>(u * 30, px + box + u + ls.cx + u * 3 + vs.cx + px);
+                const int full = std::max(row_w, w - pad - u / 2 - rx);
                 if (draw) {
-                    if (sel)
-                        round_box(x0 - u / 2, y, std::max(row_w, w - pad - u / 2 - x0 + u / 2), row, RGB(70, 40, 62), kAccent);
-                    const int by = y + (row - box) / 2, tx = x0 + box + u;
+                    if (type == L'b')
+                        round_box(rx, y, full, row, sel ? kAccent : RGB(38, 38, 46), sel ? RGB(255, 120, 190) : RGB(60, 60, 70));
+                    else if (sel)
+                        round_box(rx, y, full, row, RGB(74, 34, 60), RGB(120, 50, 95));
+                    if (sel && type != L'b') {
+                        RECT edge{rx + u / 6, y + row / 5, rx + u / 6 + std::max(2, u / 3), y + row - row / 5};
+                        HBRUSH eb = CreateSolidBrush(kAccent);
+                        FillRect(mem, &edge, eb);
+                        DeleteObject(eb);
+                    }
+                    const int cy = y + row / 2;
                     if (type == L'c' || type == L'o') {
                         const bool on = type == L'c';
+                        const int bx = rx + px, by = cy - box / 2;
                         HBRUSH b = CreateSolidBrush(on ? kGreen : kPanel);
                         HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 6), on ? kGreen : kDim);
                         HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
-                        RoundRect(mem, x0, by, x0 + box, by + box, box / 3, box / 3);
+                        RoundRect(mem, bx, by, bx + box, by + box, box / 3, box / 3);
                         SelectObject(mem, ob);
                         SelectObject(mem, op);
                         DeleteObject(b);
@@ -630,25 +645,22 @@ void side_build()
                         if (on) {
                             HPEN tick = CreatePen(PS_SOLID, std::max(2, u / 4), kPanel);
                             HGDIOBJ ot = SelectObject(mem, tick);
-                            MoveToEx(mem, x0 + box / 4, by + box / 2, nullptr);
-                            LineTo(mem, x0 + box * 2 / 5, by + box * 3 / 4);
-                            LineTo(mem, x0 + box * 3 / 4, by + box / 4);
+                            MoveToEx(mem, bx + box / 4, by + box / 2, nullptr);
+                            LineTo(mem, bx + box * 2 / 5, by + box * 3 / 4);
+                            LineTo(mem, bx + box * 3 / 4, by + box / 4);
                             SelectObject(mem, ot);
                             DeleteObject(tick);
                         }
-                        text_at(f_line, on ? kTitle : kDim, tx, y + (row - ls.cy) / 2, label);
+                        text_at(f_line, sel || on ? kTitle : kDim, bx + box + u, cy - ls.cy / 2, label);
                     } else if (type == L'b') {
-                        // a button row: a pill with the label
-                        const SIZE bs = measure(f_key, label);
-                        round_box(x0, y + u / 8, bs.cx + u * 2, row - u / 4, sel ? kAccent : kKeyBg, sel ? kAccent : kChipLine);
-                        text_at(f_key, kTitle, x0 + u, y + (row - bs.cy) / 2, label);
+                        text_at(f_key, kTitle, rx + (full - ls.cx) / 2, cy - ls.cy / 2, label);
                     } else {
-                        text_at(f_line, kLine, x0, y + (row - ls.cy) / 2, label);
-                        text_at(f_chip, kAccent, x0 + std::max<int>(ls.cx + u * 2, u * 12), y + (row - vs.cy) / 2, value);
+                        text_at(f_line, sel ? kTitle : kLine, rx + px, cy - ls.cy / 2, label);
+                        text_at(f_chip, sel ? kTitle : kAccent, rx + full - px - vs.cx, cy - vs.cy / 2, value);
                     }
                 }
-                right = std::max<int>(right, x0 + row_w);
-                y += row + u / 6;
+                right = std::max<int>(right, rx + row_w);
+                y += row + u / 4; // gap-1
             } else if (k == L'>') {
                 const std::vector<std::wstring> parts = split(rest, L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
