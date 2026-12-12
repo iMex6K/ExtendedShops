@@ -26,6 +26,7 @@ std::map<uint64_t, uint32_t> g_picks; // studio << 32 | NPC tattoo -> game item 
 bool g_was_down[2] = {};
 std::string g_title = "ExtendedShops"; // 0.32.70: [Texts] mod_name
 bool g_refresh = true; // [ExtendedShops] tattoo_camera_refresh
+int g_mode = 1; // [ExtendedShops] tattoo_camera_mode: 1 blackboard (no tile change), 2 menu off the tile and back
 bool g_panel_shown = false; // 0.32.97: the camera panel is up
 std::string g_panel_text;
 
@@ -157,6 +158,7 @@ struct BbRefresh {
     vise::NativeHandle ped{};
 };
 BbRefresh g_bb;
+uint32_t g_bb_written = 0; // the stand-in the mod wrote last (the key holds it until the next tile)
 bool g_bb_works = true; // off after a refresh the anim script did not answer (then arrow keys)
 
 bool player_ped(const vise::Host& host, vise::NativeHandle& out)
@@ -197,11 +199,16 @@ bool bb_refresh_start(const vise::Host& host, uint32_t kit, uint32_t stand_in)
                   "writing %08X then the tattoo again", kTileKey, now, kit, stand_in);
     if (g_log)
         g_log(line);
-    if (now != kit)
+    if (now != kit && now != g_bb_written)
         return false; // the anim script follows another ped or tile: arrow keys
-    if (!set_tile_key(host, ped, stand_in ? stand_in : 0))
+    if (!stand_in || !set_tile_key(host, ped, stand_in))
         return false;
-    g_bb = BbRefresh{1, kit, stand_in, GetTickCount64(), ped};
+    // 0.32.120: the write-back of the NPC tattoo got no new kit-property read (14:49 log): the anim script reads
+    // the item's camera inside the game, past the mod's alias. So the key keeps the picked game tattoo, whose
+    // camera is the one wanted; the next tile the player moves to overwrites it as usual.
+    g_bb_written = stand_in;
+    if (g_log)
+        g_log("tattoo camera: blackboard key now holds the picked camera's tattoo (no tile change)");
     return true;
 }
 
@@ -303,7 +310,7 @@ void step(const vise::Host& host, int direction)
                       name);
     if (!g_refresh || !g_panel_shown)
         show_shop_hint(host, g_title, body, 2.0f); // 0.32.97: the panel shows the camera
-    if (g_refresh && GetForegroundWindow() && !(g_bb_works && bb_refresh_start(host, kit, pick)))
+    if (g_refresh && GetForegroundWindow() && !(g_mode == 1 && bb_refresh_start(host, kit, pick)))
         refresh_start(kit);
 }
 
@@ -318,6 +325,11 @@ void tattoo_camera_set_title(const std::string& title)
 void tattoo_camera_set_refresh(bool on)
 {
     g_refresh = on;
+}
+
+void tattoo_camera_set_mode(int mode)
+{
+    g_mode = mode == 2 ? 2 : 1;
 }
 
 void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&))
