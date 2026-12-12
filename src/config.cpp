@@ -243,6 +243,17 @@ RuleSettings load_settings(const std::wstring& ini_path, const std::wstring& old
     return s;
 }
 
+std::string describe_switches(const RuleSettings& s)
+{
+    std::string out;
+    for (const Switch& sw : kSwitches) {
+        for (const wchar_t* k = sw.key; *k; ++k)
+            out.push_back(static_cast<char>(*k));
+        out += s.*sw.field ? " = 1\n" : " = 0\n";
+    }
+    return out;
+}
+
 void save_switches(const std::wstring& ini_path, const RuleSettings& s)
 {
     for (const Switch& sw : kSwitches)

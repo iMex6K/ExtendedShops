@@ -391,6 +391,65 @@ void panel_tick()
         push_panel(want);
 }
 
+// ---- 0.32.45/0.32.53: the random look's panel (settings and buttons), left side, middle ----
+constexpr UINT kSideMsg = WM_APP + 0x53; // lParam = new std::pair<title, text> (empty title: hide)
+HWND g_side_window = nullptr;
+HBITMAP g_side_bitmap = nullptr;
+SIZE g_side_size{};
+POINT g_side_place{};
+std::wstring g_side_title, g_side_text; // UI thread only
+
+void side_push(bool show)
+{
+    if (!g_side_window)
+        return;
+    if (!show || !g_side_bitmap) {
+        ShowWindow(g_side_window, SW_HIDE);
+        return;
+    }
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    HGDIOBJ old = SelectObject(mem, g_side_bitmap);
+    POINT from{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_side_window, screen, &g_side_place, &g_side_size, mem, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    SetWindowPos(g_side_window, HWND_TOPMOST, g_side_place.x, g_side_place.y, g_side_size.cx, g_side_size.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void side_build()
+{
+    if (g_side_title.empty())
+        return;
+    Text t{};
+    t.title = g_side_title;
+    t.line = g_side_text;
+    t.list = true;
+    build(t);
+    if (!g_bitmap)
+        return;
+    if (g_side_bitmap)
+        DeleteObject(g_side_bitmap);
+    g_side_bitmap = g_bitmap;
+    g_bitmap = nullptr;
+    g_side_size = g_size;
+    const RECT area = g_area;
+    const int screen_h = std::max(360L, area.bottom - area.top), screen_w = std::max(640L, area.right - area.left);
+    g_side_place = {area.left + screen_w / 40, area.top + (screen_h - g_size.cy) / 2};
+}
+
+void side_tick()
+{
+    if (!g_side_window)
+        return;
+    const bool want = !g_side_title.empty() && game_in_front();
+    if ((IsWindowVisible(g_side_window) != FALSE) != want)
+        side_push(want);
+}
+
 LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -398,6 +457,7 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == kWaitTimer) {
             wait_tick();
             panel_tick();
+            side_tick();
             return 0;
         }
         Slot* sl = slot_of(h);
@@ -451,6 +511,9 @@ DWORD WINAPI ui_thread(void*)
     g_panel_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                                      wc.lpszClassName, L"ExtendedShops debug", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
                                      instance, nullptr);
+    g_side_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                    wc.lpszClassName, L"ExtendedShops random look", WS_POPUP, 0, 0, 10, 10, nullptr,
+                                    nullptr, instance, nullptr);
     MSG msg;
     // The message queue exists now: overlay_show may post.
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
@@ -459,6 +522,15 @@ DWORD WINAPI ui_thread(void*)
     g_window = g_slots[0].window;
     g_thread_id = GetCurrentThreadId();
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == kSideMsg) {
+            auto* p = reinterpret_cast<std::pair<std::wstring, std::wstring>*>(msg.lParam);
+            g_side_title = p->first;
+            g_side_text = p->second;
+            delete p;
+            side_build();
+            side_push(!g_side_title.empty() && game_in_front());
+            continue;
+        }
         if (msg.message == kPanelMsg) {
             Text* t = reinterpret_cast<Text*>(msg.lParam);
             g_panel_on = t != nullptr;
@@ -518,6 +590,12 @@ DWORD WINAPI ui_thread(void*)
             DeleteObject(sl.bitmap);
         sl = Slot{};
     }
+    if (g_side_window)
+        DestroyWindow(g_side_window);
+    g_side_window = nullptr;
+    if (g_side_bitmap)
+        DeleteObject(g_side_bitmap);
+    g_side_bitmap = nullptr;
     UnregisterClassW(wc.lpszClassName, instance);
     return 0;
 }
@@ -594,6 +672,19 @@ void overlay_panel_hide()
 {
     if (const DWORD id = g_thread_id.load())
         PostThreadMessageW(id, kPanelMsg, 0, 0);
+}
+
+bool overlay_side_panel(const std::string& title, const std::string& text)
+{
+    const DWORD id = g_thread_id.load();
+    if (!id)
+        return false;
+    auto* p = new std::pair<std::wstring, std::wstring>(wide(title), wide(text));
+    if (!PostThreadMessageW(id, kSideMsg, 0, reinterpret_cast<LPARAM>(p))) {
+        delete p;
+        return false;
+    }
+    return true;
 }
 
 } // namespace extshops

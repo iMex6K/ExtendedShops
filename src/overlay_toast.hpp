@@ -26,5 +26,7 @@ bool overlay_show_list(const std::string& title, const std::string& lines, float
 // again) until overlay_panel_hide. Shown only while the game is in front.
 bool overlay_panel(const std::string& title, const std::string& lines);
 void overlay_panel_hide();
+// The random look's panel (left side, middle), until called with an empty title. `text`: lines with '\n'.
+bool overlay_side_panel(const std::string& title, const std::string& text);
 
 } // namespace extshops
