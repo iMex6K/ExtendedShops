@@ -180,17 +180,16 @@ void load_random_options(const extshops::RuleSettings& s)
                     bits |= bit;
         return bits;
     };
-    // 0.32.17's View + D-pad could not be pressed together: its keys are replaced once.
-    if (GetPrivateProfileIntW(L"Random", L"pad_first", 0, g_ini.c_str()) == 0) {
+    // Older combos (0.32.17 View + D-pad, 0.32.25 RB + up, down) are replaced once.
+    {
         wchar_t probe[8] = {};
-        GetPrivateProfileStringW(L"Random", L"pad_first", L"", probe, 8, g_ini.c_str());
+        GetPrivateProfileStringW(L"Random", L"pad_toggle", L"", probe, 8, g_ini.c_str());
         if (!probe[0])
-            for (const wchar_t* k : {L"pad_hold", L"pad_new", L"pad_loop", L"pad_off"})
+            for (const wchar_t* k : {L"pad_hold", L"pad_new", L"pad_loop", L"pad_off", L"pad_first", L"pad_second"})
                 WritePrivateProfileStringW(L"Random", k, nullptr, g_ini.c_str());
     }
-    g_random.pad_hold = buttons(L"pad_hold", L"rb");
-    g_random.pad_first = buttons(L"pad_first", L"up");
-    g_random.pad_second = buttons(L"pad_second", L"down");
+    g_random.pad_hold = buttons(L"pad_hold", L"r3");
+    g_random.pad_toggle = buttons(L"pad_toggle", L"up");
     g_random.pad_new = buttons(L"pad_new", L"right");
     g_random.pad_loop = buttons(L"pad_loop", L"left");
     g_random.pad_messages = num(L"pad_messages", 1, 0, 1) != 0;
@@ -320,7 +319,7 @@ void try_register_menu(double dt)
                          s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, nullptr, next_handle());
     ext->register_toggle(page, "Random look",
                          "On: your look is saved, everything reset, a random look put on (free). Off: your look comes back. "
-                         "Controller: hold RB, press up then down = on/off; while on: right = new look, left = loop on/off",
+                         "Controller: hold R3 (right stick click) + D-pad up = on/off; while on: right = new look, left = loop on/off",
                          0, &on_random_mode, nullptr, next_handle());
     g_random_mode_item = g_menu_items.size() - 1;
     ext->register_action(page, "New random look",
@@ -367,6 +366,7 @@ double g_since_tables = 0.0;
 int g_outfit_keep_seconds = 90;
 int g_outfits_max = 60;
 std::string g_start_title, g_start_text, g_ready_text;
+bool g_hot_reloaded = false; // 0.32.33: loaded again into a running game (Nico: say when it is ready again)
 // [Developer] skeleton_probe (0.32.20, default 1 with developer=1): logs the player's skeleton parts (grill/hair fit research)
 bool g_skeleton_probe = true;
 
@@ -501,6 +501,17 @@ void VISE_CALL on_tick(void*, double dt)
             ++shown;
             log_line("self-test 7: card " + std::to_string(shown));
             extshops::show_message(vise::Host(g_host), g_start_title, "Self-test card " + std::to_string(shown), 4.0f, &log_line);
+        }
+    }
+    if (g_hot_reloaded) {
+        // Once the mod's window is up and the player is in the game: a short word that the reload is done.
+        static double waited = 0.0;
+        waited += dt;
+        if ((extshops::overlay_ready() || waited > 10.0) && extshops::player_in_game(vise::Host(g_host))) {
+            g_hot_reloaded = false;
+            const std::string text = std::string("Reloaded: version ") + kVersion + " is ready";
+            log_line(extshops::show_message(vise::Host(g_host), g_start_title, text, 5.0f, nullptr)
+                         ? "hot reload: message shown" : "hot reload: message not shown");
         }
     }
     if (s.enabled && s.start_message)
@@ -643,6 +654,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // "{version}" in the text stands for the mod's version, so the ini never goes out of date.
     g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
     g_start_text = extshops::load_text(g_ini, L"start_message", L"Version {version} loaded");
+    // 0.32.33: the start message was already shown in this game session, so this load is a hot reload.
+    g_hot_reloaded = GetEnvironmentVariableW(L"EXTENDEDSHOPS_GREETED", nullptr, 0) != 0;
     g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
@@ -773,6 +786,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
     extshops::tick_watch_stop();
+    extshops::kept_styles_shutdown();
     extshops::overlay_stop();
     if (vise_handle_valid(g_tick))
         h.unregister_tick(g_tick);

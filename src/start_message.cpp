@@ -137,6 +137,9 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
                   void (*log)(const std::string&))
 {
     static const uintptr_t image_base = find_game_image();
+    // 0.32.28: the mod's own small window first (Nico: every message in that style), the logo card only without it.
+    if (overlay_show(title, body, seconds))
+        return true;
     if (mod_picture_held() && image_base) {
         const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, log);
         if (log)
@@ -165,6 +168,10 @@ bool show_small(const vise::Host& host, const std::string& title, const std::str
 {
     static const uintptr_t image_base = find_game_image();
     *how = "";
+    if (overlay_show(title, body, seconds)) {
+        *how = "own window";
+        return true;
+    }
     if (!in_shop && mod_picture_held() && image_base &&
         show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, nullptr)) {
         *how = "card";
@@ -203,6 +210,13 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
     since_check = 0.0;
     if (quiet < kQuietSeconds)
         return;
+    if (overlay_show(title, body, kShownSeconds)) {
+        done = true;
+        SetEnvironmentVariableW(kShownMark, L"1");
+        if (log)
+            log("start message shown in the mod's own window");
+        return;
+    }
     if (mod_picture_held() && image_base) {
         const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), kShownSeconds, log);
         if (id) {

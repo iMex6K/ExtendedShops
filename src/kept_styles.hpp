@@ -60,11 +60,10 @@ struct RandomLookOptions {
     int makeup_chance = 80;     // percent: one make-up
     int npc_weight = 150;       // an NPC style's weight against a game style's 100
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
-    // 0.32.18, controller: hold pad_hold and press pad_first then pad_second = random mode on/off; while on, plain
-    // pad_new = a new look, pad_loop = loop on/off (XInput button bits, pad_hold 0 = no controller).
-    uint16_t pad_hold = 0x0200;   // RB
-    uint16_t pad_first = 0x0001;  // D-pad up
-    uint16_t pad_second = 0x0002; // D-pad down
+    // 0.32.30, controller: hold pad_hold + press pad_toggle = random mode on/off; while on, plain pad_new = a new
+    // look, pad_loop = loop on/off. The mod hides these buttons from the game (VISE proxy suppress mask).
+    uint16_t pad_hold = 0x0080;   // R3 (right stick click)
+    uint16_t pad_toggle = 0x0001; // D-pad up
     uint16_t pad_new = 0x0008;    // D-pad right
     uint16_t pad_loop = 0x0004;   // D-pad left
     bool pad_messages = true;   // a card with the logo for each
@@ -77,6 +76,7 @@ void kept_styles_random_loop(bool on); // a new random look every loop_seconds w
 void kept_styles_random_mode(bool on);
 // Called when the controller changes the mode or the loop (the menu's toggles follow).
 void kept_styles_on_random_state(void (*fn)(bool on, bool loop));
+void kept_styles_shutdown(); // stops the controller thread
 
 // Reads the kept styles from `file` (KeptStyles.txt).
 void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log)(const std::string&));
