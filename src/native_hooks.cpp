@@ -1670,12 +1670,9 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
         {0x0B11EA18u, 0xD3205979u, 0x70A61001u, 0x12D4399Au},                             // arms
         {0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u, 0x362DF68Bu, 0xB4A6AD3Eu, 0x04E63643u}, // legs
     };
+    // 0.32.93 (Nico 2026-12-12 13:40): only the cameras of the tile's own zone, no neighbour zones.
     std::vector<uint32_t> rows{row};
-    for (const auto& group : kRowGroups)
-        if (std::find(group.begin(), group.end(), row) != group.end() && (group[0] == row || row != kHeadNeckRow))
-            for (uint32_t r : group)
-                if (std::find(rows.begin(), rows.end(), r) == rows.end())
-                    rows.push_back(r);
+    (void)kRowGroups;
     std::unordered_set<uint32_t> positions;
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     for (uint32_t r : rows)
