@@ -1,0 +1,23 @@
+#pragma once
+// Body fit (0.32.62): NPC styles made for the other body (a male grill on Lucia, a female piercing on Jason) sit at
+// the height of that body. The game names every 3D model with its body (fr1 female, mr1 male); where the same model
+// exists for the played body (tools/gen_style_rigs.py -> rig_pairs.hpp), the kit's part in the game's kit store is
+// pointed at that model while the character wears or previews the style, and the ped is dressed again.
+#include "game_calls.hpp"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace extshops {
+
+void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&));
+void body_fit_set(bool on);
+// Developer test: also give swapped grills a material set that is known to work on the other body's grill.
+void body_fit_material_test(bool on);
+// Game thread, from kept_styles_tick: the player's ped and model. Returns kits the player wears whose model was
+// changed just now (they must be taken off and put on again to show it).
+std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt);
+void body_fit_on_preview(uint32_t kit); // a shop previews a kit: point it at the played body's model first
+
+} // namespace extshops
