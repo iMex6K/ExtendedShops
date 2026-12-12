@@ -10,6 +10,8 @@ enum class InputDevice { Keyboard = 0, Controller = 1 };
 void input_device_tick();
 // The device used last (keyboard until a pad is touched).
 InputDevice last_input_device();
+// 0.32.138: the tattoo camera's tile hop sends synthetic arrow keys; they must not switch the panels to keyboard.
+void input_device_ignore_keys(unsigned ms);
 // 0.32.125 (Nico: PlayStation symbols on a PlayStation pad): true when the pad symbols should be PlayStation's.
 // Neither the game (an Xbox build, Xbox prompts) nor LarpCity / Vodka have a setting for it, so: [Random]
 // pad_symbols = auto (a Sony pad, USB vendor 054C, is plugged in) | xbox | playstation. Implemented in pad_type.cpp.

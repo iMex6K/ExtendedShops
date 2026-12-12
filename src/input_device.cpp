@@ -9,6 +9,7 @@ namespace extshops {
 namespace {
 
 std::atomic<int> g_device{0};
+std::atomic<unsigned long long> g_ignore_keys_until{0}; // 0.32.138: the mod's own synthetic keys
 
 struct PadState {
     DWORD packet;
@@ -109,13 +110,19 @@ void input_device_tick()
         g_device = 1;
         check_pad_kind();
     }
-    else if ((++n & 1) == 0 && GetForegroundWindow() && keyboard_or_mouse_active())
+    else if ((++n & 1) == 0 && GetForegroundWindow() && GetTickCount64() >= g_ignore_keys_until.load() &&
+             keyboard_or_mouse_active())
         g_device = 0;
 }
 
 InputDevice last_input_device()
 {
     return g_device.load(std::memory_order_relaxed) ? InputDevice::Controller : InputDevice::Keyboard;
+}
+
+void input_device_ignore_keys(unsigned ms)
+{
+    g_ignore_keys_until = GetTickCount64() + ms;
 }
 
 PadKind last_pad_kind()
