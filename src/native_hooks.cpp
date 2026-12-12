@@ -224,6 +224,9 @@ constexpr NodeKind kNodeKinds[] = {
     {0x3F76EDD7u, StyleGroup::FacialHair, {4, 6}}, // beard colours, moustache colours
 };
 
+uint32_t face_pose_item(uint32_t studio); // below
+constexpr uint32_t kHeadNeckRow = 0x3F83FAF0u;  // the tattoo studios' Head & Neck row
+
 // GUARD against styles filed under the wrong kind (0.29.7: a creative hairstyle filed as a beard colour reached the
 // barber's beard colour row by its page, and the script there broke on it: crashes 01:43 and 01:49). A style that
 // only finds a row by its group and page must not have a kit category the game's own items of another kind use.
@@ -391,8 +394,12 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         if (!model || !have.insert(kit).second)
             continue;
         set_style_template(i, model->item);
-        if (studio) // camera and pose of the list's own item of that kind (a nose piercing's for a nose piercing)
-            set_pose_stand_in(studio, kit, model->item);
+        // Camera and pose of the list's own item of that kind (a nose piercing's for a nose piercing). NPC tattoos
+        // of Head & Neck take the face camera (at Jason's his right eyebrow piercing: the whole face from the
+        // front, Nico's pick; the row's own items show the neck from the side).
+        if (studio)
+            set_pose_stand_in(studio, kit, node == kHeadNeckRow && kVirtualStyleKits[i].group == StyleGroup::Tattoos
+                                               ? face_pose_item(studio) : model->item);
         SetEntry e = *model;
         e.item = kit;
         merged.push_back(e);
