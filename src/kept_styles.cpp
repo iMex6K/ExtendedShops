@@ -149,6 +149,8 @@ uint64_t slot_of(uint32_t kit)
 // the file, so neither a game start nor a save loaded later brings it back.
 bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<uint32_t>& off);
 
+std::map<uint32_t, std::vector<uint32_t>> g_dropped_free; // "free" kits dropped at load: taken off the ped at a restore
+
 void save_locked()
 {
     std::string text = "; ExtendedShops: NPC styles bought per character (ped model, then style kit). Written by the mod.\n"
@@ -223,6 +225,7 @@ void load_locked()
             for (uint32_t kit : kits)
                 if (const auto at = std::find(it->second.begin(), it->second.end(), kit); at != it->second.end()) {
                     it->second.erase(at);
+                    g_dropped_free[model].push_back(kit);
                     ++dropped;
                 }
     if (!g_free.empty()) {
@@ -2796,6 +2799,9 @@ bool restore_look(EntityHandle ped, uint32_t model)
         now = list_of(g_kept, model);
         const std::vector<uint32_t> f = list_of(g_free, model);
         now.insert(now.end(), f.begin(), f.end());
+        const std::vector<uint32_t> d = list_of(g_dropped_free, model);
+        now.insert(now.end(), d.begin(), d.end());
+        g_dropped_free.erase(model);
         set_list(g_kept, model, b.kept);
         set_list(g_free, model, b.free);
         set_list(g_off, model, b.off);
