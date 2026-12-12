@@ -32,6 +32,12 @@ constexpr uint64_t kCopyPedOutfit = 0xB50C7619AE6B8700ull;      // MISC::_COPY_P
 constexpr uint64_t kCopyAppearance = 0xC4A66B60B1AB2291ull;     // MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION
 constexpr uint64_t kReleaseCollection = 0x8D7FC24751107432ull;  // MISC::_RELEASE_OUTFIT_COLLECTION(coll)
 constexpr uint32_t kAppearanceOutfit = 0x3DB5F65Au;
+constexpr uint64_t kPerscharName = 0x45651669594B90BAull;      // PERSCHAR::_GET_PERSCHAR_NAME(char) -> name hash
+constexpr uint64_t kPresetExists = 0xECEBA71714785DB6ull;      // STREAMING::_STREAMING_PRESET_DOES_EXIST(preset)
+constexpr uint64_t kPresetRequest = 0x50A8836310CB8585ull;     // STREAMING::_STREAMING_PRESET_REQUEST(preset)
+constexpr uint64_t kPresetReady = 0xD63B41849A1396D8ull;       // STREAMING::_STREAMING_PRESET_ARE_ASSETS_READY()
+constexpr uint64_t kPresetRender = 0x07F7AC553636FE1Full;      // STREAMING::_STREAMING_PRESET_RENDER_CHARACTER(name, ped, 0)
+constexpr uint32_t kPortraitPreset = 0xE5D3FEB6u;               // the preset the tattoo chair's script asks for
 
 std::wstring g_dir;
 void (*g_log)(const std::string&) = nullptr;
@@ -39,6 +45,8 @@ double g_since_check = 0.0;
 std::vector<uint32_t> g_items;      // probes 7/8: item keys read from the request file
 uint32_t g_inventory = 0;
 double g_put_on_in = -1.0;          // probe 8: seconds until the items are put on again
+double g_render_wait = -1.0;        // probe 9: seconds left to wait for the preset's assets
+double g_render_poll = 0.0;
 
 struct Result {
     bool ok = false;
@@ -169,6 +177,15 @@ void run(const vise::Host& host, int step)
     case 5:
         replace_handle(host, p, kAppearanceOutfit, true);
         break;
+    case 9: {
+        const Result e = call(host, kPresetExists, {kPortraitPreset});
+        const Result r = call(host, kPresetRequest, {kPortraitPreset});
+        log("wheel probe render: preset %08X exists %d, requested %d", kPortraitPreset, static_cast<int>(e.r0 & 0xFF),
+            static_cast<int>(r.r0 & 0xFF));
+        g_render_wait = 8.0;
+        g_render_poll = 0.0;
+        return;
+    }
     case 7:
     case 8: {
         const uint32_t inv = p.character == 0xD058819Fu ? 0xC0000002u : p.character == 0x072B3FF4u ? 0xC0000003u : 0;
@@ -219,10 +236,28 @@ void wheel_probe_tick(const vise::Host& host, double dt)
                     static_cast<long long>(answer), inventory_item_worn(g_inventory, item));
             }
     }
+    if (g_render_wait >= 0.0) {
+        g_render_wait -= dt;
+        g_render_poll += dt;
+        if (g_render_poll >= 0.1) {
+            g_render_poll = 0.0;
+            const bool ready = (call(host, kPresetReady, {}).r0 & 0xFF) != 0;
+            if (ready || g_render_wait < 0.0) {
+                g_render_wait = -1.0;
+                Player p;
+                if (read_player(host, p)) {
+                    const uint32_t name = static_cast<uint32_t>(call(host, kPerscharName, {p.character}).r0);
+                    const Result r = call(host, kPresetRender, {name, p.ped_lo, p.ped_hi, 0});
+                    log("wheel probe render: assets ready %d, character %08X name %08X, render character -> %llX",
+                        ready, p.character, name, static_cast<unsigned long long>(r.r0));
+                }
+            }
+        }
+    }
     if (g_since_check < 1.0 || g_dir.empty())
         return;
     g_since_check = 0.0;
-    for (int step = 1; step <= 8; ++step) {
+    for (int step = 1; step <= 9; ++step) {
         const std::wstring path = g_dir + L"wheel_probe" + std::to_wstring(step) + L".request";
         if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
             continue;

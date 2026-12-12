@@ -97,6 +97,7 @@ uintptr_t kit_record(uint32_t kit)
 // Models converted for the other body (files in mods\stream\ExtendedShops, list "converted.txt" beside the ini:
 // "<original hash> <converted hash> <rig 1|2>" per line). A converted model keeps its own material sets.
 std::vector<RigPair> g_converted;
+std::unordered_set<uint64_t> g_bad_converted; // converted models a worn kit did not come on with (not loaded)
 bool is_converted(uint64_t model)
 {
     for (const RigPair& p : g_converted)
@@ -125,7 +126,7 @@ bool model_known(uint64_t hash)
 const RigPair* pair_for(uint64_t model, int rig)
 {
     for (const RigPair& p : g_converted)
-        if (p.from == model && p.rig == rig) {
+        if (p.from == model && p.rig == rig && !g_bad_converted.count(p.to)) {
             static std::unordered_map<uint64_t, bool> known;
             auto it = known.find(p.to);
             if (it == known.end()) {
@@ -210,6 +211,34 @@ void undo_all()
 }
 
 } // namespace
+
+bool body_fit_style_missing(uint32_t kit)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    bool hit = false;
+    for (auto it = g_patches.begin(); it != g_patches.end();) {
+        if (it->kit == kit && is_converted(it->mine[0])) {
+            g_bad_converted.insert(it->mine[0]);
+            uint64_t now[4];
+            if (copy(now, it->at, sizeof now) && !std::memcmp(now, it->mine, sizeof now))
+                write_mem(it->at, it->old, sizeof it->old);
+            if (g_log) {
+                char line[200];
+                snprintf(line, sizeof line,
+                         "body fit: kit %08X did not come on with converted model %016llX (not loaded): back to the normal fit",
+                         kit, (unsigned long long)it->mine[0]);
+                g_log(line);
+            }
+            it = g_patches.erase(it);
+            hit = true;
+        } else {
+            ++it;
+        }
+    }
+    if (hit)
+        g_done.clear(); // the next tick fits the kit again, without the converted model
+    return hit;
+}
 
 void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&))
 {
