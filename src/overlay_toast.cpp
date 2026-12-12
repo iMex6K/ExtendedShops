@@ -751,6 +751,74 @@ void side_build()
     g_side_place = {area.left + screen_w / 40, area.top + (screen_h - h) / 2};
 }
 
+// 0.32.141 (Nico): the logo small in the bottom right while the random look's panel is hidden (for screenshots).
+constexpr UINT kMarkMsg = WM_APP + 0x54; // wParam 1 show, 0 hide
+HWND g_mark_window = nullptr;
+bool g_mark_on = false;
+
+void mark_push(bool show)
+{
+    if (!g_mark_window)
+        return;
+    if (!show || !g_logo_size) {
+        ShowWindow(g_mark_window, SW_HIDE);
+        return;
+    }
+    std::pair<HWND, long> game{nullptr, 0};
+    EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
+    RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (game.first) {
+        GetClientRect(game.first, &area);
+        MapWindowPoints(game.first, nullptr, reinterpret_cast<POINT*>(&area), 2);
+    }
+    const int screen_h = std::max(360L, area.bottom - area.top);
+    const int n = std::max(48, screen_h / 9), margin = screen_h / 40;
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = n;
+    bi.bmiHeader.biHeight = -n;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HDC screen = GetDC(nullptr);
+    HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp) {
+        ReleaseDC(nullptr, screen);
+        return;
+    }
+    auto* px = static_cast<uint8_t*>(bits);
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x) {
+            const uint8_t* src = &g_logo[(static_cast<size_t>(y * g_logo_size / n) * g_logo_size + static_cast<size_t>(x * g_logo_size / n)) * 4];
+            uint8_t* d = &px[(static_cast<size_t>(y) * n + x) * 4];
+            const int a = src[3] * 230 / 255;
+            d[0] = static_cast<uint8_t>(src[2] * a / 255);
+            d[1] = static_cast<uint8_t>(src[1] * a / 255);
+            d[2] = static_cast<uint8_t>(src[0] * a / 255);
+            d[3] = static_cast<uint8_t>(a);
+        }
+    HDC mem = CreateCompatibleDC(screen);
+    HGDIOBJ old = SelectObject(mem, bmp);
+    POINT place{area.right - n - margin, area.bottom - n - margin}, from{0, 0};
+    SIZE size{n, n};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_mark_window, screen, &place, &size, mem, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    DeleteObject(bmp);
+    SetWindowPos(g_mark_window, HWND_TOPMOST, place.x, place.y, n, n, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void mark_tick()
+{
+    if (!g_mark_window)
+        return;
+    const bool want = g_mark_on && game_in_front();
+    if ((IsWindowVisible(g_mark_window) != FALSE) != want)
+        mark_push(want);
+}
+
 void side_tick()
 {
     if (!g_side_window)
@@ -768,6 +836,7 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             wait_tick();
             panel_tick();
             side_tick();
+            mark_tick();
             return 0;
         }
         Slot* sl = slot_of(h);
@@ -829,6 +898,9 @@ DWORD WINAPI ui_thread(void*)
     g_side_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                                     wc.lpszClassName, L"ExtendedShops random look", WS_POPUP, 0, 0, 10, 10, nullptr,
                                     nullptr, instance, nullptr);
+    g_mark_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                    wc.lpszClassName, L"ExtendedShops logo", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
+                                    instance, nullptr);
     MSG msg;
     // The message queue exists now: overlay_show may post.
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
@@ -844,6 +916,11 @@ DWORD WINAPI ui_thread(void*)
             delete p;
             side_build();
             side_push(!g_side_title.empty() && game_in_front());
+            continue;
+        }
+        if (msg.message == kMarkMsg) {
+            g_mark_on = msg.wParam != 0;
+            mark_push(g_mark_on && game_in_front());
             continue;
         }
         if (msg.message == kPanelMsg) {
@@ -905,6 +982,9 @@ DWORD WINAPI ui_thread(void*)
             DeleteObject(sl.bitmap);
         sl = Slot{};
     }
+    if (g_mark_window)
+        DestroyWindow(g_mark_window);
+    g_mark_window = nullptr;
     if (g_side_window)
         DestroyWindow(g_side_window);
     g_side_window = nullptr;
@@ -1001,5 +1081,12 @@ bool overlay_side_panel(const std::string& title, const std::string& text)
     }
     return true;
 }
+
+void overlay_logo_mark(bool show)
+{
+    if (const DWORD id = g_thread_id.load())
+        PostThreadMessageW(id, kMarkMsg, show ? 1 : 0, 0);
+}
+void overlay_set_corner(int corner) { g_corner = std::clamp(corner, 0, 3); }
 
 } // namespace extshops

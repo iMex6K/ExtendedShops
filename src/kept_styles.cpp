@@ -1,5 +1,6 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
+#include "mod_gui.hpp"
 #include "input_device.hpp"
 #include "body_fit.hpp"
 #include "sound_cue.hpp"
@@ -455,6 +456,7 @@ double g_since_watch = 0.0;
 double g_since_save = 0.0;
 std::atomic<bool> g_redress_asked{false};
 std::atomic<bool> g_random_asked{false}; // the menu's random look
+std::atomic<int> g_cam_preset{0}; // 0.32.141: index into kCamPresets
 std::atomic<bool> g_loop_armed{false}; // 0.32.134 (Nico): the Loop row only sets the time, Randomize starts / stops
 std::atomic<bool> g_random_loop{false};  // ... again every loop_seconds until switched off
 RandomLookOptions g_random;
@@ -3840,7 +3842,7 @@ void keyboard_keys(WORD pad_now)
 {
     static bool was[9] = {};
     static uint64_t held_since = 0, last_repeat = 0;
-    if (!game_has_focus()) {
+    if (!game_has_focus() || gui_is_open()) { // 0.32.137: the mod's own menu window has the keys
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
         return;
     }
@@ -3889,6 +3891,12 @@ void pad_thread_main()
         const WORD now = o.pad_hold && g_raw_state && g_raw_state(0, &st) == 0 ? st.buttons : 0;
         const WORD pressed = static_cast<WORD>(now & ~last);
         last = now;
+        if (gui_is_open()) {
+            // 0.32.137: the mod's own menu window reads the pad itself (mod_gui.cpp)
+            set_my_mask(0);
+            keyboard_keys(now);
+            continue;
+        }
         uint16_t want = 0;
         if (o.pad_hold && (now & o.pad_hold) == o.pad_hold) {
             want = static_cast<uint16_t>(o.pad_hold | 0x000F | (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
@@ -4038,7 +4046,9 @@ int underwear_set_count();
 extern std::atomic<int> g_uw_set;
 extern std::atomic<int> g_uw_choice;
 // 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
-enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group };
+enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera };
+// 0.32.141 (Nico): camera positions for screenshots; Free (the game's own camera) is the default.
+constexpr const char* kCamPresets[] = {"Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
 // 0.32.134 (Nico): groups of tags as one row (all on / off with A), opened with right, closed with left.
 struct TagGroup {
     const char* title;
@@ -4069,7 +4079,7 @@ std::vector<MenuItem> menu_rows(bool lucia)
 {
     // 0.32.110 (Nico): buttons on top (A), options below change with left / right.
     std::vector<MenuItem> rows = {{MenuRow::Randomize, -1}, {MenuRow::Save, -1}, {MenuRow::Previous, -1},
-                                  {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::Loop, -1},
+                                  {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::Loop, -1}, {MenuRow::Camera, -1},
                                   {MenuRow::Underwear, -1}, {MenuRow::UnderwearSave, -1}, {MenuRow::Label, -1}};
     for (int i = 0; i < kRandomTagCount; ++i) {
         if (lucia && (i == kTagBeard || i == kTagBeardColour))
@@ -4108,28 +4118,30 @@ std::string menu_caption(const MenuItem& it)
         "Everything at once: 5 to 12 tattoos, 2 to 6 piercings, makeup",
     };
     switch (it.type) {
-    case MenuRow::Randomize:
-        return !g_loop_armed.load() ? "A new random look now"
-               : g_random_loop.load() ? "The loop is running: press to stop it"
-                                      : "Press to start the loop (Loop sets the time)";
-    case MenuRow::Save: return "Keep this look when the random look closes";
-    case MenuRow::Previous: return "Back to the look before this one";
+    // 0.32.143 (Nico): buttons and categories need no caption, only the option rows
     case MenuRow::Kind: return "What a new look changes";
     case MenuRow::Style: {
         const int st = std::clamp(g_random_style.load(), 0, static_cast<int>(std::size(kStyleText)) - 1);
         return kStyleText[st];
     }
     case MenuRow::Loop: return "Set the time between looks, then start it with Randomize";
+    case MenuRow::Camera: return "Free is the game's camera; the others hold a fixed view for screenshots";
     case MenuRow::Underwear: return "Off, a studio set or one of your own sets";
-    case MenuRow::UnderwearSave: return "Put on a bikini from the wardrobe first, then save it";
-    case MenuRow::Group: return "Select: all on or off \xC2\xB7 right: open \xC2\xB7 left: close";
-    case MenuRow::Tag: return "Select: use this in random looks or not";
     default: return "";
     }
 }
 
 void random_panel_tick()
 {
+    {
+        // 0.32.141 (Nico): panel hidden in the random look = the logo small in the bottom right (screenshots)
+        static int mark = -1;
+        const int m = g_random_on.load() && g_panel_hidden.load() && !shop_menu_open() ? 1 : 0;
+        if (m != mark) {
+            overlay_logo_mark(m != 0);
+            mark = m;
+        }
+    }
     static int last = -1;
     input_device_tick();
     const bool keyboard = last_input_device() == InputDevice::Keyboard;
@@ -4187,6 +4199,7 @@ void random_panel_tick()
             menu += "[" + sel + "v|Loop|" + (g_loop_armed.load() ? "every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s"
                                                                   : std::string("Off")) + "\n";
             break;
+        case MenuRow::Camera: menu += "[" + sel + "v|Camera|" + kCamPresets[std::clamp(g_cam_preset.load(), 0, 7)] + "\n"; break;
         case MenuRow::Underwear:
             menu += "[" + sel + "v|Underwear|" + (g_uw_choice.load() < 0 ? std::string("Off") : underwear_set_name()) + "\n";
             break;
@@ -4205,10 +4218,27 @@ void random_panel_tick()
             break;
         }
         }
+        if (r == cur) {
+            // 0.32.140 (Nico): the caption right under its row, wrapped so the panel keeps its width
+            const std::string cap = menu_caption(it);
+            size_t from = 0;
+            while (from < cap.size()) {
+                size_t len = std::min<size_t>(34, cap.size() - from);
+                if (from + len < cap.size()) {
+                    const size_t sp = cap.rfind(' ', from + len);
+                    if (sp != std::string::npos && sp > from)
+                        len = sp - from;
+                }
+                menu += "=" + cap.substr(from, len) + "\n";
+                from += len;
+                while (from < cap.size() && cap[from] == ' ')
+                    ++from;
+            }
+        }
     }
     if (first + kVisible < total)
         menu += "=\xE2\x96\xBC more\n";
-    menu += "=" + menu_caption(rows[cur]) + "\n"; // 0.32.134 (Nico): what the focused row does
+
     const std::string text =
         (g_random_loop.load() ? "~+Loop on \xC2\xB7 next look in " + std::to_string((g_loop_left_ms.load() + 999) / 1000) + " s\n%" +
                                     std::to_string(1000 - std::min(1000, g_loop_left_ms.load() * 1000 / every_ms))
@@ -4281,8 +4311,15 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         }
     }
     const auto what = static_cast<RandomWhat>(g_random_what.load());
-    const bool want = g_random.face_camera && g_random_on.load() && in_game && ped.valid() && !shop_menu_open() &&
-                      what != RandomWhat::All && what != RandomWhat::Tattoos;
+    const int preset = std::clamp(g_cam_preset.load(), 0, 7);
+    static int last_preset = -1;
+    if (preset != last_preset && g_face_cam) {
+        face_cam_off(host, false); // a new position: a new camera (the fov is set when it is made)
+    }
+    last_preset = preset;
+    const bool base = g_random_on.load() && in_game && ped.valid() && !shop_menu_open();
+    const bool want = base && (preset >= 2 || (preset == 1 && g_random.face_camera && what != RandomWhat::All &&
+                                                                 what != RandomWhat::Tattoos));
     if (!want) {
         if (g_face_cam) {
             face_cam_off(host, true);
@@ -4309,12 +4346,25 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         return true;
     };
     vise::Vec3 eye{}, face{};
+    float cam_fov = static_cast<float>(std::clamp(g_random.face_fov, 15, 90));
+    if (preset >= 3) {
+        // 0.32.141: fixed views around the player (x side, y front, z up from the ped's middle)
+        struct View { float ex, ey, ez, tz, fov; };
+        static const View kViews[] = {{0.0f, 1.45f, 0.45f, 0.35f, 45.0f}, {0.0f, 3.1f, 0.2f, -0.05f, 50.0f},
+                                      {0.0f, -1.9f, 0.45f, 0.3f, 50.0f},  {-1.9f, 0.25f, 0.45f, 0.3f, 50.0f},
+                                      {1.9f, 0.25f, 0.45f, 0.3f, 50.0f}};
+        const View& v = kViews[preset - 3];
+        if (!at(v.ex, v.ey, v.ez, eye) || !at(0.0f, 0.0f, v.tz, face))
+            return;
+        cam_fov = v.fov;
+    } else {
     // Hair (0.32.63, Nico): a little further and higher, so the whole hairdo is in the picture; a bit from the side.
-    const bool hair = what == RandomWhat::Hair || what == RandomWhat::HairColour;
+    const bool hair = preset == 1 && (what == RandomWhat::Hair || what == RandomWhat::HairColour);
     const float dist = g_random.face_distance * (hair ? 1.35f : 1.0f), lift = hair ? 0.06f : 0.0f;
     if (!at(hair ? dist * 0.35f : 0.0f, dist, g_random.face_height + 0.03f + lift, eye) ||
         !at(0.0f, 0.0f, g_random.face_height + lift, face))
         return;
+    }
     const bool fresh = !g_face_cam;
     if (fresh) {
         vise::NativeCall c;
@@ -4346,7 +4396,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         if (fov) {
             vise::NativeCall c;
             c.push_i32(g_face_cam);
-            c.push_f32(static_cast<float>(std::clamp(g_random.face_fov, 15, 90)));
+            c.push_f32(cam_fov);
             host.invoke_native(fov, c);
         }
         vise::NativeCall a;
@@ -4514,16 +4564,23 @@ bool is_style_kit(uint32_t k)
 
 // The studio's copy against the player: kits only the copy wears are the underwear, the categories of kits only the
 // player wears are clothes. Styles (a tattoo preview, hair) do not count.
-void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32_t>& player, uint32_t model)
+void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32_t>& player, uint32_t model,
+                     const std::vector<uint32_t>& shop_clothes)
 {
     const auto in = [](const std::vector<uint32_t>& v, uint32_t k) { return std::find(v.begin(), v.end(), k) != v.end(); };
-    std::vector<uint32_t> add, cats;
+    std::vector<uint32_t> add, cats, style_cats;
+    // 0.32.140: categories holding a style of the player (hair ...) are never underwear or clothes: the studio's
+    // tied-back hair sits in the hair category (it was learned as underwear and the hair category as clothes)
+    for (uint32_t k : player)
+        if (is_style_kit(k))
+            if (const uint32_t c = kit_category(k))
+                style_cats.push_back(c);
     for (uint32_t k : shop)
-        if (!in(player, k) && !is_style_kit(k))
+        if (!in(player, k) && !is_style_kit(k) && !in(style_cats, kit_category(k)) && in(shop_clothes, k))
             add.push_back(k);
     for (uint32_t k : player)
         if (!in(shop, k) && !is_style_kit(k))
-            if (const uint32_t c = kit_category(k); c && !in(cats, c))
+            if (const uint32_t c = kit_category(k); c && !in(cats, c) && !in(style_cats, c))
                 cats.push_back(c);
     if (add.empty() || cats.empty() || !model)
         return;
@@ -4538,7 +4595,10 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
     UnderwearLook& l = g_uw_looks[model];
     bool changed = l.add != add;
     l.add = add;
-    if (std::find(l.studio.begin(), l.studio.end(), add) == l.studio.end()) {
+    const bool part_of_other = std::any_of(l.studio.begin(), l.studio.end(), [&](const std::vector<uint32_t>& st) {
+        return st.size() > add.size() && std::all_of(add.begin(), add.end(), [&](uint32_t k) { return in(st, k); });
+    });
+    if (!part_of_other && std::find(l.studio.begin(), l.studio.end(), add) == l.studio.end()) {
         l.studio.push_back(add);
         changed = true;
     }
@@ -4609,6 +4669,8 @@ void underwear_drop_style_sets(EntityHandle ped)
             if (const uint32_t c = kit_category(k))
                 style_cats.push_back(c);
     const auto bad = [&](uint32_t k) {
+        if (npc_kit_has_model(k))
+            return true; // 0.32.141: a previewed NPC style (grill ...), no underwear
         const uint32_t c = kit_category(k);
         return c && std::find(style_cats.begin(), style_cats.end(), c) != style_cats.end();
     };
@@ -4623,6 +4685,21 @@ void underwear_drop_style_sets(EntityHandle ped)
     const size_t add_before = l.add.size();
     l.add.erase(std::remove_if(l.add.begin(), l.add.end(), bad), l.add.end());
     changed = changed || l.add.size() != add_before;
+    const size_t cats_before = l.cats.size();
+    l.cats.erase(std::remove_if(l.cats.begin(), l.cats.end(),
+                                [&](uint32_t c) { return std::find(style_cats.begin(), style_cats.end(), c) != style_cats.end(); }),
+                 l.cats.end());
+    changed = changed || l.cats.size() != cats_before;
+    // a studio set that is only a part of another one (the bikini bottom alone) goes
+    for (size_t i = 0; i < l.studio.size(); ++i)
+        for (size_t j = 0; j < l.studio.size(); ++j)
+            if (i != j && !l.studio[i].empty() && l.studio[i].size() < l.studio[j].size() &&
+                std::all_of(l.studio[i].begin(), l.studio[i].end(), [&](uint32_t k) {
+                    return std::find(l.studio[j].begin(), l.studio[j].end(), k) != l.studio[j].end();
+                })) {
+                l.studio[i].clear();
+                changed = true;
+            }
     if (!changed)
         return;
     // empty or now equal sets go
@@ -4633,7 +4710,8 @@ void underwear_drop_style_sets(EntityHandle ped)
     l.studio = studio;
     l.sets.erase(std::remove_if(l.sets.begin(), l.sets.end(), [](const std::vector<uint32_t>& v) { return v.empty(); }), l.sets.end());
     underwear_looks_save();
-    log("underwear: hair kits taken out of the underwear sets (studio's tied-back hair), %zu studio sets left", l.studio.size());
+    log("underwear: hair kits / hair category taken out of the underwear look (studio's tied-back hair), %zu studio sets, %zu clothing categories",
+        l.studio.size(), l.cats.size());
 }
 
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
@@ -4676,8 +4754,19 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
                 if (!line.empty())
                     log("shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
             }
-            if (!seen[0].empty() && !seen[1].empty())
-                underwear_learn(seen[0], seen[1], g_player_model.load());
+            if (!seen[0].empty() && !seen[1].empty()) {
+                // 0.32.141: only clothing kits (type > 0) of the shop's copy can be underwear; previewed NPC styles
+                // (grillz, tattoos: type 0) were learned as bikini sets
+                std::vector<uint32_t> shop_clothes;
+                for (uint32_t k : seen[0]) {
+                    vise::NativeCall c;
+                    c.push_u32(k);
+                    const int t = host.invoke_native(kit_type_probe, c) == VISE_OK ? c.return_i32() : -1;
+                    if (t > 0 && !npc_kit_has_model(k))
+                        shop_clothes.push_back(k);
+                }
+                underwear_learn(seen[0], seen[1], g_player_model.load(), shop_clothes);
+            }
         }
     }
     {
@@ -5112,6 +5201,12 @@ bool menu_value_change(int dir)
         }
         return false;
     case MenuRow::Kind: ev_next_kind(dir); return true;
+    case MenuRow::Camera:
+        g_cam_preset = (g_cam_preset.load() + (dir > 0 ? 1 : 7)) % 8;
+        play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        g_random_include_gen.fetch_add(1);
+        log("random look: camera %s", kCamPresets[g_cam_preset.load()]);
+        return true;
     case MenuRow::Style: {
         const int n = static_cast<int>(RandomStyle::Count);
         g_random_style = (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
@@ -5223,6 +5318,11 @@ void random_pad_tick(const vise::Host& host)
         case MenuRow::Save: g_pad_events.fetch_or(128); break;
         case MenuRow::Previous: g_pad_events.fetch_or(64); break;
         case MenuRow::Kind: ev_next_kind(1); break;
+        case MenuRow::Camera:
+            g_cam_preset = g_cam_preset.load() == 0 ? 4 : 0;
+            g_random_include_gen.fetch_add(1);
+            play_sound_cue(SoundCue::Tick);
+            break;
         case MenuRow::Style: kept_styles_random_style_next(); break;
         case MenuRow::Loop: {
             const bool armed = !g_loop_armed.load();
