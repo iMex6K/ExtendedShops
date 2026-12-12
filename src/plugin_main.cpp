@@ -70,7 +70,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.32";
+constexpr const char* kVersion = "0.32.36";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -366,6 +366,7 @@ double g_since_tables = 0.0;
 int g_outfit_keep_seconds = 90;
 int g_outfits_max = 60;
 std::string g_start_title, g_start_text, g_ready_text;
+bool g_hot_reloaded = false; // 0.32.33: loaded again into a running game (Nico: say when it is ready again)
 // [Developer] skeleton_probe (0.32.20, default 1 with developer=1): logs the player's skeleton parts (grill/hair fit research)
 bool g_skeleton_probe = true;
 
@@ -500,6 +501,17 @@ void VISE_CALL on_tick(void*, double dt)
             ++shown;
             log_line("self-test 7: card " + std::to_string(shown));
             extshops::show_message(vise::Host(g_host), g_start_title, "Self-test card " + std::to_string(shown), 4.0f, &log_line);
+        }
+    }
+    if (g_hot_reloaded) {
+        // Once the mod's window is up and the player is in the game: a short word that the reload is done.
+        static double waited = 0.0;
+        waited += dt;
+        if ((extshops::overlay_ready() || waited > 10.0) && extshops::player_in_game(vise::Host(g_host))) {
+            g_hot_reloaded = false;
+            const std::string text = std::string("Reloaded: version ") + kVersion + " is ready";
+            log_line(extshops::show_message(vise::Host(g_host), g_start_title, text, 5.0f, nullptr)
+                         ? "hot reload: message shown" : "hot reload: message not shown");
         }
     }
     if (s.enabled && s.start_message)
@@ -642,6 +654,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // "{version}" in the text stands for the mod's version, so the ini never goes out of date.
     g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
     g_start_text = extshops::load_text(g_ini, L"start_message", L"Version {version} loaded");
+    // 0.32.33: the start message was already shown in this game session, so this load is a hot reload.
+    g_hot_reloaded = GetEnvironmentVariableW(L"EXTENDEDSHOPS_GREETED", nullptr, 0) != 0;
     g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
