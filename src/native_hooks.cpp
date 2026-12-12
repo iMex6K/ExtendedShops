@@ -18,6 +18,7 @@
 #include "mod_picture.hpp"
 #include "wheel_trace.hpp"
 #include "native_aliases.hpp"
+#include "npc_outfits.hpp"
 #include "hair_duplicates.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
@@ -1081,6 +1082,12 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         made.complete = own != 0 && !incomplete;
         g_retired_lists.push_back(std::move(made.list)); // the game may still read the span it was given
         made.list.assign(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end());
+        // The menu leaves out tiles whose kit the game has not loaded, so such a tile is never bound and would never
+        // ask for its NPC outfit: a barber's kind tab asks for all of its styles' outfits when it is made (make-up:
+        // 218 styles in 47 models; with on-demand loading only the ~138 already loaded were shown, 0.32.1).
+        if (barber && t->group >= 0)
+            for (const SetEntry& e : made.list)
+                npc_outfit_wanted(e.item);
         if (g_log) {
             char line[180];
             std::snprintf(line, sizeof line, "NPC tab for %s of shop %08X: %zu NPC styles (the row's own tabs: %zu items)%s",
