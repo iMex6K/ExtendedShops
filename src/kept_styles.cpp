@@ -1591,7 +1591,8 @@ SafeMutex g_filled_mutex;
 std::unordered_map<uint32_t, FilledCollection> g_filled;
 
 // ---- the hair tied back in the tattoo studios' Head & Neck (ini tattoo_hair) ----------------------------------
-// Head and neck tattoos were hidden under long hair (Nico 2026-12-12): while a list of Head & Neck is open, every
+// Head and neck tattoos were hidden under long hair (Nico 2026-12-12): while a list of Head & Neck (or Back, for the
+// nape) is open, every
 // preview the studio fills gets a short hairstyle (Lucia a sleek bun, Jason a buzz cut; ini tattoo_hair_lucia /
 // tattoo_hair_jason) in place of the hair the look holds, and the hair comes back with the first preview outside
 // Head & Neck. Only the studio's preview collection is changed: the studio shows its menu on a ped of its own, which
