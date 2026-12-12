@@ -5362,22 +5362,18 @@ void kept_styles_tick(const vise::Host& host, double dt)
                     take_style_off_ped(ped, kit);
                 g_put_on_extra.push_back(kit);
                 probe_kit = kit;
-                probe_t = 0.0;
+                probe_t = double(GetTickCount64() + 5000);
                 log("convert probe: kit %08X put on (was worn: %s)", kit, probe_was_worn ? "yes" : "no");
                 start_dressing(ped, model, true);
                 return;
             }
         }
-        if (probe_kit) {
-            const double before = probe_t;
-            probe_t += dt;
-            if (before < 3.0 && probe_t >= 3.0)
-                body_fit_probe_log("after 3 s");
-            if (before < 7.0 && probe_t >= 7.0) {
-                body_fit_probe_log("after 7 s");
+        if (probe_kit && GetTickCount64() >= static_cast<uint64_t>(probe_t)) {
+            {
+                body_fit_probe_log("after the look load");
                 std::vector<uint32_t> worn, parts;
                 const bool on = ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), probe_kit) != worn.end();
-                log("convert probe: kit %08X %s on the player after 7 s (%zu kits worn)", probe_kit, on ? "IS" : "is NOT", worn.size());
+                log("convert probe: kit %08X %s on the player after the look load (%zu kits worn)", probe_kit, on ? "IS" : "is NOT", worn.size());
                 body_fit_probe_end(probe_kit);
                 take_style_off_ped(ped, probe_kit);
                 if (probe_was_worn)
