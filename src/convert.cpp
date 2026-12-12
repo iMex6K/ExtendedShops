@@ -288,8 +288,24 @@ void convert_tick(double dt)
     g_poll = 0.0;
     // developer / test triggers
     if (exists(g_dir + L"convert.request")) {
+        // optional content: the kinds to convert ("grillz,piercings"), else the chosen ones
+        char kinds[128] = {};
+        if (FILE* f = _wfopen((g_dir + L"convert.request").c_str(), L"r")) {
+            fgets(kinds, sizeof kinds, f);
+            fclose(f);
+        }
         DeleteFileW((g_dir + L"convert.request").c_str());
+        bool saved[kConvKinds];
+        const bool given = strlen(kinds) > 2;
+        for (int k = 0; k < kConvKinds; ++k) {
+            saved[k] = g_want[k];
+            if (given)
+                g_want[k] = strstr(kinds, kKindName[k]) != nullptr;
+        }
         convert_start();
+        if (given)
+            for (int k = 0; k < kConvKinds; ++k)
+                g_want[k] = saved[k];
     }
     if (exists(g_dir + L"convert_measure.request")) {
         DeleteFileW((g_dir + L"convert_measure.request").c_str());
