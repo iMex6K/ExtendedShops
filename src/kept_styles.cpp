@@ -4118,12 +4118,7 @@ std::string menu_caption(const MenuItem& it)
         "Everything at once: 5 to 12 tattoos, 2 to 6 piercings, makeup",
     };
     switch (it.type) {
-    case MenuRow::Randomize:
-        return !g_loop_armed.load() ? "A new random look now"
-               : g_random_loop.load() ? "The loop is running: press to stop it"
-                                      : "Press to start the loop (Loop sets the time)";
-    case MenuRow::Save: return "Keep this look when the random look closes";
-    case MenuRow::Previous: return "Back to the look before this one";
+    // 0.32.143 (Nico): buttons and categories need no caption, only the option rows
     case MenuRow::Kind: return "What a new look changes";
     case MenuRow::Style: {
         const int st = std::clamp(g_random_style.load(), 0, static_cast<int>(std::size(kStyleText)) - 1);
@@ -4132,9 +4127,6 @@ std::string menu_caption(const MenuItem& it)
     case MenuRow::Loop: return "Set the time between looks, then start it with Randomize";
     case MenuRow::Camera: return "Free is the game's camera; the others hold a fixed view for screenshots";
     case MenuRow::Underwear: return "Off, a studio set or one of your own sets";
-    case MenuRow::UnderwearSave: return "Put on a bikini from the wardrobe first, then save it";
-    case MenuRow::Group: return "Select: all on or off \xC2\xB7 right: open \xC2\xB7 left: close";
-    case MenuRow::Tag: return "Select: use this in random looks or not";
     default: return "";
     }
 }
