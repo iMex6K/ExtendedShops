@@ -522,7 +522,7 @@ void tattoo_camera_tick(const vise::Host& host)
     // 0.32.133: H (keyboard) / X, PlayStation square (pad) = back to the game's camera, only on an NPC tattoo tile
     static bool h_was = false;
     const bool h = (GetAsyncKeyState('H') & 0x8000) != 0 && GetForegroundWindow();
-    if (g_focus_kit && ((h && !h_was) || (pad & 4u)))
+    if (g_focus_kit && g_panel_shown && !random_look_on() && ((h && !h_was) || (pad & 4u)))
         reset_camera(host);
     h_was = h;
     // 0.32.133: the zone's last pick wins for every NPC tattoo of the zone (checked twice a second)
