@@ -15,6 +15,7 @@
 #include "item_tables.hpp"
 #include "tattoo_camera.hpp"
 #include "skeleton_probe.hpp"
+#include "body_fit.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "kept_styles.hpp"
@@ -82,6 +83,8 @@ std::wstring g_dir; // plugins\ExtendedShops\ (with the trailing backslash)
 std::wstring g_ini;
 extshops::StyleRules g_rules;
 uintptr_t g_image_base = 0;
+int g_body_fit = 1;               // [ExtendedShops] body_fit
+bool g_body_fit_material = false; // developer: grill colour test
 bool g_hooked = false;
 
 // ---- log file: plugins\ExtendedShops\ExtendedShops.log -----------------------------------------------------------
@@ -308,6 +311,18 @@ void VISE_CALL on_fit_undo(void*)
     extshops::fit_test_request(2);
     menu_message("Grill test undone");
 }
+void VISE_CALL on_body_fit(void*, int32_t on)
+{
+    g_body_fit = on != 0;
+    extshops::body_fit_set(on != 0);
+    WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", on ? L"1" : L"0", g_ini.c_str());
+}
+void VISE_CALL on_body_fit_material(void*)
+{
+    g_body_fit_material = !g_body_fit_material;
+    extshops::body_fit_material_test(g_body_fit_material);
+    menu_message(g_body_fit_material ? "Grill colour test on" : "Grill colour test off");
+}
 void VISE_CALL on_worn_styles(void*, int32_t on)
 {
     g_info_worn_on = on != 0;
@@ -475,6 +490,11 @@ void try_register_menu(double dt)
     ext->register_toggle(page, "Random look: with beard", "Jason also gets a random beard and beard colour",
                          s.random_beard, &on_toggle<&S::random_beard>, const_cast<char*>("Random look: with beard"), next_handle());
 
+    ext->register_toggle(page, "Fit styles to the body",
+                         "NPC styles made for the other body (a man's grill on Lucia ...) use the model for this body where "
+                         "the game has one: every grill, some piercings and hairstyles",
+                         g_body_fit != 0, &on_body_fit, nullptr, next_handle());
+
     // -- debug & developer (own page; falls back to the main page if vise-menu refused the second page)
     const char* dbg = g_menu_debug_page ? debug : page;
     ext->register_action(dbg, "Mod info and settings",
@@ -494,6 +514,8 @@ void try_register_menu(double dt)
                              &on_fit_flatten, nullptr, next_handle());
         ext->register_action(dbg, "Dev: grill test - female grill model", "Male-body grills get the female grill model; then take the grill off and on",
                              &on_fit_swap, nullptr, next_handle());
+        ext->register_action(dbg, "Dev: body fit - grill colour test", "On/off: swapped grills also get a material set that works on the other body's grill",
+                             &on_body_fit_material, nullptr, next_handle());
         ext->register_action(dbg, "Dev: grill test - undo", "Undoes the grill test", &on_fit_undo, nullptr, next_handle());
     }
     g_menu_done = true;
@@ -904,6 +926,16 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::hook_times_enable(s.developer);
     extshops::set_game_calls_host(host);
     g_image_base = extshops::find_game_image();
+    {
+        // [ExtendedShops] body_fit (0.32.62, default 1): styles made for the other body use this body's model where the
+        // game has one (grills, some piercings and hairstyles)
+        g_body_fit = GetPrivateProfileIntW(L"ExtendedShops", L"body_fit", -1, g_ini.c_str());
+        if (g_body_fit < 0) {
+            g_body_fit = 1;
+            WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
+        }
+        extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
+    }
     if (!g_image_base) {
         host_log(VISE_LOG_ERROR, "game image 1.0.2.1 not found - plugin disabled");
         return VISE_ERR_UNAVAILABLE;

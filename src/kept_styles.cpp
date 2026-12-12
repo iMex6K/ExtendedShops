@@ -1,5 +1,7 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
+
+#include "body_fit.hpp"
 #include "notify.hpp"
 #include "overlay_toast.hpp"
 #include "shop_item_kinds.hpp"
@@ -1494,6 +1496,7 @@ bool remove_tile_shown()
 
 void on_preview_kit(uint32_t kit)
 {
+    body_fit_on_preview(kit);
     if (g_dressing.load(std::memory_order_relaxed) || !kit)
         return;
     // One line per style looked at: after a crash in a menu the log's last one names the style that was shown.
@@ -3995,6 +3998,22 @@ void kept_styles_tick(const vise::Host& host, double dt)
             g_waited = kSettleSeconds - kAfterDressSeconds;
         }
         g_player_dressed = false;
+    }
+    {
+        // body fit: styles made for the other body pointed at this body's model; worn ones go off and on again
+        static std::vector<uint32_t> due;
+        for (uint32_t kit : body_fit_tick(ped, model, dt))
+            if (std::find(due.begin(), due.end(), kit) == due.end())
+                due.push_back(kit);
+        if (!due.empty() && g_state == Dress::Idle && !shop_menu_open()) {
+            for (uint32_t kit : due)
+                take_style_off_ped(ped, kit);
+            g_put_on_extra.insert(g_put_on_extra.end(), due.begin(), due.end());
+            log("body fit: %zu worn styles taken off to be put on again with the model for this body", due.size());
+            due.clear();
+            start_dressing(ped, model, true);
+            return;
+        }
     }
     watch_shop_ped();
     tied_hair_tick(ped, model);

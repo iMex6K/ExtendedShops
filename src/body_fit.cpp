@@ -1,0 +1,211 @@
+#include "body_fit.hpp"
+
+#include "rig_pairs.hpp"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <atomic>
+#include <mutex>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace extshops {
+namespace {
+
+constexpr uintptr_t kKitStoresRva = 0xAB566C0; // item_tables.cpp: 0x30 bytes per store
+constexpr uint32_t kJason = 0x1545B75Du, kLucia = 0x3F959856u;
+// A material set the female grill model draws right with (kit 3B367C8F: fr1_001 with the male shop grill's set).
+constexpr uint64_t kGoodGrillMaterial[3] = {0xD2288F458AC8C7E2ull, 0x13B3A5B916AC7F30ull, 0x8DC90D4805245ED9ull};
+
+uintptr_t g_base = 0;
+std::atomic<bool> g_on{true}, g_material{false};
+void (*g_log)(const std::string&) = nullptr;
+
+bool copy(void* dst, uintptr_t src, size_t n)
+{
+    if (src < 0x10000 || src > 0x00007FFFFFFFFFFFull)
+        return false;
+    SIZE_T got = 0;
+    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(src), dst, n, &got) && got == n;
+}
+template <typename T>
+bool rd(uintptr_t p, T& v) { return copy(&v, p, sizeof v); }
+bool write_mem(uintptr_t at, const void* src, size_t n)
+{
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(at), src, n, &done) && done == n;
+}
+
+struct Patch {
+    uintptr_t at;       // the part's model field (+8); 32 bytes: model, material, two more
+    uint64_t old[4];
+    uint64_t mine[4];
+    uint32_t kit;
+};
+std::mutex g_mx;
+std::vector<Patch> g_patches;
+int g_rig = 0;                         // body the patches are for (1 female, 2 male)
+std::vector<uint32_t> g_preview_queue; // kits a shop previewed, patched on the next tick
+std::unordered_set<uint32_t> g_done;   // kits already looked at for this body
+
+// Records of the kits in store 0 (the one the game dresses from), read once per pass.
+std::unordered_map<uint32_t, uintptr_t> g_index;
+void build_index()
+{
+    g_index.clear();
+    uintptr_t stores = 0, records = 0, ctrl = 0;
+    uint32_t groups = 0;
+    if (!rd(g_base + kKitStoresRva, stores) || !stores || !rd(stores + 0x10, records) || !rd(stores + 0x18, groups) ||
+        !rd(stores + 0x20, ctrl) || !groups || groups > (1u << 20))
+        return;
+    std::vector<uint8_t> g(size_t(groups) * 0xD0);
+    if (!copy(g.data(), ctrl, g.size()))
+        return;
+    for (uint32_t gi = 0; gi < groups; ++gi) {
+        const uint8_t* grp = g.data() + size_t(gi) * 0xD0;
+        for (int i = 0; i < 16; ++i) {
+            if (grp[i] & 0x80)
+                continue;
+            uint32_t h, idx;
+            std::memcpy(&h, grp + 0x10 + i * 12, 4);
+            std::memcpy(&idx, grp + 0x10 + i * 12 + 4, 4);
+            g_index.emplace(h, records + size_t(idx) * 0x58);
+        }
+    }
+}
+uintptr_t kit_record(uint32_t kit)
+{
+    const auto it = g_index.find(kit);
+    return it == g_index.end() ? 0 : it->second;
+}
+
+const RigPair* pair_for(uint64_t model, int rig)
+{
+    for (const RigPair& p : kRigPairs)
+        if (p.from == model && p.rig == rig)
+            return &p;
+    return nullptr;
+}
+bool is_grill(uint64_t to) { return to == 0x9B29D574E588E437ull || to == 0x2767914AD41EAA07ull; }
+
+// Points the kit's parts (and its base kits') at the body's models. Returns how many parts changed.
+int fit_kit(uint32_t kit, int rig)
+{
+    int changed = 0;
+    uint32_t k = kit;
+    for (int depth = 0; depth < 4 && k; ++depth) {
+        const uintptr_t rec = kit_record(k);
+        uint32_t base = 0, cnt = 0;
+        uintptr_t parts = 0;
+        if (!rec || !rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
+            break;
+        for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
+            const uintptr_t at = parts + size_t(i) * 184 + 8;
+            uint64_t v[4];
+            if (!copy(v, at, sizeof v))
+                break;
+            const RigPair* p = pair_for(v[0], rig);
+            if (!p)
+                continue;
+            uint64_t n[4] = {p->to, v[1], v[2], v[3]};
+            if (g_material && is_grill(p->to))
+                std::memcpy(n + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial);
+            if (!write_mem(at, n, sizeof n))
+                continue;
+            Patch pt{at, {}, {}, kit};
+            std::memcpy(pt.old, v, sizeof v);
+            std::memcpy(pt.mine, n, sizeof n);
+            g_patches.push_back(pt);
+            ++changed;
+            if (g_log) {
+                char line[200];
+                std::snprintf(line, sizeof line, "body fit: kit %08X (record of %08X) part %u model %016llX -> %016llX for the %s body", kit,
+                              k, i, static_cast<unsigned long long>(v[0]), static_cast<unsigned long long>(p->to),
+                              rig == 1 ? "female" : "male");
+                g_log(line);
+            }
+        }
+        k = base;
+    }
+    return changed;
+}
+
+void undo_all()
+{
+    int back = 0;
+    for (auto it = g_patches.rbegin(); it != g_patches.rend(); ++it) {
+        uint64_t now[4];
+        if (copy(now, it->at, sizeof now) && !std::memcmp(now, it->mine, sizeof now) && write_mem(it->at, it->old, sizeof it->old))
+            ++back;
+    }
+    if (g_log && !g_patches.empty())
+        g_log("body fit: " + std::to_string(back) + " of " + std::to_string(g_patches.size()) + " parts back to the game's models");
+    g_patches.clear();
+    g_done.clear();
+}
+
+} // namespace
+
+void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&))
+{
+    g_base = image_base;
+    g_on = on;
+    g_log = log;
+}
+void body_fit_set(bool on) { g_on = on; }
+void body_fit_material_test(bool on)
+{
+    g_material = on;
+    std::lock_guard<std::mutex> l(g_mx);
+    undo_all(); // the next tick fits again, with or without the material
+}
+void body_fit_on_preview(uint32_t kit)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (g_preview_queue.size() < 64)
+        g_preview_queue.push_back(kit);
+}
+
+std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
+{
+    std::vector<uint32_t> reload;
+    static double since = 0.0;
+    since += dt;
+    std::lock_guard<std::mutex> l(g_mx);
+    const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
+    if (rig != g_rig) {
+        undo_all();
+        g_rig = rig;
+        since = 10.0;
+    }
+    if (!rig || !g_base)
+        return reload;
+    static double since_clear = 0.0;
+    if ((since_clear += dt) >= 30.0) { // kits stream out and in again: look at them anew now and then
+        since_clear = 0.0;
+        g_done.clear();
+    }
+    if (!g_preview_queue.empty()) {
+        build_index();
+        for (uint32_t kit : g_preview_queue)
+            if (g_done.insert(kit).second)
+                fit_kit(kit, rig);
+        g_preview_queue.clear();
+    }
+    if (since < 2.0)
+        return reload;
+    since = 0.0;
+    std::vector<uint32_t> kits, parts;
+    if (!ped.valid() || !ped_worn_kits(ped, kits, parts))
+        return reload;
+    bool indexed = false;
+    for (uint32_t kit : kits)
+        if (g_done.insert(kit).second && ((indexed || (build_index(), indexed = true)), fit_kit(kit, rig) > 0))
+            reload.push_back(kit);
+    return reload;
+}
+
+} // namespace extshops
