@@ -59,7 +59,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.30.0";
+constexpr const char* kVersion = "0.30.1";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -540,6 +540,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         return VISE_ERR_UNAVAILABLE;
     }
     extshops::set_logo_file(g_dir + L"logo.png", s.mod_symbol ? g_dir + L"symbol.png" : std::wstring());
+    extshops::mod_picture_swap_red_blue(GetPrivateProfileIntW(L"Developer", L"logo_swap_red_blue", 1, g_ini.c_str()) != 0);
     extshops::mod_picture_fill(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 75, g_ini.c_str())));
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
     log_line(r.details);

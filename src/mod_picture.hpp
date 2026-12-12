@@ -42,6 +42,9 @@ void* mod_picture_asset(void* context, void* data, void* place);
 // The logo texture's size in pixels (0 while unknown, e.g. after a reload of the mod in a running game).
 void mod_picture_size(uint32_t& width, uint32_t& height);
 
+// Whether red and blue are swapped before the pixels go to the game (default yes, see mod_picture.cpp).
+void mod_picture_swap_red_blue(bool on);
+
 // How much of a tile the logo fills, in percent (20 to 100); the rest is a clear margin. Set before the load.
 void mod_picture_fill(int percent);
 
