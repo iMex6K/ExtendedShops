@@ -20,5 +20,9 @@ bool overlay_ready();
 bool overlay_show(const std::string& title, const std::string& line, float seconds);
 // A list ('\n' between entries) in a smaller font, for `seconds`; queued like any message.
 bool overlay_show_list(const std::string& title, const std::string& lines, float seconds);
+// 0.32.47: the debug panel, a window of its own at the left edge beside the messages; stays (refreshed by calling
+// again) until overlay_panel_hide. Shown only while the game is in front.
+bool overlay_panel(const std::string& title, const std::string& lines);
+void overlay_panel_hide();
 
 } // namespace extshops

@@ -28,7 +28,14 @@ struct Text {
     UINT ms;
     ULONGLONG at = 0; // when it was asked for
     bool list = false; // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
+    bool panel = false; // 0.32.47: the debug panel, a window of its own at the left edge that stays until hidden
 };
+constexpr UINT kPanelMsg = WM_APP + 0x52; // lParam = new Text for the panel, 0 = hide it
+HWND g_panel_window = nullptr;
+HBITMAP g_panel_bitmap = nullptr;
+SIZE g_panel_size{};
+POINT g_panel_place{};
+bool g_panel_on = false; // asked for (shown while the game is in front)
 constexpr UINT_PTR kWaitTimer = 3;      // looks every 200 ms whether the next waiting message can be shown
 constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
 std::deque<Text*> g_waiting;            // UI thread only
@@ -96,6 +103,27 @@ void push(BYTE alpha)
     SelectObject(mem, old);
     DeleteDC(mem);
     ReleaseDC(nullptr, screen);
+}
+
+void push_panel(bool show)
+{
+    if (!g_panel_window)
+        return;
+    if (!show || !g_panel_bitmap) {
+        ShowWindow(g_panel_window, SW_HIDE);
+        return;
+    }
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    HGDIOBJ old = SelectObject(mem, g_panel_bitmap);
+    POINT from{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_panel_window, screen, &g_panel_place, &g_panel_size, mem, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    SetWindowPos(g_panel_window, HWND_TOPMOST, g_panel_place.x, g_panel_place.y, g_panel_size.cx, g_panel_size.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 // Draws the card into a 32-bit picture with alpha: a dark panel with round corners, a pink bar, the logo, the
@@ -213,11 +241,20 @@ void build(const Text& t)
     DeleteObject(title_font);
     DeleteObject(line_font);
 
+    const int margin_x = screen_w / 40, margin_y = screen_h / 14;
+    if (t.panel) {
+        // The panel: left edge, a quarter down, clear of the message corner and of the minimap (bottom left).
+        if (g_panel_bitmap)
+            DeleteObject(g_panel_bitmap);
+        g_panel_bitmap = bmp;
+        g_panel_size = {w, h};
+        g_panel_place = {area.left + margin_x, area.top + std::max(margin_y, std::min<int>(screen_h / 4, screen_h * 3 / 4 - h))};
+        return;
+    }
     if (g_bitmap)
         DeleteObject(g_bitmap);
     g_bitmap = bmp;
     g_size = {w, h};
-    const int margin_x = screen_w / 40, margin_y = screen_h / 14;
     const bool right = g_corner == 0 || g_corner == 2, bottom = g_corner >= 2;
     g_place = {right ? area.right - margin_x - w : area.left + margin_x,
                bottom ? area.bottom - margin_y - h : area.top + margin_y};
@@ -230,6 +267,11 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == kWaitTimer) {
             // Only over the game: while another program is in front, messages wait (and one up is hidden).
             const bool front = game_in_front();
+            if (h == g_window && g_panel_window) {
+                const bool panel_up = IsWindowVisible(g_panel_window) != FALSE;
+                if (panel_up != (g_panel_on && front))
+                    push_panel(g_panel_on && front);
+            }
             if (g_visible && !front) {
                 KillTimer(h, kHideTimer);
                 KillTimer(h, kFadeTimer);
@@ -312,11 +354,24 @@ DWORD WINAPI ui_thread(void*)
     MSG msg;
     // The message queue exists now: overlay_show may post.
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
+    g_panel_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                     wc.lpszClassName, L"ExtendedShops debug", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
+                                     instance, nullptr);
     if (g_window)
         SetTimer(g_window, kWaitTimer, 200, nullptr);
     g_thread_id = GetCurrentThreadId();
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == kPanelMsg) {
+            Text* t = reinterpret_cast<Text*>(msg.lParam);
+            g_panel_on = t != nullptr;
+            if (t) {
+                build(*t);
+                delete t;
+            }
+            push_panel(g_panel_on && game_in_front());
+            continue;
+        }
         if (msg.message == kShow) {
             Text* t = reinterpret_cast<Text*>(msg.lParam);
             t->at = GetTickCount64();
@@ -342,6 +397,12 @@ DWORD WINAPI ui_thread(void*)
     if (g_window)
         DestroyWindow(g_window);
     g_window = nullptr;
+    if (g_panel_window)
+        DestroyWindow(g_panel_window);
+    g_panel_window = nullptr;
+    if (g_panel_bitmap)
+        DeleteObject(g_panel_bitmap);
+    g_panel_bitmap = nullptr;
     if (g_bitmap)
         DeleteObject(g_bitmap);
     g_bitmap = nullptr;
@@ -399,6 +460,26 @@ bool overlay_show(const std::string& title, const std::string& line, float secon
 bool overlay_show_list(const std::string& title, const std::string& lines, float seconds)
 {
     return post_text(title, lines, seconds, true);
+}
+
+bool overlay_panel(const std::string& title, const std::string& lines)
+{
+    const DWORD id = g_thread_id.load();
+    if (!id || !g_window)
+        return false;
+    auto* t = new Text{wide(title), wide(lines), 0};
+    t->list = t->panel = true;
+    if (!PostThreadMessageW(id, kPanelMsg, 0, reinterpret_cast<LPARAM>(t))) {
+        delete t;
+        return false;
+    }
+    return true;
+}
+
+void overlay_panel_hide()
+{
+    if (const DWORD id = g_thread_id.load())
+        PostThreadMessageW(id, kPanelMsg, 0, 0);
 }
 
 } // namespace extshops
