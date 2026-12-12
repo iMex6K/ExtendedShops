@@ -67,6 +67,7 @@ void send_key(WORD vk)
     if (g_key_down)
         key_event(g_key_down, true);
     key_event(vk, false);
+    input_device_ignore_keys(400); // 0.32.138 (Nico 16:07: panel always showed the keyboard keys)
     g_key_down = vk;
     g_key_down_at = GetTickCount64();
 }
