@@ -239,8 +239,78 @@ void stream_test_line(const char* line)
     if (g_log)
         g_log(out);
 }
+
+// Replacement route (0.32.124): the game only streams models that its own catalog lists, so a converted model is
+// given to the game under the ORIGINAL model's name: while the body it was made for is played, that model's
+// streaming slot points at the converted file (only while the slot is not loaded); for the other body it gets
+// its own file back. converted.txt: "replace <model hash64> <rig> <file under plugins\ExtendedShops\>".
+struct Repl {
+    uint64_t hash;
+    uint8_t rig;
+    std::string path;
+    uint32_t raw = 0xFFFF, own = 0;
+    bool ours = false, failed = false;
+};
+std::vector<Repl> g_repl;
+std::string g_dir_utf8;
+bool replaced_now(uint64_t model, int rig)
+{
+    for (const Repl& r : g_repl)
+        if (r.hash == model && r.rig == rig)
+            return r.ours;
+    return false;
+}
+bool slot_loaded(uint32_t str) { return reinterpret_cast<uint8_t (*)(uint32_t)>(g_base + 0x4E51F40)(str) != 0; }
+bool slot_handle(uint32_t str, uint32_t& h)
+{
+    uintptr_t harr = 0;
+    return rd(g_base + 0xABCC598, harr) && harr && rd(harr + uintptr_t(str & 0xFFFFFFF) * 4, h);
+}
+void set_handle(uint32_t str, uint32_t h)
+{
+    uint32_t s2 = str;
+    reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, h);
+    reinterpret_cast<void (*)(uint32_t, uint8_t)>(g_base + 0x55AEC40)(str, 1);
+}
+// Returns true when a replacement went on (kits fitted with a stand-in model must be dressed again).
+bool repl_tick(int rig)
+{
+    bool on_now = false;
+    for (Repl& r : g_repl) {
+        const bool want = rig == r.rig && !r.failed;
+        if (want == r.ours)
+            continue;
+        const uint32_t str = str_of(r.hash);
+        uint32_t h = 0;
+        if (str == 0xFFFFFFFF || slot_loaded(str) || !slot_handle(str, h))
+            continue; // in use: try again later
+        char line[400];
+        if (want) {
+            if (r.raw == 0xFFFF)
+                r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
+            if (r.raw == 0xFFFF) {
+                r.failed = true;
+                snprintf(line, sizeof line, "body fit: converted file %s for model %016llX could not be opened", r.path.c_str(), (unsigned long long)r.hash);
+            } else {
+                r.own = h;
+                set_handle(str, r.raw);
+                r.ours = on_now = true;
+                snprintf(line, sizeof line, "body fit: model %016llX now streams from the converted file %s (own file %08X)", (unsigned long long)r.hash, r.path.c_str(), h);
+            }
+        } else {
+            set_handle(str, r.own);
+            r.ours = false;
+            snprintf(line, sizeof line, "body fit: model %016llX streams from its own file again", (unsigned long long)r.hash);
+        }
+        if (g_log)
+            g_log(line);
+    }
+    return on_now;
+}
 const RigPair* pair_for(uint64_t model, int rig)
 {
+    if (replaced_now(model, rig))
+        return nullptr; // the model itself streams the converted file
     for (const RigPair& p : g_converted)
         if (p.from == model && p.rig == rig && !g_bad_converted.count(p.to)) {
             static std::unordered_map<uint64_t, bool> known;
@@ -455,6 +525,20 @@ void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::st
 void body_fit_load_converted(const std::wstring& file)
 {
     g_converted.clear();
+    for (Repl& r : g_repl) // a reload of the list: slots back first
+        if (r.ours) {
+            const uint32_t str = str_of(r.hash);
+            if (str != 0xFFFFFFFF && !slot_loaded(str))
+                set_handle(str, r.own);
+        }
+    g_repl.clear();
+    {
+        const size_t slash = file.find_last_of(L"\\/");
+        const std::wstring dir = slash == std::wstring::npos ? std::wstring() : file.substr(0, slash + 1);
+        char buf[600] = {};
+        WideCharToMultiByte(CP_UTF8, 0, dir.c_str(), -1, buf, sizeof buf, nullptr, nullptr);
+        g_dir_utf8 = buf;
+    }
     FILE* f = _wfopen(file.c_str(), L"r");
     if (!f)
         return;
@@ -462,12 +546,22 @@ void body_fit_load_converted(const std::wstring& file)
     while (fgets(line, sizeof line, f)) {
         unsigned long long a = 0, b = 0;
         unsigned rig = 0;
+        char path[300] = {};
+        if (sscanf(line, "replace %llx %u %299[^\r\n]", &a, &rig, path) == 3 && (rig == 1 || rig == 2)) {
+            Repl r;
+            r.hash = a;
+            r.rig = uint8_t(rig);
+            r.path = path;
+            g_repl.push_back(r);
+            continue;
+        }
         if (sscanf(line, "%llx %llx %u", &a, &b, &rig) == 3 && (rig == 1 || rig == 2))
             g_converted.push_back(RigPair{a, b, uint8_t(rig)});
     }
     fclose(f);
     if (g_log)
-        g_log("body fit: " + std::to_string(g_converted.size()) + " converted models listed in converted.txt");
+        g_log("body fit: " + std::to_string(g_converted.size()) + " converted models and " + std::to_string(g_repl.size()) +
+              " converted files listed in converted.txt");
 }
 void body_fit_set(bool on) { g_on = on; }
 void body_fit_material_test(bool on)
@@ -480,6 +574,7 @@ void body_fit_shutdown()
 {
     std::lock_guard<std::mutex> l(g_mx);
     undo_all();
+    repl_tick(0); // slots that are not in use get their own files back
 }
 void body_fit_on_preview(uint32_t kit)
 {
@@ -517,6 +612,20 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     if (since < 2.0)
         return reload;
     since = 0.0;
+    if (!g_repl.empty() && repl_tick(rig)) {
+        // kits fitted with the other body's stand-in model while the slot was busy: back to the model itself
+        std::vector<uint32_t> again;
+        for (const Patch& pt : g_patches)
+            if (replaced_now(pt.old[0], rig) && std::find(again.begin(), again.end(), pt.kit) == again.end())
+                again.push_back(pt.kit);
+        undo_all();
+        std::vector<uint32_t> kits, parts;
+        if (ped.valid() && ped_worn_kits(ped, kits, parts))
+            for (uint32_t k : again)
+                if (std::find(kits.begin(), kits.end(), k) != kits.end())
+                    reload.push_back(k);
+        return reload;
+    }
     std::vector<uint32_t> kits, parts;
     if (!ped.valid() || !ped_worn_kits(ped, kits, parts))
         return reload;
