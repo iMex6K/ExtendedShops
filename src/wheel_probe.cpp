@@ -3,9 +3,13 @@
 
 #include <windows.h>
 
+#include "game_calls.hpp"
+
 #include <cstdarg>
 #include <cstdio>
 #include <initializer_list>
+#include <string>
+#include <vector>
 
 namespace extshops {
 namespace {
@@ -32,6 +36,9 @@ constexpr uint32_t kAppearanceOutfit = 0x3DB5F65Au;
 std::wstring g_dir;
 void (*g_log)(const std::string&) = nullptr;
 double g_since_check = 0.0;
+std::vector<uint32_t> g_items;      // probes 7/8: item keys read from the request file
+uint32_t g_inventory = 0;
+double g_put_on_in = -1.0;          // probe 8: seconds until the items are put on again
 
 struct Result {
     bool ok = false;
@@ -162,6 +169,27 @@ void run(const vise::Host& host, int step)
     case 5:
         replace_handle(host, p, kAppearanceOutfit, true);
         break;
+    case 7:
+    case 8: {
+        const uint32_t inv = p.character == 0xD058819Fu ? 0xC0000002u : p.character == 0x072B3FF4u ? 0xC0000003u : 0;
+        g_inventory = inv;
+        for (uint32_t item : g_items) {
+            const bool worn = inventory_item_worn(inv, item);
+            int64_t answer = -1;
+            if (step == 7) {
+                const bool ok = put_on_inventory_item(inv, item, &answer);
+                log("wheel probe equip: inventory %08X item %08X worn %d, put on again (%d) -> %lld", inv, item, worn,
+                    ok, static_cast<long long>(answer));
+            } else {
+                const TakeOff t = take_off_inventory_item(inv, item, &answer);
+                log("wheel probe off/on: inventory %08X item %08X worn %d, taken off (%d) -> %lld, on again in 2 s", inv,
+                    item, worn, static_cast<int>(t), static_cast<long long>(answer));
+            }
+        }
+        if (step == 8)
+            g_put_on_in = 2.0;
+        break;
+    }
     default:
         if (p.partner)
             log_state(host, "partner", p.partner);
@@ -181,13 +209,32 @@ void wheel_probe_configure(const std::wstring& dir, void (*logger)(const std::st
 void wheel_probe_tick(const vise::Host& host, double dt)
 {
     g_since_check += dt;
+    if (g_put_on_in >= 0.0) {
+        g_put_on_in -= dt;
+        if (g_put_on_in < 0.0)
+            for (uint32_t item : g_items) {
+                int64_t answer = -1;
+                const bool ok = put_on_inventory_item(g_inventory, item, &answer);
+                log("wheel probe off/on: item %08X put on again (%d) -> %lld, worn now %d", item, ok,
+                    static_cast<long long>(answer), inventory_item_worn(g_inventory, item));
+            }
+    }
     if (g_since_check < 1.0 || g_dir.empty())
         return;
     g_since_check = 0.0;
-    for (int step = 1; step <= 6; ++step) {
+    for (int step = 1; step <= 8; ++step) {
         const std::wstring path = g_dir + L"wheel_probe" + std::to_wstring(step) + L".request";
         if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
             continue;
+        if (step >= 7) { // the file names the items, in hex, separated by spaces or lines
+            g_items.clear();
+            if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+                unsigned int v = 0;
+                while (std::fscanf(f, "%x", &v) == 1)
+                    g_items.push_back(v);
+                std::fclose(f);
+            }
+        }
         DeleteFileW(path.c_str());
         run(host, step);
     }
