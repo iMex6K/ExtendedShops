@@ -636,7 +636,7 @@ void dump_meshes(const std::vector<Piece>& pieces, void (*log)(const std::string
 // (header +0x60, base of the decoded positions) so it lines up with the mouth piece. Undo puts the base back.
 struct Moved {
     uintptr_t at = 0;
-    std::vector<uint8_t> old;
+    std::vector<uint8_t> old, mine; // the game's bytes and ours (put back only while ours are still there)
 };
 std::vector<Moved> g_moved;
 std::vector<Blob> g_grill_blobs; // the grill's blobs found by the last search (for the flatten test)
@@ -654,9 +654,11 @@ bool write_mem(uintptr_t at, const void* src, size_t n)
 void fit_undo(void (*log)(const std::string&))
 {
     int back = 0;
-    for (auto it = g_moved.rbegin(); it != g_moved.rend(); ++it)
-        if (write_mem(it->at, it->old.data(), it->old.size()))
+    for (auto it = g_moved.rbegin(); it != g_moved.rend(); ++it) {
+        std::vector<uint8_t> now(it->mine.size());
+        if (copy(now.data(), it->at, now.size()) && now == it->mine && write_mem(it->at, it->old.data(), it->old.size()))
             ++back;
+    }
     log("fit test: " + std::to_string(back) + " of " + std::to_string(g_moved.size()) + " changes put back");
     g_moved.clear();
 }
@@ -668,8 +670,132 @@ bool patch(uintptr_t at, const void* src, size_t n)
     m.old.resize(n);
     if (!copy(m.old.data(), at, n) || !write_mem(at, src, n))
         return false;
+    m.mine.assign(static_cast<const uint8_t*>(src), static_cast<const uint8_t*>(src) + n);
     g_moved.push_back(std::move(m));
     return true;
+}
+
+bool blob_matches(const Blob& bl, const Box& mb)
+{
+    // x and y as the model's; z only by its extent (the blob's z can start from another origin)
+    bool same = std::fabs((bl.hi[2] - bl.lo[2]) - mb.h()) < 0.006f;
+    for (int a = 0; a < 2; ++a)
+        same = same && std::fabs(bl.lo[a] - mb.lo[a]) < 0.006f && std::fabs(bl.hi[a] - mb.hi[a]) < 0.006f;
+    return same;
+}
+
+
+// Words for positions in a box: the decode of parse_blob turned round (x, y 24-bit, z 16-bit).
+uint64_t encode_word(const float* base, const float* step, const double* p)
+{
+    const double top[3] = {16777215.0, 16777215.0, 65535.0};
+    uint32_t q[3];
+    for (int k = 0; k < 3; ++k) {
+        double t = step[k] > 0 ? std::round((p[k] - base[k]) / step[k]) : 0;
+        q[k] = static_cast<uint32_t>(std::min(std::max(t, 0.0), top[k]));
+    }
+    return uint64_t(q[0] & 0xFF) | (uint64_t(q[1] & 0xFF) << 8) | (uint64_t(q[0] >> 8) << 16) | (uint64_t(q[1] >> 8) << 32) |
+           (uint64_t(q[2]) << 48);
+}
+
+// Moves a blob's points by dy/dz the way Modmee's clothing shapes write (clothmesh.inc cm_words/cm_put, GPL-3.0): a box
+// that holds the old and the new points, the points' words for that box, the words first, then the box.
+bool move_blob(const Blob& bl, float dy, float dz, void (*log)(const std::string&))
+{
+    uint8_t hdr[0x80];
+    if (!copy(hdr, bl.at, sizeof hdr))
+        return false;
+    uint32_t w0;
+    std::memcpy(&w0, hdr, 4);
+    if (w0 != 0x4042)
+        return false;
+    float base[3], step[3];
+    std::memcpy(base, hdr + 0x60, 12);
+    std::memcpy(step, hdr + 0x70, 12);
+    std::vector<uint64_t> w(bl.n);
+    if (!copy(w.data(), bl.at + 0x80, w.size() * 8))
+        return false;
+    std::vector<double> q(size_t(bl.n) * 3);
+    double lo[3] = {1e9, 1e9, 1e9}, hi[3] = {-1e9, -1e9, -1e9};
+    for (uint32_t i = 0; i < bl.n; ++i) {
+        const uint64_t v = w[i];
+        const uint32_t qa = static_cast<uint32_t>((((v >> 16) & 0xffff) << 8) | (v & 0xff));
+        const uint32_t qb = static_cast<uint32_t>((((v >> 32) & 0xffff) << 8) | ((v >> 8) & 0xff));
+        const uint32_t qc = static_cast<uint32_t>(v >> 48);
+        const double p[3] = {double(base[0]) + double(step[0]) * qa, double(base[1]) + double(step[1]) * qb + dy,
+                             double(base[2]) + double(step[2]) * qc + dz};
+        for (int k = 0; k < 3; ++k) {
+            q[3 * i + k] = p[k];
+            lo[k] = std::min(lo[k], p[k]);
+            hi[k] = std::max(hi[k], p[k]);
+        }
+    }
+    const double top[3] = {16777215.0, 16777215.0, 65535.0};
+    float nb[3], ns[3];
+    for (int k = 0; k < 3; ++k) {
+        // the old box and the new points together
+        const double l = std::min<double>(lo[k], base[k]), h = std::max<double>(hi[k], base[k] + double(step[k]) * top[k]);
+        nb[k] = static_cast<float>(l);
+        ns[k] = static_cast<float>((h - l) / top[k]);
+    }
+    std::vector<uint64_t> nw(bl.n);
+    for (uint32_t i = 0; i < bl.n; ++i)
+        nw[i] = encode_word(nb, ns, &q[3 * i]);
+    uint8_t box[0x1C];
+    std::memcpy(box, nb, 12);
+    std::memcpy(box + 12, hdr + 0x6C, 4);
+    std::memcpy(box + 16, ns, 12);
+    if (!patch(bl.at + 0x80, nw.data(), nw.size() * 8) || !patch(bl.at + 0x60, box, sizeof box))
+        return false;
+    char line[300];
+    std::snprintf(line, sizeof line, "fit test: blob %p (%u vertices) points moved y %.4f z %.4f; box z %.4f step %.3g -> %.4f step %.3g",
+                  reinterpret_cast<void*>(bl.at), bl.n, dy, dz, base[2], step[2], nb[2], ns[2]);
+    log(line);
+    return true;
+}
+
+// The grill's blobs near its own models (each level of detail, two steps inside the resource memory).
+std::vector<Blob> blobs_near(uintptr_t entry, const Box& box)
+{
+    std::vector<Blob> out;
+    uintptr_t lo = 0, hi = 0, m0 = 0;
+    if (!rd(entry, m0) || !reservation_of(m0, lo, hi))
+        return out;
+    std::unordered_set<uintptr_t> seen;
+    std::vector<uint64_t> a(0x80), b(0x80);
+    const auto node = [&](uintptr_t at, std::vector<uint64_t>& o) -> size_t {
+        for (size_t len = 0x400; len >= 0x40; len /= 2)
+            if (copy(o.data(), at, len))
+                return len / 8;
+        return 0;
+    };
+    const auto try_blob = [&](uint64_t v) {
+        if ((v & 0xFFFF) || !seen.insert(v).second)
+            return;
+        uint32_t w0 = 0;
+        Blob bl;
+        if (rd(v, w0) && w0 == 0x4042 && parse_blob(v, bl) && blob_matches(bl, box))
+            out.push_back(bl);
+    };
+    for (int l = 0; l < 3; ++l) {
+        uintptr_t m = 0;
+        if (!rd(entry + size_t(l) * 0x18, m) || m < lo || m >= hi)
+            continue;
+        const size_t na = node(m, a);
+        for (size_t i = 0; i < na; ++i) {
+            const uint64_t v = a[i];
+            if (v < lo || v >= hi || (v & 7))
+                continue;
+            try_blob(v);
+            if (!seen.insert(v ^ 1).second)
+                continue;
+            const size_t nb = node(v, b);
+            for (size_t k = 0; k < nb; ++k)
+                if (b[k] >= lo && b[k] < hi && !(b[k] & 7))
+                    try_blob(b[k]);
+        }
+    }
+    return out;
 }
 
 // Flatten test: every z word of the grill's blobs set to 0, so the grill is drawn flat at its lowest point. Shows
@@ -746,6 +872,20 @@ void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&)
         log("fit test: player appearance not readable");
         return;
     }
+    // first the blobs right next to the grill's own models (fast, on this thread)
+    for (const Piece& p : pieces) {
+        if (p.model != grill->model)
+            continue;
+        const std::vector<Blob> close_by = blobs_near(p.entry, grill->b);
+        std::snprintf(line, sizeof line, "fit test: %zu grill blobs next to its models", close_by.size());
+        log(line);
+        if (!close_by.empty()) {
+            g_grill_blobs = close_by;
+            for (const Blob& bl : close_by)
+                move_blob(bl, dy, dz, log);
+            return;
+        }
+    }
     g_pending_box = grill->b;
     g_pending_dz = dz;
     g_pending_dy = dy;
@@ -753,15 +893,6 @@ void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&)
     g_walk.state.store(1);
     std::thread(walk_thread, handler, app).detach();
     log("fit test: vertex search started (Modmee-style walk)");
-}
-
-bool blob_matches(const Blob& bl, const Box& mb)
-{
-    // x and y as the model's; z only by its extent (the blob's z can start from another origin)
-    bool same = std::fabs((bl.hi[2] - bl.lo[2]) - mb.h()) < 0.006f;
-    for (int a = 0; a < 2; ++a)
-        same = same && std::fabs(bl.lo[a] - mb.lo[a]) < 0.006f && std::fabs(bl.hi[a] - mb.hi[a]) < 0.006f;
-    return same;
 }
 
 void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&))
@@ -789,12 +920,7 @@ void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&)
         if (!blob_matches(bl, g_pending_box))
             continue;
         g_grill_blobs.push_back(bl);
-        float nb[3] = {bl.base[0], bl.base[1] + g_pending_dy, bl.base[2] + g_pending_dz}; // x, y, z (up)
-        if (patch(bl.at + 0x60, nb, sizeof nb)) {
-            std::snprintf(line, sizeof line, "fit test: blob %p (%u vertices) base y %.5f z %.5f -> y %.5f z %.5f", reinterpret_cast<void*>(bl.at), bl.n,
-                          bl.base[1], bl.base[2], nb[1], nb[2]);
-            log(line);
-        }
+        move_blob(bl, g_pending_dy, g_pending_dz, log);
     }
     std::snprintf(line, sizeof line, "fit test: %zu copies of a grill blob's base/step elsewhere", g_walk.copies.size());
     log(line);
