@@ -79,6 +79,7 @@ struct RandomLookOptions {
     int style = 2;                // RandomStyle at start (Balanced)
     uint16_t pad_style = 0x0100;  // with pad_hold (R3 + LB): next style (0.32.65)
     uint16_t pad_underwear = 0x0200; // with pad_hold (R3 + RB): underwear only on/off
+    uint16_t pad_include = 0x8000;   // 0.32.98, with pad_hold (R3 + Y): the shown kind in or out of "Everything"
     uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
     bool pad_messages = true;
     bool panel = true;          // a panel with the settings and buttons while random mode is on
@@ -104,7 +105,9 @@ bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
 int kept_styles_loop_seconds();
 void kept_styles_set_loop_seconds(int seconds); // from the menu (0.32.65)
-void kept_styles_set_random_include(int kind, bool on); // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
+void kept_styles_set_random_include(int kind, bool on);
+// 0.32.98: a kind switched in or out of "Everything" on the controller: kind | on << 8, -1 when none (for the menu/ini)
+int kept_styles_take_include_change(); // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
 void kept_styles_random_style_next(); // Natural -> Balanced -> Bold -> Wild -> Natural
 const char* kept_styles_random_style_name();
 // Called when the controller changes the mode or the loop (the menu's toggles follow).

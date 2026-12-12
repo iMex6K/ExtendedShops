@@ -77,7 +77,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.97";
+constexpr const char* kVersion = "0.32.100";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -216,6 +216,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_keep = buttons(L"pad_keep", L"right");
     g_random.pad_style = buttons(L"pad_style", L"lb");
     g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
+    g_random.pad_include = buttons(L"pad_include", L"y");
     {
         // clean | natural | balanced | glam | bold | inked | punk | wild
         wchar_t text[32] = {};
@@ -318,6 +319,8 @@ void VISE_CALL on_loop_speed(void*)
 
 void VISE_CALL on_random_include(void* user, int32_t on)
 {
+    if (g_menu_echo.load())
+        return; // 0.32.98: the controller switched it, ini written already
     static const wchar_t* keys[] = {L"everything_hair", L"everything_hair_colour", L"everything_makeup", L"everything_tattoos",
                                     L"everything_piercings", L"everything_grillz"};
     const int kind = static_cast<int>(reinterpret_cast<intptr_t>(user));
@@ -489,6 +492,7 @@ vise_menu_ext_handle_t g_menu_page = 0;
 vise_menu_ext_handle_t g_menu_debug_page = 0; // 0.32.54: debug & developer tools
 std::vector<vise_menu_ext_handle_t> g_menu_items;
 size_t g_random_mode_item = SIZE_MAX, g_random_loop_item = SIZE_MAX;
+size_t g_include_items[6] = {SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX}; // 0.32.98
 
 vise_menu_ext_handle_t* next_handle()
 {
@@ -607,9 +611,12 @@ void try_register_menu(double dt)
                                        "Random everything: tattoos", "Random everything: piercings", "Random everything: grillz"};
         const bool now[] = {g_random.inc_hair, g_random.inc_hair_colour, g_random.inc_makeup, g_random.inc_tattoos, g_random.inc_piercings,
                             g_random.inc_grillz};
-        for (int i = 0; i < 6; ++i)
-            ext->register_toggle(page, labels[i], "On: \"Everything\" rolls this kind too. Off: it stays as it is (saved in the ini)",
+        for (int i = 0; i < 6; ++i) {
+            ext->register_toggle(page, labels[i], "On: \"Everything\" rolls this kind too. Off: it stays as it is (saved in the ini). "
+                                 "Controller while random look is on: pick the kind, then R3 + Y",
                                  now[i] ? 1 : 0, &on_random_include, reinterpret_cast<void*>(static_cast<intptr_t>(i)), next_handle());
+            g_include_items[i] = g_menu_items.size() - 1;
+        }
     }
     ext->register_toggle(page, "Random look changes on its own", "A new random look again and again until switched off. How often: Random look: loop speed",
                          0, &on_random_loop, nullptr, next_handle());
@@ -701,6 +708,22 @@ void VISE_CALL on_tick(void*, double dt)
         if (g_random_loop_item < g_menu_items.size() && g_menu_items[g_random_loop_item])
             g_menu_ext->set_toggle_state(g_menu_items[g_random_loop_item], (st >> 1) & 1);
         --g_menu_echo;
+    }
+    if (const int ch = extshops::kept_styles_take_include_change(); ch >= 0) {
+        // 0.32.98: a kind switched in or out of "Everything" on the controller: ini and menu follow.
+        static const wchar_t* keys[] = {L"everything_hair", L"everything_hair_colour", L"everything_makeup",
+                                        L"everything_tattoos", L"everything_piercings", L"everything_grillz"};
+        const int kind = ch & 255;
+        const bool on = (ch & 256) != 0;
+        if (kind < 6) {
+            WritePrivateProfileStringW(L"Random", keys[kind], on ? L"1" : L"0", g_ini.c_str());
+            if (g_menu_ext && g_menu_ext->set_toggle_state && g_include_items[kind] < g_menu_items.size() &&
+                g_menu_items[g_include_items[kind]]) {
+                ++g_menu_echo;
+                g_menu_ext->set_toggle_state(g_menu_items[g_include_items[kind]], on ? 1 : 0);
+                --g_menu_echo;
+            }
+        }
     }
     save_catalog_if_changed(dt);
     const bool npc_styles = s.enabled && s.npc_styles;
