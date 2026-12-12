@@ -1661,11 +1661,19 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
     }
     if (!row)
         return out;
+    // 0.32.117 (Nico 2026-12-12 14:37, Head & Neck): cameras 1-5 look the same, 7/8, 14-16 and 17-22 too. The items
+    // that showed a camera already shown by an earlier one are left out (more once the log names them).
+    static const std::unordered_set<uint32_t> kSameCamera = {
+        0xC92FF404u, 0x1A6C4856u, 0x81A63180u, 0x2BED3F5Au, // = 1CFB2342 (face)
+        0xB18CFC9Au, 0x07D29494u,                           // = 803DEA88 (head, side)
+        0xAC0E3A97u, 0xB7795155u, 0x331E200Du,              // = 9BB799EA
+    };
     if (row == kHeadNeckRow) {
         // Right brow bar (the default at Jason's), left and right beauty mark studs (left / right cheek), Medusa
         // stud, nose stud, then the four head positions (Wings, Double Dollars, L Script, Wasted).
         for (uint32_t face : {0x1CFB2342u, 0xC92FF404u, 0x1A6C4856u, 0x81A63180u, 0x2BED3F5Au})
-            out.push_back(face);
+            if (!kSameCamera.count(face))
+                out.push_back(face);
     }
     static const std::unordered_map<uint32_t, uint32_t> of_item = [] {
         std::unordered_map<uint32_t, uint32_t> m;
@@ -1693,6 +1701,11 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
             items_below(g_game_base, type, r, items, nodes);
             for (const TabItem& item : items) {
                 const auto p = of_item.find(item.item);
+                if (kSameCamera.count(item.item)) {
+                    if (p != of_item.end())
+                        positions.insert(p->second); // its position's camera is shown by an earlier item
+                    continue;
+                }
                 if (p != of_item.end() && positions.insert(p->second).second)
                     out.push_back(item.item);
             }
