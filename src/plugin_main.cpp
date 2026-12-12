@@ -15,6 +15,7 @@
 #include "item_tables.hpp"
 #include "tattoo_camera.hpp"
 #include "skeleton_probe.hpp"
+#include "game_dump.hpp"
 #include "body_fit.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
@@ -75,7 +76,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.67";
+constexpr const char* kVersion = "0.32.71";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -720,6 +721,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("notices");
     extshops::worn_styles_tick(vise::Host(g_host), dt);
     extshops::wheel_probe_tick(vise::Host(g_host), dt);
+    extshops::game_dump_tick(dt);
     extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
@@ -1040,6 +1042,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
         }
         extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
+        extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
     }
     if (!g_image_base) {
         host_log(VISE_LOG_ERROR, "game image 1.0.2.1 not found - plugin disabled");
