@@ -43,6 +43,20 @@ struct KeptStylesOptions {
     bool unworn_grillz = true;               // [Developer] unworn_grillz: a kept NPC grill the inventory holds but does not wear leaves the list
 };
 
+// The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
+// piercings, optionally a beard with a random colour. Picks from every NPC style the game has loaded and from the
+// game's own styles the character owns (those are put on through the inventory, so the game keeps them); an NPC style
+// is picked with `npc_chance` percent when both kinds are there. Free; NPC styles go onto the kept list like bought ones.
+struct RandomLookOptions {
+    bool beard = false;         // also a beard and a beard colour (Jason only)
+    int tattoos_max = 8;        // 0..tattoos_max tattoos
+    int piercings_max = 4;      // 0..piercings_max piercings
+    int npc_chance = 65;        // percent
+    bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
+};
+void kept_styles_set_random(const RandomLookOptions& o);
+void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen
+
 // Reads the kept styles from `file` (KeptStyles.txt).
 void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log)(const std::string&));
 void kept_styles_set_options(const KeptStylesOptions& o);

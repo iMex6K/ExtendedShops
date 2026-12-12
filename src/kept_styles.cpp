@@ -25,6 +25,8 @@
 #include <cstdio>
 #include <iterator>
 #include <map>
+#include <random>
+#include <intrin.h>
 #include <mutex>
 #include <vector>
 
@@ -400,6 +402,8 @@ EntityHandle g_last_ped{};
 double g_since_watch = 0.0;
 double g_since_save = 0.0;
 std::atomic<bool> g_redress_asked{false};
+std::atomic<bool> g_random_asked{false}; // the menu's random look
+RandomLookOptions g_random;
 int g_retries_left = 0;  // more tries after a dressing that could not take every kept style
 double g_retry_at = 0.0; // seconds until that try, 0 = none
 double g_refresh_at = 0.0; // seconds until the look is loaded again, 0 = none
@@ -859,6 +863,58 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
     };
     if (g_options.self_test == 13) {
         run_kit_probe(host, ped);
+        return;
+    }
+    if (g_options.self_test == 14) {
+        // The random look without the menu: 15 s after the mod started, again at 55 s; each time the ped is read 6 s
+        // later and every pick is checked on the player.
+        static uint64_t started = 0;
+        static int phase = 0;
+        static std::vector<uint32_t> before;
+        const uint64_t now = GetTickCount64();
+        if (!started)
+            started = now;
+        const uint64_t t = (now - started) / 1000;
+        if ((phase == 0 && t >= 15) || (phase == 2 && t >= 55)) {
+            ++phase;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(model); it != g_kept.end())
+                    before = it->second;
+            }
+            log("self-test 14: t=%llu s: random look asked", static_cast<unsigned long long>(t));
+            g_random_asked = true;
+        } else if ((phase == 1 && t >= 21) || (phase == 3 && t >= 61)) {
+            ++phase;
+            std::vector<uint32_t> kept;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(model); it != g_kept.end())
+                    kept = it->second;
+            }
+            std::string line;
+            size_t on = 0, all = 0;
+            for (uint32_t kit : kept) {
+                if (std::find(before.begin(), before.end(), kit) != before.end())
+                    continue;
+                ++all;
+                const bool is_on = style_on_ped(ped, kit);
+                on += is_on ? 1 : 0;
+                char word[32];
+                std::snprintf(word, sizeof word, " %08X:%s", kit, is_on ? "on" : "NOT ON");
+                line += word;
+            }
+            std::vector<uint32_t> worn, parts;
+            ped_worn_kits(ped, worn, parts);
+            size_t old_on = 0;
+            for (uint32_t kit : before)
+                if (std::find(kept.begin(), kept.end(), kit) == kept.end() && style_on_ped(ped, kit))
+                    ++old_on;
+            log("self-test 14: t=%llu s: %zu of %zu new kept NPC styles on the player:%s; %zu replaced kept styles still "
+                "on; the ped wears %zu kits", static_cast<unsigned long long>(t), on, all, line.c_str(), old_on, worn.size());
+            if (phase == 4)
+                log("self-test 14: done");
+        }
         return;
     }
     if (g_options.self_test == 4) {
@@ -1829,7 +1885,7 @@ void watch_removal(EntityHandle ped)
     have_last = true;
 }
 
-void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile)
+void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false)
 {
     const ResetAction* action = reset_action_of_item(tile);
     if (!action)
@@ -2069,15 +2125,181 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     }
     g_dressing = false;
     g_removed_styles = g_take_off;
-    trace_item_natives(45000);
+    if (!quiet)
+        trace_item_natives(45000);
     log("the mod's styles removed in a shop: %zu styles taken off the player", g_take_off.size());
     g_take_off.clear();
+    if (quiet)
+        return;
     if (!g_options.removed_text.empty() &&
         !(g_options.removed_alert && show_alert(find_game_image(), g_options.removed_text, g_log)) &&
         !show_shop_hint(host, g_options.mod_name, g_options.removed_text, 6.0f))
         show_message(host, g_options.mod_name, g_options.removed_text, 7.0f, g_log);
     else if (!g_options.removed_text.empty() && !g_options.removed_alert)
         log("the mod's styles removed in a shop: message shown in the hint box");
+}
+
+// ---- the random look ------------------------------------------------------------------------------------------
+
+constexpr uint32_t kJasonModel = 0x1545B75Du, kLuciaModel = 0x3F959856u;
+
+uint32_t inventory_of_model(uint32_t model)
+{
+    return model == kJasonModel ? 0xC0000003u : model == kLuciaModel ? 0xC0000002u : 0;
+}
+
+struct RandomPools {
+    std::vector<uint32_t> npc, game;
+};
+
+void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
+{
+    const uint64_t started = GetTickCount64();
+    uint32_t inventory = inventory_of_model(model);
+    if (!inventory)
+        inventory = g_inventory.load(std::memory_order_relaxed);
+    const bool can_own = inventory && inventory_calls_ready();
+    // The pools: NPC styles the game has loaded now (others cannot go on), the game's own styles this character owns.
+    RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings;
+    for (uint32_t kit : kVirtualHairKits)
+        if (kit_in_store_now(kit))
+            hair.npc.push_back(kit);
+    for (const AppearanceItem& a : kVirtualStyleKits) {
+        if (is_reset_item(a.hash))
+            continue;
+        RandomPools* p = a.group == StyleGroup::Hair && a.sub_page == 1         ? &hair_colour
+                         : a.group == StyleGroup::FacialHair && a.sub_page == 3 ? &beard
+                         : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
+                         : a.group == StyleGroup::Tattoos                       ? &tattoos
+                         : a.group == StyleGroup::Piercings                     ? &piercings
+                                                                                : nullptr;
+        if (p && kit_in_store_now(a.hash))
+            p->npc.push_back(a.hash);
+    }
+    if (can_own)
+        for (const AppearanceItem& a : kAppearanceItems) {
+            RandomPools* p = a.group == StyleGroup::Hair && a.sub_page == 0         ? &hair
+                             : a.group == StyleGroup::Hair && a.sub_page == 1       ? &hair_colour
+                             : a.group == StyleGroup::FacialHair && a.sub_page == 3 ? &beard
+                             : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
+                             : a.group == StyleGroup::Tattoos                       ? &tattoos
+                             : a.group == StyleGroup::Piercings                     ? &piercings
+                                                                                    : nullptr;
+            if (p && inventory_item_count(inventory, a.hash) > 0)
+                p->game.push_back(a.hash);
+        }
+    std::mt19937 rng(static_cast<uint32_t>(__rdtsc() ^ (started * 2654435761ull)));
+    const auto roll = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    const auto pick_from = [&](const std::vector<uint32_t>& v) { return v.empty() ? 0u : v[roll(0, int(v.size()) - 1)]; };
+    // An NPC style with npc_chance percent while both kinds have one.
+    const auto pick = [&](const RandomPools& p) -> uint32_t {
+        if (p.npc.empty() || p.game.empty())
+            return pick_from(p.npc.empty() ? p.game : p.npc);
+        return roll(1, 100) <= g_random.npc_chance ? pick_from(p.npc) : pick_from(p.game);
+    };
+    std::vector<uint32_t> picks;
+    const auto add = [&](uint32_t key) {
+        if (key)
+            picks.push_back(key);
+    };
+    add(pick(hair));
+    add(pick(hair_colour));
+    const bool beard_wanted = g_random.beard && model != kLuciaModel;
+    if (beard_wanted) {
+        add(pick(beard));
+        add(pick(beard_colour));
+    }
+    // Tattoos and piercings: one per body position (kit category), so none hides another.
+    const auto several = [&](const RandomPools& p, int max) {
+        const int want = roll(0, std::max(0, max));
+        std::vector<uint32_t> places;
+        int got = 0;
+        for (int tries = 0; got < want && tries < want * 25; ++tries) {
+            const uint32_t key = pick(p);
+            if (!key || std::find(picks.begin(), picks.end(), key) != picks.end())
+                continue;
+            const uint32_t place = kit_category(key);
+            if (place && std::find(places.begin(), places.end(), place) != places.end())
+                continue;
+            if (place)
+                places.push_back(place);
+            picks.push_back(key);
+            ++got;
+        }
+        return std::make_pair(want, got);
+    };
+    // What was worn before comes off first: the mod's styles of those kinds, and with replace_all the game's own too.
+    if (g_random.replace_all) {
+        if (!g_inventory.load(std::memory_order_relaxed) && inventory)
+            g_inventory.store(inventory, std::memory_order_relaxed);
+        remove_styles(host, ped, model, kResetActions[1].all_item, true);
+        remove_styles(host, ped, model, kResetActions[2].all_item, true);
+    } else {
+        std::vector<uint32_t> old;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_kept.find(model); it != g_kept.end()) {
+                std::vector<uint32_t> stay;
+                for (uint32_t kit : it->second)
+                    (style_is_of(kit, group_bit(StyleGroup::Tattoos) | group_bit(StyleGroup::Piercings)) ? old : stay).push_back(kit);
+                it->second = std::move(stay);
+                g_dirty = true;
+            }
+        }
+        g_dressing = true;
+        for (uint32_t kit : old)
+            take_style_off_ped(ped, kit);
+        g_dressing = false;
+    }
+    const auto [tattoos_wanted, tattoos_got] = several(tattoos, g_random.tattoos_max);
+    const auto [piercings_wanted, piercings_got] = several(piercings, g_random.piercings_max);
+
+    // Kept NPC styles a pick replaces come off the ped (dressing only puts kits on).
+    std::vector<uint32_t> kept_before;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kept_before = it->second;
+    }
+    std::string line;
+    size_t npc = 0, own = 0, own_asked = 0;
+    for (uint32_t key : picks) {
+        note_bought(model, key); // kept when an NPC style; drops kept styles of its slot either way
+        char word[24];
+        const bool is_npc = is_virtual_item(key);
+        std::snprintf(word, sizeof word, " %s%08X", is_npc ? "+" : "", key);
+        line += word;
+        if (is_npc) {
+            ++npc;
+            continue;
+        }
+        ++own;
+        int64_t answer = -1;
+        if (inventory_item_worn(inventory, key) || put_on_inventory_item(inventory, key, &answer))
+            ++own_asked;
+    }
+    std::vector<uint32_t> dropped;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        const auto it = g_kept.find(model);
+        for (uint32_t kit : kept_before)
+            if (it == g_kept.end() || std::find(it->second.begin(), it->second.end(), kit) == it->second.end())
+                dropped.push_back(kit);
+        g_dirty = true;
+    }
+    g_dressing = true;
+    for (uint32_t kit : dropped)
+        take_style_off_ped(ped, kit);
+    g_dressing = false;
+    start_dressing(ped, model, true);
+    log("random look for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
+        "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu; tattoos %d of %d wanted, piercings %d of %d; "
+        "%zu NPC styles kept, %zu own styles (%zu put on through inventory %08X), %zu older kept styles taken off; %llu ms",
+        model, line.c_str(), hair.npc.size(), hair.game.size(), hair_colour.npc.size(), hair_colour.game.size(),
+        beard.npc.size(), beard.game.size(), beard_wanted ? "on" : "off", beard_colour.npc.size(), beard_colour.game.size(),
+        tattoos.npc.size(), tattoos.game.size(), piercings.npc.size(), piercings.game.size(), tattoos_got, tattoos_wanted,
+        piercings_got, piercings_wanted, npc, own, own_asked, inventory, dropped.size(),
+        static_cast<unsigned long long>(GetTickCount64() - started));
 }
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
@@ -2444,6 +2666,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_dressed = false;
         if (const uint32_t tile = ped.valid() && !loading ? g_remove_asked.exchange(0) : 0)
             remove_styles(host, ped, model, tile);
+        else if (ped.valid() && !loading && g_random_asked.exchange(false))
+            apply_random_look(host, ped, model);
         else if (g_redress_asked.exchange(false) && ped.valid() && !loading)
             start_dressing(ped, model, true);
         return;
@@ -2638,6 +2862,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     if (const uint32_t tile = g_remove_asked.exchange(0)) {
         remove_styles(host, ped, model, tile);
+        return;
+    }
+    if (g_random_asked.exchange(false)) {
+        apply_random_look(host, ped, model);
         return;
     }
     if (g_redress_asked.exchange(false)) {
@@ -2928,6 +3156,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
 bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, out); }
 
 void kept_styles_redress_now() { g_redress_asked = true; }
+void kept_styles_set_random(const RandomLookOptions& o) { g_random = o; }
+void kept_styles_random_look() { g_random_asked = true; }
 
 std::vector<uint32_t> kept_style_kits()
 {

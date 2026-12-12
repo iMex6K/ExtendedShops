@@ -125,6 +125,8 @@ constexpr Switch kSwitches[] = {
     {L"other_look_mods", nullptr, &RuleSettings::other_look_mods,
      "1: when another mod puts a look on the player (a character editor, a trainer's wardrobe), the mod stops\n"
      ";    putting bought NPC styles back on for the rest of the game session and says so in the shops."},
+    {L"random_beard", nullptr, &RuleSettings::random_beard,
+     "1: the menu's Random look also gives Jason a random beard with a random colour (more in section [Random])."},
     {L"developer", nullptr, &RuleSettings::developer,
      "1 (for development): extra diagnostic lines in the log, and a menu action that writes the data the\n"
      ";    generators in the source's tools folder read."},

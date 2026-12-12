@@ -61,7 +61,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.10";
+constexpr const char* kVersion = "0.32.11";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -129,6 +129,38 @@ std::wstring plugin_directory()
     return dir + L"ExtendedShops\\";
 }
 
+// ---- the random look: [Random] in the ini, the beard switch is one of the menu's -------------------------------------
+
+extshops::RandomLookOptions g_random;
+
+void apply_random_options(const extshops::RuleSettings& s)
+{
+    g_random.beard = s.random_beard;
+    extshops::kept_styles_set_random(g_random);
+}
+
+void load_random_options(const extshops::RuleSettings& s)
+{
+    const auto num = [](const wchar_t* key, int def, int lo, int hi) {
+        const int v = static_cast<int>(GetPrivateProfileIntW(L"Random", key, def, g_ini.c_str()));
+        return v < lo ? lo : v > hi ? hi : v;
+    };
+    g_random.tattoos_max = num(L"tattoos_max", 8, 0, 30);
+    g_random.piercings_max = num(L"piercings_max", 4, 0, 12);
+    g_random.npc_chance = num(L"npc_chance", 65, 0, 100);
+    g_random.replace_all = num(L"replace_all", 1, 0, 1) != 0;
+    // Written once with comments, so the keys can be found.
+    if (GetPrivateProfileIntW(L"Random", L"tattoos_max", -1, g_ini.c_str()) == static_cast<UINT>(-1)) {
+        WritePrivateProfileStringW(L"Random", L"tattoos_max", std::to_wstring(g_random.tattoos_max).c_str(), g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"piercings_max", std::to_wstring(g_random.piercings_max).c_str(), g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"npc_chance", std::to_wstring(g_random.npc_chance).c_str(), g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"replace_all", g_random.replace_all ? L"1" : L"0", g_ini.c_str());
+    }
+    apply_random_options(s);
+}
+
+void VISE_CALL on_random_look(void*) { extshops::kept_styles_random_look(); }
+
 // ---- settings changed from the menu --------------------------------------------------------------------------------
 
 void apply_settings(const extshops::RuleSettings& s)
@@ -137,6 +169,7 @@ void apply_settings(const extshops::RuleSettings& s)
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
     extshops::set_npc_style_prices(s.prices, s.price_range);
+    apply_random_options(s);
 }
 
 template <bool extshops::RuleSettings::*Field>
@@ -231,6 +264,11 @@ void try_register_menu(double dt)
     ext->register_toggle(page, "Every shop sells everything",
                          "Off: like in the game, every shop has its own range of the mod's styles",
                          s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, nullptr, next_handle());
+    ext->register_action(page, "Random look",
+                         "A random hairstyle and hair colour, a random number of tattoos and piercings (free; NPC styles come up a bit more often)",
+                         &on_random_look, nullptr, next_handle());
+    ext->register_toggle(page, "Random look: beard too", "The random look also gives Jason a beard with a random colour",
+                         s.random_beard, &on_toggle<&S::random_beard>, nullptr, next_handle());
     ext->register_action(page, "Load the player's look again", "Loads the look again and puts on kept NPC styles that are missing",
                          &on_redress_now, nullptr, next_handle());
     ext->register_action(page, "Forget kept NPC styles", "Empties the list of bought NPC styles (KeptStyles.txt)",
@@ -523,6 +561,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
     extshops::kept_styles_configure(kept_options(s),
                                     g_dir + L"KeptStyles.txt", &log_line);
+    load_random_options(s);
     {
         const extshops::Catalog c = extshops::load_catalog_file(g_dir + L"catalog.txt");
         g_rules.load_catalog(c.lists, c.items);
