@@ -108,10 +108,14 @@ int fit_kit(uint32_t kit, int rig)
             if (!copy(v, at, sizeof v))
                 break;
             const RigPair* p = pair_for(v[0], rig);
-            if (!p)
+            // a grill already on this body's model (swapped by an earlier instance of the mod) for the colour test
+            const uint64_t own_grill = rig == 1 ? 0x9B29D574E588E437ull : 0x2767914AD41EAA07ull;
+            const bool recolour = !p && g_material && v[0] == own_grill && std::memcmp(v + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial) != 0 &&
+                                  k != kit; // only kits that take the model from a base kit (NPC grills), not the game's own
+            if (!p && !recolour)
                 continue;
-            uint64_t n[4] = {p->to, v[1], v[2], v[3]};
-            if (g_material && is_grill(p->to))
+            uint64_t n[4] = {p ? p->to : v[0], v[1], v[2], v[3]};
+            if (g_material && is_grill(n[0]))
                 std::memcpy(n + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial);
             if (!write_mem(at, n, sizeof n))
                 continue;
@@ -123,7 +127,7 @@ int fit_kit(uint32_t kit, int rig)
             if (g_log) {
                 char line[200];
                 std::snprintf(line, sizeof line, "body fit: kit %08X (record of %08X) part %u model %016llX -> %016llX for the %s body", kit,
-                              k, i, static_cast<unsigned long long>(v[0]), static_cast<unsigned long long>(p->to),
+                              k, i, static_cast<unsigned long long>(v[0]), static_cast<unsigned long long>(n[0]),
                               rig == 1 ? "female" : "male");
                 g_log(line);
             }
