@@ -24,6 +24,7 @@
 #include "mod_actions.hpp"
 #include "native_aliases.hpp"
 #include "start_message.hpp"
+#include "update_check.hpp"
 #include "ui_research.hpp"
 #include "style_dump.hpp"
 #include "style_rules.hpp"
@@ -70,7 +71,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.34";
+constexpr const char* kVersion = "0.32.35";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -762,6 +763,15 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             extshops::overlay_start(g_dir + L"logo.png",
                                     static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
     }
+    {
+        // 0.32.35: once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
+        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", -1, g_ini.c_str())) == -1)
+            WritePrivateProfileStringW(L"ExtendedShops", L"check_updates", L"1", g_ini.c_str());
+        if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0)
+            extshops::update_check_start(kVersion, &log_line);
+        else
+            log_line("update check: off (check_updates=0)");
+    }
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
     log_line(r.details);
     g_hooked = r.installed > 0;
@@ -785,6 +795,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
+    extshops::update_check_stop();
     extshops::tick_watch_stop();
     extshops::kept_styles_shutdown();
     extshops::overlay_stop();
