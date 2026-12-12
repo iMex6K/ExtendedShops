@@ -180,7 +180,7 @@ void portrait_refresh_tick(const vise::Host& host, double dt)
             g_watch[i].seen = look;
             if (g_watch[i].drawn != look) {
                 g_watch[i].drawn = look;
-                log_line("wheel portrait of character %08X: look changed in a shop, the game drew it itself", character);
+                log_line("wheel portrait of character %08X: look changed in a shop, the game drew it itself", character, 0, 0);
             }
         }
         return;
