@@ -1,5 +1,6 @@
 #include "tattoo_camera.hpp"
 
+#include "input_device.hpp"
 #include "kept_styles.hpp"
 #include "native_aliases.hpp"
 #include "native_hooks.hpp"
@@ -138,6 +139,106 @@ void save()
     std::fclose(f);
 }
 
+
+// 0.32.116: the studio does not pick the camera itself. It writes the focused tile's item into the ped's
+// blackboard (PED::_SET_PED_BLACKBOARD_HASH(ped, CC31EF4A, item, -1)); the ped's anim script listens to that key,
+// reads the item's kit property 002F77D9 and moves pose and camera (focus trace 2026-12-12 14:35). So the mod writes
+// the key itself: first the picked game tattoo (its camera), then the NPC tattoo again, which the anim script reads
+// with the mod's pick. No tile change. If the tile is not read again within 0.6 s, the arrow-key way runs instead.
+constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;      // PLAYER::PLAYER_PED_ID() -> Ped
+constexpr uint64_t kSetBlackboardHash = 0x30E9A1F2589D3629ull; // PED::_SET_PED_BLACKBOARD_HASH(ped, key, value, -1)
+constexpr uint64_t kGetBlackboardHash = 0x6816C417B7191100ull; // PED::_GET_PED_BLACKBOARD_SCRIPT_HASH(ped, key)
+constexpr uint32_t kTileKey = 0xCC31EF4Au;
+
+struct BbRefresh {
+    int stage = 0; // 0 idle, 1 stand-in written, 2 NPC tattoo written again
+    uint32_t kit = 0, stand_in = 0;
+    uint64_t at = 0;
+    vise::NativeHandle ped{};
+};
+BbRefresh g_bb;
+bool g_bb_works = true; // off after a refresh the anim script did not answer (then arrow keys)
+
+bool player_ped(const vise::Host& host, vise::NativeHandle& out)
+{
+    vise::NativeCall c;
+    if (host.invoke_native(kPlayerPedId, c) != VISE_OK)
+        return false;
+    out = c.return_handle();
+    return out.lo != 0 || out.hi != 0;
+}
+
+bool set_tile_key(const vise::Host& host, vise::NativeHandle ped, uint32_t value)
+{
+    vise::NativeCall c;
+    c.push_handle(ped);
+    c.push_u32(kTileKey);
+    c.push_u32(value);
+    c.push_i32(-1);
+    return host.invoke_native(kSetBlackboardHash, c) == VISE_OK;
+}
+
+uint32_t get_tile_key(const vise::Host& host, vise::NativeHandle ped)
+{
+    vise::NativeCall c;
+    c.push_handle(ped);
+    c.push_u32(kTileKey);
+    return host.invoke_native(kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
+}
+
+bool bb_refresh_start(const vise::Host& host, uint32_t kit, uint32_t stand_in)
+{
+    vise::NativeHandle ped{};
+    if (!player_ped(host, ped))
+        return false;
+    const uint32_t now = get_tile_key(host, ped);
+    char line[200];
+    std::snprintf(line, sizeof line, "tattoo camera: blackboard key %08X of the player holds %08X (NPC tattoo %08X), "
+                  "writing %08X then the tattoo again", kTileKey, now, kit, stand_in);
+    if (g_log)
+        g_log(line);
+    if (now != kit)
+        return false; // the anim script follows another ped or tile: arrow keys
+    if (!set_tile_key(host, ped, stand_in ? stand_in : 0))
+        return false;
+    g_bb = BbRefresh{1, kit, stand_in, GetTickCount64(), ped};
+    return true;
+}
+
+void bb_refresh_tick(const vise::Host& host)
+{
+    if (!g_bb.stage)
+        return;
+    const uint64_t now = GetTickCount64();
+    if (g_bb.stage == 1) {
+        if (now - g_bb.at < 60)
+            return;
+        set_tile_key(host, g_bb.ped, g_bb.kit);
+        g_bb.stage = 2;
+        g_bb.at = now;
+        return;
+    }
+    uint64_t at = 0;
+    const uint32_t kit = last_camera_tattoo(&at);
+    if (kit == g_bb.kit && at >= g_bb.at) {
+        if (g_log)
+            g_log("tattoo camera: blackboard refresh worked, the anim script read the tattoo again (no tile change)");
+        g_bb.stage = 0;
+        return;
+    }
+    if (now - g_bb.at < 600)
+        return;
+    char line[160];
+    std::snprintf(line, sizeof line, "tattoo camera: blackboard refresh got no new read of %08X (key now %08X), "
+                  "arrow keys from now on", g_bb.kit, get_tile_key(host, g_bb.ped));
+    if (g_log)
+        g_log(line);
+    g_bb_works = false;
+    const uint32_t k = g_bb.kit;
+    g_bb.stage = 0;
+    refresh_start(k);
+}
+
 void step(const vise::Host& host, int direction)
 {
     const uint32_t studio = current_studio();
@@ -163,6 +264,20 @@ void step(const vise::Host& host, int direction)
     int index = it == candidates.end() ? (direction > 0 ? 0 : n - 1)
                                        : (static_cast<int>(it - candidates.begin()) + direction + n) % n;
     const uint32_t pick = candidates[static_cast<size_t>(index)];
+    {
+        // 0.32.117: the list once per zone, to find more cameras that look the same (Nico 14:37).
+        static std::string logged;
+        std::string list;
+        char one[16];
+        for (uint32_t c : candidates) {
+            std::snprintf(one, sizeof one, " %08X", c);
+            list += one;
+        }
+        if (list != logged && g_log) {
+            logged = list;
+            g_log("tattoo camera: candidates of this zone:" + list);
+        }
+    }
     set_chosen_pose(studio, kit, pick);
     g_picks[(uint64_t(studio) << 32) | kit] = pick;
     save();
@@ -188,7 +303,7 @@ void step(const vise::Host& host, int direction)
                       name);
     if (!g_refresh || !g_panel_shown)
         show_shop_hint(host, g_title, body, 2.0f); // 0.32.97: the panel shows the camera
-    if (g_refresh && GetForegroundWindow())
+    if (g_refresh && GetForegroundWindow() && !(g_bb_works && bb_refresh_start(host, kit, pick)))
         refresh_start(kit);
 }
 
@@ -288,8 +403,10 @@ void panel_tick()
                                           : "Camera " + std::to_string(it - candidates.begin() + 1) + " of " +
                                                 std::to_string(candidates.size());
             text = "~+" + count + "\n=Camera\n^" + std::string(it == candidates.end() ? "the game's choice" : camera_name(cur)) +
-                   "\n-\n>R3 + \xE2\x86\x92|Next camera\n>R3 + \xE2\x86\x90|Previous camera\n>Page Up|Next camera (keyboard)"
-                   "\n>Page Down|Previous camera (keyboard)";
+                   "\n-\n" +
+                   (last_input_device() == InputDevice::Controller
+                        ? std::string(">R3 + \xE2\x86\x92|Next camera\n>R3 + \xE2\x86\x90|Previous camera")
+                        : std::string(">Page Up|Next camera\n>Page Down|Previous camera"));
         }
     }
     if (!want) {
@@ -317,9 +434,29 @@ void panel_tick()
 
 void tattoo_camera_tick(const vise::Host& host)
 {
+    input_device_tick();
     refresh_tick();
-    if (g_r.stage)
-        return; // no new pick while the menu is moved
+    bb_refresh_tick(host);
+    if (g_r.stage || g_bb.stage)
+        return; // no new pick while the camera is refreshed
+    // Test hook: a file camera_refresh.request beside the ini refreshes the focused NPC tattoo's camera once
+    // through the blackboard (live test without a key press).
+    static uint64_t checked = 0;
+    if (!g_file.empty() && GetTickCount64() - checked > 1000) {
+        checked = GetTickCount64();
+        const std::wstring req = g_file.substr(0, g_file.find_last_of(L'\\') + 1) + L"camera_refresh.request";
+        if (GetFileAttributesW(req.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            DeleteFileW(req.c_str());
+            uint64_t at = 0;
+            const uint32_t kit = last_camera_tattoo(&at);
+            const uint32_t studio = current_studio();
+            const uint32_t pick = kit ? pose_stand_in(kit) : 0;
+            if (g_log)
+                g_log("tattoo camera: refresh test asked (studio " + std::to_string(studio != 0) + ")");
+            if (kit && studio && !bb_refresh_start(host, kit, pick) && g_log)
+                g_log("tattoo camera: refresh test could not start");
+        }
+    }
     panel_tick();
     // Keyboard: Page Up = next, Page Down = previous. Controller (0.32.85, Nico: like the random look): hold R3 +
     // D-pad right = next, left = previous; the pad thread in kept_styles.cpp hides the combo from the game.
