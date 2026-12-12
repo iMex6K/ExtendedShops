@@ -1002,4 +1002,6 @@ bool overlay_side_panel(const std::string& title, const std::string& text)
     return true;
 }
 
+void overlay_set_corner(int corner) { g_corner = std::clamp(corner, 0, 3); }
+
 } // namespace extshops
