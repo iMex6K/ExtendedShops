@@ -70,7 +70,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.25";
+constexpr const char* kVersion = "0.32.29";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -243,6 +243,8 @@ void VISE_CALL on_toggle(void*, int32_t on)
 
 bool g_dump_requested = false;
 void VISE_CALL on_dump(void*) { g_dump_requested = true; }
+void VISE_CALL on_fit_test(void*) { extshops::fit_test_request(1); }
+void VISE_CALL on_fit_undo(void*) { extshops::fit_test_request(2); }
 
 // ---- vise-menu page ------------------------------------------------------------------------------------------------
 
@@ -332,6 +334,11 @@ void try_register_menu(double dt)
     if (s.developer)
         ext->register_action(page, "Write style data (developer)", "ExtendedShops_dump.txt for the generators in tools/",
                              &on_dump, nullptr, next_handle());
+    if (s.developer) {
+        ext->register_action(page, "Test: NPC grill onto the teeth (developer)", "Moves a worn NPC grill down onto the player's own mouth",
+                             &on_fit_test, nullptr, next_handle());
+        ext->register_action(page, "Test: put the grill back (developer)", "Undoes the grill test", &on_fit_undo, nullptr, next_handle());
+    }
     g_menu_done = true;
     log_line("added a page to vise-menu");
 }
