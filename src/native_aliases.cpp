@@ -245,8 +245,17 @@ void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
 
 std::atomic<uint32_t> g_camera_kit{0};
 std::atomic<uint64_t> g_camera_kit_ms{0};
+std::atomic<uint32_t> g_any_props_kit{0}; // 0.32.76: any kit whose properties were read last (tile focus check)
+std::atomic<uint64_t> g_any_props_ms{0};
 
 } // namespace
+
+uint32_t last_kit_property_read(uint64_t* at_ms)
+{
+    if (at_ms)
+        *at_ms = g_any_props_ms.load(std::memory_order_relaxed);
+    return g_any_props_kit.load(std::memory_order_relaxed);
+}
 
 uint32_t last_camera_tattoo(uint64_t* at_ms)
 {
@@ -276,6 +285,8 @@ void call_with_alias(size_t site, NativeCallContext* c)
         // The studio reads the kit properties of the tile the player is on (its camera and pose): the NPC tattoo
         // a camera pick is for (tattoo_camera.cpp). The preview's last kit is no good for that, the shop puts the
         // worn look in after it.
+        g_any_props_kit.store(key, std::memory_order_relaxed);
+        g_any_props_ms.store(GetTickCount64(), std::memory_order_relaxed);
         if (is_virtual_tattoo(key)) {
             g_camera_kit.store(key, std::memory_order_relaxed);
             g_camera_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);

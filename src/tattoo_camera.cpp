@@ -23,6 +23,106 @@ void (*g_log)(const std::string&) = nullptr;
 std::map<uint64_t, uint32_t> g_picks; // studio << 32 | NPC tattoo -> game item whose camera it borrows
 bool g_was_down[2] = {};
 std::string g_title = "ExtendedShops"; // 0.32.70: [Texts] mod_name
+bool g_refresh = true; // [ExtendedShops] tattoo_camera_refresh
+
+// 0.32.76: the studio reads a tile's camera only when the tile gets the focus. After a pick the mod moves the menu
+// one tile away and back (synthetic arrow keys) so the new camera shows at once. Directions are tried in turn: a
+// move counts when the studio reads the kit properties of another tile; a direction that reads nothing (edge of
+// the list) is not undone. Net movement is always zero.
+struct Refresh {
+    int stage = 0;          // 0 idle, 1 waiting after a move away, 2 waiting after the move back
+    int dir = 0;            // index into kDirs
+    uint32_t kit = 0;       // the NPC tattoo whose tile is focused
+    uint64_t sent_at = 0;
+};
+Refresh g_r;
+const WORD kDirs[4] = {VK_RIGHT, VK_LEFT, VK_DOWN, VK_UP};
+const WORD kBack[4] = {VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN};
+constexpr uint64_t kWaitMs = 350;
+
+WORD g_key_down = 0; // synthetic key held, released 40 ms later (the game samples keys per frame)
+uint64_t g_key_down_at = 0;
+
+void key_event(WORD vk, bool up)
+{
+    INPUT in{};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wVk = vk;
+    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+    in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (up ? KEYEVENTF_KEYUP : 0);
+    SendInput(1, &in, sizeof(INPUT));
+}
+
+void send_key(WORD vk)
+{
+    if (g_key_down)
+        key_event(g_key_down, true);
+    key_event(vk, false);
+    g_key_down = vk;
+    g_key_down_at = GetTickCount64();
+}
+
+void key_release_tick()
+{
+    if (g_key_down && GetTickCount64() - g_key_down_at >= 40) {
+        key_event(g_key_down, true);
+        g_key_down = 0;
+    }
+}
+
+const char* dir_name(int d)
+{
+    static const char* names[4] = {"right", "left", "down", "up"};
+    return names[d & 3];
+}
+
+void refresh_start(uint32_t kit)
+{
+    g_r = Refresh{};
+    g_r.kit = kit;
+    g_r.stage = 1;
+    g_r.sent_at = GetTickCount64();
+    send_key(kDirs[0]);
+}
+
+void refresh_tick()
+{
+    key_release_tick();
+    if (!g_r.stage)
+        return;
+    uint64_t read_at = 0;
+    const uint32_t read = last_kit_property_read(&read_at);
+    const bool other_tile = read_at >= g_r.sent_at && read != g_r.kit;
+    const bool back_on_tile = read_at >= g_r.sent_at && read == g_r.kit;
+    const uint64_t waited = GetTickCount64() - g_r.sent_at;
+    char line[200];
+    if (g_r.stage == 1) {
+        if (other_tile) {
+            g_r.stage = 2;
+            g_r.sent_at = GetTickCount64();
+            send_key(kBack[g_r.dir]);
+            return;
+        }
+        if (waited < kWaitMs)
+            return;
+        if (++g_r.dir >= 4) {
+            if (g_log)
+                g_log("tattoo camera: could not move the studio menu off the tile (no direction read another tile)");
+            g_r.stage = 0;
+            return;
+        }
+        g_r.sent_at = GetTickCount64();
+        send_key(kDirs[g_r.dir]);
+        return;
+    }
+    if (back_on_tile || waited >= kWaitMs) {
+        std::snprintf(line, sizeof line, "tattoo camera: menu moved %s and back to show the new camera (%s)",
+                      dir_name(g_r.dir), back_on_tile ? "tile read again" : "no read seen after the move back");
+        if (g_log)
+            g_log(line);
+        g_r.stage = 0;
+    }
+}
 
 void save()
 {
@@ -75,8 +175,14 @@ void step(const vise::Host& host, int direction)
     default: name = "like a game tattoo of this zone"; break;
     }
     char body[160];
-    std::snprintf(body, sizeof body, "Camera %d of %d (%s). Move off the tile and back to see it.", index + 1, n, name);
+    if (g_refresh)
+        std::snprintf(body, sizeof body, "Camera %d of %d (%s).", index + 1, n, name);
+    else
+        std::snprintf(body, sizeof body, "Camera %d of %d (%s). Move off the tile and back to see it.", index + 1, n,
+                      name);
     show_shop_hint(host, g_title, body, 2.0f);
+    if (g_refresh && GetForegroundWindow())
+        refresh_start(kit);
 }
 
 } // namespace
@@ -85,6 +191,11 @@ void tattoo_camera_set_title(const std::string& title)
 {
     if (!title.empty())
         g_title = title;
+}
+
+void tattoo_camera_set_refresh(bool on)
+{
+    g_refresh = on;
 }
 
 void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&))
@@ -131,6 +242,9 @@ static WORD pad_buttons()
 
 void tattoo_camera_tick(const vise::Host& host)
 {
+    refresh_tick();
+    if (g_r.stage)
+        return; // no new pick while the menu is moved
     const int keys[2] = {VK_PRIOR, VK_NEXT};
     const WORD buttons = pad_buttons();
     const WORD pad_bits[2] = {0x0040, 0x0080}; // XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB
