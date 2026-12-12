@@ -336,6 +336,28 @@ fn run() -> Result<()> {
     };
     let size_of = |name: &str| -> Option<u64> { index.get(&name64(name)).map(|f| arcs[f.arc].entries[f.entry].size + 16) };
 
+    if let Some(fl) = arg(&args, "--find") {
+        // developer: where names live, their file type, size; --dump writes the decoded entries
+        let dump = args.iter().any(|a| a == "--dump");
+        let dd = out.join("find_dump");
+        if dump { std::fs::create_dir_all(&dd)?; }
+        let mut rep = String::new();
+        for n in std::fs::read_to_string(&fl)?.lines().map(|l| l.trim().to_lowercase()).filter(|l| !l.is_empty()) {
+            match index.get(&name64(&n)) {
+                Some(f) => {
+                    let a = &arcs[f.arc];
+                    let e = &a.entries[f.entry];
+                    rep.push_str(&format!("{n} ty={:?} size={} virt={} hash32={:?} in {}\n", e.ty, e.size, e.virt, e.hash32.map(|h| format!("{h:08X}")), a.label));
+                    if dump {
+                        if let Ok(b) = a.read(&exe, e) { let _ = std::fs::write(dd.join(format!("{n}.v{}.bin", e.virt)), b); }
+                    }
+                }
+                None => rep.push_str(&format!("{n} -\n")),
+            }
+        }
+        std::fs::write(out.join("find_report.txt"), rep)?;
+        return Ok(());
+    }
     let text = std::fs::read_to_string(&list).context("reading the model list")?;
     let kinds: Option<Vec<String>> = arg(&args, "--kinds").map(|k| k.split(',').map(|s| s.trim().to_lowercase()).collect());
     let mut jobs: Vec<(String, u8)> = Vec::new();
@@ -343,8 +365,12 @@ fn run() -> Result<()> {
         if l.starts_with('#') { continue; }
         let mut it = l.split_whitespace();
         if let (Some(n), Some(b)) = (it.next(), it.next()) {
-            if let (Some(k), Some(want)) = (it.next(), &kinds) {
-                if !want.iter().any(|w| w == &k.to_lowercase()) { continue; }
+            let k = it.next().map(|k| k.to_lowercase());
+            // hair: the .zdd of a hair style is only a stub, the strands are type 88 resources of their own
+            // ("<name>_base", "_front", ...) that are not converted yet
+            if k.as_deref() == Some("hair") && !args.iter().any(|a| a == "--hair") { continue; }
+            if let (Some(k), Some(want)) = (k, &kinds) {
+                if !want.iter().any(|w| w == &k) { continue; }
             }
             if let Ok(b) = b.parse::<u8>() { if b == 1 || b == 2 { jobs.push((n.to_lowercase(), b)); } }
         }
