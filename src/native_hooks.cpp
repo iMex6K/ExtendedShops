@@ -20,6 +20,7 @@
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
+#include "shop_item_kinds.hpp"
 
 #include <MinHook.h>
 
@@ -223,6 +224,85 @@ constexpr NodeKind kNodeKinds[] = {
     {0x3F76EDD7u, StyleGroup::FacialHair, {4, 6}}, // beard colours, moustache colours
 };
 
+// GUARD against styles filed under the wrong kind (0.29.7: a creative hairstyle filed as a beard colour reached the
+// barber's beard colour row by its page, and the script there broke on it: crashes 01:43 and 01:49). A style that
+// only finds a row by its group and page must not have a kit category the game's own items of another kind use.
+// Such a style is left out of that row and written to the log once ("GUARD: ..."), to be sorted right later.
+PriceKind expected_kind(const AppearanceItem& a)
+{
+    switch (a.group) {
+    case StyleGroup::Hair: return a.sub_page == 1 ? PriceKind::HairColours : PriceKind::Hairstyles;
+    case StyleGroup::FacialHair: return a.sub_page == 4 || a.sub_page == 6 ? PriceKind::HairColours : PriceKind::FacialHair;
+    case StyleGroup::Brows: return PriceKind::FacialHair;
+    case StyleGroup::Makeup: return PriceKind::MakeUp;
+    case StyleGroup::Nails: return PriceKind::Nails;
+    case StyleGroup::Tattoos: return PriceKind::Tattoos;
+    case StyleGroup::Piercings: return PriceKind::Piercings;
+    case StyleGroup::Grills: return PriceKind::Grillz;
+    }
+    return PriceKind::Count;
+}
+
+// Kit category -> the kind of the game's own items in it (PriceKind::Count: mixed); filled as categories become
+// known (game items stream into the kit store), at most every 5 s.
+SafeMutex g_category_kind_mutex;
+std::unordered_map<uint32_t, PriceKind> g_category_kind;
+uint64_t g_category_kind_ms = 0;
+size_t g_category_kind_items = 0;
+
+bool category_kind(uint32_t category, PriceKind& kind)
+{
+    std::lock_guard<SafeMutex> g(g_category_kind_mutex);
+    const uint64_t now = GetTickCount64();
+    if (g_category_kind_items < std::size(kShopItemKinds) && now - g_category_kind_ms > 5000) {
+        g_category_kind_ms = now;
+        g_category_kind.clear();
+        g_category_kind_items = 0;
+        for (const ShopItemKind& i : kShopItemKinds) {
+            if (is_virtual_item(i.item))
+                continue;
+            const uint32_t cat = kit_category(i.item);
+            if (!cat)
+                continue;
+            ++g_category_kind_items;
+            const auto [it, fresh] = g_category_kind.emplace(cat, i.kind);
+            if (!fresh && it->second != i.kind)
+                it->second = PriceKind::Count;
+        }
+    }
+    const auto it = g_category_kind.find(category);
+    if (it == g_category_kind.end() || it->second == PriceKind::Count)
+        return false;
+    kind = it->second;
+    return true;
+}
+
+// Whether the style may go into a row it found by group and page only; logs a refusal once per style.
+bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
+{
+    PriceKind theirs{};
+    if (!category || !category_kind(category, theirs))
+        return true; // a category none of the game's items has (most NPC make-up): nothing speaks against it
+    const PriceKind ours = expected_kind(style);
+    if (ours == PriceKind::Count || ours == theirs)
+        return true;
+    static SafeMutex mutex;
+    static std::unordered_set<uint32_t> told;
+    std::lock_guard<SafeMutex> g(mutex);
+    if (told.insert(style.hash).second && g_log) {
+        static const char* const kNames[] = {"hairstyle", "hair colour", "facial hair", "make-up",
+                                             "nails",     "tattoo",      "piercing",    "grillz"};
+        char line[260];
+        std::snprintf(line, sizeof line,
+                      "GUARD: NPC style %08X is filed as group %d page %d (%s), but the game's items of its kit category "
+                      "%08X are %s: left out of row %08X; its group needs fixing",
+                      style.hash, static_cast<int>(style.group), static_cast<int>(style.sub_page),
+                      kNames[static_cast<size_t>(ours)], category, kNames[static_cast<size_t>(theirs)], node);
+        g_log(line);
+    }
+    return false;
+}
+
 // Adds the NPC styles of the categories this node's items have; returns how many. Kit categories stream in late,
 // so where they are not known yet (for the list's items or the NPC style), the Z-ROX group and page decide, and
 // `incomplete` tells the caller to put the list together again next time.
@@ -292,7 +372,7 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         }
         if (!model && (!cat || model_of.empty())) {
             const auto p = page_model.find(page_slot(&kVirtualStyleKits[i]));
-            if (p != page_model.end())
+            if (p != page_model.end() && fits_by_page(kVirtualStyleKits[i], cat, node))
                 model = &p->second;
         }
         // A tab of the mod's own for one kind of style takes every NPC style of that kind (NPC make-up has kit
@@ -301,7 +381,7 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
             if (static_cast<int>(kVirtualStyleKits[i].group) != whole_group ||
                 !(whole_pages >> (kVirtualStyleKits[i].sub_page & 63) & 1))
                 continue;
-            if (!model && own)
+            if (!model && own && fits_by_page(kVirtualStyleKits[i], cat, node))
                 model = &merged[0];
         }
         if (!model || !have.insert(kit).second)
