@@ -798,6 +798,70 @@ std::vector<Blob> blobs_near(uintptr_t entry, const Box& box)
     return out;
 }
 
+
+// ---- model swap test: kits whose part names a male-body grill model get the female grill model (Lucia) ----------
+// Kit store (item_tables.cpp): stores at RVA 0xAB566C0, 0x30 bytes each: +0x10 records (0x58 bytes: +0 kit, +4 base
+// kit, +8 part count, +0x10 parts), +0x18 group count, +0x20 groups (0xD0: 16 control bytes, 16 slots {hash, index, u32}).
+// Parts 184 bytes: +0 slot, +8 model, material, two more (as in character_kits_streamed.zmt).
+constexpr uint64_t kMaleGrills[] = {0x2767914AD41EAA07ull, 0x530EEF16B829CEFFull, 0xA7303526CB270B70ull}; // teethaccsgrills_mr1_001/002/004
+constexpr uint64_t kFemaleGrill = 0x9B29D574E588E437ull;                                                  // teethaccsgrills_fr1_001
+
+void fit_swap(void (*log)(const std::string&))
+{
+    uintptr_t stores = 0;
+    if (!rd(g_image_base_for_walk + 0xAB566C0, stores) || !stores) {
+        log("swap test: no kit stores");
+        return;
+    }
+    int swapped = 0, seen = 0;
+    char line[300];
+    for (int st = 0; st < 4; ++st) {
+        const uintptr_t store = stores + uintptr_t(st) * 0x30;
+        uintptr_t records = 0, ctrl = 0;
+        uint32_t groups = 0;
+        uint8_t ready = 0;
+        if (!rd(store + 0x28, ready) || ready != 1 || !rd(store + 0x10, records) || !rd(store + 0x18, groups) || !rd(store + 0x20, ctrl) ||
+            !groups || groups > (1u << 20))
+            break;
+        std::vector<uint8_t> g(size_t(groups) * 0xD0);
+        if (!copy(g.data(), ctrl, g.size()))
+            break;
+        for (uint32_t gi = 0; gi < groups; ++gi) {
+            const uint8_t* grp = g.data() + size_t(gi) * 0xD0;
+            for (int i = 0; i < 16; ++i) {
+                if (grp[i] & 0x80)
+                    continue;
+                uint32_t hash, idx;
+                std::memcpy(&hash, grp + 0x10 + i * 12, 4);
+                std::memcpy(&idx, grp + 0x10 + i * 12 + 4, 4);
+                const uintptr_t rec = records + size_t(idx) * 0x58;
+                uint32_t cnt = 0;
+                uintptr_t parts = 0;
+                if (!rd(rec + 8, cnt) || !cnt || cnt > 16 || !rd(rec + 0x10, parts) || parts < 0x10000)
+                    continue;
+                for (uint32_t k = 0; k < cnt; ++k) {
+                    uint64_t model = 0;
+                    if (!rd(parts + size_t(k) * 184 + 8, model))
+                        break;
+                    if (std::find(std::begin(kMaleGrills), std::end(kMaleGrills), model) == std::end(kMaleGrills))
+                        continue;
+                    ++seen;
+                    if (patch(parts + size_t(k) * 184 + 8, &kFemaleGrill, 8)) {
+                        ++swapped;
+                        if (swapped <= 40) {
+                            std::snprintf(line, sizeof line, "swap test: store %d kit %08X part %u model %016llX -> female grill", st, hash, k,
+                                          static_cast<unsigned long long>(model));
+                            log(line);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    log("swap test: " + std::to_string(swapped) + " of " + std::to_string(seen) + " male grill parts got the female grill model; "
+        "take the grill off and put it on again");
+}
+
 // Flatten test: every z word of the grill's blobs set to 0, so the grill is drawn flat at its lowest point. Shows
 // whether the drawing reads the position words from this memory (Modmee's face shapes write the words, too).
 void fit_flatten(void (*log)(const std::string&))
@@ -982,6 +1046,8 @@ void skeleton_probe_tick(uintptr_t image_base, double dt, void (*log)(const std:
             fit_undo(log);
         else if (req == 3)
             fit_flatten(log);
+        else if (req == 4)
+            fit_swap(log);
     }
     if (have_pieces) {
         std::string msig;
