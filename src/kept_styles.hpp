@@ -45,7 +45,7 @@ struct KeptStylesOptions {
     // tattoo_hair_jason: the game's hairstyle item), so that face and neck can be seen. Never on the player's look.
     bool tattoo_hair = true;
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
-    uint32_t tattoo_hair_lucia = 0xFE4ADA00u; // High Top Ponytail & Baby Hair
+    uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
