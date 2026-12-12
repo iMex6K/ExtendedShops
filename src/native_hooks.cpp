@@ -314,6 +314,18 @@ bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
     return false;
 }
 
+// The menu leaves out tiles whose kit the game has not loaded, so such a tile is never bound and never asked for its
+// NPC outfit (0.32.1: 138 of 218 NPC make-ups shown, 123 of 233 head tattoos): every NPC style put into a list asks
+// for the outfit that brings its kit. NPC body tattoos only with ini list_outfits_body_tattoos=1: they are spread
+// over about 400 models, and keeping ~500 outfits loaded ended in a game error once (0.28.0).
+void want_list_outfit(const AppearanceItem& style)
+{
+    if (style.group == StyleGroup::Tattoos && style.sub_page == kBodyTattooPage &&
+        !g_rules->settings().list_outfits_body_tattoos)
+        return;
+    npc_outfit_wanted(style.hash);
+}
+
 // Adds the NPC styles of the categories this node's items have; returns how many. Kit categories stream in late,
 // so where they are not known yet (for the list's items or the NPC style), the Z-ROX group and page decide, and
 // `incomplete` tells the caller to put the list together again next time.
@@ -435,6 +447,7 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         if (!model || !have.insert(kit).second)
             continue;
         set_style_template(i, model->item);
+        want_list_outfit(kVirtualStyleKits[i]);
         // Camera and pose of the list's own item of that kind (a nose piercing's for a nose piercing). NPC tattoos
         // of Head & Neck take the face camera (at Jason's his right eyebrow piercing: the whole face from the
         // front, Nico's pick; the row's own items show the neck from the side).
@@ -1361,6 +1374,7 @@ void answer_set_entries(NativeCallContext* c)
                     }
             for (uint32_t kit : kVirtualHairKits)
                 if (wanted(kit) && have.insert(kit).second) {
+                    npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
                     SetEntry e = model;
                     e.item = kit;
                     merged.push_back(e);
