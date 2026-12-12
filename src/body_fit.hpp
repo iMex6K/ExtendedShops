@@ -18,6 +18,11 @@ void body_fit_load_converted(const std::wstring& file);
 // A kept kit reads as missing from the player: when its parts point at a converted model, that model is dropped for
 // this session (it did not load) and the kit is fitted the normal way again. True when that happened.
 bool body_fit_style_missing(uint32_t kit);
+// Converted model probe: reads plugins\\ExtendedShops\\convert_probe.request, points the kit at the converted
+// model and returns the kit to put on (0 = no request); _log logs the streaming state; _end puts everything back.
+uint32_t body_fit_probe_begin(const std::wstring& dir);
+void body_fit_probe_log(const char* when);
+void body_fit_probe_end(uint32_t kit);
 // Developer test: also give swapped grills a material set that is known to work on the other body's grill.
 void body_fit_material_test(bool on);
 // Game thread, from kept_styles_tick: the player's ped and model. Returns kits the player wears whose model was

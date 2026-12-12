@@ -5040,6 +5040,49 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_dressed = false;
     }
     {
+        // convert probe (0.32.107): put a kit with a converted model on, log after 3 and 7 s whether it streamed in
+        // and stayed on, then put everything back
+        static uint32_t probe_kit = 0;
+        static bool probe_was_worn = false;
+        static double probe_t = 0.0, probe_check = 0.0;
+        if ((probe_check += dt) >= 2.0 && !probe_kit && g_state == Dress::Idle) {
+            probe_check = 0.0;
+            const size_t slash = g_file.find_last_of(L"\\/");
+            if (const uint32_t kit = body_fit_probe_begin(slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1))) {
+                std::vector<uint32_t> worn, parts;
+                probe_was_worn = ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), kit) != worn.end();
+                if (probe_was_worn)
+                    take_style_off_ped(ped, kit);
+                g_put_on_extra.push_back(kit);
+                probe_kit = kit;
+                probe_t = 0.0;
+                log("convert probe: kit %08X put on (was worn: %s)", kit, probe_was_worn ? "yes" : "no");
+                start_dressing(ped, model, true);
+                return;
+            }
+        }
+        if (probe_kit) {
+            const double before = probe_t;
+            probe_t += dt;
+            if (before < 3.0 && probe_t >= 3.0)
+                body_fit_probe_log("after 3 s");
+            if (before < 7.0 && probe_t >= 7.0) {
+                body_fit_probe_log("after 7 s");
+                std::vector<uint32_t> worn, parts;
+                const bool on = ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), probe_kit) != worn.end();
+                log("convert probe: kit %08X %s on the player after 7 s (%zu kits worn)", probe_kit, on ? "IS" : "is NOT", worn.size());
+                body_fit_probe_end(probe_kit);
+                take_style_off_ped(ped, probe_kit);
+                if (probe_was_worn)
+                    g_put_on_extra.push_back(probe_kit);
+                log("convert probe: done, kit %s", probe_was_worn ? "put on again with the normal fit" : "taken off again");
+                probe_kit = 0;
+                start_dressing(ped, model, true);
+                return;
+            }
+        }
+    }
+    {
         // body fit: styles made for the other body pointed at this body's model; worn ones go off and on again
         static std::vector<uint32_t> due;
         for (uint32_t kit : body_fit_tick(ped, model, dt))
