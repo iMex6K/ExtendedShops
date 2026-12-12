@@ -4206,10 +4206,27 @@ void random_panel_tick()
             break;
         }
         }
+        if (r == cur) {
+            // 0.32.140 (Nico): the caption right under its row, wrapped so the panel keeps its width
+            const std::string cap = menu_caption(it);
+            size_t from = 0;
+            while (from < cap.size()) {
+                size_t len = std::min<size_t>(34, cap.size() - from);
+                if (from + len < cap.size()) {
+                    const size_t sp = cap.rfind(' ', from + len);
+                    if (sp != std::string::npos && sp > from)
+                        len = sp - from;
+                }
+                menu += "=" + cap.substr(from, len) + "\n";
+                from += len;
+                while (from < cap.size() && cap[from] == ' ')
+                    ++from;
+            }
+        }
     }
     if (first + kVisible < total)
         menu += "=\xE2\x96\xBC more\n";
-    menu += "=" + menu_caption(rows[cur]) + "\n"; // 0.32.134 (Nico): what the focused row does
+
     const std::string text =
         (g_random_loop.load() ? "~+Loop on \xC2\xB7 next look in " + std::to_string((g_loop_left_ms.load() + 999) / 1000) + " s\n%" +
                                     std::to_string(1000 - std::min(1000, g_loop_left_ms.load() * 1000 / every_ms))
