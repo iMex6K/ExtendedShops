@@ -277,6 +277,11 @@ void VISE_CALL on_fit_flatten(void*)
     extshops::fit_test_request(3);
     menu_message("Grill flatten test");
 }
+void VISE_CALL on_fit_swap(void*)
+{
+    extshops::fit_test_request(4);
+    menu_message("Grill model swap test");
+}
 void VISE_CALL on_fit_undo(void*)
 {
     extshops::fit_test_request(2);
@@ -381,6 +386,8 @@ void try_register_menu(double dt)
                              &on_fit_test, nullptr, next_handle());
         ext->register_action(page, "Test: flatten the grill (developer)", "After the grill test: draws the grill flat, to see whether the mod's changes show",
                              &on_fit_flatten, nullptr, next_handle());
+        ext->register_action(page, "Test: female grill model (developer)", "Male-body grills get the female grill model; then take the grill off and on",
+                             &on_fit_swap, nullptr, next_handle());
         ext->register_action(page, "Test: put the grill back (developer)", "Undoes the grill test", &on_fit_undo, nullptr, next_handle());
     }
     g_menu_done = true;
