@@ -78,13 +78,13 @@ std::string kind_text(const AppearanceItem& a)
 {
     switch (a.group) {
     case StyleGroup::Hair:
-        return a.sub_page == 1 ? "Hair colour" : "Hairstyle";
+        return a.sub_page == 1 ? "Hair color" : "Hairstyle";
     case StyleGroup::FacialHair:
-        return a.sub_page == 4 || a.sub_page == 6 ? "Beard colour" : a.sub_page == 5 ? "Moustache" : "Beard";
+        return a.sub_page == 4 || a.sub_page == 6 ? "Beard color" : a.sub_page == 5 ? "Moustache" : "Beard";
     case StyleGroup::Brows:
         return "Brows";
     case StyleGroup::Makeup:
-        return "Make-up";
+        return "Makeup";
     case StyleGroup::Nails:
         return "Nails";
     case StyleGroup::Tattoos:

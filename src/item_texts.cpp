@@ -64,13 +64,13 @@ const char* kind_name(StyleGroup group, uint8_t sub_page)
 {
     switch (group) {
     case StyleGroup::Hair:
-        return sub_page == 1 ? "NPC Hair Colour" : "NPC Hairstyle";
+        return sub_page == 1 ? "NPC Hair Color" : "NPC Hairstyle";
     case StyleGroup::FacialHair:
-        return sub_page == 4 || sub_page == 6 ? "NPC Beard Colour" : sub_page == 5 ? "NPC Moustache" : "NPC Beard";
+        return sub_page == 4 || sub_page == 6 ? "NPC Beard Color" : sub_page == 5 ? "NPC Moustache" : "NPC Beard";
     case StyleGroup::Brows:
         return "NPC Brows";
     case StyleGroup::Makeup:
-        return "NPC Make-up";
+        return "NPC Makeup";
     case StyleGroup::Nails:
         return "NPC Nails";
     case StyleGroup::Tattoos:

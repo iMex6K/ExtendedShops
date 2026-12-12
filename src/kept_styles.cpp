@@ -3156,21 +3156,21 @@ struct RandomTag {
 };
 constexpr RandomTag kRandomTags[kRandomTagCount] = {
     {"Hairstyle", "hair", 0},
-    {"Hair colour", "hair_colour", 0},
+    {"Hair color", "hair_colour", 0},
     {"Beard", "beard", 0},
-    {"Beard colour", "beard_colour", 0},
-    {"Make-up", "makeup", 0},
-    {"Tattoos: head & neck", "tattoo_head", 0x3F83FAF0u},
-    {"Tattoos: torso", "tattoo_torso", 0x70A61001u},
-    {"Tattoos: back", "tattoo_back", 0x12D4399Au},
-    {"Tattoos: left arm", "tattoo_left_arm", 0x0B11EA18u},
-    {"Tattoos: right arm", "tattoo_right_arm", 0xD3205979u},
-    {"Tattoos: legs front", "tattoo_legs_front", 0x1EDAB085u},
-    {"Tattoos: legs back", "tattoo_legs_back", 0x46FFBF1Eu},
-    {"Tattoos: left leg", "tattoo_left_leg", 0xEFDD9DB8u},
-    {"Tattoos: right leg", "tattoo_right_leg", 0x362DF68Bu},
-    {"Tattoos: left leg back", "tattoo_left_leg_back", 0xB4A6AD3Eu},
-    {"Tattoos: right leg back", "tattoo_right_leg_back", 0x04E63643u},
+    {"Beard color", "beard_colour", 0},
+    {"Makeup", "makeup", 0},
+    {"Head & neck tattoos", "tattoo_head", 0x3F83FAF0u},
+    {"Chest & stomach tattoos", "tattoo_torso", 0x70A61001u},
+    {"Back tattoos", "tattoo_back", 0x12D4399Au},
+    {"Left arm tattoos", "tattoo_left_arm", 0x0B11EA18u},
+    {"Right arm tattoos", "tattoo_right_arm", 0xD3205979u},
+    {"Front of legs tattoos", "tattoo_legs_front", 0x1EDAB085u},
+    {"Back of legs tattoos", "tattoo_legs_back", 0x46FFBF1Eu},
+    {"Left leg tattoos", "tattoo_left_leg", 0xEFDD9DB8u},
+    {"Right leg tattoos", "tattoo_right_leg", 0x362DF68Bu},
+    {"Left calf (back) tattoos", "tattoo_left_leg_back", 0xB4A6AD3Eu},
+    {"Right calf (back) tattoos", "tattoo_right_leg_back", 0x04E63643u},
     {"Piercings", "piercings", 0},
     {"Grillz", "grillz", 0},
 };
@@ -3832,7 +3832,7 @@ bool game_has_focus()
 }
 void keyboard_keys(WORD pad_now)
 {
-    static bool was[8] = {};
+    static bool was[9] = {};
     static uint64_t held_since = 0, last_repeat = 0;
     if (!game_has_focus()) {
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
@@ -3841,15 +3841,17 @@ void keyboard_keys(WORD pad_now)
     const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
     const bool ctrl_shift = down(VK_CONTROL) && down(VK_SHIFT);
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
-    const bool now[8] = {down(VK_UP) && !(pad_now & 0x0001), down(VK_DOWN) && !(pad_now & 0x0002),
+    const bool now[9] = {down(VK_UP) && !(pad_now & 0x0001), down(VK_DOWN) && !(pad_now & 0x0002),
                          down(VK_LEFT) && !(pad_now & 0x0004), down(VK_RIGHT) && !(pad_now & 0x0008), down(VK_RETURN), down(VK_BACK),
-                         ctrl_shift && down('R'), false};
+                         ctrl_shift && down('R'), down(VK_ESCAPE), down('H') && !down(VK_CONTROL)};
     const bool on = g_random_on.load(std::memory_order_relaxed);
     const bool menu = on && g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
     const uint64_t t = GetTickCount64();
     const auto edge = [&](int i) { return now[i] && !was[i]; };
     if (edge(6))
         g_pad_events.fetch_or(1);
+    else if (on && (edge(5) || edge(7)))
+        g_pad_events.fetch_or(1); // 0.32.131 (Nico): Backspace / Esc close the random look
     if (on) {
         if (edge(0) || edge(1)) {
             g_pad_events.fetch_or(edge(0) ? 8 : 16);
@@ -3864,7 +3866,7 @@ void keyboard_keys(WORD pad_now)
             g_pad_events.fetch_or(2);
         if (edge(4) && menu)
             g_pad_events.fetch_or(1024);
-        if (edge(5))
+        if (edge(8))
             g_pad_events.fetch_or(32);
     }
     std::copy(std::begin(now), std::end(now), std::begin(was));
@@ -3907,8 +3909,10 @@ void pad_thread_main()
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             // 0.32.102: X switches the panel menu's row while the panel is shown (the game does not get it then).
             const bool menu = g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
-            want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev | (menu ? o.pad_include : 0));
-            if (menu && o.pad_include && (pressed & o.pad_include))
+            want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev | (menu ? o.pad_include | 0x2000 : 0));
+            if (menu && (pressed & 0x2000))
+                g_pad_events.fetch_or(1); // 0.32.131 (Nico): B / circle closes the random look while the panel shows
+            else if (menu && o.pad_include && (pressed & o.pad_include))
                 g_pad_events.fetch_or(1024);
             else if ((now & (o.pad_next | o.pad_prev)) && !(pressed & (o.pad_next | o.pad_prev)) && menu) {
                 // 0.32.110: up / down held scroll through the menu (after 350 ms, every 90 ms)
@@ -4009,11 +4013,11 @@ const char* random_what_title(RandomWhat w)
     switch (w) {
     case RandomWhat::All: return "Everything";
     case RandomWhat::Hair: return "Hair";
-    case RandomWhat::HairColour: return "Hair colour";
-    case RandomWhat::BeardColour: return "Beard colour";
+    case RandomWhat::HairColour: return "Hair color";
+    case RandomWhat::BeardColour: return "Beard color";
     case RandomWhat::Tattoos: return "Tattoos";
     case RandomWhat::Piercings: return "Piercings";
-    case RandomWhat::Makeup: return "Make-up";
+    case RandomWhat::Makeup: return "Makeup";
     case RandomWhat::Beard: return "Beard";
     case RandomWhat::Grillz: return "Grillz";
     default: return "?";
@@ -4024,6 +4028,7 @@ const char* random_what_title(RandomWhat w)
 std::string underwear_set_name(); // 0.32.113, below
 int underwear_set_count();
 extern std::atomic<int> g_uw_set;
+extern std::atomic<int> g_uw_choice;
 // 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
 enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag };
 struct MenuItem {
@@ -4103,9 +4108,9 @@ void random_panel_tick()
                                                                    : std::string("off")) + "\n";
             break;
         case MenuRow::Underwear:
-            menu += "[" + sel + "v|Underwear|" + (g_underwear_on ? underwear_set_name() : "off \xC2\xB7 " + underwear_set_name()) + "\n";
+            menu += "[" + sel + "v|Underwear|" + (g_uw_choice.load() < 0 ? std::string("Off") : underwear_set_name()) + "\n";
             break;
-        case MenuRow::UnderwearSave: menu += "[" + sel + "b|Remember worn bikini|\n"; break;
+        case MenuRow::UnderwearSave: menu += "[" + sel + "b|Save worn bikini as my set|\n"; break;
         case MenuRow::Label: menu += "=CATEGORIES\n"; break;
         case MenuRow::Tag: menu += "[" + sel + (tag_on(it.tag) ? "c" : "o") + "|" + random_tag_title(it.tag) + "|\n"; break;
         }
@@ -4118,12 +4123,12 @@ void random_panel_tick()
                               : std::string("~-Loop off")) +
         "\n~+Randomizes: " + random_what_title(what) +
         (g_underwear_on ? std::string("\n~+Underwear only") : std::string()) + "\n" + menu + "-\n" +
-        (keyboard ? std::string(">Enter|Select\n>\xE2\x86\x90 \xE2\x86\x92|Change value\n>Backspace|Hide this panel\n"
-                                ">Ctrl + Shift + R|Random look off")
+        (keyboard ? std::string(">Enter|Select\n>\xE2\x86\x90 \xE2\x86\x92|Change value\n>H|Hide this panel\n"
+                                ">Esc / Backspace|Close random look")
                   : ">" + pad_name(o.pad_include) + "|Select\n" +
                         ">" + pad_name(o.pad_loop) + " " + pad_name(o.pad_new) + "|Change value\n" +
                         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel\n" +
-                        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_toggle) + "|Random look off");
+                        ">" + pad_name(0x2000) + "|Close random look");
     if (overlay_side_panel("Random look", text)) {
         last = state;
         last_q = left_q;
@@ -4287,8 +4292,13 @@ struct UnderwearLook {
     std::vector<uint32_t> add;  // kits put on (underwear)
     std::vector<uint32_t> cats; // clothing categories taken off
     std::vector<std::vector<uint32_t>> sets; // 0.32.113: own sets (bikinis ...) the player wore and remembered
+    std::vector<std::vector<uint32_t>> studio; // 0.32.131: every underwear a studio showed (other bikinis per studio)
 };
-std::atomic<int> g_uw_set{0}; // 0 = the studio's underwear, 1.. = own sets
+constexpr size_t kUnderwearMaxCats = 8; // 0.32.131: a studio diff takes off ~4 categories; more = the copy was another body
+std::atomic<int> g_uw_set{0}; // 0.. studio sets, then own sets
+std::atomic<int> g_uw_choice{-1}; // 0.32.131: the panel's underwear value, -1 = off
+std::atomic<uint64_t> g_uw_apply_at{0}; // when the panel's value is applied
+int g_uw_applied = -1; // the set that is on (script thread)
 std::map<uint32_t, UnderwearLook> g_uw_looks;
 std::vector<uint32_t> g_underwear_added; // the underwear kits put on (script thread)
 uint64_t g_underwear_check_at = 0;
@@ -4312,6 +4322,12 @@ void underwear_looks_save()
             for (uint32_t c : l.cats)
                 std::fprintf(f, " %08X", c);
             std::fprintf(f, "\n");
+            for (const auto& set : l.studio) {
+                std::fprintf(f, "%08X studio", m);
+                for (uint32_t k : set)
+                    std::fprintf(f, " %08X", k);
+                std::fprintf(f, "\n");
+            }
             for (const auto& set : l.sets) {
                 std::fprintf(f, "%08X set", m);
                 for (uint32_t k : set)
@@ -4326,10 +4342,12 @@ void underwear_looks_save()
 void underwear_looks_load()
 {
     // Lucia, from the studio of 2026-12-12 13:21:24 (Vodka): until a studio visit teaches it again.
-    g_uw_looks[0x3F959856u] = {{0xB86D267Cu, 0xB2613700u}, {0x7B420F92u, 0xD7C6BADDu, 0x3F50F104u, 0x1D4C528Au}};
+    static const std::vector<uint32_t> kLuciaCats{0x7B420F92u, 0xD7C6BADDu, 0x3F50F104u, 0x1D4C528Au};
+    g_uw_looks[0x3F959856u] = {{0xB86D267Cu, 0xB2613700u}, kLuciaCats, {}, {{0xB86D267Cu, 0xB2613700u}}};
     std::FILE* f = _wfopen(underwear_look_file().c_str(), L"r");
     if (!f)
         return;
+    bool repaired = false;
     char line[1024];
     while (std::fgets(line, sizeof line, f)) {
         unsigned m = 0;
@@ -4340,31 +4358,57 @@ void underwear_looks_load()
         std::vector<uint32_t> v;
         for (char* t = std::strtok(line + used, " \r\n"); t; t = std::strtok(nullptr, " \r\n"))
             v.push_back(static_cast<uint32_t>(std::strtoul(t, nullptr, 16)));
-        if (!std::strcmp(what, "add"))
-            g_uw_looks[m].add = v;
-        else if (!std::strcmp(what, "cat"))
-            g_uw_looks[m].cats = v;
-        else if (!std::strcmp(what, "set") && !v.empty())
-            g_uw_looks[m].sets.push_back(v);
+        auto& l = g_uw_looks[m];
+        const auto add_studio = [&l](const std::vector<uint32_t>& set) {
+            if (!set.empty() && std::find(l.studio.begin(), l.studio.end(), set) == l.studio.end())
+                l.studio.push_back(set);
+        };
+        if (!std::strcmp(what, "add")) {
+            l.add = v;
+            add_studio(v);
+        } else if (!std::strcmp(what, "studio"))
+            add_studio(v);
+        else if (!std::strcmp(what, "cat")) {
+            if (v.size() > kUnderwearMaxCats) {
+                // 0.32.129 learned body parts as clothes (the body vanished): back to the known list
+                repaired = true;
+                if (m == 0x3F959856u)
+                    l.cats = kLuciaCats;
+                log("underwear: %zu learned clothing categories for model %08X are body parts too, not used", v.size(), m);
+            } else
+                l.cats = v;
+        } else if (!std::strcmp(what, "set") && !v.empty())
+            l.sets.push_back(v);
     }
     std::fclose(f);
+    if (repaired)
+        underwear_looks_save();
 }
 
 // 0.32.113: the kits of the chosen underwear set (0 = the studio's).
+// 0.32.131: sets = the studios' underwear first, then own remembered ones.
 std::vector<uint32_t> underwear_set_kits(const UnderwearLook& l, int set)
 {
-    return set >= 1 && set <= static_cast<int>(l.sets.size()) ? l.sets[set - 1] : l.add;
+    const int s = static_cast<int>(l.studio.size());
+    if (set >= 0 && set < s)
+        return l.studio[set];
+    if (set >= s && set - s < static_cast<int>(l.sets.size()))
+        return l.sets[set - s];
+    return l.add;
 }
 int underwear_set_count()
 {
     const auto it = g_uw_looks.find(g_player_model.load());
-    return it == g_uw_looks.end() ? 1 : 1 + static_cast<int>(it->second.sets.size());
+    return it == g_uw_looks.end() ? 1 : std::max<int>(1, static_cast<int>(it->second.studio.size() + it->second.sets.size()));
 }
 std::string underwear_set_name()
 {
-    const int n = underwear_set_count();
-    const int set = std::clamp(g_uw_set.load(), 0, n - 1);
-    return set == 0 ? std::string("Studio") : "Own " + std::to_string(set);
+    const auto it = g_uw_looks.find(g_player_model.load());
+    const int s = it == g_uw_looks.end() ? 1 : static_cast<int>(it->second.studio.size());
+    const int set = std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1);
+    if (set < s)
+        return s > 1 ? "Studio set " + std::to_string(set + 1) : std::string("Studio set");
+    return "My set " + std::to_string(set - s + 1);
 }
 
 bool is_style_kit(uint32_t k)
@@ -4390,9 +4434,21 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
                 cats.push_back(c);
     if (add.empty() || cats.empty() || !model)
         return;
+    if (cats.size() > kUnderwearMaxCats) {
+        static uint64_t said = 0;
+        if (GetTickCount64() - said > 30000) {
+            said = GetTickCount64();
+            log("underwear: shop copy differs in %zu categories (another body or outfit), not learned", cats.size());
+        }
+        return;
+    }
     UnderwearLook& l = g_uw_looks[model];
     bool changed = l.add != add;
     l.add = add;
+    if (std::find(l.studio.begin(), l.studio.end(), add) == l.studio.end()) {
+        l.studio.push_back(add);
+        changed = true;
+    }
     for (uint32_t c : cats)
         if (!in(l.cats, c)) {
             l.cats.push_back(c);
@@ -4564,6 +4620,16 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         }
     }
     // 0.32.75: a wish waits while the put-back is still being checked (0.32.69 dropped it: presses seemed lost).
+    if (const uint64_t at = g_uw_apply_at.load(); at && GetTickCount64() >= at && !g_underwear_redress_at && g_underwear_want.load() < 0) {
+        g_uw_apply_at = 0;
+        const int c = g_uw_choice.load();
+        if (c < 0 && g_underwear_on)
+            g_underwear_want = 0;
+        else if (c >= 0 && !g_underwear_on)
+            g_underwear_want = 1;
+        else if (c >= 0 && g_underwear_on && c != g_uw_applied)
+            g_underwear_want = 2;
+    }
     int want = g_underwear_redress_at ? -1 : g_underwear_want.exchange(-1);
     if (g_underwear_on && !in_game) {
         g_underwear_on = false;
@@ -4571,6 +4637,8 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         g_underwear_coll = 0;
         SetEnvironmentVariableW(kUnderwearMark, nullptr);
         g_no_store = false;
+        g_uw_choice = -1;
+        g_uw_applied = -1;
         log("underwear: loading screen, the game dresses the player");
         return;
     }
@@ -4582,9 +4650,10 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         const auto it = g_uw_looks.find(model);
         std::vector<uint32_t> cats;
         if (it != g_uw_looks.end())
-            for (uint32_t k : it->second.add)
-                if (const uint32_t c = kit_category(k))
-                    cats.push_back(c);
+            for (const auto& st : it->second.studio)
+                for (uint32_t k : st)
+                    if (const uint32_t c = kit_category(k))
+                        cats.push_back(c);
         std::vector<uint32_t> on, parts, set;
         if (!g_underwear_on && !cats.empty() && ped_worn_kits(ped, on, parts))
             for (uint32_t k : on)
@@ -4600,7 +4669,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         auto& sets = g_uw_looks[model].sets;
         if (std::find(sets.begin(), sets.end(), set) == sets.end())
             sets.push_back(set);
-        g_uw_set = static_cast<int>(std::find(sets.begin(), sets.end(), set) - sets.begin()) + 1;
+        g_uw_set = static_cast<int>(std::find(sets.begin(), sets.end(), set) - sets.begin() + g_uw_looks[model].studio.size());
         underwear_looks_save();
         std::string line;
         for (uint32_t k : set) {
@@ -4619,7 +4688,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         const auto it = g_uw_looks.find(g_player_model.load());
         if (it == g_uw_looks.end())
             return;
-        const std::vector<uint32_t> set = underwear_set_kits(it->second, std::clamp(g_uw_set.load(), 0, static_cast<int>(it->second.sets.size())));
+        const std::vector<uint32_t> set = underwear_set_kits(it->second, std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1));
         std::vector<uint32_t> on, parts;
         ped_worn_kits(ped, on, parts);
         std::vector<uint32_t> cats;
@@ -4646,6 +4715,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             }
         start_dressing(ped, g_player_model.load(), true);
         g_underwear_check_at = GetTickCount64() + 1500;
+        g_uw_applied = g_uw_set.load();
         log("underwear: set %s put on (%zu kits)", underwear_set_name().c_str(), set.size());
         return;
     }
@@ -4653,6 +4723,8 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         if (!g_underwear_on)
             return;
         g_underwear_on = false;
+        g_uw_applied = -1;
+        g_uw_choice = -1;
         underwear_restore(host, ped, g_underwear_coll, "switched off");
         g_underwear_coll = 0;
         return;
@@ -4664,13 +4736,14 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     if (uw == g_uw_looks.end() || uw->second.add.empty()) {
         notify(Notice::Action, "underwear-not-ready",
                "Underwear only is not ready for this character yet: open the tattoo studio's menu once, the mod learns the underwear there");
+        g_uw_choice = -1;
         log("underwear: not done, no underwear look learned for model %08X (open a tattoo studio's menu)", uw_model);
         return;
     }
     UnderwearLook look = uw->second;
     {
         // 0.32.113: the chosen set; clothes in its kits' categories come off too
-        const int set = std::clamp(g_uw_set.load(), 0, static_cast<int>(look.sets.size()));
+        const int set = std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1);
         look.add = underwear_set_kits(look, set);
         for (uint32_t k : look.add)
             if (const uint32_t c = kit_category(k); c && std::find(look.cats.begin(), look.cats.end(), c) == look.cats.end())
@@ -4749,11 +4822,17 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     (void)base_copy;
     g_no_store = true;
     g_underwear_on = true;
+    g_uw_applied = std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1);
+    g_uw_choice = g_uw_applied;
     g_underwear_coll = saved;
     SetEnvironmentVariableW(kUnderwearMark, std::to_wstring(saved).c_str());
 }
 
-void kept_styles_underwear(bool on) { g_underwear_want = on ? 1 : 0; }
+void kept_styles_underwear(bool on)
+{
+    g_uw_choice = on ? std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1) : -1;
+    g_underwear_want = on ? 1 : 0;
+}
 bool kept_styles_underwear_on() { return g_underwear_on; }
 
 std::vector<uint32_t> worn_style_kits_of(const std::vector<uint32_t>& kits, uint32_t groups)
@@ -4897,13 +4976,17 @@ bool menu_value_change(int dir)
     }
     case MenuRow::Underwear: {
         // 0.32.113: the underwear set (studio, own sets); while on it is changed at once
+        // 0.32.131 (Nico: left/right alone, no A): Off, then every set; applied 0.4 s after the last press
         const int n = underwear_set_count();
-        g_uw_set = (std::clamp(g_uw_set.load(), 0, n - 1) + (dir > 0 ? 1 : n - 1)) % n;
-        if (g_underwear_on)
-            g_underwear_want = 2;
+        int at = g_uw_choice.load() < 0 ? -1 : std::clamp(g_uw_set.load(), 0, n - 1);
+        at = (at + 1 + (dir > 0 ? 1 : n)) % (n + 1) - 1;
+        g_uw_choice = at;
+        if (at >= 0)
+            g_uw_set = at;
+        g_uw_apply_at = GetTickCount64() + 400;
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
         g_random_include_gen.fetch_add(1);
-        log("random look: underwear set %s", underwear_set_name().c_str());
+        log("random look: underwear %s", at < 0 ? "off" : underwear_set_name().c_str());
         return true;
     }
     default: return false;
@@ -4976,8 +5059,9 @@ void random_pad_tick(const vise::Host& host)
             break;
         }
         case MenuRow::Underwear: {
-            const bool on = !g_underwear_on;
-            g_underwear_want = on ? 1 : 0;
+            const bool on = g_uw_choice.load() < 0;
+            g_uw_choice = on ? std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1) : -1;
+            g_uw_apply_at = GetTickCount64() + 50;
             play_sound_cue(on ? SoundCue::Up : SoundCue::Down);
             break;
         }
@@ -5763,11 +5847,11 @@ const char* random_what_name(RandomWhat w)
     switch (w) {
     case RandomWhat::All: return "everything";
     case RandomWhat::Hair: return "hair";
-    case RandomWhat::HairColour: return "hair colour";
-    case RandomWhat::BeardColour: return "beard colour";
+    case RandomWhat::HairColour: return "hair color";
+    case RandomWhat::BeardColour: return "beard color";
     case RandomWhat::Tattoos: return "tattoos";
     case RandomWhat::Piercings: return "piercings";
-    case RandomWhat::Makeup: return "make-up";
+    case RandomWhat::Makeup: return "makeup";
     case RandomWhat::Beard: return "beard";
     case RandomWhat::Grillz: return "grillz";
     default: return "?";

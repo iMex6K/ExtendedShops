@@ -272,6 +272,30 @@ void set_handle(uint32_t str, uint32_t h)
     reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, h);
     reinterpret_cast<void (*)(uint32_t, uint8_t)>(g_base + 0x55AEC40)(str, 1);
 }
+// The game's own file handle of a replaced slot, kept beside converted.txt for a hot reload that finds the slot
+// still streaming the converted file.
+uint32_t saved_own(uint64_t hash)
+{
+    uint32_t own = 0;
+    if (FILE* f = fopen((g_dir_utf8 + "converted_slots.txt").c_str(), "r")) {
+        unsigned long long h = 0;
+        unsigned o = 0;
+        while (fscanf(f, "%llx %x", &h, &o) == 2)
+            if (h == hash)
+                own = o;
+        fclose(f);
+    }
+    return own;
+}
+void save_own(uint64_t hash, uint32_t own)
+{
+    if (own < 0x10000) // a loose file (collection 0) is not the game's own: keep what is saved
+        return;
+    if (FILE* f = fopen((g_dir_utf8 + "converted_slots.txt").c_str(), "a")) {
+        fprintf(f, "%016llX %08X\n", (unsigned long long)hash, own);
+        fclose(f);
+    }
+}
 // Returns true when a replacement went on (kits fitted with a stand-in model must be dressed again).
 bool repl_tick(int rig)
 {
@@ -282,7 +306,22 @@ bool repl_tick(int rig)
             continue;
         const uint32_t str = str_of(r.hash);
         uint32_t h = 0;
-        if (str == 0xFFFFFFFF || slot_loaded(str) || !slot_handle(str, h))
+        if (str == 0xFFFFFFFF || !slot_handle(str, h))
+            continue;
+        if (want && r.raw == 0xFFFF)
+            r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
+        if (want && r.raw != 0xFFFF && h == r.raw) {
+            // still ours from before a hot reload (the slot was in use when the old instance left)
+            r.ours = true;
+            r.own = saved_own(r.hash);
+            if (g_log) {
+                char line[300];
+                snprintf(line, sizeof line, "body fit: model %016llX still streams the converted file (own file %08X)", (unsigned long long)r.hash, r.own);
+                g_log(line);
+            }
+            continue;
+        }
+        if (slot_loaded(str))
             continue; // in use: try again later
         char line[400];
         if (want) {
@@ -293,12 +332,14 @@ bool repl_tick(int rig)
                 snprintf(line, sizeof line, "body fit: converted file %s for model %016llX could not be opened", r.path.c_str(), (unsigned long long)r.hash);
             } else {
                 r.own = h;
+                save_own(r.hash, h);
                 set_handle(str, r.raw);
                 r.ours = on_now = true;
                 snprintf(line, sizeof line, "body fit: model %016llX now streams from the converted file %s (own file %08X)", (unsigned long long)r.hash, r.path.c_str(), h);
             }
         } else {
-            set_handle(str, r.own);
+            if (r.own)
+                set_handle(str, r.own);
             r.ours = false;
             snprintf(line, sizeof line, "body fit: model %016llX streams from its own file again", (unsigned long long)r.hash);
         }

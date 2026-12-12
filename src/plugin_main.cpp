@@ -718,7 +718,7 @@ void try_register_menu(double dt)
                          "Styles that need a magazine, a story chapter, an edition or a pack can be bought without it",
                          s.unlock_locked_styles, &on_toggle<&S::unlock_locked_styles>, const_cast<char*>("Shops sell locked styles"), next_handle());
     ext->register_toggle(page, "Shops sell NPC styles",
-                         "Hair, beards, tattoos, piercings, make-up, nails, grillz and hair colours only NPCs wear, as "
+                         "Hair, beards, tattoos, piercings, makeup, nails, grillz and hair colors only NPCs wear, as "
                          "extra shop items",
                          s.npc_styles, &on_toggle<&S::npc_styles>, const_cast<char*>("Shops sell NPC styles"), next_handle());
     ext->register_toggle(page, "Shops sell the other character's styles",
@@ -794,7 +794,7 @@ void try_register_menu(double dt)
                              &on_fit_flatten, nullptr, next_handle());
         ext->register_action(dbg, "Dev: grill test - female grill model", "Male-body grills get the female grill model; then take the grill off and on",
                              &on_fit_swap, nullptr, next_handle());
-        ext->register_action(dbg, "Dev: body fit - grill material on/off", "Default on: swapped grills whose colour would be black get a material set the new model draws",
+        ext->register_action(dbg, "Dev: body fit - grill material on/off", "Default on: swapped grills whose color would be black get a material set the new model draws",
                              &on_body_fit_material, nullptr, next_handle());
         ext->register_action(dbg, "Dev: grill test - undo", "Undoes the grill test", &on_fit_undo, nullptr, next_handle());
     }
