@@ -2855,6 +2855,12 @@ bool restore_look(EntityHandle ped, uint32_t model)
         const std::vector<uint32_t> d = list_of(g_dropped_free, model);
         now.insert(now.end(), d.begin(), d.end());
         g_dropped_free.erase(model);
+        // Styles bought while the random look was on (the inventory holds them, no roll gave them) stay kept.
+        if (inventory && inventory_calls_ready())
+            for (uint32_t k : list_of(g_kept, model))
+                if (!g_rolled.count(k) && std::find(b.kept.begin(), b.kept.end(), k) == b.kept.end() &&
+                    inventory_item_count(inventory, k) > 0)
+                    b.kept.push_back(k);
         set_list(g_kept, model, b.kept);
         set_list(g_free, model, b.free);
         set_list(g_off, model, b.off);
