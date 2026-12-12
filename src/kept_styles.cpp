@@ -3898,9 +3898,12 @@ void random_panel_tick()
         return;
     static uint64_t tried = 0;
     if (!on) {
-        if (overlay_side_panel("", ""))
+        // 0.32.105: last_q = left_q (-1), not -2: with -2 the check above never matched while off and the side
+        // panel was hidden on every tick (the tattoo camera panel flashed only, Nico 2026-12-12 14:02).
+        if (overlay_side_panel("", "")) {
             last = state;
-        last_q = -2;
+            last_q = left_q;
+        }
         return;
     }
     if (GetTickCount64() - tried < (state == last ? 200 : 100))
