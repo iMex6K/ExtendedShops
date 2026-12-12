@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <deque>
 #include <utility>
 #include <vector>
 
@@ -24,9 +25,20 @@ constexpr COLORREF kAccent = RGB(232, 74, 160); // the pink of the game's menus
 struct Text {
     std::wstring title, line;
     UINT ms;
+    ULONGLONG at = 0; // when it was asked for
     bool list = false; // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
 };
-std::atomic<uint64_t> g_list_until{0}; // a list is on screen until then (GetTickCount64): messages wait
+constexpr UINT_PTR kWaitTimer = 3;      // looks every 200 ms whether the next waiting message can be shown
+constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
+std::deque<Text*> g_waiting;            // UI thread only
+bool g_visible = false;
+
+bool game_in_front()
+{
+    DWORD front = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &front);
+    return front == GetCurrentProcessId();
+}
 
 HANDLE g_thread = nullptr;
 std::atomic<DWORD> g_thread_id{0};
@@ -211,6 +223,40 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
     case WM_TIMER:
+        if (wp == kWaitTimer) {
+            // Only over the game: while another program is in front, messages wait (and one up is hidden).
+            const bool front = game_in_front();
+            if (g_visible && !front) {
+                KillTimer(h, kHideTimer);
+                KillTimer(h, kFadeTimer);
+                g_fade = 0;
+                push(0);
+                ShowWindow(h, SW_HIDE);
+                g_visible = false;
+            }
+            const ULONGLONG now = GetTickCount64();
+            while (!g_waiting.empty() && now - g_waiting.front()->at > kMostWaitMs) {
+                delete g_waiting.front();
+                g_waiting.pop_front();
+            }
+            if (!g_visible && front && !g_waiting.empty()) {
+                Text* t = g_waiting.front();
+                g_waiting.pop_front();
+                build(*t);
+                if (g_bitmap) {
+                    g_fade = 0;
+                    push(0);
+                    SetWindowPos(h, HWND_TOPMOST, g_place.x, g_place.y, g_size.cx, g_size.cy,
+                                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    g_visible = true;
+                    g_fade_step = 40;
+                    SetTimer(h, kFadeTimer, 16, nullptr);
+                    SetTimer(h, kHideTimer, t->ms, nullptr);
+                }
+                delete t;
+            }
+            return 0;
+        }
         if (wp == kHideTimer) {
             KillTimer(h, kHideTimer);
             g_fade_step = -40;
@@ -220,8 +266,10 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             push(static_cast<BYTE>(g_fade));
             if (g_fade == 0 || g_fade == 255)
                 KillTimer(h, kFadeTimer);
-            if (g_fade == 0)
+            if (g_fade == 0 && g_fade_step < 0) {
                 ShowWindow(h, SW_HIDE);
+                g_visible = false;
+            }
         }
         return 0;
     case WM_NCHITTEST:
@@ -255,27 +303,23 @@ DWORD WINAPI ui_thread(void*)
     MSG msg;
     // The message queue exists now: overlay_show may post.
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
+    if (g_window)
+        SetTimer(g_window, kWaitTimer, 200, nullptr);
     g_thread_id = GetCurrentThreadId();
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (msg.message == kShow) {
             Text* t = reinterpret_cast<Text*>(msg.lParam);
-            build(*t);
-            if (g_window && g_bitmap) {
-                g_fade = 0;
-                push(0);
-                SetWindowPos(g_window, HWND_TOPMOST, g_place.x, g_place.y, g_size.cx, g_size.cy,
-                             SWP_NOACTIVATE | SWP_SHOWWINDOW);
-                g_fade_step = 40;
-                SetTimer(g_window, kFadeTimer, 16, nullptr);
-                SetTimer(g_window, kHideTimer, t->ms, nullptr);
-            }
-            delete t;
+            t->at = GetTickCount64();
+            g_waiting.push_back(t);
             continue;
         }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    for (Text* t : g_waiting)
+        delete t;
+    g_waiting.clear();
     if (g_window)
         DestroyWindow(g_window);
     g_window = nullptr;
@@ -317,27 +361,19 @@ bool post_text(const std::string& title, const std::string& line, float seconds,
     const DWORD id = g_thread_id.load();
     if (!id || !g_window)
         return false;
-    // Only over the game: not while another program is in front (the window is topmost).
-    DWORD front = 0;
-    GetWindowThreadProcessId(GetForegroundWindow(), &front);
-    if (front != GetCurrentProcessId())
-        return false;
-    const UINT ms = static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f);
-    auto* t = new Text{wide(title), wide(line), ms, list};
+    // Shown when the game is in front; while another program is, it waits there (up to a minute).
+    auto* t = new Text{wide(title), wide(line), static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f)};
+    t->list = list;
     if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
         delete t;
         return false;
     }
-    if (list)
-        g_list_until = GetTickCount64() + ms;
     return true;
 }
 } // namespace
 
 bool overlay_show(const std::string& title, const std::string& line, float seconds)
 {
-    if (GetTickCount64() < g_list_until.load())
-        return false; // the worn-styles list is up: the message waits
     return post_text(title, line, seconds, false);
 }
 
@@ -345,7 +381,5 @@ bool overlay_show_list(const std::string& title, const std::string& lines, float
 {
     return post_text(title, lines, seconds, true);
 }
-
-void overlay_end_list() { g_list_until = 0; }
 
 } // namespace extshops

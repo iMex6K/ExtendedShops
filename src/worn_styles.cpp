@@ -35,11 +35,8 @@ void (*g_log)(const std::string&) = nullptr;
 std::atomic<bool> g_asked{false};
 double g_since_file_check = 0.0;
 
-// The pages still to show and how long the current one stays.
-std::vector<std::string> g_pages;
+std::vector<std::string> g_pages; // the window's pages of the last list
 std::string g_title;
-size_t g_page = 0;
-double g_page_left = 0.0;
 
 // Game kits worn for an item of another hash (an item can name an outfit: beard 8B570C29 -> kit D4D4A60C).
 std::unordered_map<uint32_t, uint32_t> g_item_of_kit;
@@ -126,7 +123,6 @@ void write_line(FILE* f, const std::string& s)
 void collect(const vise::Host& host)
 {
     g_pages.clear();
-    g_page = 0;
     vise::NativeCall c;
     if (host.invoke_native(kPlayerPedId, c) != VISE_OK) {
         overlay_show("Worn styles", "The player could not be found", 6.0f);
@@ -249,7 +245,6 @@ void collect(const vise::Host& host)
         g_pages.push_back(std::move(text));
     }
     g_title = "Worn styles (" + std::to_string(rows.size()) + ")";
-    g_page_left = 0.0;
 }
 
 } // namespace
@@ -274,23 +269,18 @@ void worn_styles_tick(const vise::Host& host, double dt)
             g_asked = true;
         }
     }
-    if (g_asked.exchange(false))
-        collect(host);
-    if (g_page >= g_pages.size())
+    if (!g_asked.exchange(false))
         return;
-    g_page_left -= dt;
-    if (g_page_left > 0.0)
-        return;
-    std::string title = g_title;
-    if (g_pages.size() > 1)
-        title += "  " + std::to_string(g_page + 1) + "/" + std::to_string(g_pages.size());
-    if (overlay_show_list(title, g_pages[g_page], static_cast<float>(kPageSeconds))) {
-        ++g_page;
-        g_page_left = kPageSeconds;
-        if (g_page >= g_pages.size())
-            g_page_left = 0.0;
-    } else {
-        g_page_left = 1.0; // the game is not in front: try again
+    collect(host);
+    // The window shows queued messages one after another: all pages go in at once.
+    for (size_t p = 0; p < g_pages.size(); ++p) {
+        std::string title = g_title;
+        if (g_pages.size() > 1)
+            title += "  " + std::to_string(p + 1) + "/" + std::to_string(g_pages.size());
+        if (!overlay_show_list(title, g_pages[p], static_cast<float>(kPageSeconds)) && g_log) {
+            g_log("worn: the mod's own window is not there, the list is only in the file and the log");
+            break;
+        }
     }
 }
 
