@@ -38,6 +38,7 @@ struct RuleSettings {
     bool mod_symbol = false;           // NPC style tiles: symbol.png laid over the logo (bottom right corner)
     bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder
     bool npc_tab = true;               // NPC hairstyles in a tab of their own instead of the Special tab
+    bool compare_hair = false;         // NPC hair tab sorted by 3D model, shop hairstyles of the same model beside them
     bool npc_kind_tabs = true;         // NPC hair colours, make-up, tattoos and piercings in tabs of their own
     bool npc_list_tabs = true;         // Facial Hair Color and Grillz get tabs (own items, NPC styles)
     bool remove_all_tiles = true;      // the studios' remove entries hold a second tile for every tattoo / piercing

@@ -17,6 +17,7 @@
 #include "mod_picture.hpp"
 #include "wheel_trace.hpp"
 #include "native_aliases.hpp"
+#include "hair_duplicates.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
@@ -1257,6 +1258,16 @@ void answer_set_entries(NativeCallContext* c)
         size_t hair_count = 0;
         if (npc_hair) {
             const SetEntry model = span->entries[0];
+            // compare_hair: hairstyles of one 3D model together, the game's own ones of that model first (they are
+            // real items of other tabs, shown here once more to compare), the rest of the NPC hair after them.
+            if (g_rules->settings().compare_hair)
+                for (const HairDuplicate& h : kHairDuplicates)
+                    if ((h.shop_item || is_virtual_hair(h.kit)) && have.insert(h.kit).second) {
+                        SetEntry e = model;
+                        e.item = h.kit;
+                        merged.push_back(e);
+                        ++hair_count;
+                    }
             for (uint32_t kit : kVirtualHairKits)
                 if (have.insert(kit).second) {
                     SetEntry e = model;

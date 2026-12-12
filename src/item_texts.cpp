@@ -4,6 +4,7 @@
 
 #include "appearance_items.hpp"
 #include "shop_tabs.hpp"
+#include "hair_duplicates.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_styles.hpp"
 
@@ -90,7 +91,7 @@ uint32_t badge_label() { return kBadgeLabel; }
 uint32_t part_of_label() { return kPartOfLabel; }
 uint32_t free_with_label() { return kFreeWithLabel; }
 
-void item_texts_configure(const std::string& mod_name, const std::string& npc_tab)
+void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups)
 {
     if (g_ready.load())
         return; // the game may hold our entries: they stay as they are for the session
@@ -117,7 +118,14 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
     size_t n = 0;
     for (uint32_t kit : kVirtualHairKits) {
-        std::snprintf(name, sizeof name, "%s %zu", kind_name(StyleGroup::Hair, 0), ++n);
+        const auto dup = hair_groups ? std::find_if(std::begin(kHairDuplicates), std::end(kHairDuplicates),
+                                                    [&](const HairDuplicate& h) { return h.kit == kit; })
+                                     : std::end(kHairDuplicates);
+        if (dup != std::end(kHairDuplicates))
+            std::snprintf(name, sizeof name, "%s %zu \xC2\xB7 G%u", kind_name(StyleGroup::Hair, 0), ++n,
+                          static_cast<unsigned>(dup->group));
+        else
+            std::snprintf(name, sizeof name, "%s %zu", kind_name(StyleGroup::Hair, 0), ++n);
         texts.push_back({mix(kit), name, {}});
     }
     struct Counter {
