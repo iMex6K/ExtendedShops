@@ -4,11 +4,15 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
+#include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace extshops {
@@ -296,7 +300,7 @@ struct Blob {
 bool parse_blob(uintptr_t at, Blob& o)
 {
     uint8_t b[0x80];
-    if (!fast_readable(at, sizeof b) || !copy(b, at, sizeof b))
+    if (!copy(b, at, sizeof b))
         return false;
     uint32_t w0;
     std::memcpy(&w0, b, 4);
@@ -399,12 +403,14 @@ std::vector<Blob> blobs_of(uintptr_t model)
             const uint64_t v = buf[k];
             if (v < lo || v >= hi || (v & 7) || !seen.emplace(v, true).second)
                 continue;
-            if ((v & 0xFF) == 0) {
+            if ((v & 0xF) == 0) {
                 uint32_t w0 = 0;
                 Blob bl;
                 if (rd(v, w0) && w0 == 0x4042 && parse_blob(v, bl)) {
-                    bool same = true;
-                    for (int a = 0; a < 3; ++a)
+                    // x and y as the model's; z is stored from another origin (1 m lower in the 0.32.24 log), so only
+                    // its extent has to match
+                    bool same = std::fabs((bl.hi[2] - bl.lo[2]) - mb.h()) < 0.01f;
+                    for (int a = 0; a < 2; ++a)
                         same = same && std::fabs(bl.lo[a] - mb.lo[a]) < 0.01f && std::fabs(bl.hi[a] - mb.hi[a]) < 0.01f;
                     if (same)
                         out.push_back(bl);
@@ -435,6 +441,124 @@ bool pieces_of(uintptr_t base, std::vector<Piece>& out)
         out.push_back(p);
     }
     return true;
+}
+
+
+// ---- Modmee-style walk (facemesh.inc fm_walk_thread, GPL-3.0): from the player's draw handler and appearance a few
+// steps through ordinary memory, then pointers inside the resource memory only, deep; vertex blobs lie at 64 KiB
+// boundaries. Runs on its own thread (reads only, through ReadProcessMemory).
+struct WalkState {
+    std::atomic<int> state{0}; // 0 idle, 1 running, 2 done
+    std::vector<Blob> hits;
+    size_t nodes = 0;
+    double secs = 0;
+};
+WalkState g_walk;
+
+void walk_thread(uintptr_t handler, uintptr_t app)
+{
+    const DWORD t0 = GetTickCount();
+    struct Reg {
+        uintptr_t lo, hi;
+    };
+    std::vector<Reg> regs;
+    {
+        uintptr_t a = 0x10000;
+        MEMORY_BASIC_INFORMATION mbi{};
+        while (VirtualQuery(reinterpret_cast<const void*>(a), &mbi, sizeof mbi) == sizeof mbi) {
+            const uintptr_t base = reinterpret_cast<uintptr_t>(mbi.BaseAddress), end = base + mbi.RegionSize;
+            if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) && (mbi.Protect & 0xFF) != 0 &&
+                mbi.Type != MEM_IMAGE) {
+                if (!regs.empty() && regs.back().hi == base)
+                    regs.back().hi = end;
+                else
+                    regs.push_back({base, end});
+            }
+            if (end <= a)
+                break;
+            a = end;
+        }
+    }
+    const auto room = [&](uintptr_t v) -> size_t {
+        size_t lo = 0, hi = regs.size();
+        while (lo < hi) {
+            const size_t mid = (lo + hi) / 2;
+            if (regs[mid].hi <= v)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        return lo < regs.size() && regs[lo].lo <= v ? regs[lo].hi - v : 0;
+    };
+    // the resource memory: the reservation the first piece's model lies in
+    uintptr_t res_lo = 0, res_hi = 0, seed = 0, arr = 0;
+    if (rd(app + 0x30, arr) && rd(arr, seed) && seed) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (VirtualQuery(reinterpret_cast<const void*>(seed), &mbi, sizeof mbi) == sizeof mbi && mbi.AllocationBase) {
+            const uintptr_t ab = reinterpret_cast<uintptr_t>(mbi.AllocationBase);
+            uintptr_t a = ab;
+            MEMORY_BASIC_INFORMATION m2{};
+            while (VirtualQuery(reinterpret_cast<const void*>(a), &m2, sizeof m2) == sizeof m2 &&
+                   reinterpret_cast<uintptr_t>(m2.AllocationBase) == ab)
+                a = reinterpret_cast<uintptr_t>(m2.BaseAddress) + m2.RegionSize;
+            res_lo = ab, res_hi = a;
+        }
+    }
+    const auto in_res = [&](uintptr_t v) { return v >= res_lo && v < res_hi; };
+    struct Node {
+        uintptr_t at;
+        uint16_t depth;
+        bool res;
+    };
+    std::vector<Node> nodes;
+    std::unordered_set<uintptr_t> seen;
+    nodes.push_back({handler, 0, in_res(handler)});
+    seen.insert(handler);
+    if (seen.insert(app).second)
+        nodes.push_back({app, 0, in_res(app)});
+    constexpr size_t NODE = 0x400, MAX_HEAP = 30000, MAX_RES = 400000;
+    constexpr int HEAP_DEPTH = 4, RES_DEPTH = 12;
+    std::vector<uint64_t> buf(NODE / 8);
+    size_t res_nodes = 0;
+    std::vector<Blob> hits;
+    for (size_t qi = 0; qi < nodes.size() && hits.size() < 300; ++qi) {
+        const Node nd = nodes[qi];
+        const size_t len = std::min<size_t>(NODE, room(nd.at)) & ~size_t(7);
+        if (len < 8 || !copy(buf.data(), nd.at, len))
+            continue;
+        if (nd.res)
+            ++res_nodes;
+        for (size_t o = 0; o < len; o += 8) {
+            const uintptr_t v = buf[o / 8];
+            if (v < 0x10000 || (v & 7) || v > 0x00007FFFFFFFFFFFull)
+                continue;
+            const bool vr = in_res(v);
+            if (!vr && nd.res)
+                continue;
+            if ((v & 0xFFFF) == 0 && room(v) >= 0x80) {
+                uint32_t w0 = 0;
+                Blob b;
+                if (rd(v, w0) && w0 == 0x4042) {
+                    if (seen.insert(v).second && parse_blob(v, b))
+                        hits.push_back(b);
+                    continue;
+                }
+            }
+            if (!room(v))
+                continue;
+            const int depth = nd.depth + 1;
+            if (vr ? (depth > HEAP_DEPTH + RES_DEPTH || res_nodes + nodes.size() > MAX_RES)
+                   : (depth > HEAP_DEPTH || nodes.size() > MAX_HEAP))
+                continue;
+            if (!seen.insert(v).second)
+                continue;
+            nodes.push_back({v, static_cast<uint16_t>(depth), vr});
+        }
+    }
+    g_walk.hits = std::move(hits);
+    g_walk.nodes = nodes.size();
+    g_walk.secs = (GetTickCount() - t0) / 1000.0;
+    g_walk.state.store(2);
 }
 
 void dump_meshes(const std::vector<Piece>& pieces, void (*log)(const std::string&))
@@ -475,6 +599,9 @@ struct Moved {
     float base[3] = {};
 };
 std::vector<Moved> g_moved;
+uintptr_t g_image_base_for_walk = 0;
+Box g_pending_box;
+float g_pending_dz = 0, g_pending_dy = 0;
 std::atomic<int> g_fit_request{0};
 
 bool write_mem(uintptr_t at, const void* src, size_t n)
@@ -536,11 +663,57 @@ void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&)
         log("fit test: the grill is not above the mouth - nothing moved");
         return;
     }
-    for (const Blob& bl : blobs_of(grill->model)) {
+    if (g_walk.state.load() == 1) {
+        log("fit test: the vertex search is still running");
+        return;
+    }
+    uintptr_t ped = 0, handler = 0, app = 0;
+    if (!rd(g_image_base_for_walk + kPlayerPedRva, ped) || !rd(ped + 0x28, handler) || !rd(handler + 0x150, app)) {
+        log("fit test: player appearance not readable");
+        return;
+    }
+    g_pending_box = grill->b;
+    g_pending_dz = dz;
+    g_pending_dy = dy;
+    g_walk.state.store(1);
+    std::thread(walk_thread, handler, app).detach();
+    log("fit test: vertex search started (Modmee-style walk)");
+}
+
+bool blob_matches(const Blob& bl, const Box& mb)
+{
+    // x and y as the model's; z only by its extent (the blob's z can start from another origin)
+    bool same = std::fabs((bl.hi[2] - bl.lo[2]) - mb.h()) < 0.006f;
+    for (int a = 0; a < 2; ++a)
+        same = same && std::fabs(bl.lo[a] - mb.lo[a]) < 0.006f && std::fabs(bl.hi[a] - mb.hi[a]) < 0.006f;
+    return same;
+}
+
+void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&))
+{
+    char line[400];
+    std::snprintf(line, sizeof line, "fit test: vertex search done in %.1f s, %zu nodes, %zu vertex blobs", g_walk.secs, g_walk.nodes,
+                  g_walk.hits.size());
+    log(line);
+    for (const Blob& bl : g_walk.hits) {
+        int piece = -1;
+        for (size_t e = 0; e < pieces.size() && piece < 0; ++e) {
+            Box mb;
+            if (pieces[e].model && model_box(pieces[e].model, mb) && blob_matches(bl, mb))
+                piece = static_cast<int>(e);
+        }
+        std::snprintf(line, sizeof line, "fit test:   blob %p %u vertices piece %d base %.5f %.5f %.5f x %.4f..%.4f y %.4f..%.4f z %.4f..%.4f",
+                      reinterpret_cast<void*>(bl.at), bl.n, piece, bl.base[0], bl.base[1], bl.base[2], bl.lo[0], bl.hi[0], bl.lo[1],
+                      bl.hi[1], bl.lo[2], bl.hi[2]);
+        log(line);
+    }
+    for (const Blob& bl : g_walk.hits) {
+        if (!blob_matches(bl, g_pending_box))
+            continue;
         Moved m;
         m.blob = bl.at;
         std::memcpy(m.base, bl.base, sizeof m.base);
-        float nb[3] = {bl.base[0] + dz, bl.base[1] + dy, bl.base[2]}; // base[0] = z (up), base[1] = y, base[2] = x
+        float nb[3] = {bl.base[0] + g_pending_dz, bl.base[1] + g_pending_dy, bl.base[2]}; // base[0] = z (up), base[1] = y, base[2] = x
         if (write_mem(bl.at + 0x60, nb, sizeof nb)) {
             g_moved.push_back(m);
             std::snprintf(line, sizeof line, "fit test: blob %p (%u vertices) base %.5f %.5f -> %.5f %.5f", reinterpret_cast<void*>(bl.at), bl.n,
@@ -573,6 +746,12 @@ void skeleton_probe_tick(uintptr_t image_base, double dt, void (*log)(const std:
     g_reg = Region{}; // regions can change between ticks
     std::vector<Piece> pieces;
     const bool have_pieces = pieces_of(image_base, pieces);
+    g_image_base_for_walk = image_base;
+    if (g_walk.state.load() == 2) {
+        if (have_pieces)
+            walk_done(pieces, log);
+        g_walk.state.store(0);
+    }
     if (const int req = g_fit_request.exchange(0)) {
         if (req == 1 && have_pieces)
             fit_apply(pieces, log);
