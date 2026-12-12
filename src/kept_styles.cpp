@@ -4205,10 +4205,27 @@ void random_panel_tick()
             break;
         }
         }
+        if (r == cur) {
+            // 0.32.140 (Nico): the caption right under its row, wrapped so the panel keeps its width
+            const std::string cap = menu_caption(it);
+            size_t from = 0;
+            while (from < cap.size()) {
+                size_t len = std::min<size_t>(34, cap.size() - from);
+                if (from + len < cap.size()) {
+                    const size_t sp = cap.rfind(' ', from + len);
+                    if (sp != std::string::npos && sp > from)
+                        len = sp - from;
+                }
+                menu += "=" + cap.substr(from, len) + "\n";
+                from += len;
+                while (from < cap.size() && cap[from] == ' ')
+                    ++from;
+            }
+        }
     }
     if (first + kVisible < total)
         menu += "=\xE2\x96\xBC more\n";
-    menu += "=" + menu_caption(rows[cur]) + "\n"; // 0.32.134 (Nico): what the focused row does
+
     const std::string text =
         (g_random_loop.load() ? "~+Loop on \xC2\xB7 next look in " + std::to_string((g_loop_left_ms.load() + 999) / 1000) + " s\n%" +
                                     std::to_string(1000 - std::min(1000, g_loop_left_ms.load() * 1000 / every_ms))
@@ -4517,13 +4534,19 @@ bool is_style_kit(uint32_t k)
 void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32_t>& player, uint32_t model)
 {
     const auto in = [](const std::vector<uint32_t>& v, uint32_t k) { return std::find(v.begin(), v.end(), k) != v.end(); };
-    std::vector<uint32_t> add, cats;
+    std::vector<uint32_t> add, cats, style_cats;
+    // 0.32.140: categories holding a style of the player (hair ...) are never underwear or clothes: the studio's
+    // tied-back hair sits in the hair category (it was learned as underwear and the hair category as clothes)
+    for (uint32_t k : player)
+        if (is_style_kit(k))
+            if (const uint32_t c = kit_category(k))
+                style_cats.push_back(c);
     for (uint32_t k : shop)
-        if (!in(player, k) && !is_style_kit(k))
+        if (!in(player, k) && !is_style_kit(k) && !in(style_cats, kit_category(k)))
             add.push_back(k);
     for (uint32_t k : player)
         if (!in(shop, k) && !is_style_kit(k))
-            if (const uint32_t c = kit_category(k); c && !in(cats, c))
+            if (const uint32_t c = kit_category(k); c && !in(cats, c) && !in(style_cats, c))
                 cats.push_back(c);
     if (add.empty() || cats.empty() || !model)
         return;
@@ -4538,7 +4561,10 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
     UnderwearLook& l = g_uw_looks[model];
     bool changed = l.add != add;
     l.add = add;
-    if (std::find(l.studio.begin(), l.studio.end(), add) == l.studio.end()) {
+    const bool part_of_other = std::any_of(l.studio.begin(), l.studio.end(), [&](const std::vector<uint32_t>& st) {
+        return st.size() > add.size() && std::all_of(add.begin(), add.end(), [&](uint32_t k) { return in(st, k); });
+    });
+    if (!part_of_other && std::find(l.studio.begin(), l.studio.end(), add) == l.studio.end()) {
         l.studio.push_back(add);
         changed = true;
     }
@@ -4623,6 +4649,21 @@ void underwear_drop_style_sets(EntityHandle ped)
     const size_t add_before = l.add.size();
     l.add.erase(std::remove_if(l.add.begin(), l.add.end(), bad), l.add.end());
     changed = changed || l.add.size() != add_before;
+    const size_t cats_before = l.cats.size();
+    l.cats.erase(std::remove_if(l.cats.begin(), l.cats.end(),
+                                [&](uint32_t c) { return std::find(style_cats.begin(), style_cats.end(), c) != style_cats.end(); }),
+                 l.cats.end());
+    changed = changed || l.cats.size() != cats_before;
+    // a studio set that is only a part of another one (the bikini bottom alone) goes
+    for (size_t i = 0; i < l.studio.size(); ++i)
+        for (size_t j = 0; j < l.studio.size(); ++j)
+            if (i != j && !l.studio[i].empty() && l.studio[i].size() < l.studio[j].size() &&
+                std::all_of(l.studio[i].begin(), l.studio[i].end(), [&](uint32_t k) {
+                    return std::find(l.studio[j].begin(), l.studio[j].end(), k) != l.studio[j].end();
+                })) {
+                l.studio[i].clear();
+                changed = true;
+            }
     if (!changed)
         return;
     // empty or now equal sets go
@@ -4633,7 +4674,8 @@ void underwear_drop_style_sets(EntityHandle ped)
     l.studio = studio;
     l.sets.erase(std::remove_if(l.sets.begin(), l.sets.end(), [](const std::vector<uint32_t>& v) { return v.empty(); }), l.sets.end());
     underwear_looks_save();
-    log("underwear: hair kits taken out of the underwear sets (studio's tied-back hair), %zu studio sets left", l.studio.size());
+    log("underwear: hair kits / hair category taken out of the underwear look (studio's tied-back hair), %zu studio sets, %zu clothing categories",
+        l.studio.size(), l.cats.size());
 }
 
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
