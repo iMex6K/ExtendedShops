@@ -87,6 +87,8 @@ struct RandomLookOptions {
     float face_distance = 0.75f; // metres in front of the face
     float face_height = 0.62f;   // head height above the ped's origin
     int face_fov = 40;
+    // 0.32.67 (Nico: tags): what "Everything" rolls; a kind switched off stays as it is
+    bool inc_hair = true, inc_hair_colour = true, inc_makeup = true, inc_tattoos = true, inc_piercings = true;
     bool underwear_auto = false; // 0.32.65: underwear only while random mode is on
 };
 void kept_styles_set_random(const RandomLookOptions& o);
@@ -100,6 +102,7 @@ bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
 int kept_styles_loop_seconds();
 void kept_styles_set_loop_seconds(int seconds); // from the menu (0.32.65)
+void kept_styles_set_random_include(int kind, bool on); // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
 void kept_styles_random_style_next(); // Natural -> Balanced -> Bold -> Wild -> Natural
 const char* kept_styles_random_style_name();
 // Called when the controller changes the mode or the loop (the menu's toggles follow).

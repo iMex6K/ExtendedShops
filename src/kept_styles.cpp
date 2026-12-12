@@ -485,6 +485,15 @@ std::vector<uint32_t> g_take_off;
 // Kits the next dressing puts into the look besides the kept styles (the player's own hair back after the tied-back
 // hair of the studio's Head & Neck reached the player). Script thread only.
 std::vector<uint32_t> g_put_on_extra;
+// 0.32.67: while underwear only (or the random look) is on, the look is not written into the game's stored outfit
+// (it went into the save stripped once).
+std::atomic<bool> g_no_store{false};
+std::atomic<int> g_random_include_gen{0}; // bumps when a kind is switched in or out of "Everything"
+constexpr wchar_t kUnderwearMark[] = L"EXTSHOPS_UNDERWEAR_COLL";
+std::atomic<int> g_underwear_want{-1}; // -1 nothing asked, 0 off, 1 on
+bool g_underwear_on = false;            // script thread
+uint32_t g_underwear_coll = 0;
+
 std::atomic<uint32_t> g_remove_asked{0}; // the tile bought (mod_actions.hpp), 0 = none
 std::atomic<uint32_t> g_inventory{0}; // the inventory id of the last purchase check
 
@@ -626,6 +635,10 @@ void store_players_look(EntityHandle ped, uint32_t model)
 {
     if (tied_hair_blocks_store(ped, model))
         return;
+    if (g_no_store.load()) {
+        log("stored outfit: not written while underwear only or the random look is on");
+        return;
+    }
     uint32_t who = 0, outfit = 0;
     const uint32_t stored = stored_outfit_of_player(&who, &outfit);
     if (model != g_store_model || !stored) {
@@ -3031,6 +3044,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
         g_backup_from_file = false;
     }
     DeleteFileW(backup_file().c_str());
+    g_no_store = g_underwear_on;
     if (g_restore_after_reload) {
         g_restore_after_reload = false;
         notify(Notice::Action, "random-reload", "Random look ended by the mod's reload: your look is back");
@@ -3198,9 +3212,12 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const Range tat{rec.tat_lo, rec.tat_hi, rec.tat_low}, pie{rec.pie_lo, rec.pie_hi, rec.pie_low};
     const int makeup_chance = rec.makeup < 0 ? g_random.makeup_chance : rec.makeup;
     // 0.32.63: hair style and hair colour (beard and beard colour) also on their own, as the shops split them.
-    const bool do_hair_style = all || what == RandomWhat::Hair, do_hair_colour = all || what == RandomWhat::Hair || what == RandomWhat::HairColour;
-    const bool do_hair = do_hair_style || do_hair_colour, do_makeup = all || what == RandomWhat::Makeup;
-    const bool do_tattoos = all || what == RandomWhat::Tattoos, do_piercings = all || what == RandomWhat::Piercings;
+    const RandomLookOptions& ro = g_random;
+    const bool do_hair_style = (all && ro.inc_hair) || what == RandomWhat::Hair;
+    const bool do_hair_colour = (all && ro.inc_hair_colour) || what == RandomWhat::Hair || what == RandomWhat::HairColour;
+    const bool do_hair = do_hair_style || do_hair_colour, do_makeup = (all && ro.inc_makeup) || what == RandomWhat::Makeup;
+    const bool do_tattoos = (all && ro.inc_tattoos) || what == RandomWhat::Tattoos;
+    const bool do_piercings = (all && ro.inc_piercings) || what == RandomWhat::Piercings;
     if (do_hair_style && !forced)
         add(pick(hair));
     if (do_hair_colour && !forced)
@@ -3289,7 +3306,9 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                              (do_piercings ? group_bit(StyleGroup::Piercings) : 0u) |
                              (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u);
     if (all)
-        rolled_groups |= kStripGroups;
+        rolled_groups |= kStripGroups & ~((ro.inc_makeup ? 0u : group_bit(StyleGroup::Makeup)) |
+                                          (ro.inc_tattoos ? 0u : group_bit(StyleGroup::Tattoos)) |
+                                          (ro.inc_piercings ? 0u : group_bit(StyleGroup::Piercings)));
     // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.
     // NPC styles an earlier roll gave that the inventory still wears (the game booked them when they were dressed).
     if (inventory && inventory_calls_ready())
@@ -3755,10 +3774,6 @@ void random_message(const vise::Host& host, const std::string& line)
 void set_random_loop(bool on, bool from_pad);
 
 bool g_in_loading = true; // the last 0.5 s check saw a loading screen (script thread)
-constexpr wchar_t kUnderwearMark[] = L"EXTSHOPS_UNDERWEAR_COLL";
-std::atomic<int> g_underwear_want{-1}; // -1 nothing asked, 0 off, 1 on
-bool g_underwear_on = false;            // script thread
-uint32_t g_underwear_coll = 0;
 std::atomic<bool> g_panel_hidden{false}; // R3 + down; shown again each time random mode goes on
 
 std::string pad_name(uint16_t b)
@@ -3797,7 +3812,7 @@ void random_panel_tick()
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
     const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
-                            (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0)) : 0;
+                            (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) | (g_random_include_gen.load() << 13)) : 0;
     // The loop's countdown: a new picture every quarter second while the loop runs.
     const int every_ms = std::max(3, g_random.loop_seconds) * 1000;
     const int left_q = on && g_random_loop.load() ? (g_loop_left_ms.load() + 249) / 250 : -1;
@@ -3832,6 +3847,16 @@ void random_panel_tick()
                               : std::string("~-Loop off")) +
         "\n~+Style: " + random_style_title(g_random_style.load()) +
         (g_underwear_on ? std::string("\n~+Underwear only") : std::string()) +
+        [&] {
+            std::string off;
+            const std::pair<bool, const char*> inc[] = {{o.inc_hair, "hair"}, {o.inc_hair_colour, "hair colour"},
+                                                        {o.inc_makeup, "make-up"}, {o.inc_tattoos, "tattoos"},
+                                                        {o.inc_piercings, "piercings"}};
+            for (const auto& [yes, name] : inc)
+                if (!yes)
+                    off += (off.empty() ? "" : ", ") + std::string(name);
+            return off.empty() ? std::string() : "\n~-Everything without " + off;
+        }() +
         "\n=RANDOMIZES\n^" + random_what_title(what) + "\n*" + std::to_string(lit) + chips + "\n-\n" +
         ">" + pad_name(o.pad_new) + "|New look\n" +
         ">" + pad_name(o.pad_next) + " " + pad_name(o.pad_prev) + "|What to randomize\n" +
@@ -3992,7 +4017,17 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 // elements of kit types 1, 3, 5, 6, 7, 8 and 9 (shared.cs, flag 2048). Off: the collection is loaded again. The
 // collection id is kept in the process environment, so a hot reload can still put the clothes back.
 
-bool clothing_kit_type(int t) { return t == 1 || t == 3 || t == 5 || t == 6 || t == 7 || t == 8 || t == 9; }
+// The look is put back from the full copy; the mod's own dressing waits until that load is through (0.32.65 dressed
+// at once from the still bare ped, so the clothes did not come back).
+uint64_t g_underwear_redress_at = 0;
+uint32_t g_underwear_release = 0; // a collection to let go together with the redress
+
+std::wstring underwear_file()
+{
+    std::wstring f = backup_file();
+    const size_t slash = f.find_last_of(L"\\/");
+    return (slash == std::wstring::npos ? std::wstring() : f.substr(0, slash + 1)) + L"UnderwearBackup.txt";
+}
 
 void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, const char* why)
 {
@@ -4000,16 +4035,50 @@ void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, 
         return;
     const bool ok = load_outfit_collection(coll);
     log("underwear: clothes put back (%s), outfit collection %u %s", why, coll, ok ? "loaded" : "NOT loaded");
-    release_outfit_collection(coll);
+    g_underwear_release = coll;
+    g_underwear_redress_at = GetTickCount64() + 2500;
     SetEnvironmentVariableW(kUnderwearMark, nullptr);
-    if (ped.valid()) {
-        if (const uint32_t model = g_player_model.load())
-            start_dressing(ped, model, true); // the mod's kept styles over it again
-    }
 }
 
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 {
+    if (g_underwear_redress_at && GetTickCount64() >= g_underwear_redress_at && in_game && ped.valid()) {
+        g_underwear_redress_at = 0;
+        // Kits of the backup file the ped still lacks come on by the mod's dressing too.
+        std::vector<uint32_t> missing;
+        if (std::FILE* f = _wfopen(underwear_file().c_str(), L"r")) {
+            unsigned model = 0;
+            std::vector<uint32_t> kits;
+            char word[32];
+            if (std::fscanf(f, "model %x", &model) == 1)
+                while (std::fscanf(f, "%31s", word) == 1)
+                    if (std::strlen(word) == 8)
+                        kits.push_back(static_cast<uint32_t>(std::strtoul(word, nullptr, 16)));
+            std::fclose(f);
+            std::vector<uint32_t> on, parts;
+            if (model == g_player_model.load() && ped_worn_kits(ped, on, parts))
+                for (uint32_t k : kits)
+                    if (std::find(on.begin(), on.end(), k) == on.end() && std::find(parts.begin(), parts.end(), k) == parts.end())
+                        missing.push_back(k);
+            DeleteFileW(underwear_file().c_str());
+        }
+        if (g_underwear_release)
+            release_outfit_collection(g_underwear_release);
+        g_underwear_release = 0;
+        g_no_store = g_random_on.load();
+        if (const uint32_t model = g_player_model.load()) {
+            g_put_on_extra.insert(g_put_on_extra.end(), missing.begin(), missing.end());
+            start_dressing(ped, model, true);
+        }
+        std::string line;
+        for (uint32_t k : missing) {
+            char w[12];
+            std::snprintf(w, sizeof w, " %08X", k);
+            line += w;
+        }
+        log("underwear: look checked after putting back, %zu kits still missing put on again:%s", missing.size(),
+            line.substr(0, 150).c_str());
+    }
     static bool checked = false;
     if (!checked && in_game && ped.valid()) {
         checked = true;
@@ -4017,18 +4086,20 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         if (GetEnvironmentVariableW(kUnderwearMark, buf, 32)) {
             underwear_restore(host, ped, static_cast<uint32_t>(_wtoi(buf)), "the instance before the reload had them off");
             notify(Notice::Action, "underwear-reload", "Underwear only ended by the mod's reload: your clothes are back");
+        } else if (GetFileAttributesW(underwear_file().c_str()) != INVALID_FILE_ATTRIBUTES) {
+            // A game start with the file left: the kits it names that the player lacks come back.
+            g_underwear_redress_at = GetTickCount64() + 15000;
+            log("underwear: a backup of the clothes was found, missing pieces are put back in 15 s");
         }
     }
     int want = g_underwear_want.exchange(-1);
-    // Random mode off ends it too; a loading screen: the game dresses the player itself, the collection is let go.
     if (g_underwear_on && !in_game) {
         g_underwear_on = false;
         release_outfit_collection(g_underwear_coll);
         g_underwear_coll = 0;
         SetEnvironmentVariableW(kUnderwearMark, nullptr);
+        g_no_store = false;
         log("underwear: loading screen, the game dresses the player");
-        if (g_random_state_changed)
-            g_random_state_changed(g_random_on.load(), g_random_loop.load());
         return;
     }
     if (want < 0 || !in_game || !ped.valid())
@@ -4041,48 +4112,67 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         g_underwear_coll = 0;
         return;
     }
-    if (g_underwear_on)
+    if (g_underwear_on || g_underwear_redress_at)
         return;
-    static const uint64_t kit_type = native_of(host, "MISC::_GET_KIT_TYPE");
-    if (!kit_type || !outfit_calls_ready()) {
+    static const uint64_t base_copy = native_of(host, "MISC::_COPY_PED_BASE_OUTFIT_TO_COLLECTION"),
+                          kit_type = native_of(host, "MISC::_GET_KIT_TYPE");
+    if (!base_copy || !outfit_calls_ready()) {
         log("underwear: game calls missing, not done");
         return;
     }
-    const uint32_t coll = request_outfit_collection();
-    if (!coll || !copy_ped_to_collection(ped, coll)) {
+    // The full look first (to put back), and the worn kits into a file (a crash or game start can still repair).
+    const uint32_t saved = request_outfit_collection();
+    if (!saved || !copy_ped_to_collection(ped, saved)) {
         log("underwear: the clothes could not be saved, nothing taken off");
-        if (coll)
-            release_outfit_collection(coll);
+        if (saved)
+            release_outfit_collection(saved);
         return;
     }
     std::vector<uint32_t> on, parts;
     ped_worn_kits(ped, on, parts);
-    std::string line, kept_line;
-    size_t off = 0;
-    g_dressing = true;
-    for (uint32_t kit : on) {
-        vise::NativeCall c;
-        c.push_u32(kit);
-        const int t = host.invoke_native(kit_type, c) == VISE_OK ? c.return_i32() : -1;
-        char word[48];
-        std::snprintf(word, sizeof word, " %08X:t%d:c%08X", kit, t, kit_category(kit));
-        AppearanceItem d{};
-        uint32_t item = 0;
-        StyleGroup grp{};
-        if (clothing_kit_type(t) && !describe_style(kit, d) && !style_of_kit(kit, item, grp)) {
-            take_kit_off_wearer(ped, kit);
-            remove_kit_from_ped(ped, kit);
-            line += word;
-            ++off;
-        } else {
-            kept_line += word;
-        }
+    if (std::FILE* f = _wfopen(underwear_file().c_str(), L"w")) {
+        std::fprintf(f, "model %08X\n", g_player_model.load());
+        for (uint32_t k : on)
+            std::fprintf(f, "%08X\n", k);
+        std::fclose(f);
     }
-    g_dressing = false;
+    // What the game does for the studios: the body's base outfit (underwear), then the look's appearance (hair,
+    // tattoos, make-up ...) over it. The scripts strip an outfit by kit types 1, 3, 5-9 (logged for research).
+    for (size_t i = 0; i < on.size(); i += 10) {
+        std::string line;
+        for (size_t j = i; j < on.size() && j < i + 10; ++j) {
+            vise::NativeCall c;
+            c.push_u32(on[j]);
+            const int t = kit_type && host.invoke_native(kit_type, c) == VISE_OK ? c.return_i32() : -1;
+            char w[32];
+            std::snprintf(w, sizeof w, " %08X:t%d", on[j], t);
+            line += w;
+        }
+        log("underwear: worn kits (kit:type):%s", line.c_str());
+    }
+    const uint32_t bare = request_outfit_collection();
+    bool based = false, look = false, loaded = false;
+    if (bare) {
+        vise::NativeCall c;
+        c.push_handle({ped.lo, ped.hi});
+        c.push_u32(bare);
+        based = host.invoke_native(base_copy, c) == VISE_OK && c.return_bool();
+        look = based && copy_appearance_to_collection(ped, bare);
+        loaded = based && load_outfit_collection(bare);
+    }
+    log("underwear: base outfit %s, appearance %s, load %s", based ? "copied" : "NOT copied", look ? "added" : "NOT added",
+        loaded ? "asked" : "NOT asked");
+    if (bare)
+        release_outfit_collection(bare);
+    if (!loaded) {
+        release_outfit_collection(saved);
+        DeleteFileW(underwear_file().c_str());
+        return;
+    }
+    g_no_store = true;
     g_underwear_on = true;
-    g_underwear_coll = coll;
-    SetEnvironmentVariableW(kUnderwearMark, std::to_wstring(coll).c_str());
-    log("underwear: on, %zu clothing kits off:%s -- left on (kit:type:category):%s", off, line.c_str(), kept_line.c_str());
+    g_underwear_coll = saved;
+    SetEnvironmentVariableW(kUnderwearMark, std::to_wstring(saved).c_str());
 }
 
 void kept_styles_underwear(bool on) { g_underwear_want = on ? 1 : 0; }
@@ -4814,6 +4904,7 @@ void kept_styles_random_mode(bool on)
     g_random_on = on;
     if (on) {
         g_panel_hidden = false; // Nico: the panel is back each time random mode goes on
+        g_no_store = true;
         g_history.clear();
         g_history_pos = 0;
         g_forced.reset();
@@ -4861,6 +4952,7 @@ void kept_styles_keep_random_look()
         g_dirty = true;
     }
     g_rolled.clear();
+    g_no_store = g_underwear_on;
     g_random_on = false;
     g_random_loop = false;
     g_random_asked = false;
@@ -4879,6 +4971,15 @@ void kept_styles_random_style_next()
 }
 
 const char* kept_styles_random_style_name() { return random_style_title(g_random_style.load()); }
+
+void kept_styles_set_random_include(int kind, bool on)
+{
+    bool* f[] = {&g_random.inc_hair, &g_random.inc_hair_colour, &g_random.inc_makeup, &g_random.inc_tattoos, &g_random.inc_piercings};
+    if (kind >= 0 && kind < 5)
+        *f[kind] = on;
+    g_random_include_gen.fetch_add(1);
+    play_sound_cue(on ? SoundCue::Up : SoundCue::Down);
+}
 
 int kept_styles_loop_seconds() { return std::max(3, g_random.loop_seconds); }
 void kept_styles_set_loop_seconds(int seconds)
