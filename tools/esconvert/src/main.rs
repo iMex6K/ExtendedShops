@@ -150,7 +150,8 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                         sizes[k] = snapshot[da + 0xD0 + k];
                     }
                     ensure!(sizes[0] == 8 && snapshot[da + 0x104] == 0x10, "position format not supported");
-                    ensure!(r.u32(data, 0x6C)? == 2, "axis order not supported");
+                    // field k (A, B, C) holds axis ax[k]; offsets and scales are per field
+                    let ax: [usize; 3] = match r.u32(data, 0x6C)? { 0 => [2, 1, 0], 1 => [2, 0, 1], 2 => [0, 1, 2], m => bail!("axis order {m} not supported") };
                     let next = (0..52).filter(|&k| sizes[k] != 0 && offs[k] > offs[0]).map(|k| offs[k]).min().context("no slot after positions")?;
                     let n = (next - offs[0]) / 8;
                     let base = r.at(data)?;
@@ -166,7 +167,9 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                         let fa = ((q >> 8) & 0xFF_FFFF) as f64;
                         let fb = ((((q >> 32) & 0xFFFF) << 8) | (q & 0xFF)) as f64;
                         let fc = (q >> 48) as f64;
-                        let p = [fa * sc[0] + off[0], fb * sc[1] + off[1], fc * sc[2] + off[2], 1.0];
+                        let fv = [fa * sc[0] + off[0], fb * sc[1] + off[1], fc * sc[2] + off[2]];
+                        let mut p = [0.0f64, 0.0, 0.0, 1.0];
+                        for k in 0..3 { p[ax[k]] = fv[k]; }
                         let mut acc = [0.0f64; 3];
                         let mut wsum = 0.0;
                         for (ws, is) in wslots.iter().zip(islots.iter()) {
@@ -193,14 +196,14 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                     let maxq = [16777215.0, 16777215.0, 65535.0];
                     let mut nsc = [0f32; 3];
                     let mut lo32 = [0f32; 3];
-                    for c in 0..3 {
-                        nsc[c] = (((hi[c] - lo[c]).max(1e-6)) / maxq[c]) as f32;
-                        lo32[c] = lo[c] as f32;
+                    for k in 0..3 {
+                        nsc[k] = (((hi[ax[k]] - lo[ax[k]]).max(1e-6)) / maxq[k]) as f32;
+                        lo32[k] = lo[ax[k]] as f32;
                     }
                     let mut bytes = Vec::with_capacity(8 * n);
                     for p in &np {
                         let mut f = [0u64; 3];
-                        for c in 0..3 { f[c] = ((p[c] - lo32[c] as f64) / nsc[c] as f64).round().clamp(0.0, maxq[c]) as u64; }
+                        for k in 0..3 { f[k] = ((p[ax[k]] - lo32[k] as f64) / nsc[k] as f64).round().clamp(0.0, maxq[k]) as u64; }
                         let nq = ((f[0] & 0xFF_FFFF) << 8) | (f[1] & 0xFF) | ((f[1] >> 8) << 32) | (f[2] << 48);
                         bytes.extend_from_slice(&nq.to_le_bytes());
                     }
