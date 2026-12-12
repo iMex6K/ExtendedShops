@@ -723,7 +723,12 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         for (uint32_t kit : take_off)
             taken_off += remove_collection_item(coll, kit) ? 1 : 0;
         for (uint32_t kit : put_extra)
-            insert_kit(coll, kit);
+            if (!insert_kit(coll, kit)) {
+                // 0.32.134: the studio bikini bottom (t9) never went on: a kit in its slot blocks it, that one goes
+                remove_slot_rivals(coll, kit);
+                const bool in2 = insert_kit(coll, kit);
+                log("dressing: kit %08X did not go into the look, %s", kit, in2 ? "in after its slot was cleared" : "still not in (not loaded?)");
+            }
         for (uint32_t kit : kits) {
             step("style %08X", kit);
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
@@ -4030,7 +4035,28 @@ int underwear_set_count();
 extern std::atomic<int> g_uw_set;
 extern std::atomic<int> g_uw_choice;
 // 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
-enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag };
+enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group };
+// 0.32.134 (Nico): groups of tags as one row (all on / off with A), opened with right, closed with left.
+struct TagGroup {
+    const char* title;
+    int first, last;
+};
+constexpr TagGroup kTagGroups[] = {{"Hair", 0, 1}, {"Beard", 2, 3}, {"Tattoos", 5, 15}};
+std::atomic<unsigned> g_group_open{0};
+int tag_group_of(int tag)
+{
+    for (int g = 0; g < static_cast<int>(std::size(kTagGroups)); ++g)
+        if (tag >= kTagGroups[g].first && tag <= kTagGroups[g].last)
+            return g;
+    return -1;
+}
+int group_on_count(int g)
+{
+    int n = 0;
+    for (int t = kTagGroups[g].first; t <= kTagGroups[g].last; ++t)
+        n += tag_on(t) ? 1 : 0;
+    return n;
+}
 struct MenuItem {
     MenuRow type;
     int tag;
@@ -4042,9 +4068,19 @@ std::vector<MenuItem> menu_rows(bool lucia)
     std::vector<MenuItem> rows = {{MenuRow::Randomize, -1}, {MenuRow::Save, -1}, {MenuRow::Previous, -1},
                                   {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::Loop, -1},
                                   {MenuRow::Underwear, -1}, {MenuRow::UnderwearSave, -1}, {MenuRow::Label, -1}};
-    for (int i = 0; i < kRandomTagCount; ++i)
-        if (!(lucia && (i == kTagBeard || i == kTagBeardColour)))
+    for (int i = 0; i < kRandomTagCount; ++i) {
+        if (lucia && (i == kTagBeard || i == kTagBeardColour))
+            continue;
+        const int g = tag_group_of(i);
+        if (g < 0) {
             rows.push_back({MenuRow::Tag, i});
+            continue;
+        }
+        if (i == kTagGroups[g].first)
+            rows.push_back({MenuRow::Group, g});
+        if ((g_group_open.load() >> g) & 1u)
+            rows.push_back({MenuRow::Tag, i});
+    }
     return rows;
 }
 int menu_cursor_clamped(const std::vector<MenuItem>& rows)
@@ -4112,7 +4148,18 @@ void random_panel_tick()
             break;
         case MenuRow::UnderwearSave: menu += "[" + sel + "b|Save worn bikini as my set|\n"; break;
         case MenuRow::Label: menu += "=CATEGORIES\n"; break;
-        case MenuRow::Tag: menu += "[" + sel + (tag_on(it.tag) ? "c" : "o") + "|" + random_tag_title(it.tag) + "|\n"; break;
+        case MenuRow::Tag:
+            menu += "[" + sel + (tag_on(it.tag) ? "c" : "o") + "|" + (tag_group_of(it.tag) >= 0 ? "      " : "") +
+                    random_tag_title(it.tag) + "|\n";
+            break;
+        case MenuRow::Group: {
+            const TagGroup& g = kTagGroups[it.tag];
+            const int n = g.last - g.first + 1, on_n = group_on_count(it.tag);
+            const bool open = (g_group_open.load() >> it.tag) & 1u;
+            menu += "[" + sel + (on_n ? "c" : "o") + "|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + g.title + "|" +
+                    (on_n == n ? std::string("all") : on_n == 0 ? std::string("none") : std::to_string(on_n) + " of " + std::to_string(n)) + "\n";
+            break;
+        }
         }
     }
     if (first + kVisible < total)
@@ -4497,6 +4544,52 @@ void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, 
     SetEnvironmentVariableW(kUnderwearMark, nullptr);
 }
 
+// 0.32.134: the studio also puts its tied-back hair on its copy (Head & Neck); such a kit sits in the category of the
+// player's hairstyle and is no underwear ("Studio set 2" was that hair, Nico 15:50). Sets holding one are dropped.
+void underwear_drop_style_sets(EntityHandle ped)
+{
+    static uint64_t last = 0;
+    if (GetTickCount64() - last < 5000)
+        return;
+    last = GetTickCount64();
+    const auto it = g_uw_looks.find(g_player_model.load());
+    if (it == g_uw_looks.end())
+        return;
+    std::vector<uint32_t> on, parts, style_cats;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    for (uint32_t k : on)
+        if (is_style_kit(k))
+            if (const uint32_t c = kit_category(k))
+                style_cats.push_back(c);
+    const auto bad = [&](uint32_t k) {
+        const uint32_t c = kit_category(k);
+        return c && std::find(style_cats.begin(), style_cats.end(), c) != style_cats.end();
+    };
+    UnderwearLook& l = it->second;
+    bool changed = false;
+    for (auto* list : {&l.studio, &l.sets})
+        for (auto& set : *list) {
+            const size_t before = set.size();
+            set.erase(std::remove_if(set.begin(), set.end(), bad), set.end());
+            changed = changed || set.size() != before;
+        }
+    const size_t add_before = l.add.size();
+    l.add.erase(std::remove_if(l.add.begin(), l.add.end(), bad), l.add.end());
+    changed = changed || l.add.size() != add_before;
+    if (!changed)
+        return;
+    // empty or now equal sets go
+    std::vector<std::vector<uint32_t>> studio;
+    for (auto& set : l.studio)
+        if (!set.empty() && std::find(studio.begin(), studio.end(), set) == studio.end())
+            studio.push_back(set);
+    l.studio = studio;
+    l.sets.erase(std::remove_if(l.sets.begin(), l.sets.end(), [](const std::vector<uint32_t>& v) { return v.empty(); }), l.sets.end());
+    underwear_looks_save();
+    log("underwear: hair kits taken out of the underwear sets (studio's tied-back hair), %zu studio sets left", l.studio.size());
+}
+
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 {
     {
@@ -4642,6 +4735,8 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         log("underwear: loading screen, the game dresses the player");
         return;
     }
+    if (in_game && ped.valid() && !shop_menu_open())
+        underwear_drop_style_sets(ped);
     if (want < 0 || !in_game || !ped.valid())
         return;
     if (want == 3) {
@@ -4943,7 +5038,33 @@ std::atomic<int> g_loop_change{0};
 bool menu_value_change(int dir)
 {
     const std::vector<MenuItem> rows = menu_rows(g_player_model.load() == kLuciaModel);
-    switch (rows[menu_cursor_clamped(rows)].type) {
+    const MenuItem cur_item = rows[menu_cursor_clamped(rows)];
+    switch (cur_item.type) {
+    case MenuRow::Group: {
+        // 0.32.134: right opens the group, left closes it
+        const unsigned bit = 1u << cur_item.tag;
+        if (dir > 0)
+            g_group_open.fetch_or(bit);
+        else
+            g_group_open.fetch_and(~bit);
+        play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        g_random_include_gen.fetch_add(1);
+        return true;
+    }
+    case MenuRow::Tag:
+        if (dir < 0 && tag_group_of(cur_item.tag) >= 0) {
+            // left on a group's tag closes the group, the cursor goes to the group row
+            const int g = tag_group_of(cur_item.tag);
+            g_group_open.fetch_and(~(1u << g));
+            const std::vector<MenuItem> now = menu_rows(g_player_model.load() == kLuciaModel);
+            for (size_t r = 0; r < now.size(); ++r)
+                if (now[r].type == MenuRow::Group && now[r].tag == g)
+                    g_menu_cursor = static_cast<int>(r);
+            play_sound_cue(SoundCue::Down);
+            g_random_include_gen.fetch_add(1);
+            return true;
+        }
+        return false;
     case MenuRow::Kind: ev_next_kind(dir); return true;
     case MenuRow::Style: {
         const int n = static_cast<int>(RandomStyle::Count);
@@ -5069,6 +5190,17 @@ void random_pad_tick(const vise::Host& host)
             g_underwear_want = 3;
             play_sound_cue(SoundCue::Tick);
             break;
+        case MenuRow::Group: {
+            const TagGroup& g = kTagGroups[it.tag];
+            const bool on = group_on_count(it.tag) == 0;
+            for (int t = g.first; t <= g.last; ++t)
+                kept_styles_set_random_tag(t, on);
+            g_tag_change = g.first | (on ? 256 : 0);
+            g_random_include_gen.fetch_add(1);
+            play_sound_cue(on ? SoundCue::On : SoundCue::Off);
+            log("random look: group %s all %s (panel menu)", g.title, on ? "on" : "off");
+            break;
+        }
         case MenuRow::Tag: {
             const bool on = !tag_on(it.tag);
             kept_styles_set_random_tag(it.tag, on);
