@@ -28,5 +28,7 @@ bool overlay_panel(const std::string& title, const std::string& lines);
 void overlay_panel_hide();
 // The random look's panel (left side, middle), until called with an empty title. `text`: lines with '\n'.
 bool overlay_side_panel(const std::string& title, const std::string& text);
+// 0.32.141: the logo small in the bottom right corner (random look panel hidden, for screenshots).
+void overlay_logo_mark(bool show);
 
 } // namespace extshops
