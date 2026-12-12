@@ -245,7 +245,7 @@ void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
 
 std::atomic<uint32_t> g_camera_kit{0};
 std::atomic<uint64_t> g_camera_kit_ms{0};
-std::atomic<uint32_t> g_any_props_kit{0}; // 0.32.72: any kit whose properties were read last (tile focus check)
+std::atomic<uint32_t> g_any_props_kit{0}; // 0.32.76: any kit whose properties were read last (tile focus check)
 std::atomic<uint64_t> g_any_props_ms{0};
 
 } // namespace

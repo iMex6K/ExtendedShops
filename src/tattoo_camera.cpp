@@ -22,9 +22,10 @@ std::wstring g_file;
 void (*g_log)(const std::string&) = nullptr;
 std::map<uint64_t, uint32_t> g_picks; // studio << 32 | NPC tattoo -> game item whose camera it borrows
 bool g_was_down[2] = {};
+std::string g_title = "ExtendedShops"; // 0.32.70: [Texts] mod_name
 bool g_refresh = true; // [ExtendedShops] tattoo_camera_refresh
 
-// 0.32.72: the studio reads a tile's camera only when the tile gets the focus. After a pick the mod moves the menu
+// 0.32.76: the studio reads a tile's camera only when the tile gets the focus. After a pick the mod moves the menu
 // one tile away and back (synthetic arrow keys) so the new camera shows at once. Directions are tried in turn: a
 // move counts when the studio reads the kit properties of another tile; a direction that reads nothing (edge of
 // the list) is not undone. Net movement is always zero.
@@ -179,12 +180,18 @@ void step(const vise::Host& host, int direction)
     else
         std::snprintf(body, sizeof body, "Camera %d of %d (%s). Move off the tile and back to see it.", index + 1, n,
                       name);
-    show_shop_hint(host, "ExtendedShops", body, 2.0f);
+    show_shop_hint(host, g_title, body, 2.0f);
     if (g_refresh && GetForegroundWindow())
         refresh_start(kit);
 }
 
 } // namespace
+
+void tattoo_camera_set_title(const std::string& title)
+{
+    if (!title.empty())
+        g_title = title;
+}
 
 void tattoo_camera_set_refresh(bool on)
 {
