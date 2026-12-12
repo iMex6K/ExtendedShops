@@ -5317,6 +5317,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     if (just_dressed)
         g_went_on = true; // the game took the look with the style in it
+    if (body_fit_style_missing(missing)) {
+        log("kept NPC style %08X: converted model did not load, dressed again with the normal fit", missing);
+        g_dress_why = "taken-off";
+        start_dressing(ped, model);
+        return;
+    }
     if (note_look_fight(missing))
         return;
     if (just_dressed && ++g_look_strikes >= kLookCheckStrikes) {
@@ -5505,6 +5511,11 @@ void kept_styles_forget()
 uint32_t take_tattoo_camera_pad()
 {
     return g_camera_pad.exchange(0);
+}
+
+bool random_look_on()
+{
+    return g_random_on.load(std::memory_order_relaxed);
 }
 
 } // namespace extshops

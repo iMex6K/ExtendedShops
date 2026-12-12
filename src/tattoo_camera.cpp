@@ -3,6 +3,7 @@
 #include "kept_styles.hpp"
 #include "native_aliases.hpp"
 #include "native_hooks.hpp"
+#include "overlay_toast.hpp"
 #include "start_message.hpp"
 #include "virtual_items.hpp"
 
@@ -24,6 +25,8 @@ std::map<uint64_t, uint32_t> g_picks; // studio << 32 | NPC tattoo -> game item 
 bool g_was_down[2] = {};
 std::string g_title = "ExtendedShops"; // 0.32.70: [Texts] mod_name
 bool g_refresh = true; // [ExtendedShops] tattoo_camera_refresh
+bool g_panel_shown = false; // 0.32.97: the camera panel is up
+std::string g_panel_text;
 
 // 0.32.76: the studio reads a tile's camera only when the tile gets the focus. After a pick the mod moves the menu
 // one tile away and back (synthetic arrow keys) so the new camera shows at once. Directions are tried in turn: a
@@ -183,7 +186,8 @@ void step(const vise::Host& host, int direction)
     else
         std::snprintf(body, sizeof body, "Camera %d of %d (%s). Move off the tile and back to see it.", index + 1, n,
                       name);
-    show_shop_hint(host, g_title, body, 2.0f);
+    if (!g_refresh || !g_panel_shown)
+        show_shop_hint(host, g_title, body, 2.0f); // 0.32.97: the panel shows the camera
     if (g_refresh && GetForegroundWindow())
         refresh_start(kit);
 }
@@ -223,29 +227,79 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
         log("tattoo camera: " + std::to_string(n) + " picked cameras of NPC tattoos read from TattooCameras.txt");
 }
 
-// 0.32.93 (Nico): while an NPC tattoo tile is focused in a studio, the small window names the camera keys. Shown
-// when such a tile gets the focus, at most every 45 s.
-void controls_hint_tick(const vise::Host& host)
+// 0.32.97 (Nico 2026-12-12 13:45): a panel that stays while an NPC tattoo tile of a studio zone has the focus (the
+// random look's side panel, left middle; random mode has it while on, the camera keys only work with it off): the
+// current camera and the keys. A tile has the focus from the moment the studio reads its kit properties until it
+// reads another kit's (debounced, the shop also reads worn kits now and then).
+const char* camera_name(uint32_t pick)
 {
-    static uint32_t last_kit = 0;
-    static uint64_t last_shown = 0;
-    uint64_t at = 0;
-    const uint32_t kit = last_camera_tattoo(&at);
+    switch (pick) {
+    case 0x1CFB2342u: return "face, front right";
+    case 0xC92FF404u: return "face, left cheek";
+    case 0x1A6C4856u: return "face, right cheek";
+    case 0x81A63180u: return "face, mouth";
+    case 0x2BED3F5Au: return "face, nose";
+    default: return "like a game tattoo of this zone";
+    }
+}
+
+
+void panel_tick()
+{
+    static uint64_t other_since = 0;
+    static uint64_t tried = 0;
     const uint64_t now = GetTickCount64();
-    if (!kit || now - at > 1500 || !current_studio()) {
-        if (now - at > 1500)
-            last_kit = 0;
+    uint64_t at = 0, any_at = 0;
+    const uint32_t kit = last_camera_tattoo(&at);
+    const uint32_t any = last_kit_property_read(&any_at);
+    const uint32_t studio = current_studio();
+    bool want = studio && kit && !random_look_on();
+    if (want && any != kit && any_at > at) {
+        if (!other_since)
+            other_since = now;
+        if (now - other_since > 400 && !is_virtual_tattoo(any))
+            want = false;
+    } else {
+        other_since = 0;
+    }
+    std::string text;
+    if (want) {
+        const std::vector<uint32_t> candidates = tattoo_camera_candidates(studio);
+        if (candidates.empty()) {
+            want = false;
+        } else {
+            const uint32_t cur = pose_stand_in(kit);
+            const auto it = std::find(candidates.begin(), candidates.end(), cur);
+            const std::string count = it == candidates.end()
+                                          ? std::to_string(candidates.size()) + " cameras"
+                                          : "Camera " + std::to_string(it - candidates.begin() + 1) + " of " +
+                                                std::to_string(candidates.size());
+            text = "~+" + count + "\n=Camera\n^" + std::string(it == candidates.end() ? "the game's choice" : camera_name(cur)) +
+                   "\n-\n>R3 + \xE2\x86\x92|Next camera\n>R3 + \xE2\x86\x90|Previous camera\n>Page Up|Next camera (keyboard)"
+                   "\n>Page Down|Previous camera (keyboard)";
+        }
+    }
+    if (!want) {
+        if (g_panel_shown && random_look_on()) {
+            g_panel_shown = false; // the random look's panel took the place, do not hide that one
+            g_panel_text.clear();
+        } else if (g_panel_shown && overlay_side_panel("", "")) {
+            g_panel_shown = false;
+            g_panel_text.clear();
+        }
         return;
     }
-    if (kit == last_kit)
+    if (g_panel_shown && text == g_panel_text)
         return;
-    last_kit = kit;
-    if (last_shown && now - last_shown < 45000)
+    if (now - tried < 150)
         return;
-    if (tattoo_camera_candidates(current_studio()).empty())
-        return;
-    last_shown = now;
-    show_shop_hint(host, g_title, "Change the camera: R3 + \xE2\x86\x90 / \xE2\x86\x92 (controller), Page Up / Page Down (keyboard)", 5.0f);
+    tried = now;
+    if (overlay_side_panel(g_title + ": tattoo camera", text)) {
+        if (!g_panel_shown && g_log)
+            g_log("tattoo camera: panel shown");
+        g_panel_shown = true;
+        g_panel_text = text;
+    }
 }
 
 void tattoo_camera_tick(const vise::Host& host)
@@ -253,7 +307,7 @@ void tattoo_camera_tick(const vise::Host& host)
     refresh_tick();
     if (g_r.stage)
         return; // no new pick while the menu is moved
-    controls_hint_tick(host);
+    panel_tick();
     // Keyboard: Page Up = next, Page Down = previous. Controller (0.32.85, Nico: like the random look): hold R3 +
     // D-pad right = next, left = previous; the pad thread in kept_styles.cpp hides the combo from the game.
     const int keys[2] = {VK_PRIOR, VK_NEXT};
