@@ -1667,6 +1667,8 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
         0xC92FF404u, 0x1A6C4856u, 0x81A63180u, 0x2BED3F5Au, // = 1CFB2342 (face)
         0xB18CFC9Au, 0x07D29494u,                           // = 803DEA88 (head, side)
         0xAC0E3A97u, 0xB7795155u, 0x331E200Du,              // = 9BB799EA
+        0x444BC268u, 0xF2FB1FC8u,                           // = 9BB799EA (Nico 16:20: head 11-13 same)
+        0x5E9126DFu,                                        // = 4C22F5F4 (Nico 16:20: head 3, 4 same)
     };
     if (row == kHeadNeckRow) {
         // Right brow bar (the default at Jason's), left and right beauty mark studs (left / right cheek), Medusa
