@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <deque>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -31,6 +32,9 @@ constexpr UINT_PTR kWaitTimer = 3;      // looks every 200 ms whether the next w
 constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
 std::deque<Text*> g_waiting;            // UI thread only
 bool g_visible = false;
+std::wstring g_shown_title, g_shown_line; // the message up now
+constexpr ULONGLONG kCooldownMs = 10000;   // 0.32.43: the same message at most every 10 s (Nico: a small cooldown)
+std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
 bool game_in_front()
 {
@@ -238,6 +242,11 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             if (!g_visible && front && !g_waiting.empty()) {
                 Text* t = g_waiting.front();
                 g_waiting.pop_front();
+                g_shown_title = t->title;
+                g_shown_line = t->line;
+                g_last_shown[t->title + L"\n" + t->line] = GetTickCount64();
+                if (g_last_shown.size() > 200)
+                    g_last_shown.clear();
                 build(*t);
                 if (g_bitmap) {
                     g_fade = 0;
@@ -307,7 +316,17 @@ DWORD WINAPI ui_thread(void*)
         if (msg.message == kShow) {
             Text* t = reinterpret_cast<Text*>(msg.lParam);
             t->at = GetTickCount64();
-            g_waiting.push_back(t);
+            // 0.32.43: the same message up right now or already waiting is not shown again (Nico).
+            bool same = g_visible && t->title == g_shown_title && t->line == g_shown_line;
+            for (const Text* w : g_waiting)
+                same = same || (w->title == t->title && w->line == t->line);
+            const auto last = g_last_shown.find(t->title + L"\n" + t->line);
+            if (last != g_last_shown.end() && t->at - last->second < kCooldownMs)
+                same = true;
+            if (same)
+                delete t;
+            else
+                g_waiting.push_back(t);
             continue;
         }
         TranslateMessage(&msg);
