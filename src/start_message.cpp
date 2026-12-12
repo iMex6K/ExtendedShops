@@ -215,14 +215,8 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
             return;
         }
     }
-    uint64_t show = 0;
-    if (host.resolve_native_name(kShowHint, &show) != VISE_OK || !show) {
-        done = true;
-        if (log)
-            log("start message: this VISE has no VISE::_SHOW_HINT, nothing shown");
-        return;
-    }
-    const bool shown = show_hint(host, title, body, kShownSeconds);
+    // 0.32.28: without the logo card the mod's own small window (never the hint box: Nico wants small messages).
+    const bool shown = overlay_show(title, body, kShownSeconds);
     if (!shown && ++tries < kMostTries) {
         quiet = kQuietSeconds - 3.0; // once more in three seconds
         return;
@@ -231,7 +225,7 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
     if (shown)
         SetEnvironmentVariableW(kShownMark, L"1");
     if (log)
-        log(shown ? "start message shown in the hint box" : "start message: the game did not take the hint");
+        log(shown ? "start message shown in the mod's own window" : "start message: not shown (no card, no own window)");
 }
 
 } // namespace extshops
