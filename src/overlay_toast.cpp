@@ -110,8 +110,7 @@ void push(BYTE alpha) { push_to(g_window, g_bitmap, g_place, g_size, alpha); }
 
 // Draws the card into a 32-bit picture with alpha: a dark panel with round corners, a pink bar, the logo, the
 // mod's name and the line.
-void render(const std::wstring& title, const std::wstring& line, bool panel, HBITMAP& out_bmp, SIZE& out_size,
-            POINT& out_place)
+void render(const Text& t, bool panel, HBITMAP& out_bmp, SIZE& out_size, POINT& out_place)
 {
     std::pair<HWND, long> game{nullptr, 0};
     EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
@@ -133,24 +132,16 @@ void render(const std::wstring& title, const std::wstring& line, bool panel, HBI
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
     // Measure: the line wraps at about a quarter of the screen's width.
-<<<<<<< HEAD
-    const int max_text = panel ? std::max(unit * 30, screen_w / 5) : std::max(unit * 26, screen_w / 4);
-=======
     const int max_text = t.list ? std::max(unit * 40, screen_w * 9 / 20) : std::max(unit * 26, screen_w / 4);
     const UINT line_flags = t.list ? DT_NOPREFIX | DT_EXPANDTABS | DT_END_ELLIPSIS : DT_WORDBREAK | DT_NOPREFIX;
->>>>>>> origin/claude/project-thread-sxcv54
     HGDIOBJ old_font = SelectObject(mem, title_font);
     RECT title_r{0, 0, max_text, 0};
-    DrawTextW(mem, title.c_str(), -1, &title_r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+    DrawTextW(mem, t.title.c_str(), -1, &title_r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(mem, line_font);
     RECT line_r{0, 0, max_text, 0};
-<<<<<<< HEAD
-    DrawTextW(mem, line.c_str(), -1, &line_r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-=======
     DrawTextW(mem, t.line.c_str(), -1, &line_r, DT_CALCRECT | line_flags);
     line_r.right = std::min<LONG>(line_r.right, max_text);
     line_r.bottom = std::min<LONG>(line_r.bottom, screen_h * 3 / 4);
->>>>>>> origin/claude/project-thread-sxcv54
     const int text_w = std::max(title_r.right, line_r.right);
     const int text_h = title_r.bottom + unit / 3 + line_r.bottom;
     const int has_logo = g_logo_size ? 1 : 0;
@@ -188,15 +179,11 @@ void render(const std::wstring& title, const std::wstring& line, bool panel, HBI
     SelectObject(mem, title_font);
     SetTextColor(mem, kTitle);
     RECT tr{text_x, text_y, text_x + text_w, text_y + title_r.bottom};
-    DrawTextW(mem, title.c_str(), -1, &tr, DT_SINGLELINE | DT_NOPREFIX);
+    DrawTextW(mem, t.title.c_str(), -1, &tr, DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(mem, line_font);
     SetTextColor(mem, kLine);
     RECT lr{text_x, tr.bottom + unit / 3, text_x + text_w, h};
-<<<<<<< HEAD
-    DrawTextW(mem, line.c_str(), -1, &lr, DT_WORDBREAK | DT_NOPREFIX);
-=======
     DrawTextW(mem, t.line.c_str(), -1, &lr, line_flags);
->>>>>>> origin/claude/project-thread-sxcv54
     GdiFlush();
 
     // The logo, scaled to its square by nearest pixel, laid over the panel.
@@ -249,26 +236,26 @@ void render(const std::wstring& title, const std::wstring& line, bool panel, HBI
                      bottom ? area.bottom - margin_y - h : area.top + margin_y};
 }
 
-void build(const Text& t) { render(t.title, t.line, false, g_bitmap, g_size, g_place); }
+void build(const Text& t) { render(t, false, g_bitmap, g_size, g_place); }
 
 void panel_update(bool front)
 {
     if (!g_panel)
         return;
-    const bool want = front && !g_panel_title.empty();
-    if (!want) {
+    if (!front || g_panel_title.empty()) {
         if (g_panel_shown)
             ShowWindow(g_panel, SW_HIDE);
         g_panel_shown = false;
         return;
     }
-    render(g_panel_title, g_panel_text, true, g_panel_bmp, g_panel_size, g_panel_place);
+    Text t{g_panel_title, g_panel_text, 0};
+    t.list = true;
+    render(t, true, g_panel_bmp, g_panel_size, g_panel_place);
     SetWindowPos(g_panel, HWND_TOPMOST, g_panel_place.x, g_panel_place.y, g_panel_size.cx, g_panel_size.cy,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
     push_to(g_panel, g_panel_bmp, g_panel_place, g_panel_size, 255);
     g_panel_shown = true;
 }
-
 
 LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
