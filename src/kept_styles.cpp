@@ -34,6 +34,8 @@
 
 namespace extshops {
 bool shop_menu_open();
+bool tied_hair_blocks_store(EntityHandle ped, uint32_t model);
+EntityHandle shop_ped();
 namespace {
 
 constexpr uint64_t kPurchaseWindowMs = 120000; // a purchase belongs to the preview at most this long before it
@@ -452,6 +454,9 @@ bool g_look_check_off = false;
 
 // Styles the next dressing takes out of the look (the shops' "remove the mod's styles" tile). Script thread only.
 std::vector<uint32_t> g_take_off;
+// Kits the next dressing puts into the look besides the kept styles (the player's own hair back after the tied-back
+// hair of the studio's Head & Neck reached the player). Script thread only.
+std::vector<uint32_t> g_put_on_extra;
 std::atomic<uint32_t> g_remove_asked{0}; // the tile bought (mod_actions.hpp), 0 = none
 std::atomic<uint32_t> g_inventory{0}; // the inventory id of the last purchase check
 
@@ -591,6 +596,8 @@ void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
 
 void store_players_look(EntityHandle ped, uint32_t model)
 {
+    if (tied_hair_blocks_store(ped, model))
+        return;
     uint32_t who = 0, outfit = 0;
     const uint32_t stored = stored_outfit_of_player(&who, &outfit);
     if (model != g_store_model || !stored) {
@@ -649,6 +656,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         return;
     const std::vector<uint32_t> take_off = std::move(g_take_off);
     g_take_off.clear();
+    const std::vector<uint32_t> put_extra = std::move(g_put_on_extra);
+    g_put_on_extra.clear();
     size_t taken_off = 0;
     g_dressing = true;
     const uint32_t coll = request_outfit_collection();
@@ -667,6 +676,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         step("ped copied");
         for (uint32_t kit : take_off)
             taken_off += remove_collection_item(coll, kit) ? 1 : 0;
+        for (uint32_t kit : put_extra)
+            insert_kit(coll, kit);
         for (uint32_t kit : kits) {
             step("style %08X", kit);
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
@@ -1511,9 +1522,272 @@ struct FilledCollection {
     std::vector<uint32_t> put_in;  // kept styles the mod put in that were not there
     std::vector<uint32_t> taken;   // kits of the game's the mod took out for them
     std::vector<uint32_t> npc_one_of_a_kind; // NPC make-up / nails the shop put into this preview
+    bool tied_hair = false;                  // the tied-back hair of Head & Neck is in this preview
+    std::vector<uint32_t> hair_taken;        // the hair kits it replaced (back in when the player leaves Head & Neck)
 };
 SafeMutex g_filled_mutex;
 std::unordered_map<uint32_t, FilledCollection> g_filled;
+
+// ---- the hair tied back in the tattoo studios' Head & Neck (ini tattoo_hair) ----------------------------------
+// Head and neck tattoos were hidden under long hair (Nico 2026-12-12): while a list of Head & Neck is open, every
+// preview the studio fills gets a short hairstyle (Lucia a high ponytail, Jason a buzz cut; ini tattoo_hair_lucia /
+// tattoo_hair_jason) in place of the hair the look holds, and the hair comes back with the first preview outside
+// Head & Neck. Only the studio's preview collection is changed: the studio shows its menu on a ped of its own, which
+// is gone when the player stands up, so nothing reaches the player's look, the inventory or the save. Should the
+// short hair show on the player all the same (a purchase that puts the preview on the player), the tick takes it
+// off again and puts the player's own hair back; the stored outfit is not written while the player wears it.
+constexpr uint64_t kTiedVisitMs = 60000; // the tied hair counts as "in use" this long after its last preview
+SafeMutex g_tied_mutex;
+std::unordered_set<uint32_t> g_hair_kit_set; // every kit of a hairstyle (the game's items and the NPC ones)
+bool g_hair_kit_set_made = false;
+std::vector<uint32_t> g_real_hair;           // the hair kits the player wore when the visit began
+uint32_t g_real_hair_model = 0;
+std::atomic<uint64_t> g_tied_ms{0};          // when the tied hair last went into a preview
+
+// Script thread: kits_of_item reads the game's outfit records (cached there).
+bool is_hair_kit(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_tied_mutex);
+    if (!g_hair_kit_set_made && outfit_calls_ready()) {
+        g_hair_kit_set_made = true;
+        for (const AppearanceItem& a : kAppearanceItems)
+            if (a.group == StyleGroup::Hair && a.sub_page == 0) {
+                g_hair_kit_set.insert(a.hash);
+                for (uint32_t k : kits_of_item(a.hash))
+                    g_hair_kit_set.insert(k);
+            }
+        for (uint32_t h : kVirtualHairKits)
+            g_hair_kit_set.insert(h);
+        log("tied-back hair for Head & Neck: %zu hair kits known", g_hair_kit_set.size());
+    }
+    return g_hair_kit_set.count(kit) != 0;
+}
+
+uint32_t tied_hair_item(uint32_t model)
+{
+    if (!g_options.tattoo_hair)
+        return 0;
+    return model == 0x3F959856u ? g_options.tattoo_hair_lucia : model == 0x1545B75Du ? g_options.tattoo_hair_jason : 0;
+}
+
+std::vector<uint32_t> tied_hair_kits(uint32_t model)
+{
+    const uint32_t item = tied_hair_item(model);
+    if (!item)
+        return {};
+    std::vector<uint32_t> kits = kits_of_item(item);
+    if (kits.empty())
+        kits.push_back(item);
+    return kits;
+}
+
+bool tied_hair_in_use()
+{
+    const uint64_t at = g_tied_ms.load(std::memory_order_relaxed);
+    return at && GetTickCount64() - at < kTiedVisitMs;
+}
+
+// The kits of the tied hair the ped wears that are not the player's own hair.
+std::vector<uint32_t> tied_hair_worn(EntityHandle ped, uint32_t model)
+{
+    std::vector<uint32_t> out, on, parts;
+    if (!ped.valid() || !ped_worn_kits(ped, on, parts))
+        return out;
+    std::vector<uint32_t> real;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_real_hair_model == model)
+            real = g_real_hair;
+    }
+    for (uint32_t k : tied_hair_kits(model))
+        if (wears(on, parts, k) && std::find(real.begin(), real.end(), k) == real.end())
+            out.push_back(k);
+    return out;
+}
+
+
+// The stored outfit (wheel portrait, part of the save) is not written while the player wears the tied hair.
+bool tied_hair_blocks_store(EntityHandle ped, uint32_t model)
+{
+    if (!tied_hair_item(model) || !g_tied_ms.load(std::memory_order_relaxed))
+        return false;
+    if (tied_hair_worn(ped, model).empty())
+        return false;
+    log("stored outfit: not written, the player wears the tied-back hair of Head & Neck (own hair goes back on first)");
+    g_store_due = GetTickCount64() + 5000; // again once the own hair is back
+    return true;
+}
+
+// Tick, every half second: the tied hair belongs on the studio's preview only. Should it be on the player (outside
+// Head & Neck, or the studio previews on the player itself and the menu is closed), it comes off and the player's
+// own hair goes back on.
+void tied_hair_tick(EntityHandle ped, uint32_t model)
+{
+    // Once per model and session: whether the short hairstyle can go on at all (its kits loaded), and the hair worn.
+    if (static std::unordered_set<uint32_t> told; tied_hair_item(model) && outfit_calls_ready() && told.insert(model).second) {
+        std::string kits, hair;
+        for (uint32_t k : tied_hair_kits(model)) {
+            char w[24];
+            std::snprintf(w, sizeof w, " %08X%s", k, kit_in_store_now(k) ? "" : "(not loaded)");
+            kits += w;
+        }
+        std::vector<uint32_t> on, parts;
+        if (ped_worn_kits(ped, on, parts))
+            for (uint32_t k : on)
+                if (is_hair_kit(k)) {
+                    char w[12];
+                    std::snprintf(w, sizeof w, " %08X", k);
+                    hair += w;
+                }
+        log("tied-back hair for Head & Neck of model %08X: item %08X, kits%s; the player's hair kits now:%s", model,
+            tied_hair_item(model), kits.c_str(), hair.empty() ? " none read" : hair.c_str());
+    }
+    if (!g_tied_ms.load(std::memory_order_relaxed) || !tied_hair_item(model) || g_state != Dress::Idle)
+        return;
+    static uint64_t checked = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - checked < 500)
+        return;
+    checked = now;
+    const EntityHandle other = shop_ped();
+    const bool own_preview_ped = other.valid() && !(other == ped);
+    if (!own_preview_ped && studio_head_neck_open() && shop_menu_open())
+        return; // the studio previews on the player: the tied hair is meant to be there now
+    const std::vector<uint32_t> worn = tied_hair_worn(ped, model);
+    if (worn.empty()) {
+        if (!tied_hair_in_use() && !shop_menu_open())
+            g_tied_ms = 0; // visit over, nothing left on the player
+        return;
+    }
+    std::vector<uint32_t> real;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_real_hair_model == model)
+            real = g_real_hair;
+    }
+    static int tries = 0;
+    static uint64_t first_try = 0;
+    if (!first_try || now - first_try > 120000) {
+        first_try = now;
+        tries = 0;
+    }
+    if (++tries > 4) {
+        if (tries == 5)
+            log("tied-back hair still on the player after 4 tries: left as it is (a game restart or the barber helps)");
+        return;
+    }
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k : worn)
+        remove_kit_from_ped(ped, k);
+    g_dressing = was;
+    g_take_off.insert(g_take_off.end(), worn.begin(), worn.end());
+    g_put_on_extra = real;
+    log("tied-back hair of Head & Neck was on the player (%zu kits): taken off, %zu kits of the own hair put back on",
+        worn.size(), real.size());
+    start_dressing(ped, model, true);
+}
+
+void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model)
+{
+    if (!filled.tied_hair)
+        return;
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k : tied_hair_kits(model))
+        if (std::find(filled.hair_taken.begin(), filled.hair_taken.end(), k) == filled.hair_taken.end())
+            remove_collection_item(coll, k);
+    size_t back = 0;
+    for (uint32_t k : filled.hair_taken)
+        back += insert_kit(coll, k) ? 1 : 0;
+    g_dressing = was;
+    log("tied-back hair out of preview %08X again (left Head & Neck): %zu of %zu hair kits back in", coll, back,
+        filled.hair_taken.size());
+    filled.tied_hair = false;
+    filled.hair_taken.clear();
+}
+
+// After the studio (and the kept styles) filled a preview: the tied hair in while Head & Neck is open, out after.
+void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
+{
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    if (!studio_head_neck_open() || !tied_hair_item(model)) {
+        untie_hair(coll, filled, model);
+        return;
+    }
+    const std::vector<uint32_t> tied = tied_hair_kits(model);
+    const bool was = g_dressing.exchange(true);
+    if (!filled.tied_hair) {
+        const uint64_t now = GetTickCount64();
+        const uint64_t last = g_tied_ms.load(std::memory_order_relaxed);
+        if (!last || now - last >= kTiedVisitMs) {
+            // A new visit: the player's own hair, to tell it from the tied hair later.
+            std::vector<uint32_t> on, parts, real;
+            const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+            if (ped_worn_kits(player, on, parts)) {
+                for (uint32_t k : on)
+                    if (is_hair_kit(k))
+                        real.push_back(k);
+                for (uint32_t k : parts)
+                    if (is_hair_kit(k) && std::find(real.begin(), real.end(), k) == real.end())
+                        real.push_back(k);
+            }
+            std::lock_guard<SafeMutex> g(g_tied_mutex);
+            g_real_hair = real;
+            g_real_hair_model = model;
+        }
+        // Every hair kit the look holds comes out (game hairstyles name outfits of several kits, NPC ones are kits).
+        is_hair_kit(0); // makes the list once
+        std::vector<uint32_t> all;
+        {
+            std::lock_guard<SafeMutex> g(g_tied_mutex);
+            all.assign(g_hair_kit_set.begin(), g_hair_kit_set.end());
+        }
+        std::vector<uint32_t> taken;
+        for (uint32_t k : all)
+            if (std::find(tied.begin(), tied.end(), k) == tied.end() && remove_collection_item(coll, k))
+                taken.push_back(k);
+        size_t in = 0;
+        for (uint32_t k : tied)
+            in += insert_kit(coll, k) ? 1 : 0;
+        if (!in && !taken.empty()) {
+            // The short hair is not loaded: the look keeps its own hair.
+            for (uint32_t k : taken)
+                insert_kit(coll, k);
+            static int lines = 0;
+            if (lines < 10 && ++lines)
+                log("tied-back hair %08X could not go into preview %08X (kits %zu, not loaded?): the hair stays",
+                    tied_hair_item(model), coll, tied.size());
+            g_dressing = was;
+            return;
+        }
+        filled.tied_hair = true;
+        filled.hair_taken = std::move(taken);
+        std::string words;
+        for (uint32_t k : filled.hair_taken) {
+            char w[12];
+            std::snprintf(w, sizeof w, " %08X", k);
+            words += w;
+        }
+        log("Head & Neck: tied-back hair %08X (%zu of %zu kits) in preview %08X, hair kits taken out:%s",
+            tied_hair_item(model), in, tied.size(), coll, words.empty() ? " none" : words.c_str());
+    } else {
+        // The kept styles went in again above (a kept NPC hairstyle among them): out again, the short hair stays.
+        std::vector<uint32_t> kept;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_kept.find(model); it != g_kept.end())
+                kept = it->second;
+        }
+        for (uint32_t k : kept)
+            if (is_hair_kit(k) && std::find(tied.begin(), tied.end(), k) == tied.end() && remove_collection_item(coll, k) &&
+                std::find(filled.hair_taken.begin(), filled.hair_taken.end(), k) == filled.hair_taken.end())
+                filled.hair_taken.push_back(k);
+        for (uint32_t k : tied)
+            insert_kit(coll, k);
+    }
+    g_tied_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    g_dressing = was;
+}
+
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
@@ -1554,6 +1828,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             "kept styles taken out again, %zu of its kits put back", coll, filled.put_in.size(), filled.taken.size());
         filled.put_in.clear();
         filled.taken.clear();
+        untie_hair(coll, filled, g_player_model.load(std::memory_order_relaxed));
     }
     if (filled.whole_look)
         return;
@@ -1577,44 +1852,47 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             log("shop preview %08X: NPC %s %08X shown, %zu shown before taken out of the preview", coll,
                 shown.group == StyleGroup::Makeup ? "make-up" : "nails", kit, out);
     }
-    std::vector<uint32_t> kits;
-    {
-        std::lock_guard<SafeMutex> g(g_mutex);
-        if (!g_options.redress_after_load)
-            return;
-        const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed));
-        if (it != g_kept.end())
-            kits = it->second;
-    }
-    filter_by_last_check(g_player_model.load(std::memory_order_relaxed), kits);
-    if (kits.empty())
-        return;
-    const uint64_t previewed = slot_of(kit);
-    const uint32_t category = previewed ? 0 : kit_category(kit); // a style the lists do not know
-    g_dressing = true;
-    for (uint32_t kept : kits) {
-        if (kept == kit)
-            continue;
-        const bool replaced = previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category;
-        const bool was_on = remove_collection_item(coll, kept);
-        const bool ours = std::find(filled.put_in.begin(), filled.put_in.end(), kept) != filled.put_in.end();
-        if (replaced) {
-            if (was_on && !ours)
-                filled.taken.push_back(kept);
-            continue;
+    [&] {
+        std::vector<uint32_t> kits;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (!g_options.redress_after_load)
+                return;
+            const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed));
+            if (it != g_kept.end())
+                kits = it->second;
         }
-        if (!was_on)
-            remove_slot_rivals(coll, kept, &filled.taken);
-        if (insert_kit(coll, kept) && !was_on && !ours)
-            filled.put_in.push_back(kept);
-    }
-    g_dressing = false;
-    // Once per collection: what the mod added to it (to tell a preview from a look that is not the player's).
-    static std::unordered_set<uint32_t> told;
-    if (!filled.put_in.empty() && told.size() < 400 && told.insert(coll).second)
-        log("collection %08X the game fills in a style shop (first seen with item %08X): %zu kept styles of model %08X "
-            "added, %zu kits taken out for them", coll, kit, filled.put_in.size(),
-            g_player_model.load(std::memory_order_relaxed), filled.taken.size());
+        filter_by_last_check(g_player_model.load(std::memory_order_relaxed), kits);
+        if (kits.empty())
+            return;
+        const uint64_t previewed = slot_of(kit);
+        const uint32_t category = previewed ? 0 : kit_category(kit); // a style the lists do not know
+        g_dressing = true;
+        for (uint32_t kept : kits) {
+            if (kept == kit)
+                continue;
+            const bool replaced = previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category;
+            const bool was_on = remove_collection_item(coll, kept);
+            const bool ours = std::find(filled.put_in.begin(), filled.put_in.end(), kept) != filled.put_in.end();
+            if (replaced) {
+                if (was_on && !ours)
+                    filled.taken.push_back(kept);
+                continue;
+            }
+            if (!was_on)
+                remove_slot_rivals(coll, kept, &filled.taken);
+            if (insert_kit(coll, kept) && !was_on && !ours)
+                filled.put_in.push_back(kept);
+        }
+        g_dressing = false;
+        // Once per collection: what the mod added to it (to tell a preview from a look that is not the player's).
+        static std::unordered_set<uint32_t> told;
+        if (!filled.put_in.empty() && told.size() < 400 && told.insert(coll).second)
+            log("collection %08X the game fills in a style shop (first seen with item %08X): %zu kept styles of model %08X "
+                "added, %zu kits taken out for them", coll, kit, filled.put_in.size(),
+                g_player_model.load(std::memory_order_relaxed), filled.taken.size());
+    }();
+    tie_hair_in_preview(coll, filled);
 }
 
 uint32_t last_previewed_kit() { return g_last_kit.load(std::memory_order_relaxed); }
@@ -1783,6 +2061,8 @@ bool note_look_fight(uint32_t kit)
     const uint64_t now = GetTickCount64();
     if (now - g_script_dress_ms.load(std::memory_order_relaxed) < 10000)
         return false; // the game dressed the player just now: its doing, not a fight
+    if (tied_hair_in_use())
+        return false; // the studio's Head & Neck had the hair tied back lately: not another mod
     if (std::find(g_seen_on.begin(), g_seen_on.end(), kit) == g_seen_on.end())
         return false; // never seen on the player: it may simply not go on
     if (!g_went_on)
@@ -3301,6 +3581,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_dressed = false;
     }
     watch_shop_ped();
+    tied_hair_tick(ped, model);
     // A ped the scripts dress that is not the player's own model is not a shop's copy of the player (the other
     // character standing by, a companion): its look is not the mod's.
     if (const EntityHandle other = shop_ped(); other.valid() && model) {

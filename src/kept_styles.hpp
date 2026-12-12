@@ -41,6 +41,11 @@ struct KeptStylesOptions {
     bool start_refresh = true;               // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
     bool tidy_old_styles = true;             // [Developer] tidy_old_styles: once per session, owned but unworn NPC make-ups and nails are used up
     bool unworn_grillz = true;               // [Developer] unworn_grillz: a kept NPC grill not worn right after the studio leaves the list
+    // ini tattoo_hair: in a tattoo studio's Head & Neck the previews show a short hairstyle (tattoo_hair_lucia,
+    // tattoo_hair_jason: the game's hairstyle item), so that face and neck can be seen. Never on the player's look.
+    bool tattoo_hair = true;
+    uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
+    uint32_t tattoo_hair_lucia = 0xFE4ADA00u; // High Top Ponytail & Baby Hair
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
