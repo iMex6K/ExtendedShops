@@ -76,7 +76,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.76";
+constexpr const char* kVersion = "0.32.81";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -246,9 +246,11 @@ void load_random_options(const extshops::RuleSettings& s)
         // kit types the underwear switch takes off, comma separated (the log names each worn kit's type)
         wchar_t text[96] = {};
         GetPrivateProfileStringW(L"Random", L"underwear_types", L"", text, 96, g_ini.c_str());
-        if (!text[0]) {
-            WritePrivateProfileStringW(L"Random", L"underwear_types", L"1,3,5,6,7,8,9,11", g_ini.c_str());
-            wcscpy_s(text, L"1,3,5,6,7,8,9,11");
+        // 0.32.75: by type only the trousers came off (the tops are type 0 like the body) and nothing is under them;
+        // off until the tattoo studio's underwear is known (research log "shop look probe").
+        if (!text[0] || wcscmp(text, L"1,3,5,6,7,8,9,11") == 0) {
+            WritePrivateProfileStringW(L"Random", L"underwear_types", L"none", g_ini.c_str());
+            wcscpy_s(text, L"none");
         }
         uint32_t bits = 0;
         wchar_t* ctx = nullptr;
@@ -1059,6 +1061,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
         }
         extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
+        extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
         extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
     }
     if (!g_image_base) {
