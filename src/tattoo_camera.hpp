@@ -15,6 +15,8 @@ namespace extshops {
 
 // [ExtendedShops] tattoo_camera_refresh (default 1): move the menu off the tile and back after a pick.
 void tattoo_camera_set_refresh(bool on);
+// [ExtendedShops] tattoo_camera_mode: 1 (default) the ped's blackboard key, 2 the menu moved off the tile and back.
+void tattoo_camera_set_mode(int mode);
 void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&));
 // The message title ([Texts] mod_name).
 void tattoo_camera_set_title(const std::string& title);
