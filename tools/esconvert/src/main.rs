@@ -46,6 +46,8 @@ impl<'a> Res<'a> {
 }
 
 type M4 = [[f64; 4]; 4];
+/// Grills sit a little behind the teeth after the skeleton move (Nico 2026-12-12): moved forward (the face looks to -y).
+const GRILL_NUDGE: [f64; 3] = [0.0, -0.003, 0.0];
 fn mul(a: &M4, b: &M4) -> M4 {
     let mut r = [[0.0; 4]; 4];
     for i in 0..4 { for j in 0..4 { for k in 0..4 { r[i][j] += a[i][k] * b[k][j]; } } }
@@ -107,7 +109,7 @@ fn skeleton(d: &[u8], virt: usize) -> Result<HashMap<u32, M4>> {
 
 /// Moves a drawable dictionary's vertices from one body to the other. `d` = decoded resource (virtual block,
 /// then physical block).
-fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>) -> Result<usize> {
+fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, nudge: [f64; 3]) -> Result<usize> {
     let snapshot = d.clone();
     let r = Res { d: &snapshot, virt };
     let root = 0x5000_0000u64;
@@ -148,7 +150,8 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                         sizes[k] = snapshot[da + 0xD0 + k];
                     }
                     ensure!(sizes[0] == 8 && snapshot[da + 0x104] == 0x10, "position format not supported");
-                    ensure!(r.u32(data, 0x6C)? == 2, "axis order not supported");
+                    // field k (A, B, C) holds axis ax[k]; offsets and scales are per field
+                    let ax: [usize; 3] = match r.u32(data, 0x6C)? { 0 => [2, 1, 0], 1 => [2, 0, 1], 2 => [0, 1, 2], m => bail!("axis order {m} not supported") };
                     let next = (0..52).filter(|&k| sizes[k] != 0 && offs[k] > offs[0]).map(|k| offs[k]).min().context("no slot after positions")?;
                     let n = (next - offs[0]) / 8;
                     let base = r.at(data)?;
@@ -164,7 +167,9 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                         let fa = ((q >> 8) & 0xFF_FFFF) as f64;
                         let fb = ((((q >> 32) & 0xFFFF) << 8) | (q & 0xFF)) as f64;
                         let fc = (q >> 48) as f64;
-                        let p = [fa * sc[0] + off[0], fb * sc[1] + off[1], fc * sc[2] + off[2], 1.0];
+                        let fv = [fa * sc[0] + off[0], fb * sc[1] + off[1], fc * sc[2] + off[2]];
+                        let mut p = [0.0f64, 0.0, 0.0, 1.0];
+                        for k in 0..3 { p[ax[k]] = fv[k]; }
                         let mut acc = [0.0f64; 3];
                         let mut wsum = 0.0;
                         for (ws, is) in wslots.iter().zip(islots.iter()) {
@@ -177,7 +182,8 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                                 wsum += w;
                             }
                         }
-                        let out = if wsum > 0.0 { [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum] } else { [p[0], p[1], p[2]] };
+                        let out0 = if wsum > 0.0 { [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum] } else { [p[0], p[1], p[2]] };
+                        let out = [out0[0] + nudge[0], out0[1] + nudge[1], out0[2] + nudge[2]];
                         for c in 0..3 {
                             shift_sum[c] += out[c] - p[c];
                             lo[c] = lo[c].min(out[c]);
@@ -190,14 +196,14 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                     let maxq = [16777215.0, 16777215.0, 65535.0];
                     let mut nsc = [0f32; 3];
                     let mut lo32 = [0f32; 3];
-                    for c in 0..3 {
-                        nsc[c] = (((hi[c] - lo[c]).max(1e-6)) / maxq[c]) as f32;
-                        lo32[c] = lo[c] as f32;
+                    for k in 0..3 {
+                        nsc[k] = (((hi[ax[k]] - lo[ax[k]]).max(1e-6)) / maxq[k]) as f32;
+                        lo32[k] = lo[ax[k]] as f32;
                     }
                     let mut bytes = Vec::with_capacity(8 * n);
                     for p in &np {
                         let mut f = [0u64; 3];
-                        for c in 0..3 { f[c] = ((p[c] - lo32[c] as f64) / nsc[c] as f64).round().clamp(0.0, maxq[c]) as u64; }
+                        for k in 0..3 { f[k] = ((p[ax[k]] - lo32[k] as f64) / nsc[k] as f64).round().clamp(0.0, maxq[k]) as u64; }
                         let nq = ((f[0] & 0xFF_FFFF) << 8) | (f[1] & 0xFF) | ((f[1] >> 8) << 32) | (f[2] << 48);
                         bytes.extend_from_slice(&nq.to_le_bytes());
                     }
@@ -271,7 +277,8 @@ fn run() -> Result<()> {
         let female = skeleton(&std::fs::read(&args[4])?, n(5)?)?;
         let male = skeleton(&std::fs::read(&args[6])?, n(7)?)?;
         let v = n(3)?;
-        let verts = retarget(&mut d, v, &male, &female)?;
+        let ny: f64 = std::env::var("ES_NUDGE_Y").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
+        let verts = retarget(&mut d, v, &male, &female, [0.0, ny, 0.0])?;
         let mut f = std::fs::File::create(&args[8])?;
         f.write_all(&rsc8(v, d.len() - v))?;
         f.write_all(&d)?;
@@ -290,20 +297,30 @@ fn run() -> Result<()> {
     }
     progress(&prog, 0, 0, 0, "opening", "game files");
     let exe = Exe::load(&Exe::find(&game)?)?;
-    let packs = Archive::open(&exe, &game.join("packs.rpf")).context("opening packs.rpf")?;
-    // every nested archive of packs.rpf that holds ped models or body fragments
+    // every archive of the game folder and the archives nested in them (ped models lie in several)
     let mut arcs: Vec<Archive> = Vec::new();
-    for want in ["packs/base/models/metaped_fragments", "packs/base/models/metapeds_t"] {
-        if let Some(e) = packs.entries.iter().find(|e| e.name == name64(want)) {
-            arcs.push(packs.nested(&exe, e, want)?);
-        }
+    let mut tops: Vec<PathBuf> = std::fs::read_dir(&game)?.filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("rpf"))).collect();
+    tops.sort();
+    // packs.rpf first: the ped models are there
+    tops.sort_by_key(|p| p.file_name().map(|n| n != "packs.rpf").unwrap_or(true));
+    for t in &tops {
+        if let Ok(a) = Archive::open(&exe, t) { arcs.push(a); }
     }
-    // other ped model archives: any nested archive of packs.rpf whose name hash is a "packs/base/models/metapeds_*"
-    for suffix in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "u", "v", "w", "x", "y", "z"] {
-        let want = format!("packs/base/models/metapeds_{suffix}");
-        if let Some(e) = packs.entries.iter().find(|e| e.name == name64(&want)) {
-            if let Ok(a) = packs.nested(&exe, e, &want) { arcs.push(a); }
+    let mut i = 0;
+    while i < arcs.len() {
+        let mut found = Vec::new();
+        {
+            let a = &arcs[i];
+            for e in &a.entries {
+                if a.is_archive(e) {
+                    if let Ok(n) = a.nested(&exe, e, &format!("{:016x}", e.name)) { found.push(n); }
+                }
+            }
         }
+        arcs.extend(found);
+        i += 1;
+        if i % 64 == 0 { progress(&prog, 0, 0, 0, "opening", &format!("{}-archives", arcs.len())); }
     }
     let mut index: HashMap<u64, Found> = HashMap::new();
     for (ai, a) in arcs.iter().enumerate() {
@@ -335,13 +352,21 @@ fn run() -> Result<()> {
     if measure {
         let mut total = 0u64;
         let mut found = 0usize;
+        let mut report = String::new();
         for (n, _) in &jobs {
             let mut any = false;
+            report.push_str(n);
             for s in ["", "+hi", "+lo"] {
-                if let Some(z) = size_of(&format!("{n}{s}")) { total += z; any = true; }
+                if let Some(z) = size_of(&format!("{n}{s}")) {
+                    total += z;
+                    any = true;
+                    report.push_str(&format!(" {s}={z}"));
+                }
             }
+            report.push('\n');
             found += any as usize;
         }
+        let _ = std::fs::write(out.join("convert_report.txt"), report);
         progress(&prog, found, jobs.len(), total, "measured", "");
         println!("{found} {} {total}", jobs.len());
         return Ok(());
@@ -364,7 +389,7 @@ fn run() -> Result<()> {
             if !index.contains_key(&name64(&full)) { continue; }
             let res = (|| -> Result<u64> {
                 let (mut d, virt) = read(&full)?;
-                retarget(&mut d, virt, from, to)?;
+                retarget(&mut d, virt, from, to, if n.starts_with("teethaccsgrills") { GRILL_NUDGE } else { [0.0; 3] })?;
                 let path = dir.join(format!("{full}.zdd"));
                 let mut f = std::fs::File::create(&path)?;
                 f.write_all(&rsc8(virt, d.len() - virt))?;
