@@ -1040,6 +1040,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::update_check_stop();
     extshops::tick_watch_stop();
     extshops::kept_styles_shutdown();
+    extshops::body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)
     extshops::overlay_stop();
     if (vise_handle_valid(g_tick))
         h.unregister_tick(g_tick);
