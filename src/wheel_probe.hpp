@@ -1,6 +1,6 @@
 // ExtendedShops - research probe: which game call makes the character switch wheel redraw its portraits.
 //
-// A file "wheel_probe<N>.request" beside the ini (N = 1..8, several files at once run in order) runs one candidate
+// A file "wheel_probe<N>.request" beside the ini (N = 1..9, several files at once run in order) runs one candidate
 // for the played character in the next tick and logs what it did and the stored outfit state before and after.
 // No file, no effect. Candidates:
 //   1 dirt      PERSCHAR::_SET_PERSCHAR_DIRT_INTENSITY(char, 0) + _RESET_PERSCHAR_DIRT(char) (shower / sleep do this)
@@ -12,6 +12,8 @@
 //   6 info      only logs the state
 //   7 equip     the items the file names (hex keys) are put on again in the inventory (_INVENTORY_EQUIP_ITEM_WITH_GUID)
 //   8 off/on    the same items taken off, and put on again 2 s later
+//   9 render    STREAMING::_STREAMING_PRESET_REQUEST(E5D3FEB6), wait for its assets, then
+//               _STREAMING_PRESET_RENDER_CHARACTER(perschar name, player ped, 0): what the tattoo chair does
 #pragma once
 
 #include <string>
