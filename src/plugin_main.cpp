@@ -73,7 +73,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.61";
+constexpr const char* kVersion = "0.32.63";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -161,7 +161,13 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.piercings_max = num(L"piercings_max", 4, 0, 12);
     g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
-    g_random.loop_seconds = num(L"loop_seconds", 10, 3, 3600);
+    g_random.loop_seconds = num(L"loop_seconds", 5, 3, 3600);
+    // 0.32.63 (Nico): 5 s; an ini still on the old default 10 is moved once.
+    if (g_random.loop_seconds == 10 && GetPrivateProfileIntW(L"Random", L"loop_5s_done", 0, g_ini.c_str()) == 0) {
+        g_random.loop_seconds = 5;
+        WritePrivateProfileStringW(L"Random", L"loop_seconds", L"5", g_ini.c_str());
+    }
+    WritePrivateProfileStringW(L"Random", L"loop_5s_done", L"1", g_ini.c_str());
     g_random.replace_all = num(L"replace_all", 1, 0, 1) != 0;
     // Controller buttons by name, '+' for several ("none" = off).
     const auto buttons = [&](const wchar_t* key, const wchar_t* def) -> uint16_t {
@@ -198,6 +204,18 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_next = buttons(L"pad_next", L"up");
     g_random.pad_prev = buttons(L"pad_prev", L"down");
     g_random.pad_hide = buttons(L"pad_hide", L"down");
+    g_random.pad_back = buttons(L"pad_back", L"left");
+    g_random.pad_keep = buttons(L"pad_keep", L"right");
+    {
+        // natural | balanced | bold | wild
+        wchar_t text[32] = {};
+        GetPrivateProfileStringW(L"Random", L"style", L"", text, 32, g_ini.c_str());
+        if (!text[0]) {
+            WritePrivateProfileStringW(L"Random", L"style", L"balanced", g_ini.c_str());
+            wcscpy_s(text, L"balanced");
+        }
+        g_random.style = _wcsicmp(text, L"natural") == 0 ? 0 : _wcsicmp(text, L"bold") == 0 ? 2 : _wcsicmp(text, L"wild") == 0 ? 3 : 1;
+    }
     // 0.32.58: sound volume, face camera (make-up / piercings only); written once so they can be found.
     const auto num_once = [&](const wchar_t* key, int def, int lo, int hi) {
         if (static_cast<int>(GetPrivateProfileIntW(L"Random", key, -12345, g_ini.c_str())) == -12345)
