@@ -78,7 +78,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.113";
+constexpr const char* kVersion = "0.32.114";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -1121,7 +1121,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::set_pin_logo_slots(GetPrivateProfileIntW(L"Developer", L"pin_logo_slots", 1, g_ini.c_str()) != 0);
     extshops::set_logo_own_entry(GetPrivateProfileIntW(L"Developer", L"logo_own_entry", 1, g_ini.c_str()) != 0);
     extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
-    extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0);
+    extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0 ||
+                             extshops::wide_trace_focus_requested(g_dir));
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_line);
     g_skeleton_probe = GetPrivateProfileIntW(L"Developer", L"skeleton_probe", 1, g_ini.c_str()) != 0;
@@ -1218,6 +1219,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             log_line("update check: off (check_updates=0)");
     }
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
+    extshops::wide_trace_arm_focus(g_dir);
     log_line(r.details);
     g_hooked = r.installed > 0;
     if (g_hooked && s.enabled && s.npc_styles && s.book_npc_styles)

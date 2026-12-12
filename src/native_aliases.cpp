@@ -288,6 +288,8 @@ void call_with_alias(size_t site, NativeCallContext* c)
         // worn look in after it.
         g_any_props_kit.store(key, std::memory_order_relaxed);
         g_any_props_ms.store(GetTickCount64(), std::memory_order_relaxed);
+        if (wide_trace_focus_armed() && current_studio() && low(c->args[1]) == 0x002F77D9u)
+            wide_trace_focus(key, is_virtual_tattoo(key));
         if (is_virtual_tattoo(key)) {
             g_camera_kit.store(key, std::memory_order_relaxed);
             g_camera_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
