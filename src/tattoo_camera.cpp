@@ -302,7 +302,7 @@ void step(const vise::Host& host, int direction)
     case 0x1A6C4856u: name = "face, right cheek"; break;
     case 0x81A63180u: name = "face, mouth"; break;
     case 0x2BED3F5Au: name = "face, nose"; break;
-    default: name = "like a game tattoo of this zone"; break;
+    default: name = "zone view"; break;
     }
     char body[160];
     if (g_refresh)
@@ -312,8 +312,15 @@ void step(const vise::Host& host, int direction)
                       name);
     if (!g_refresh || !g_panel_shown)
         show_shop_hint(host, g_title, body, 2.0f); // 0.32.97: the panel shows the camera
-    if (g_refresh && GetForegroundWindow() && !(g_mode == 1 && bb_refresh_start(host, kit, pick)))
-        refresh_start(kit);
+    // 0.32.130: the blackboard write alone moved no camera (Nico 15:36, log: key written, view unchanged): the
+    // anim script reads the key only when the studio focuses a tile. Mode 1 now writes the key AND hops the tile,
+    // mode 3 = blackboard only (research).
+    if (g_refresh && GetForegroundWindow()) {
+        if (g_mode == 1 || g_mode == 3)
+            bb_refresh_start(host, kit, pick);
+        if (g_mode != 3)
+            refresh_start(kit);
+    }
 }
 
 } // namespace
@@ -368,7 +375,7 @@ const char* camera_name(uint32_t pick)
     case 0x1A6C4856u: return "face, right cheek";
     case 0x81A63180u: return "face, mouth";
     case 0x2BED3F5Au: return "face, nose";
-    default: return "like a game tattoo of this zone";
+    default: return "";
     }
 }
 
@@ -396,7 +403,13 @@ void panel_tick()
             // 0.32.126: a thin bar under the count shows where the camera sits in the zone's list
             const int frac = it == candidates.end() ? 0
                                                     : static_cast<int>((it - candidates.begin() + 1) * 1000 / candidates.size());
-            text = "~+" + count + "\n%" + std::to_string(frac) + "\n=Camera\n^" + std::string(it == candidates.end() ? "the game's choice" : camera_name(cur)) +
+            text = "~+" + count + "\n%" + std::to_string(frac) + [&] {
+                       // 0.32.130 (Nico 15:36): no "like a game tattoo" name, a short line on what the panel does
+                       const std::string name = it == candidates.end() ? std::string() : camera_name(cur);
+                       return std::string(name.empty() ? "" : "\n=Camera\n^" + name) +
+                              "\nChooses how the studio shows this NPC tattoo." +
+                              "\nYour choice is kept for next time.";
+                   }() +
                    "\n-\n" +
                    (last_input_device() == InputDevice::Controller
                         ? std::string(">D-pad \xE2\x86\x91|Next camera\n>D-pad \xE2\x86\x93|Previous camera")
@@ -441,6 +454,8 @@ void tattoo_camera_tick(const vise::Host& host)
                 const uint32_t key = get_tile_key(host, ped);
                 focus = is_virtual_tattoo(key) ? key : (key && key == g_bb_written ? g_bb_for : 0);
             }
+            if (g_r.stage && g_focus_kit)
+                focus = g_focus_kit; // 0.32.130: the tile hop shows the neighbour for a moment, keep the panel
             g_focus_kit = focus;
             set_tattoo_camera_keys(focus != 0 && !random_look_on());
         }

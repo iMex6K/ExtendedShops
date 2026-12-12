@@ -345,6 +345,18 @@ int fit_kit(uint32_t kit, int rig)
         uintptr_t parts = 0;
         if (!rec || !rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
             break;
+        if (depth == 0) {
+            // a kit whose own model streams a converted file draws that file: its base kits (the shop grill it was
+            // made from ...) keep their models, a stand-in from them would be drawn instead (silver grill, 0.32.130)
+            bool own_replaced = false;
+            for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
+                uint64_t m0 = 0;
+                if (rd(parts + size_t(i) * 184 + 8, m0) && replaced_now(m0, rig))
+                    own_replaced = true;
+            }
+            if (own_replaced)
+                base = 0;
+        }
         for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
             const uintptr_t at = parts + size_t(i) * 184 + 8;
             uint64_t v[4];
