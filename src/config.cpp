@@ -99,10 +99,14 @@ constexpr Switch kSwitches[] = {
      "1: an NPC tattoo whose kind only the other character's studio sells (Fire, Barbed Wire, Anchor ...) still\n"
      ";    goes into the body zone tab where that studio has it. 0: only by the kinds of this studio's own tattoos."},
     {L"preload_npc_outfits", nullptr, &RuleSettings::preload_npc_outfits,
-     "1 (default since 0.32.12): all NPC outfits (about 500) are loaded within a few seconds after the game start.\n"
-     ";    The shop menu keeps each tab's list as it was when first opened in a session and leaves out styles whose\n"
-     ";    kit was not loaded then, so with 0 (load an outfit when one of its styles is shown or worn) many NPC\n"
-     ";    styles stay hidden for the whole session. 0.28.0 stopped with an error once with everything loaded."},
+     "1: all NPC outfits (about 500) are loaded within a few seconds after the game start and kept. That costs the\n"
+     ";    game about 3.4 GB and ended in a failed memory request of the game twice (2026-12-11 23:43, 2026-12-12\n"
+     ";    10:05). 0 (default since 0.32.15): an outfit is loaded while one of its styles is shown or worn, and given\n"
+     ";    back later (npc_outfit_keep_seconds, npc_outfits_max); npc_tiles_always keeps every style in the lists."},
+    {L"npc_tiles_always", nullptr, &RuleSettings::npc_tiles_always,
+     "1 (default, 0.32.15): the shop menus list every NPC style from the start, also while its NPC outfit is not\n"
+     ";    loaded (the menu makes each tab's list once per session and used to leave out styles not loaded then).\n"
+     ";    A style's outfit is loaded when its tile is shown. 0: only loaded styles are listed (as before)."},
     {L"start_message", nullptr, &RuleSettings::start_message,
      "1: a few seconds after the game has loaded, the game's hint box says that the mod is loaded (its text:\n"
      ";    [Texts] start_message)."},

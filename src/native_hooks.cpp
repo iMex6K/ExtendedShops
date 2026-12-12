@@ -320,6 +320,8 @@ bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
 // over about 400 models, and keeping ~500 outfits loaded ended in a game error once (0.28.0).
 void want_list_outfit(const AppearanceItem& style)
 {
+    if (npc_tiles_always())
+        return; // 0.32.15: the tiles are there without their kits; a tile asks for its outfit when it is bound
     if (style.group == StyleGroup::Tattoos && style.sub_page == kBodyTattooPage &&
         !g_rules->settings().list_outfits_body_tattoos)
         return;
@@ -1102,7 +1104,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         // 218 styles in 47 models; with on-demand loading only the ~138 already loaded were shown, 0.32.1).
         // Studios: Head & Neck (~70 models) and Piercings (~26) too; the body zones would want hundreds of models
         // together (0.28.0 crashed with 517), their tiles still come as the kits get loaded.
-        if ((barber && t->group >= 0) || (studio && (head || t->node == kNpcPiercingTabNode)))
+        if (!npc_tiles_always() && ((barber && t->group >= 0) || (studio && (head || t->node == kNpcPiercingTabNode))))
             for (const SetEntry& e : made.list)
                 npc_outfit_wanted(e.item);
         if (g_log) {
@@ -1383,7 +1385,8 @@ void answer_set_entries(NativeCallContext* c)
                     }
             for (uint32_t kit : kVirtualHairKits)
                 if (wanted(kit) && have.insert(kit).second) {
-                    npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
+                    if (!npc_tiles_always())
+                        npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
                     SetEntry e = model;
                     e.item = kit;
                     merged.push_back(e);

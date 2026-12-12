@@ -61,7 +61,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.14";
+constexpr const char* kVersion = "0.32.15";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -298,6 +298,10 @@ void save_catalog_if_changed(double dt)
 
 uint32_t g_saved_hair_template = 0;
 double g_since_tables = 0.0;
+// ini npc_outfit_keep_seconds / npc_outfits_max (0.32.15): how long an outfit loaded on demand stays after its styles
+// were last wanted, and how many such outfits are held at most (0 = no limit).
+int g_outfit_keep_seconds = 90;
+int g_outfits_max = 60;
 std::string g_start_title, g_start_text, g_ready_text;
 
 void VISE_CALL on_tick(void*, double dt)
@@ -314,7 +318,14 @@ void VISE_CALL on_tick(void*, double dt)
     save_catalog_if_changed(dt);
     const bool npc_styles = s.enabled && s.npc_styles;
     extshops::tick_step("NPC outfits");
-    extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos, npc_styles && s.preload_npc_outfits}, &log_line);
+    extshops::set_npc_tiles_always(npc_styles && s.npc_outfits && s.npc_tiles_always && !s.preload_npc_outfits);
+    {
+        extshops::NpcOutfitWishes wishes{npc_styles && s.npc_outfits, npc_styles && s.face_tattoos,
+                                         npc_styles && s.preload_npc_outfits};
+        wishes.keep_seconds = g_outfit_keep_seconds;
+        wishes.max_models = g_outfits_max;
+        extshops::npc_outfits_tick(g_image_base, dt, wishes, &log_line);
+    }
     // NPC piercings get a metal once their kits are in the store (they come and go with NPC outfits).
     if (npc_styles && s.piercing_metal) {
         static double since = 0.0;
@@ -601,6 +612,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::set_logo_file(g_dir + L"logo.png", s.mod_symbol ? g_dir + L"symbol.png" : std::wstring());
     extshops::mod_picture_swap_red_blue(GetPrivateProfileIntW(L"Developer", L"logo_swap_red_blue", 1, g_ini.c_str()) != 0);
     extshops::mod_picture_fill(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 75, g_ini.c_str())));
+    g_outfit_keep_seconds = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfit_keep_seconds", 90, g_ini.c_str()));
+    g_outfits_max = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfits_max", 60, g_ini.c_str()));
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
     log_line(r.details);
     g_hooked = r.installed > 0;

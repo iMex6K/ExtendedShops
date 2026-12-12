@@ -52,7 +52,8 @@ struct RuleSettings {
     bool list_outfits_body_tattoos = false; // NPC body tattoos in a list load their NPC outfits too (~400 models)
     bool npc_brows = false;            // NPC brows in the barbers' lists (the game lets no one choose brows)
     bool other_studio_zones = true;    // zone tabs also take the kinds of the other studio's tattoos of that zone
-    bool preload_npc_outfits = true;   // load every NPC outfit ahead (about 500) instead of when a style is needed
+    bool preload_npc_outfits = false;  // load every NPC outfit ahead (about 500) instead of when a style is needed
+    bool npc_tiles_always = true;      // NPC style tiles in the shop lists without their outfits loaded (0.32.15)
     bool start_message = true;         // hint box after the game has loaded: the mod is loaded
     bool ready_message = true;         // a second message once every NPC style is loaded
     bool missing_tabs = true;          // tabs only the other character's shop has (needs cross_character)

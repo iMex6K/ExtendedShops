@@ -2183,6 +2183,36 @@ struct RandomPools {
     std::vector<uint32_t> npc, game;
 };
 
+// 0.32.15: NPC styles whose outfit is not loaded can be rolled too (their model is asked for as for any kept style);
+// the ped is dressed again once all of them are in the kit store, at most kRandomWaitMs after the roll.
+constexpr uint64_t kRandomWaitMs = 10000;
+SafeMutex g_random_wait_mutex;
+std::vector<uint32_t> g_random_wait_kits;
+uint64_t g_random_wait_since = 0;
+
+bool random_style_usable(uint32_t kit)
+{
+    return kit_in_store_now(kit) || (npc_tiles_always() && npc_kit_has_model(kit));
+}
+
+// From the dressing tick: asks for a new dressing once the rolled styles have come.
+void check_random_wait()
+{
+    std::lock_guard<SafeMutex> g(g_random_wait_mutex);
+    if (g_random_wait_kits.empty())
+        return;
+    size_t missing = 0;
+    for (uint32_t kit : g_random_wait_kits)
+        missing += kit_in_store_now(kit) ? 0 : 1;
+    const uint64_t waited = GetTickCount64() - g_random_wait_since;
+    if (missing && waited < kRandomWaitMs)
+        return;
+    log("random look: %zu of %zu rolled NPC styles came after %llu ms, dressed again", g_random_wait_kits.size() - missing,
+        g_random_wait_kits.size(), static_cast<unsigned long long>(waited));
+    g_random_wait_kits.clear();
+    g_redress_asked = true;
+}
+
 void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
     const uint64_t started = GetTickCount64();
@@ -2193,7 +2223,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // The pools: NPC styles the game has loaded now (others cannot go on), the game's own styles this character owns.
     RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings, makeup;
     for (uint32_t kit : kVirtualHairKits)
-        if (kit_in_store_now(kit))
+        if (random_style_usable(kit))
             hair.npc.push_back(kit);
     for (const AppearanceItem& a : kVirtualStyleKits) {
         if (is_reset_item(a.hash))
@@ -2205,7 +2235,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                          : a.group == StyleGroup::Piercings                     ? &piercings
                          : a.group == StyleGroup::Makeup                        ? &makeup
                                                                                 : nullptr;
-        if (p && kit_in_store_now(a.hash))
+        if (p && random_style_usable(a.hash))
             p->npc.push_back(a.hash);
     }
     if (can_own)
@@ -2339,6 +2369,18 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     for (uint32_t kit : dropped)
         take_style_off_ped(ped, kit);
     g_dressing = false;
+    {
+        std::lock_guard<SafeMutex> g(g_random_wait_mutex);
+        g_random_wait_kits.clear();
+        for (uint32_t key : picks)
+            if (is_virtual_item(key) && !kit_in_store_now(key)) {
+                npc_outfit_wanted(key);
+                g_random_wait_kits.push_back(key);
+            }
+        g_random_wait_since = GetTickCount64();
+        if (!g_random_wait_kits.empty())
+            log("random look: %zu rolled NPC styles are not loaded yet, their outfits are asked for", g_random_wait_kits.size());
+    }
     start_dressing(ped, model, true);
     log("random look for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
         "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d wanted, piercings %d of %d; "
@@ -2727,7 +2769,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
             remove_styles(host, ped, model, tile);
         else if (ped.valid() && !loading && g_random_asked.exchange(false))
             apply_random_look(host, ped, model);
-        else if (g_redress_asked.exchange(false) && ped.valid() && !loading)
+        else if ((check_random_wait(), g_redress_asked.exchange(false)) && ped.valid() && !loading)
             start_dressing(ped, model, true);
         return;
     }
@@ -2927,6 +2969,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         apply_random_look(host, ped, model);
         return;
     }
+    check_random_wait();
     if (g_redress_asked.exchange(false)) {
         start_dressing(ped, model, true);
         return;
