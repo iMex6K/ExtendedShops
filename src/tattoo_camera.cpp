@@ -159,6 +159,8 @@ struct BbRefresh {
 };
 BbRefresh g_bb;
 uint32_t g_bb_written = 0; // the stand-in the mod wrote last (the key holds it until the next tile)
+uint32_t g_bb_for = 0;     // the NPC tattoo it was written for
+uint32_t g_focus_kit = 0;  // 0.32.120: the NPC tattoo whose tile has the focus now (from the blackboard key), else 0
 bool g_bb_works = true; // off after a refresh the anim script did not answer (then arrow keys)
 
 bool player_ped(const vise::Host& host, vise::NativeHandle& out)
@@ -207,6 +209,7 @@ bool bb_refresh_start(const vise::Host& host, uint32_t kit, uint32_t stand_in)
     // the item's camera inside the game, past the mod's alias. So the key keeps the picked game tattoo, whose
     // camera is the one wanted; the next tile the player moves to overwrites it as usual.
     g_bb_written = stand_in;
+    g_bb_for = kit;
     if (g_log)
         g_log("tattoo camera: blackboard key now holds the picked camera's tattoo (no tile change)");
     return true;
@@ -249,11 +252,10 @@ void bb_refresh_tick(const vise::Host& host)
 void step(const vise::Host& host, int direction)
 {
     const uint32_t studio = current_studio();
-    uint64_t at = 0;
-    const uint32_t kit = last_camera_tattoo(&at);
-    if (!studio || !kit || GetTickCount64() - at > 120000) {
+    const uint32_t kit = g_focus_kit;
+    if (!studio || !kit) {
         if (g_log)
-            g_log("tattoo camera: key pressed, but no NPC tattoo was looked at in a studio lately");
+            g_log("tattoo camera: key pressed, but no NPC tattoo tile has the focus");
         return;
     }
     const std::vector<uint32_t> candidates = tattoo_camera_candidates(studio);
@@ -373,35 +375,12 @@ const char* camera_name(uint32_t pick)
 
 void panel_tick()
 {
-    static uint64_t other_since = 0;
     static uint64_t tried = 0;
     const uint64_t now = GetTickCount64();
-    uint64_t at = 0, any_at = 0;
-    const uint32_t kit = last_camera_tattoo(&at);
-    const uint32_t any = last_kit_property_read(&any_at);
+    const uint32_t kit = g_focus_kit;
     const uint32_t studio = current_studio();
+    // 0.32.120 (Nico 14:52: only on the mod's items): shown exactly while the blackboard key names an NPC tattoo.
     bool want = studio && kit && !random_look_on();
-    // 0.32.105 (Nico 14:02: the panel only flashed): the studio reads other kits' properties right after a tile
-    // gets the focus, so "another kit read" hid the panel at once. In the mod's NPC tattoo tabs every tile is an NPC
-    // tattoo: the panel stays there. In the game's lists (face tattoos in Signature) another kit read hides it
-    // only when it is no NPC tattoo and no NPC tattoo was read for 2 s.
-    static uint32_t hid_by = 0;
-    if (want && !studio_npc_tattoo_tab_open() && any != kit && any_at > at && !is_virtual_tattoo(any)) {
-        if (!other_since)
-            other_since = now;
-        if (now - other_since > 2000 && now - at > 2000) {
-            want = false;
-            if (g_panel_shown && hid_by != any && g_log) {
-                char line[120];
-                std::snprintf(line, sizeof line, "tattoo camera: panel hidden, the studio read kit %08X (list %08X)", any,
-                              last_studio_node());
-                g_log(line);
-            }
-            hid_by = any;
-        }
-    } else {
-        other_since = 0;
-    }
     std::string text;
     if (want) {
         const std::vector<uint32_t> candidates = tattoo_camera_candidates(studio);
@@ -417,7 +396,7 @@ void panel_tick()
             text = "~+" + count + "\n=Camera\n^" + std::string(it == candidates.end() ? "the game's choice" : camera_name(cur)) +
                    "\n-\n" +
                    (last_input_device() == InputDevice::Controller
-                        ? std::string(">R3 + \xE2\x86\x92|Next camera\n>R3 + \xE2\x86\x90|Previous camera")
+                        ? std::string(">D-pad \xE2\x86\x91|Next camera\n>D-pad \xE2\x86\x93|Previous camera")
                         : std::string(">Page Up|Next camera\n>Page Down|Previous camera"));
         }
     }
@@ -449,6 +428,20 @@ void tattoo_camera_tick(const vise::Host& host)
     input_device_tick();
     refresh_tick();
     bb_refresh_tick(host);
+    {
+        static uint64_t polled = 0;
+        if (GetTickCount64() - polled >= 100) {
+            polled = GetTickCount64();
+            uint32_t focus = 0;
+            vise::NativeHandle ped{};
+            if (current_studio() && player_ped(host, ped)) {
+                const uint32_t key = get_tile_key(host, ped);
+                focus = is_virtual_tattoo(key) ? key : (key && key == g_bb_written ? g_bb_for : 0);
+            }
+            g_focus_kit = focus;
+            set_tattoo_camera_keys(focus != 0 && !random_look_on());
+        }
+    }
     if (g_r.stage || g_bb.stage)
         return; // no new pick while the camera is refreshed
     // Test hook: a file camera_refresh.request beside the ini refreshes the focused NPC tattoo's camera once

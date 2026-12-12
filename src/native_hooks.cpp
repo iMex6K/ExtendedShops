@@ -1690,8 +1690,13 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
         {0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u, 0x362DF68Bu, 0xB4A6AD3Eu, 0x04E63643u}, // legs
     };
     // 0.32.93 (Nico 2026-12-12 13:40): only the cameras of the tile's own zone, no neighbour zones.
+    // 0.32.120 (Nico 14:52): the legs need cameras from the front AND the back: the leg rows share their cameras
+    // (the borrowed game tattoo also turns the ped). Other zones keep their own.
     std::vector<uint32_t> rows{row};
-    (void)kRowGroups;
+    if (std::find(kRowGroups[3].begin(), kRowGroups[3].end(), row) != kRowGroups[3].end())
+        for (uint32_t r : kRowGroups[3])
+            if (r != row)
+                rows.push_back(r);
     std::unordered_set<uint32_t> positions;
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     for (uint32_t r : rows)
