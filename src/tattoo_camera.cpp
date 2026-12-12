@@ -67,6 +67,7 @@ void send_key(WORD vk)
     if (g_key_down)
         key_event(g_key_down, true);
     key_event(vk, false);
+    input_device_ignore_keys(400); // 0.32.138 (Nico 16:07: panel always showed the keyboard keys)
     g_key_down = vk;
     g_key_down_at = GetTickCount64();
 }
@@ -144,7 +145,6 @@ void save()
     std::fprintf(f, "# zone studio first-camera-of-zone camera (stays for every NPC tattoo of the zone)\n");
     for (const auto& [key, item] : g_zone_pick)
         std::fprintf(f, "zone %08X %08X %08X\n", static_cast<uint32_t>(key >> 32), static_cast<uint32_t>(key), item);
-    std::fprintf(f, "own_cameras %d\n", pose_override() ? 1 : 0);
     std::fclose(f);
 }
 
@@ -258,21 +258,6 @@ void bb_refresh_tick(const vise::Host& host)
     refresh_start(k);
 }
 
-void reset_camera(const vise::Host& host)
-{
-    if (!pose_override())
-        return;
-    set_pose_override(false);
-    set_sticky_pose(0);
-    save();
-    if (g_log)
-        g_log("tattoo camera: back to the game's camera (own cameras off until the next pick)");
-    if (!g_panel_shown)
-        show_shop_hint(host, g_title, "Game camera again.", 2.0f);
-    if (g_refresh && g_focus_kit && current_studio() && GetForegroundWindow())
-        refresh_start(g_focus_kit);
-}
-
 void step(const vise::Host& host, int direction)
 {
     const uint32_t studio = current_studio();
@@ -322,8 +307,6 @@ void step(const vise::Host& host, int direction)
     }
     set_chosen_pose(studio, kit, pick);
     g_picks[(uint64_t(studio) << 32) | kit] = pick;
-    g_zone_pick[(uint64_t(studio) << 32) | zone] = pick;
-    set_sticky_pose(pick); // 0.32.133: stays for the other NPC tattoos of the zone
     save();
     char line[160];
     std::snprintf(line, sizeof line, "tattoo camera: NPC tattoo %08X in studio %08X borrows the camera of %08X (%d of %d)",
@@ -393,8 +376,7 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
             continue;
         }
         if (std::sscanf(line, "own_cameras %d", &on) == 1) {
-            set_pose_override(on != 0);
-            continue;
+            continue; // 0.32.138: the switch is gone, own cameras are always on
         }
         if (line[0] == '#' || std::sscanf(line, "%x %x %x", &studio, &kit, &item) != 3 || !item)
             continue;
@@ -451,14 +433,13 @@ void panel_tick()
                        // 0.32.130 (Nico 15:36): no "like a game tattoo" name, a short line on what the panel does
                        const std::string name = it == candidates.end() ? std::string() : camera_name(cur);
                        return std::string(name.empty() ? "" : "\n=Camera\n^" + name) +
-                              "\nChooses how the studio shows NPC tattoos." +
-                              "\nThe camera stays for every tattoo of this zone.";
+                              "\nChooses how the studio shows this NPC tattoo." +
+                              "\nYour choice is kept for this tattoo.";
                    }() +
                    "\n-\n" +
                    (last_input_device() == InputDevice::Controller
-                        ? std::string(">D-pad \xE2\x86\x91|Next camera\n>D-pad \xE2\x86\x93|Previous camera\n>") +
-                              (playstation_pad() ? "\xE2\x96\xA1" : "X") + "|Game camera"
-                        : std::string(">Page Up|Next camera\n>Page Down|Previous camera\n>H|Game camera"));
+                        ? std::string(">D-pad \xE2\x86\x91|Next camera\n>D-pad \xE2\x86\x93|Previous camera")
+                        : std::string(">Page Up|Next camera\n>Page Down|Previous camera"));
         }
     }
     if (!want) {
@@ -536,26 +517,7 @@ void tattoo_camera_tick(const vise::Host& host)
             step(host, i == 0 ? 1 : -1);
         g_was_down[i] = down;
     }
-    // 0.32.133: H (keyboard) / X, PlayStation square (pad) = back to the game's camera, only on an NPC tattoo tile
-    static bool h_was = false;
-    const bool h = (GetAsyncKeyState('H') & 0x8000) != 0 && GetForegroundWindow();
-    if (g_focus_kit && g_panel_shown && !random_look_on() && ((h && !h_was) || (pad & 4u)))
-        reset_camera(host);
-    h_was = h;
-    // 0.32.133: the zone's last pick wins for every NPC tattoo of the zone (checked twice a second)
-    static uint64_t sticky_at = 0;
-    if (GetTickCount64() - sticky_at >= 500) {
-        sticky_at = GetTickCount64();
-        uint32_t sticky = 0;
-        if (const uint32_t studio = current_studio(); studio && pose_override() && !g_zone_pick.empty()) {
-            const std::vector<uint32_t> c = tattoo_camera_candidates(studio);
-            if (!c.empty())
-                if (const auto z = g_zone_pick.find((uint64_t(studio) << 32) | c.front());
-                    z != g_zone_pick.end() && std::find(c.begin(), c.end(), z->second) != c.end())
-                    sticky = z->second;
-        }
-        set_sticky_pose(sticky);
-    }
+    // 0.32.138 (Nico 16:08): no sticky zone camera and no H / X reset any more; each NPC tattoo keeps its own pick.
 }
 
 } // namespace extshops

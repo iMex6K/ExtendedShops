@@ -18,6 +18,7 @@ const wchar_t* kKindKey[kConvKinds] = {L"hair", L"piercings", L"grillz"};
 const char* kKindName[kConvKinds] = {"hair", "piercings", "grillz"};
 
 std::wstring g_dir, g_ini, g_game;
+uintptr_t g_base = 0;
 void (*g_log)(const std::string&) = nullptr;
 int g_count[kConvKinds] = {};
 std::atomic<uint64_t> g_bytes[kConvKinds];
@@ -42,22 +43,47 @@ int ini_int(const wchar_t* key, int def) { return GetPrivateProfileIntW(L"Conver
 void ini_set(const wchar_t* key, const std::wstring& v) { WritePrivateProfileStringW(L"Convert", key, v.c_str(), g_ini.c_str()); }
 bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
-// The game folder: the folder of the module the game image came from, else [Convert] game_folder.
+// The game folder (holds packs.rpf): [Convert] game_folder, else the folder of the module the game image came
+// from, else the usual install places on every drive.
+bool has_packs(const std::wstring& g) { return !g.empty() && exists(g + L"packs.rpf"); }
+std::wstring with_slash(std::wstring g)
+{
+    if (!g.empty() && g.back() != L'\\' && g.back() != L'/')
+        g += L'\\';
+    return g;
+}
 std::wstring find_game(uintptr_t base)
 {
     wchar_t buf[MAX_PATH] = {};
     GetPrivateProfileStringW(L"Convert", L"game_folder", L"", buf, MAX_PATH, g_ini.c_str());
-    std::wstring g = buf;
-    if (g.empty() && base) {
+    if (std::wstring g = with_slash(buf); has_packs(g))
+        return g;
+    if (base) {
         wchar_t m[MAX_PATH] = {};
         if (GetModuleFileNameW(reinterpret_cast<HMODULE>(base), m, MAX_PATH)) {
-            g = m;
+            std::wstring g = m;
             g = g.substr(0, g.find_last_of(L"\\/") + 1);
+            if (has_packs(g))
+                return g;
         }
     }
-    if (!g.empty() && g.back() != L'\\')
-        g += L'\\';
-    return g;
+    const wchar_t* places[] = {L"Games\\Grand Theft Auto VI\\game\\", L"Games\\Grand Theft Auto VI\\",
+                               L"XboxGames\\Grand Theft Auto VI\\Content\\", L"XboxGames\\Grand Theft Auto VI\\Content\\game\\",
+                               L"Program Files\\Rockstar Games\\Grand Theft Auto VI\\",
+                               L"Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto VI\\",
+                               L"SteamLibrary\\steamapps\\common\\Grand Theft Auto VI\\"};
+    const DWORD drives = GetLogicalDrives();
+    for (int d = 0; d < 26; ++d) {
+        if (!(drives & (1u << d)))
+            continue;
+        const std::wstring root = std::wstring(1, wchar_t(L'A' + d)) + L":\\";
+        if (GetDriveTypeW(root.c_str()) != DRIVE_FIXED)
+            continue;
+        for (const wchar_t* p : places)
+            if (has_packs(root + p))
+                return root + p;
+    }
+    return {};
 }
 
 // Runs esconvert; returns the process (nullptr on failure). Output goes to convert_errors.txt.
@@ -160,6 +186,7 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
     g_dir = dir;
     g_ini = ini;
     g_log = logf;
+    g_base = image_base;
     g_game = find_game(image_base);
     for (int k = 0; k < kConvKinds; ++k) {
         g_want[k] = ini_int((std::wstring(L"convert_") + kKindKey[k]).c_str(), 1) != 0;
@@ -182,7 +209,9 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
     }
     log("game folder " + narrow(g_game) + ", models listed: hair " + std::to_string(g_count[0]) + ", piercings " +
         std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]));
-    if (!g_game.empty() && (!g_bytes[0] || !g_bytes[1] || !g_bytes[2]))
+    if (g_game.empty())
+        log("game folder not found: set [Convert] game_folder= in ExtendedShops.ini");
+    else if (!g_bytes[0] || !g_bytes[1] || !g_bytes[2])
         measure_all();
 }
 
@@ -214,6 +243,12 @@ void convert_start()
     }
     g_asked = true;
     ini_set(L"asked", L"1");
+    if (!has_packs(g_game))
+        g_game = find_game(g_base);
+    if (g_game.empty()) {
+        notify(Notice::Problem, "convert", "Fitting styles: the game folder was not found. Set [Convert] game_folder= in ExtendedShops.ini");
+        return;
+    }
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
     g_proc = launch(L"--kinds " + kinds, false);
     g_since_start = 0.0;
@@ -258,6 +293,8 @@ void convert_tick(double dt)
     }
     if (exists(g_dir + L"convert_measure.request")) {
         DeleteFileW((g_dir + L"convert_measure.request").c_str());
+        g_game = find_game(g_base);
+        log("game folder " + narrow(g_game));
         for (int k = 0; k < kConvKinds; ++k)
             g_bytes[k] = 0;
         measure_all();
