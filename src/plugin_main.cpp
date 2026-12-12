@@ -32,6 +32,8 @@
 #include "vise_menu_ext.hpp"
 
 #include <vise.hpp>
+
+#include <atomic>
 #include <windows.h>
 
 #include <cstdio>
@@ -151,6 +153,33 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
     g_random.loop_seconds = num(L"loop_seconds", 10, 3, 3600);
     g_random.replace_all = num(L"replace_all", 1, 0, 1) != 0;
+    // Controller buttons by name, '+' for several ("none" = off).
+    const auto buttons = [&](const wchar_t* key, const wchar_t* def) -> uint16_t {
+        wchar_t text[64] = {};
+        GetPrivateProfileStringW(L"Random", key, L"", text, 64, g_ini.c_str());
+        if (!text[0]) {
+            WritePrivateProfileStringW(L"Random", key, def, g_ini.c_str());
+            wcscpy_s(text, def);
+        }
+        static const std::pair<const wchar_t*, uint16_t> names[] = {
+            {L"up", 0x0001}, {L"down", 0x0002}, {L"left", 0x0004}, {L"right", 0x0008}, {L"start", 0x0010},
+            {L"menu", 0x0010}, {L"back", 0x0020}, {L"view", 0x0020}, {L"l3", 0x0040}, {L"r3", 0x0080},
+            {L"lb", 0x0100}, {L"rb", 0x0200}, {L"a", 0x1000}, {L"b", 0x2000}, {L"x", 0x4000}, {L"y", 0x8000}};
+        uint16_t bits = 0;
+        wchar_t* ctx = nullptr;
+        for (wchar_t* t = wcstok_s(text, L"+ ", &ctx); t; t = wcstok_s(nullptr, L"+ ", &ctx))
+            for (const auto& [name, bit] : names)
+                if (_wcsicmp(t, name) == 0)
+                    bits |= bit;
+        return bits;
+    };
+    g_random.pad_hold = buttons(L"pad_hold", L"back");
+    g_random.pad_new = buttons(L"pad_new", L"right");
+    g_random.pad_loop = buttons(L"pad_loop", L"down");
+    g_random.pad_off = buttons(L"pad_off", L"left");
+    g_random.pad_messages = num(L"pad_messages", 1, 0, 1) != 0;
+    if (GetPrivateProfileIntW(L"Random", L"pad_messages", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
+        WritePrivateProfileStringW(L"Random", L"pad_messages", L"1", g_ini.c_str());
     // Written once with comments, so the keys can be found.
     if (GetPrivateProfileIntW(L"Random", L"tattoos_max", -1, g_ini.c_str()) == static_cast<UINT>(-1)) {
         WritePrivateProfileStringW(L"Random", L"tattoos_max", std::to_wstring(g_random.tattoos_max).c_str(), g_ini.c_str());
@@ -170,6 +199,11 @@ void load_random_options(const extshops::RuleSettings& s)
 
 void VISE_CALL on_random_look(void*) { extshops::kept_styles_random_look(); }
 void VISE_CALL on_random_loop(void*, int32_t on) { extshops::kept_styles_random_loop(on != 0); }
+void VISE_CALL on_random_mode(void*, int32_t on) { extshops::kept_styles_random_mode(on != 0); }
+// The controller (or the loop toggle) changed the random mode: the menu's toggles are set on the next tick, outside
+// any menu callback.
+std::atomic<int> g_random_menu_state{-1}; // bit 0 mode, bit 1 loop; -1 = nothing to do
+void on_random_state(bool on, bool loop) { g_random_menu_state = (on ? 1 : 0) | (loop ? 2 : 0); }
 
 // ---- settings changed from the menu --------------------------------------------------------------------------------
 
@@ -202,6 +236,7 @@ double g_since_menu_try = 0.0;
 const vise_menu_ext_v1* g_menu_ext = nullptr;
 vise_menu_ext_handle_t g_menu_page = 0;
 std::vector<vise_menu_ext_handle_t> g_menu_items;
+size_t g_random_mode_item = SIZE_MAX, g_random_loop_item = SIZE_MAX;
 
 vise_menu_ext_handle_t* next_handle()
 {
@@ -265,11 +300,17 @@ void try_register_menu(double dt)
     ext->register_toggle(page, "Every shop sells everything",
                          "Off: like in the game, every shop has its own range of the mod's styles",
                          s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, nullptr, next_handle());
-    ext->register_action(page, "Random look",
-                         "A random hairstyle, hair colour and make-up, a random number of tattoos and piercings (free; each NPC style 1.5 times as likely as a game style)",
+    ext->register_toggle(page, "Random look",
+                         "On: your look is saved, everything reset, a random look put on (free). Controller: hold View + "
+                         "D-pad right = new look, down = loop on/off, left = off. Off: your look comes back",
+                         0, &on_random_mode, nullptr, next_handle());
+    g_random_mode_item = g_menu_items.size() - 1;
+    ext->register_action(page, "New random look",
+                         "A random hairstyle, hair colour and make-up, a random number of tattoos and piercings (switches Random look on)",
                          &on_random_look, nullptr, next_handle());
     ext->register_toggle(page, "Random look loop", "A new random look every 10 s ([Random] loop_seconds) until switched off",
                          0, &on_random_loop, nullptr, next_handle());
+    g_random_loop_item = g_menu_items.size() - 1;
     ext->register_toggle(page, "Random look: beard too", "The random look also gives Jason a beard with a random colour",
                          s.random_beard, &on_toggle<&S::random_beard>, nullptr, next_handle());
     if (s.developer)
@@ -315,6 +356,12 @@ void VISE_CALL on_tick(void*, double dt)
     } tick_end;
     if (!g_menu_done)
         try_register_menu(dt);
+    if (const int st = g_random_menu_state.exchange(-1); st >= 0 && g_menu_ext && g_menu_ext->set_toggle_state) {
+        if (g_random_mode_item < g_menu_items.size() && g_menu_items[g_random_mode_item])
+            g_menu_ext->set_toggle_state(g_menu_items[g_random_mode_item], st & 1);
+        if (g_random_loop_item < g_menu_items.size() && g_menu_items[g_random_loop_item])
+            g_menu_ext->set_toggle_state(g_menu_items[g_random_loop_item], (st >> 1) & 1);
+    }
     save_catalog_if_changed(dt);
     const bool npc_styles = s.enabled && s.npc_styles;
     extshops::tick_step("NPC outfits");
@@ -569,6 +616,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
     g_per_save = GetPrivateProfileIntW(L"Developer", L"per_save", 0, g_ini.c_str()) != 0;
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
+    extshops::kept_styles_on_random_state(&on_random_state);
     extshops::kept_styles_configure(kept_options(s),
                                     g_dir + L"KeptStyles.txt", &log_line);
     load_random_options(s);
