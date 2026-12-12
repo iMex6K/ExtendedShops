@@ -142,33 +142,32 @@ uint64_t slot_of(uint32_t kit)
     return (2ull << 40) | (uint64_t(a.group) << 8) | a.sub_page;
 }
 
+// While a random look is on, the file keeps the look before it (0.32.22): what the random look gave never reaches
+// the file, so neither a game start nor a save loaded later brings it back.
+bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<uint32_t>& off);
+
 void save_locked()
 {
     std::string text = "; ExtendedShops: NPC styles bought per character (ped model, then style kit). Written by the mod.\n"
                        "; Delete the file (or use \"Forget kept NPC styles\" in the menu) to start over.\n";
     char line[40];
-    for (const auto& [model, kits] : g_kept)
+    std::map<uint32_t, std::vector<uint32_t>> kept_out = g_kept, off_out = g_off;
+    for (const auto* m : {&g_kept, &g_off})
+        for (const auto& [model, kits] : *m) {
+            std::vector<uint32_t> k, o;
+            if (backup_lists_of(model, k, o)) {
+                kept_out[model] = k;
+                off_out[model] = o;
+            }
+        }
+    for (const auto& [model, kits] : kept_out)
         for (uint32_t k : kits) {
             std::snprintf(line, sizeof line, "%08X %08X\n", model, k);
             text += line;
         }
-    bool free_header = false;
-    for (const auto& [model, kits] : g_free) {
-        const auto kept = g_kept.find(model);
-        for (uint32_t k : kits) {
-            if (kept == g_kept.end() || std::find(kept->second.begin(), kept->second.end(), k) == kept->second.end())
-                continue;
-            if (!free_header) {
-                text += "; \"free\": kept styles the random look gave (kept on whatever the save's inventory holds).\n";
-                free_header = true;
-            }
-            std::snprintf(line, sizeof line, "free %08X %08X\n", model, k);
-            text += line;
-        }
-    }
-    if (!g_off.empty())
+    if (!off_out.empty())
         text += "; \"off\": styles a remove tile took off the character (bought again = worn again).\n";
-    for (const auto& [model, kits] : g_off)
+    for (const auto& [model, kits] : off_out)
         for (uint32_t k : kits) {
             std::snprintf(line, sizeof line, "off %08X %08X\n", model, k);
             text += line;
@@ -214,6 +213,21 @@ void load_locked()
         }
     }
     std::fclose(f);
+    // "free" lines (0.32.13 to 0.32.19): styles a random look gave. They are no purchase: dropped (0.32.22).
+    size_t dropped = 0;
+    for (const auto& [model, kits] : g_free)
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t kit : kits)
+                if (const auto at = std::find(it->second.begin(), it->second.end(), kit); at != it->second.end()) {
+                    it->second.erase(at);
+                    ++dropped;
+                }
+    if (!g_free.empty()) {
+        g_free.clear();
+        g_dirty = true;
+        if (g_log)
+            g_log("kept NPC styles: " + std::to_string(dropped) + " styles of an earlier random look dropped");
+    }
 }
 
 // The NPC make-up / NPC nails bought last: the tick marks it worn in the inventory and the others of its kind not
@@ -2274,6 +2288,7 @@ struct LookBackup {
     uint32_t model = 0;
     std::vector<uint32_t> kept, free, off; // the mod's lists of that character
     std::vector<uint32_t> own_worn;        // the game's own styles of kRandomGroups the inventory wore
+    bool own_known = true;                 // a file without an "own" line leaves the game's own styles alone
 };
 SafeMutex g_backup_mutex;
 std::optional<LookBackup> g_backup;
@@ -2313,6 +2328,7 @@ void load_backup_file()
     if (!f)
         return;
     LookBackup b;
+    b.own_known = false;
     char line[8192];
     while (std::fgets(line, sizeof line, f)) {
         char name[16] = {};
@@ -2336,8 +2352,10 @@ void load_backup_file()
             b.free = list;
         else if (key == "off")
             b.off = list;
-        else if (key == "own")
+        else if (key == "own") {
             b.own_worn = list;
+            b.own_known = true;
+        }
     }
     std::fclose(f);
     if (!b.model)
@@ -2457,7 +2475,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
     uint32_t inventory = inventory_of_model(model);
     if (!inventory)
         inventory = g_inventory.load(std::memory_order_relaxed);
-    if (!b.own_worn.empty() && !(inventory && inventory_calls_ready()))
+    if (b.own_known && !b.own_worn.empty() && !(inventory && inventory_calls_ready()))
         return false;
     {
         std::lock_guard<SafeMutex> g(g_random_wait_mutex);
@@ -2486,7 +2504,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
     g_dressing = false;
     // The game's own styles: off what the roll put on, on again what was worn.
     size_t own_off = 0, own_on = 0;
-    if (inventory && inventory_calls_ready()) {
+    if (b.own_known && inventory && inventory_calls_ready()) {
         for (const AppearanceItem& a : kAppearanceItems)
             if ((kRandomGroups & group_bit(a.group)) && !in(b.own_worn, a.hash) &&
                 inventory_item_count(inventory, a.hash) > 0 && inventory_item_worn(inventory, a.hash) &&
@@ -2519,6 +2537,51 @@ bool restore_look(EntityHandle ped, uint32_t model)
         "styles on again, %zu kept NPC styles",
         model, npc_off, own_off, own_on, b.kept.size() + b.free.size());
     return true;
+}
+
+namespace { // declared beside save_locked
+bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<uint32_t>& off)
+{
+    std::lock_guard<SafeMutex> g(g_backup_mutex);
+    if (!g_backup || g_backup->model != model)
+        return false;
+    kept = g_backup->kept;
+    off = g_backup->off;
+    return true;
+}
+} // namespace
+
+// A loading screen while a random look is on (a save loaded, a mission start): the mod's lists go back to the look
+// before it at once, and random mode ends; the game dresses the player from the save it loads.
+void random_look_end_at_loading()
+{
+    LookBackup b;
+    {
+        std::lock_guard<SafeMutex> g(g_backup_mutex);
+        if (!g_backup || g_backup_from_file)
+            return;
+        b = *g_backup;
+        g_backup.reset();
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        set_list(g_kept, b.model, b.kept);
+        set_list(g_free, b.model, b.free);
+        set_list(g_off, b.model, b.off);
+        g_dirty = true;
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_random_wait_mutex);
+        g_random_wait_kits.clear();
+    }
+    DeleteFileW(backup_file().c_str());
+    g_random_on = false;
+    g_random_loop = false;
+    g_random_asked = false;
+    g_restore_asked = false;
+    if (g_random_state_changed)
+        g_random_state_changed(false, false);
+    log("random look: loading screen, random look ended and the kept lists of model %08X put back as before it", b.model);
 }
 
 void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
@@ -3002,11 +3065,32 @@ void set_random_loop(bool on, bool from_pad);
 
 void random_pad_tick(const vise::Host& host)
 {
+    // Hold pad_hold (RB) and press pad_first, then pad_second (D-pad up, then down) within 1.5 s: random mode on/off.
+    // While it is on, plain pad_new (D-pad right) rolls a new look and pad_loop (D-pad left) switches the loop.
     static WORD last = 0;
-    const WORD now = g_random.pad_hold && g_random_on.load(std::memory_order_relaxed) ? pad_buttons() : 0;
+    static uint64_t first_at = 0;
+    const WORD now = g_random.pad_hold ? pad_buttons() : 0;
     const WORD pressed = static_cast<WORD>(now & ~last);
     last = now;
-    if ((now & g_random.pad_hold) != g_random.pad_hold || !(pressed & 0x000F) || shop_menu_open())
+    if (!pressed || shop_menu_open())
+        return;
+    const bool holding = (now & g_random.pad_hold) == g_random.pad_hold;
+    if (holding) {
+        if (pressed & g_random.pad_first) {
+            first_at = GetTickCount64();
+        } else if ((pressed & g_random.pad_second) && first_at && GetTickCount64() - first_at < 1500) {
+            first_at = 0;
+            const bool on = !g_random_on.load(std::memory_order_relaxed);
+            log("random look switched %s on the controller", on ? "on" : "off");
+            kept_styles_random_mode(on);
+            random_message(host, on ? "Random look on: D-pad right = new look, left = loop on/off"
+                                    : "Random look off: your look is back");
+        } else if (pressed & 0x000F) {
+            first_at = 0;
+        }
+        return;
+    }
+    if (!g_random_on.load(std::memory_order_relaxed))
         return;
     if (pressed & g_random.pad_new) {
         g_random_asked = true;
@@ -3017,9 +3101,6 @@ void random_pad_tick(const vise::Host& host)
         set_random_loop(on, true);
         random_message(host, on ? "Random look loop on (every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s)"
                                 : "Random look loop stopped");
-    } else if (pressed & g_random.pad_off) {
-        kept_styles_random_mode(false);
-        random_message(host, "Random look off: your look is back");
     }
 }
 
@@ -3080,6 +3161,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
     // game has dressed the player from the inventory and things have been quiet for a few seconds.
     const EntityHandle ped = [&] { SlowPart t("player ped"); return player_ped(host); }();
     const bool loading = [&] { SlowPart t("loading screen"); return loading_screen_active(host); }();
+    {
+        static bool was_loading = false;
+        if (loading && !was_loading)
+            random_look_end_at_loading();
+        was_loading = loading;
+    }
     const uint32_t model = [&] { SlowPart t("model"); return ped.valid() ? entity_model(host, ped) : 0; }();
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
