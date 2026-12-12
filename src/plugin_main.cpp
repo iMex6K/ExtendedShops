@@ -74,7 +74,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.64";
+constexpr const char* kVersion = "0.32.66";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -85,7 +85,7 @@ std::wstring g_ini;
 extshops::StyleRules g_rules;
 uintptr_t g_image_base = 0;
 int g_body_fit = 1;               // [ExtendedShops] body_fit
-bool g_body_fit_material = false; // developer: grill colour test
+bool g_body_fit_material = true;  // grills get a material set their new model draws (developer switch)
 bool g_hooked = false;
 
 // ---- log file: plugins\ExtendedShops\ExtendedShops.log -----------------------------------------------------------
@@ -164,13 +164,15 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.piercings_max = num(L"piercings_max", 4, 0, 12);
     g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
-    g_random.loop_seconds = num(L"loop_seconds", 5, 3, 3600);
-    // 0.32.63 (Nico): 5 s; an ini still on the old default 10 is moved once.
-    if (g_random.loop_seconds == 10 && GetPrivateProfileIntW(L"Random", L"loop_5s_done", 0, g_ini.c_str()) == 0) {
-        g_random.loop_seconds = 5;
-        WritePrivateProfileStringW(L"Random", L"loop_seconds", L"5", g_ini.c_str());
+    g_random.loop_seconds = num(L"loop_seconds", 3, 3, 3600);
+    // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
+    if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
+        GetPrivateProfileIntW(L"Random", L"loop_3s_done", 0, g_ini.c_str()) == 0) {
+        g_random.loop_seconds = 3;
+        WritePrivateProfileStringW(L"Random", L"loop_seconds", L"3", g_ini.c_str());
     }
-    WritePrivateProfileStringW(L"Random", L"loop_5s_done", L"1", g_ini.c_str());
+    WritePrivateProfileStringW(L"Random", L"loop_5s_done", nullptr, g_ini.c_str());
+    WritePrivateProfileStringW(L"Random", L"loop_3s_done", L"1", g_ini.c_str());
     g_random.replace_all = num(L"replace_all", 1, 0, 1) != 0;
     // Controller buttons by name, '+' for several ("none" = off).
     const auto buttons = [&](const wchar_t* key, const wchar_t* def) -> uint16_t {
@@ -209,15 +211,21 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_hide = buttons(L"pad_hide", L"down");
     g_random.pad_back = buttons(L"pad_back", L"left");
     g_random.pad_keep = buttons(L"pad_keep", L"right");
+    g_random.pad_style = buttons(L"pad_style", L"lb");
+    g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
     {
-        // natural | balanced | bold | wild
+        // clean | natural | balanced | glam | bold | inked | punk | wild
         wchar_t text[32] = {};
         GetPrivateProfileStringW(L"Random", L"style", L"", text, 32, g_ini.c_str());
         if (!text[0]) {
             WritePrivateProfileStringW(L"Random", L"style", L"balanced", g_ini.c_str());
             wcscpy_s(text, L"balanced");
         }
-        g_random.style = _wcsicmp(text, L"natural") == 0 ? 0 : _wcsicmp(text, L"bold") == 0 ? 2 : _wcsicmp(text, L"wild") == 0 ? 3 : 1;
+        static const wchar_t* names[] = {L"clean", L"natural", L"balanced", L"glam", L"bold", L"inked", L"punk", L"wild"};
+        g_random.style = 2;
+        for (int i = 0; i < 8; ++i)
+            if (_wcsicmp(text, names[i]) == 0)
+                g_random.style = i;
     }
     // 0.32.58: sound volume, face camera (make-up / piercings only); written once so they can be found.
     const auto num_once = [&](const wchar_t* key, int def, int lo, int hi) {
@@ -231,6 +239,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.face_distance = static_cast<float>(num_once(L"face_distance_cm", 75, 30, 300)) / 100.0f;
     g_random.face_height = static_cast<float>(num_once(L"face_height_cm", 62, 20, 120)) / 100.0f;
     g_random.face_fov = num_once(L"face_fov", 40, 15, 90);
+    g_random.underwear_auto = num_once(L"underwear_with_random", 0, 0, 1) != 0;
     g_random.panel = num(L"panel", 1, 0, 1) != 0;
     if (GetPrivateProfileIntW(L"Random", L"panel", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
         WritePrivateProfileStringW(L"Random", L"panel", L"1", g_ini.c_str());
@@ -257,6 +266,27 @@ void load_random_options(const extshops::RuleSettings& s)
 void menu_message(const std::string& line, const std::string& key = {});
 // The menu sets a toggle from code too (on_random_state): that echo is no use of the menu and gets no message.
 std::atomic<int> g_menu_echo{0};
+void VISE_CALL on_underwear(void*, int32_t on)
+{
+    extshops::kept_styles_underwear(on != 0);
+    menu_message(on ? "Underwear only: on" : "Underwear only: off, clothes back", "underwear");
+}
+
+void VISE_CALL on_loop_speed(void*)
+{
+    static const int steps[] = {3, 5, 10, 20, 30};
+    const int now = extshops::kept_styles_loop_seconds();
+    int next = steps[0];
+    for (int v : steps)
+        if (v > now) {
+            next = v;
+            break;
+        }
+    extshops::kept_styles_set_loop_seconds(next);
+    WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(next).c_str(), g_ini.c_str());
+    menu_message("Random look loop: every " + std::to_string(next) + " s", "loop-speed");
+}
+
 void VISE_CALL on_random_style(void*)
 {
     extshops::kept_styles_random_style_next();
@@ -359,7 +389,7 @@ void VISE_CALL on_body_fit_material(void*)
 {
     g_body_fit_material = !g_body_fit_material;
     extshops::body_fit_material_test(g_body_fit_material);
-    menu_message(g_body_fit_material ? "Grill colour test on" : "Grill colour test off");
+    menu_message(g_body_fit_material ? "Grill material fix on" : "Grill material fix off");
 }
 void VISE_CALL on_worn_styles(void*, int32_t on)
 {
@@ -523,9 +553,15 @@ void try_register_menu(double dt)
                          "Puts on another random look now (switches Random look on if it is off)",
                          &on_random_look, nullptr, next_handle());
     ext->register_action(page, "Random look: next style",
-                         "Natural (few tattoos and piercings), Balanced, Bold, Wild (many). Start value: [Random] style in the ini",
+                         "Clean, Natural, Balanced, Glam (make-up), Bold, Inked (tattoos), Punk (piercings), Wild. Start value: [Random] style in the ini",
                          &on_random_style, nullptr, next_handle());
-    ext->register_toggle(page, "Random look changes on its own", "A new random look every 5 s until switched off (time: [Random] loop_seconds in the ini)",
+    ext->register_toggle(page, "Underwear only",
+                         "Takes the clothes off so tattoos can be seen (saved first); off puts them back. Controller while random look is on: R3 + RB",
+                         0, &on_underwear, nullptr, next_handle());
+    ext->register_action(page, "Random look: loop speed",
+                         "How often the loop puts on a new look: 3, 5, 10, 20 or 30 s, one step each press (saved in the ini)",
+                         &on_loop_speed, nullptr, next_handle());
+    ext->register_toggle(page, "Random look changes on its own", "A new random look every 3 s until switched off (time: [Random] loop_seconds in the ini)",
                          0, &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;
     ext->register_toggle(page, "Random look includes a beard", "Jason also gets a random beard and beard colour",
@@ -555,7 +591,7 @@ void try_register_menu(double dt)
                              &on_fit_flatten, nullptr, next_handle());
         ext->register_action(dbg, "Dev: grill test - female grill model", "Male-body grills get the female grill model; then take the grill off and on",
                              &on_fit_swap, nullptr, next_handle());
-        ext->register_action(dbg, "Dev: body fit - grill colour test", "On/off: swapped grills also get a material set that works on the other body's grill",
+        ext->register_action(dbg, "Dev: body fit - grill material on/off", "Default on: swapped grills whose colour would be black get a material set the new model draws",
                              &on_body_fit_material, nullptr, next_handle());
         ext->register_action(dbg, "Dev: grill test - undo", "Undoes the grill test", &on_fit_undo, nullptr, next_handle());
     }

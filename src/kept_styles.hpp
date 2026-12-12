@@ -54,7 +54,7 @@ struct KeptStylesOptions {
 // weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
 // What a roll changes (0.32.45): everything, or one kind only.
 // 0.32.63: how much the random look puts on (tattoo / piercing counts, make-up chance).
-enum class RandomStyle { Natural, Balanced, Bold, Wild, Count };
+enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Count };
 enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Count };
 const char* random_what_name(RandomWhat w);
 
@@ -62,7 +62,7 @@ struct RandomLookOptions {
     bool beard = false;         // also a beard and a beard colour (Jason only)
     int tattoos_max = 8;        // 0..tattoos_max tattoos
     int piercings_max = 4;      // 0..piercings_max piercings
-    int loop_seconds = 5;       // the loop's interval (0.32.63: 5 s, Nico)
+    int loop_seconds = 3;       // the loop's interval (0.32.65: 3 s, Nico)
     int makeup_chance = 80;     // percent: one make-up
     int npc_weight = 150;       // an NPC style's weight against a game style's 100
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
@@ -76,7 +76,9 @@ struct RandomLookOptions {
     uint16_t pad_prev = 0x0002;   // D-pad down: previous kind
     uint16_t pad_back = 0x0004;   // with pad_hold (R3 + left): the look before (0.32.63)
     uint16_t pad_keep = 0x0008;   // with pad_hold (R3 + right): keep this look, random mode off without restoring
-    int style = 1;                // RandomStyle at start
+    int style = 2;                // RandomStyle at start (Balanced)
+    uint16_t pad_style = 0x0100;  // with pad_hold (R3 + LB): next style (0.32.65)
+    uint16_t pad_underwear = 0x0200; // with pad_hold (R3 + RB): underwear only on/off
     uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
     bool pad_messages = true;
     bool panel = true;          // a panel with the settings and buttons while random mode is on
@@ -85,6 +87,7 @@ struct RandomLookOptions {
     float face_distance = 0.75f; // metres in front of the face
     float face_height = 0.62f;   // head height above the ped's origin
     int face_fov = 40;
+    bool underwear_auto = false; // 0.32.65: underwear only while random mode is on
 };
 void kept_styles_set_random(const RandomLookOptions& o);
 void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen
@@ -92,7 +95,11 @@ void kept_styles_random_loop(bool on); // a new random look every loop_seconds w
 // Random mode (0.32.17): on = the look is backed up (also to RandomLookBackup.txt), everything reset, a random look
 // put on; off = the backed-up look again. A backup left from an earlier session is put back once in game.
 void kept_styles_random_mode(bool on);
+void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
+bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
+int kept_styles_loop_seconds();
+void kept_styles_set_loop_seconds(int seconds); // from the menu (0.32.65)
 void kept_styles_random_style_next(); // Natural -> Balanced -> Bold -> Wild -> Natural
 const char* kept_styles_random_style_name();
 // Called when the controller changes the mode or the loop (the menu's toggles follow).

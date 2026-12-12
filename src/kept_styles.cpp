@@ -3092,25 +3092,43 @@ struct RolledLook {
     bool beard;
     std::vector<uint32_t> picks;
 };
+double g_loop_since = 1e9;             // script thread: seconds since the loop's last look
+std::atomic<int> g_loop_left_ms{0};    // 0.32.65: the panel's countdown
 std::vector<RolledLook> g_history;      // script thread
 size_t g_history_pos = 0;               // the look on now (index into g_history)
 std::optional<RolledLook> g_forced;     // the next roll puts this on instead of rolling
-std::atomic<int> g_random_style{1};     // RandomStyle
+std::atomic<int> g_random_style{2};     // RandomStyle (Balanced)
+
+// 0.32.65: the styles (Nico: more of them); low = two rolls, the lower one counts (fewer more often).
+struct StyleRecipe {
+    const char* title;
+    int tat_lo, tat_hi;
+    bool tat_low;
+    int pie_lo, pie_hi;
+    bool pie_low;
+    int makeup; // percent, -1 = the ini's makeup_chance
+};
+constexpr StyleRecipe kStyleRecipes[] = {
+    {"Clean", 0, 0, false, 0, 0, false, 30},     // hair (and colour) only, now and then light make-up
+    {"Natural", 0, 2, true, 0, 1, true, 50},
+    {"Balanced", 0, 4, true, 0, 2, true, -1},
+    {"Glam", 0, 1, true, 1, 3, false, 100},      // always make-up, a little jewellery
+    {"Bold", 2, 7, false, 1, 3, false, 90},
+    {"Inked", 6, 12, false, 0, 1, true, 60},     // tattoos above all
+    {"Punk", 1, 5, false, 3, 6, false, 100},     // many piercings
+    {"Wild", 5, 12, false, 2, 6, false, 100},
+};
+static_assert(std::size(kStyleRecipes) == static_cast<size_t>(RandomStyle::Count));
 
 const char* random_style_title(int s)
 {
-    switch (static_cast<RandomStyle>(s)) {
-    case RandomStyle::Natural: return "Natural";
-    case RandomStyle::Balanced: return "Balanced";
-    case RandomStyle::Bold: return "Bold";
-    case RandomStyle::Wild: return "Wild";
-    default: return "?";
-    }
+    return s >= 0 && s < static_cast<int>(RandomStyle::Count) ? kStyleRecipes[s].title : "?";
 }
 
 void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
     const uint64_t started = GetTickCount64();
+    g_loop_since = 0.0; // a look by hand starts the loop's countdown again
     uint32_t inventory = inventory_of_model(model);
     if (!inventory)
         inventory = g_inventory.load(std::memory_order_relaxed);
@@ -3171,24 +3189,14 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const RandomWhat what = forced ? forced->what : static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
     const bool all = what == RandomWhat::All;
     // 0.32.63, style (Nico: good looks): how many tattoos and piercings, how likely make-up.
-    const auto style = static_cast<RandomStyle>(g_random_style.load());
+    const int style = std::clamp(g_random_style.load(), 0, static_cast<int>(RandomStyle::Count) - 1);
+    const StyleRecipe& rec = kStyleRecipes[style];
     struct Range {
         int lo, hi;
         bool low; // two rolls, the lower one counts: fewer more often
     };
-    const int tmax = std::max(1, g_random.tattoos_max), pmax = std::max(1, g_random.piercings_max);
-    const Range tat = style == RandomStyle::Natural    ? Range{0, std::min(2, tmax), true}
-                      : style == RandomStyle::Balanced ? Range{0, std::min(4, tmax), true}
-                      : style == RandomStyle::Bold     ? Range{std::min(2, tmax), std::min(7, tmax), false}
-                                                       : Range{std::min(5, tmax), std::max(tmax, 10), false};
-    const Range pie = style == RandomStyle::Natural    ? Range{0, 1, true}
-                      : style == RandomStyle::Balanced ? Range{0, std::min(2, pmax), true}
-                      : style == RandomStyle::Bold     ? Range{1, std::min(3, pmax), false}
-                                                       : Range{std::min(2, pmax), std::max(pmax, 4), false};
-    const int makeup_chance = style == RandomStyle::Natural    ? std::min(g_random.makeup_chance, 50)
-                              : style == RandomStyle::Balanced ? g_random.makeup_chance
-                              : style == RandomStyle::Bold     ? std::max(g_random.makeup_chance, 90)
-                                                               : 100;
+    const Range tat{rec.tat_lo, rec.tat_hi, rec.tat_low}, pie{rec.pie_lo, rec.pie_hi, rec.pie_low};
+    const int makeup_chance = rec.makeup < 0 ? g_random.makeup_chance : rec.makeup;
     // 0.32.63: hair style and hair colour (beard and beard colour) also on their own, as the shops split them.
     const bool do_hair_style = all || what == RandomWhat::Hair, do_hair_colour = all || what == RandomWhat::Hair || what == RandomWhat::HairColour;
     const bool do_hair = do_hair_style || do_hair_colour, do_makeup = all || what == RandomWhat::Makeup;
@@ -3375,7 +3383,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     log("random look (%s, %s%s) for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
         "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d wanted, piercings %d of %d; "
         "%zu NPC styles kept, %zu own styles (%zu put on through inventory %08X), %zu older kept styles taken off; %llu ms",
-        random_what_name(what), random_style_title(static_cast<int>(style)), forced ? ", put on again from the history" : "",
+        random_what_name(what), random_style_title(style), forced ? ", put on again from the history" : "",
         model, line.c_str(), hair.npc.size(), hair.game.size(), hair_colour.npc.size(), hair_colour.game.size(),
         beard.npc.size(), beard.game.size(), beard_wanted ? "on" : "off", beard_colour.npc.size(), beard_colour.game.size(),
         tattoos.npc.size(), tattoos.game.size(), piercings.npc.size(), piercings.game.size(), makeup.npc.size(),
@@ -3691,7 +3699,7 @@ void pad_thread_main()
         last = now;
         uint16_t want = 0;
         if (o.pad_hold && (now & o.pad_hold) == o.pad_hold) {
-            want = static_cast<uint16_t>(o.pad_hold | 0x000F);
+            want = static_cast<uint16_t>(o.pad_hold | 0x000F | (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
             if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
             else if (o.pad_hide && (pressed & o.pad_hide) && g_random_on.load(std::memory_order_relaxed))
@@ -3700,6 +3708,10 @@ void pad_thread_main()
                 g_pad_events.fetch_or(64);
             else if (o.pad_keep && (pressed & o.pad_keep) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(128);
+            else if (o.pad_style && (pressed & o.pad_style) && g_random_on.load(std::memory_order_relaxed))
+                g_pad_events.fetch_or(256);
+            else if (o.pad_underwear && (pressed & o.pad_underwear) && g_random_on.load(std::memory_order_relaxed))
+                g_pad_events.fetch_or(512);
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev);
             if (pressed & o.pad_new)
@@ -3743,6 +3755,10 @@ void random_message(const vise::Host& host, const std::string& line)
 void set_random_loop(bool on, bool from_pad);
 
 bool g_in_loading = true; // the last 0.5 s check saw a loading screen (script thread)
+constexpr wchar_t kUnderwearMark[] = L"EXTSHOPS_UNDERWEAR_COLL";
+std::atomic<int> g_underwear_want{-1}; // -1 nothing asked, 0 off, 1 on
+bool g_underwear_on = false;            // script thread
+uint32_t g_underwear_coll = 0;
 std::atomic<bool> g_panel_hidden{false}; // R3 + down; shown again each time random mode goes on
 
 std::string pad_name(uint16_t b)
@@ -3781,16 +3797,21 @@ void random_panel_tick()
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
     const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
-                            (g_random_style.load() << 8)) : 0;
-    if (state == last)
+                            (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0)) : 0;
+    // The loop's countdown: a new picture every quarter second while the loop runs.
+    const int every_ms = std::max(3, g_random.loop_seconds) * 1000;
+    const int left_q = on && g_random_loop.load() ? (g_loop_left_ms.load() + 249) / 250 : -1;
+    static int last_q = -2;
+    if (state == last && left_q == last_q)
         return;
     static uint64_t tried = 0;
     if (!on) {
         if (overlay_side_panel("", ""))
             last = state;
+        last_q = -2;
         return;
     }
-    if (GetTickCount64() - tried < 200)
+    if (GetTickCount64() - tried < (state == last ? 200 : 100))
         return;
     tried = GetTickCount64();
     const RandomLookOptions& o = g_random;
@@ -3806,19 +3827,25 @@ void random_panel_tick()
         ++n;
     }
     const std::string text =
-        (g_random_loop.load() ? "~+Loop on \xC2\xB7 every " + std::to_string(std::max(3, o.loop_seconds)) + " s"
+        (g_random_loop.load() ? "~+Loop on \xC2\xB7 next look in " + std::to_string((g_loop_left_ms.load() + 999) / 1000) + " s\n%" +
+                                    std::to_string(1000 - std::min(1000, g_loop_left_ms.load() * 1000 / every_ms))
                               : std::string("~-Loop off")) +
         "\n~+Style: " + random_style_title(g_random_style.load()) +
+        (g_underwear_on ? std::string("\n~+Underwear only") : std::string()) +
         "\n=RANDOMIZES\n^" + random_what_title(what) + "\n*" + std::to_string(lit) + chips + "\n-\n" +
         ">" + pad_name(o.pad_new) + "|New look\n" +
         ">" + pad_name(o.pad_next) + " " + pad_name(o.pad_prev) + "|What to randomize\n" +
         ">" + pad_name(o.pad_loop) + "|Loop on / off\n" +
+        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_style) + "|Style\n" +
+        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_underwear) + "|Underwear only\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_back) + "|Look before\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_keep) + "|Keep this look\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_toggle) + "|Random look off";
-    if (overlay_side_panel("Random look", text))
+    if (overlay_side_panel("Random look", text)) {
         last = state;
+        last_q = left_q;
+    }
 }
 
 // ---- 0.32.58: a camera on the face while only make-up or piercings are randomized (Nico) ----
@@ -3959,6 +3986,108 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     }
 }
 
+// ---- 0.32.65: underwear only (Nico), so tattoos can be seen while randomizing ----
+// On: the whole look is copied into an outfit collection (the kit probe's way, proven), then every worn kit of the
+// clothing kit types comes off the ped. The game's own scripts strip an outfit the same way: they remove the
+// elements of kit types 1, 3, 5, 6, 7, 8 and 9 (shared.cs, flag 2048). Off: the collection is loaded again. The
+// collection id is kept in the process environment, so a hot reload can still put the clothes back.
+
+bool clothing_kit_type(int t) { return t == 1 || t == 3 || t == 5 || t == 6 || t == 7 || t == 8 || t == 9; }
+
+void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, const char* why)
+{
+    if (!coll)
+        return;
+    const bool ok = load_outfit_collection(coll);
+    log("underwear: clothes put back (%s), outfit collection %u %s", why, coll, ok ? "loaded" : "NOT loaded");
+    release_outfit_collection(coll);
+    SetEnvironmentVariableW(kUnderwearMark, nullptr);
+    if (ped.valid()) {
+        if (const uint32_t model = g_player_model.load())
+            start_dressing(ped, model, true); // the mod's kept styles over it again
+    }
+}
+
+void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
+{
+    static bool checked = false;
+    if (!checked && in_game && ped.valid()) {
+        checked = true;
+        wchar_t buf[32]{};
+        if (GetEnvironmentVariableW(kUnderwearMark, buf, 32)) {
+            underwear_restore(host, ped, static_cast<uint32_t>(_wtoi(buf)), "the instance before the reload had them off");
+            notify(Notice::Action, "underwear-reload", "Underwear only ended by the mod's reload: your clothes are back");
+        }
+    }
+    int want = g_underwear_want.exchange(-1);
+    // Random mode off ends it too; a loading screen: the game dresses the player itself, the collection is let go.
+    if (g_underwear_on && !in_game) {
+        g_underwear_on = false;
+        release_outfit_collection(g_underwear_coll);
+        g_underwear_coll = 0;
+        SetEnvironmentVariableW(kUnderwearMark, nullptr);
+        log("underwear: loading screen, the game dresses the player");
+        if (g_random_state_changed)
+            g_random_state_changed(g_random_on.load(), g_random_loop.load());
+        return;
+    }
+    if (want < 0 || !in_game || !ped.valid())
+        return;
+    if (want == 0) {
+        if (!g_underwear_on)
+            return;
+        g_underwear_on = false;
+        underwear_restore(host, ped, g_underwear_coll, "switched off");
+        g_underwear_coll = 0;
+        return;
+    }
+    if (g_underwear_on)
+        return;
+    static const uint64_t kit_type = native_of(host, "MISC::_GET_KIT_TYPE");
+    if (!kit_type || !outfit_calls_ready()) {
+        log("underwear: game calls missing, not done");
+        return;
+    }
+    const uint32_t coll = request_outfit_collection();
+    if (!coll || !copy_ped_to_collection(ped, coll)) {
+        log("underwear: the clothes could not be saved, nothing taken off");
+        if (coll)
+            release_outfit_collection(coll);
+        return;
+    }
+    std::vector<uint32_t> on, parts;
+    ped_worn_kits(ped, on, parts);
+    std::string line, kept_line;
+    size_t off = 0;
+    g_dressing = true;
+    for (uint32_t kit : on) {
+        vise::NativeCall c;
+        c.push_u32(kit);
+        const int t = host.invoke_native(kit_type, c) == VISE_OK ? c.return_i32() : -1;
+        char word[48];
+        std::snprintf(word, sizeof word, " %08X:t%d:c%08X", kit, t, kit_category(kit));
+        AppearanceItem d{};
+        uint32_t item = 0;
+        StyleGroup grp{};
+        if (clothing_kit_type(t) && !describe_style(kit, d) && !style_of_kit(kit, item, grp)) {
+            take_kit_off_wearer(ped, kit);
+            remove_kit_from_ped(ped, kit);
+            line += word;
+            ++off;
+        } else {
+            kept_line += word;
+        }
+    }
+    g_dressing = false;
+    g_underwear_on = true;
+    g_underwear_coll = coll;
+    SetEnvironmentVariableW(kUnderwearMark, std::to_wstring(coll).c_str());
+    log("underwear: on, %zu clothing kits off:%s -- left on (kit:type:category):%s", off, line.c_str(), kept_line.c_str());
+}
+
+void kept_styles_underwear(bool on) { g_underwear_want = on ? 1 : 0; }
+bool kept_styles_underwear_on() { return g_underwear_on; }
+
 void random_pad_tick(const vise::Host& host)
 {
     pad_thread_start();
@@ -3995,6 +4124,18 @@ void random_pad_tick(const vise::Host& host)
             play_sound_cue(SoundCue::Tick);
             random_message(host, "No look before this one");
         }
+        return;
+    }
+    if (ev & 256) {
+        kept_styles_random_style_next();
+        random_message(host, std::string("Random look style: ") + kept_styles_random_style_name());
+        return;
+    }
+    if (ev & 512) {
+        const bool on = !g_underwear_on;
+        g_underwear_want = on ? 1 : 0;
+        play_sound_cue(on ? SoundCue::Up : SoundCue::Down);
+        random_message(host, on ? "Underwear only: on" : "Underwear only: off, clothes back");
         return;
     }
     if (ev & 128) {
@@ -4035,15 +4176,21 @@ void kept_styles_tick(const vise::Host& host, double dt)
     random_pad_tick(host);
     face_cam_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                   !g_in_loading);
+    underwear_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+                   !g_in_loading);
     if (g_random_loop.load(std::memory_order_relaxed)) {
         // Not while a shop menu is open or a look is still loading; the first roll comes right after switching on.
-        static double since = 1e9;
+        double& since = g_loop_since;
         since += dt;
-        if (since >= std::max(3, g_random.loop_seconds) && g_state == Dress::Idle && !shop_menu_open() &&
+        const double every = std::max(3, g_random.loop_seconds);
+        g_loop_left_ms = static_cast<int>(std::clamp(every - since, 0.0, every) * 1000.0);
+        if (since >= every && g_state == Dress::Idle && !shop_menu_open() &&
             !g_random_asked.load(std::memory_order_relaxed)) {
             since = 0.0;
             g_random_asked = true;
         }
+    } else {
+        g_loop_since = 1e9; // the first roll comes right after switching on
     }
     {
         // Research while the price range is on: every call the game makes about one NPC hairstyle (the first tile
@@ -4670,12 +4817,16 @@ void kept_styles_random_mode(bool on)
         g_history.clear();
         g_history_pos = 0;
         g_forced.reset();
+        if (g_random.underwear_auto)
+            g_underwear_want = 1;
         g_restore_asked = false;
         g_random_asked = true; // the backup is taken right before this roll
     } else {
         g_random_loop = false;
         g_random_asked = false;
         g_restore_asked = true;
+        if (g_random.underwear_auto)
+            g_underwear_want = 0;
     }
     log("random look %s", on ? "on: the look is backed up, then a random one" : "off: the look before it is put back");
     if (g_random_state_changed)
@@ -4728,6 +4879,14 @@ void kept_styles_random_style_next()
 }
 
 const char* kept_styles_random_style_name() { return random_style_title(g_random_style.load()); }
+
+int kept_styles_loop_seconds() { return std::max(3, g_random.loop_seconds); }
+void kept_styles_set_loop_seconds(int seconds)
+{
+    g_random.loop_seconds = std::clamp(seconds, 3, 3600);
+    play_sound_cue(SoundCue::Tick);
+    log("random look: loop every %d s", g_random.loop_seconds);
+}
 
 void kept_styles_shutdown()
 {
