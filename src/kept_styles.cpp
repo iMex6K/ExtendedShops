@@ -2720,6 +2720,8 @@ struct LookBackup {
 SafeMutex g_backup_mutex;
 std::optional<LookBackup> g_backup;
 bool g_backup_from_file = false; // read at start: put back once the player is in game
+std::optional<LookBackup> g_verify_backup; // 0.32.69: the backup just put back, checked again at g_restore_check_at
+uint64_t g_restore_check_at = 0;
 // 0.32.61: this instance came by a hot reload (the marker stays in the process environment from the instance before)
 const bool g_hot_reload = [] {
     constexpr wchar_t kMark[] = L"EXTSHOPS_LOADED_ONCE";
@@ -2832,6 +2834,10 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
         if (g_backup)
             return;
     }
+    // 0.32.69: a new random session starts from what is worn now. Styles an EARLIER session rolled (and that were
+    // kept or bought since) are part of this look: they were left out of the backup and taken off at the restore,
+    // so a kept rolled hairstyle went away after the next random session (Nico 12:57).
+    g_rolled.clear();
     LookBackup b;
     b.model = model;
     {
@@ -2994,11 +3000,11 @@ bool restore_look(EntityHandle ped, uint32_t model)
     size_t inv_on = 0, inv_off = 0, extra = 0, ped_off = 0;
     if (inventory && inventory_calls_ready()) {
         for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
-            if (is_virtual_item(k) && (g_rolled.count(k) || (!in(b.inv_npc, k) && !in(b.kept, k))) &&
+            if (is_virtual_item(k) && !in(b.inv_npc, k) && !in(b.kept, k) &&
                 take_off_inventory_item(inventory, k) == TakeOff::Asked)
                 ++inv_off;
         for (uint32_t k : b.inv_npc)
-            if (!g_rolled.count(k) && inventory_item_count(inventory, k) > 0 && !inventory_item_worn(inventory, k) &&
+            if (inventory_item_count(inventory, k) > 0 && !inventory_item_worn(inventory, k) &&
                 put_on_inventory_item(inventory, k))
                 ++inv_on;
     }
@@ -3016,7 +3022,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
         std::vector<uint32_t> on, parts;
         ped_worn_kits(ped, on, parts);
         for (uint32_t k : b.ped_npc)
-            if (!g_rolled.count(k) && !in(b.kept, k) && !wears(on, parts, k) && !in(g_put_on_extra, k)) {
+            if (!in(b.kept, k) && !wears(on, parts, k) && !in(g_put_on_extra, k)) {
                 g_put_on_extra.push_back(k);
                 ++extra;
             }
@@ -3035,6 +3041,10 @@ bool restore_look(EntityHandle ped, uint32_t model)
         g_random_wait_since = GetTickCount64();
     }
     start_dressing(ped, model, true);
+    // 0.32.69: 4 s later the look is checked against the backup once more (the game re-dresses from its inventory and
+    // can undo a put-back): what is still missing is put on again.
+    g_verify_backup = b;
+    g_restore_check_at = GetTickCount64() + 4000;
     {
         std::lock_guard<SafeMutex> g(g_backup_mutex);
         g_backup.reset();
@@ -4017,6 +4027,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 // The look is put back from the full copy; the mod's own dressing waits until that load is through (0.32.65 dressed
 // at once from the still bare ped, so the clothes did not come back).
 uint64_t g_underwear_redress_at = 0;
+std::vector<uint32_t> g_underwear_removed; // the kits underwear only took off (script thread)
 uint32_t g_underwear_release = 0; // a collection to let go together with the redress
 
 std::wstring underwear_file()
@@ -4028,12 +4039,22 @@ std::wstring underwear_file()
 
 void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, const char* why)
 {
-    if (!coll)
-        return;
-    const bool ok = load_outfit_collection(coll);
-    log("underwear: clothes put back (%s), outfit collection %u %s", why, coll, ok ? "loaded" : "NOT loaded");
-    g_underwear_release = coll;
-    g_underwear_redress_at = GetTickCount64() + 2500;
+    // 0.32.69: the kits taken off go back on by the mod's dressing (as styles do); the saved collection is only for a
+    // reload, where the list is gone.
+    if (!g_underwear_removed.empty()) {
+        g_put_on_extra.insert(g_put_on_extra.end(), g_underwear_removed.begin(), g_underwear_removed.end());
+        log("underwear: clothes put back (%s): %zu kits", why, g_underwear_removed.size());
+        g_underwear_removed.clear();
+        if (const uint32_t model = g_player_model.load(); model && ped.valid())
+            start_dressing(ped, model, true);
+        if (coll)
+            g_underwear_release = coll;
+    } else if (coll) {
+        const bool ok = load_outfit_collection(coll);
+        log("underwear: clothes put back (%s), outfit collection %u %s", why, coll, ok ? "loaded" : "NOT loaded");
+        g_underwear_release = coll;
+    }
+    g_underwear_redress_at = GetTickCount64() + 3000; // then checked against the file, missing kits again
     SetEnvironmentVariableW(kUnderwearMark, nullptr);
 }
 
@@ -4133,39 +4154,39 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             std::fprintf(f, "%08X\n", k);
         std::fclose(f);
     }
-    // What the game does for the studios: the body's base outfit (underwear), then the look's appearance (hair,
-    // tattoos, make-up ...) over it. The scripts strip an outfit by kit types 1, 3, 5-9 (logged for research).
-    for (size_t i = 0; i < on.size(); i += 10) {
-        std::string line;
-        for (size_t j = i; j < on.size() && j < i + 10; ++j) {
-            vise::NativeCall c;
-            c.push_u32(on[j]);
-            const int t = kit_type && host.invoke_native(kit_type, c) == VISE_OK ? c.return_i32() : -1;
-            char w[32];
-            std::snprintf(w, sizeof w, " %08X:t%d", on[j], t);
-            line += w;
-        }
-        log("underwear: worn kits (kit:type):%s", line.c_str());
-    }
-    const uint32_t bare = request_outfit_collection();
-    bool based = false, look = false, loaded = false;
-    if (bare) {
+    // 0.32.69: the clothes come off the ped by kit type (0.32.67's base outfit load changed nothing). Types from the
+    // ini ([Random] underwear_types, default the scripts' strip list 1,3,5-9 and 11); the log names every kit's type.
+    std::string line_off, line_all;
+    size_t off = 0;
+    g_underwear_removed.clear();
+    g_dressing = true;
+    for (uint32_t k : on) {
         vise::NativeCall c;
-        c.push_handle({ped.lo, ped.hi});
-        c.push_u32(bare);
-        based = host.invoke_native(base_copy, c) == VISE_OK && c.return_bool();
-        look = based && copy_appearance_to_collection(ped, bare);
-        loaded = based && load_outfit_collection(bare);
+        c.push_u32(k);
+        const int t = kit_type && host.invoke_native(kit_type, c) == VISE_OK ? c.return_i32() : -1;
+        char w[24];
+        std::snprintf(w, sizeof w, " %08X:t%d", k, t);
+        line_all += w;
+        if (line_all.size() > 140) {
+            log("underwear: worn kits (kit:type):%s", line_all.c_str());
+            line_all.clear();
+        }
+        AppearanceItem d{};
+        uint32_t item = 0;
+        StyleGroup grp{};
+        if (t >= 0 && t < 32 && (g_random.underwear_types & (1u << t)) && !describe_style(k, d) && !style_of_kit(k, item, grp)) {
+            take_kit_off_wearer(ped, k);
+            remove_kit_from_ped(ped, k);
+            g_underwear_removed.push_back(k);
+            line_off += w;
+            ++off;
+        }
     }
-    log("underwear: base outfit %s, appearance %s, load %s", based ? "copied" : "NOT copied", look ? "added" : "NOT added",
-        loaded ? "asked" : "NOT asked");
-    if (bare)
-        release_outfit_collection(bare);
-    if (!loaded) {
-        release_outfit_collection(saved);
-        DeleteFileW(underwear_file().c_str());
-        return;
-    }
+    g_dressing = false;
+    if (!line_all.empty())
+        log("underwear: worn kits (kit:type):%s", line_all.c_str());
+    log("underwear: on, %zu clothing kits off:%s", off, line_off.substr(0, 150).c_str());
+    (void)base_copy;
     g_no_store = true;
     g_underwear_on = true;
     g_underwear_coll = saved;
@@ -4174,6 +4195,47 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 
 void kept_styles_underwear(bool on) { g_underwear_want = on ? 1 : 0; }
 bool kept_styles_underwear_on() { return g_underwear_on; }
+
+void restore_verify_tick(EntityHandle ped)
+{
+    if (!g_restore_check_at || GetTickCount64() < g_restore_check_at || !g_verify_backup)
+        return;
+    if (g_state == Dress::Loading || g_random_on.load())
+        return;
+    g_restore_check_at = 0;
+    const LookBackup b = *g_verify_backup;
+    g_verify_backup.reset();
+    if (!ped.valid() || g_player_model.load() != b.model || g_in_loading)
+        return;
+    const auto in = [](const std::vector<uint32_t>& v, uint32_t k) { return std::find(v.begin(), v.end(), k) != v.end(); };
+    uint32_t inventory = inventory_of_model(b.model);
+    if (!inventory)
+        inventory = g_inventory.load(std::memory_order_relaxed);
+    size_t inv_on = 0, extra = 0;
+    std::string line;
+    if (inventory && inventory_calls_ready())
+        for (uint32_t k : b.inv_npc)
+            if (inventory_item_count(inventory, k) > 0 && !inventory_item_worn(inventory, k) && put_on_inventory_item(inventory, k)) {
+                ++inv_on;
+                char w[12];
+                std::snprintf(w, sizeof w, " i%08X", k);
+                line += w;
+            }
+    std::vector<uint32_t> on, parts;
+    if (ped_worn_kits(ped, on, parts))
+        for (uint32_t k : b.ped_npc)
+            if (!wears(on, parts, k) && !in(g_put_on_extra, k)) {
+                g_put_on_extra.push_back(k);
+                ++extra;
+                char w[12];
+                std::snprintf(w, sizeof w, " k%08X", k);
+                line += w;
+            }
+    if (inv_on || extra)
+        start_dressing(ped, b.model, true);
+    log("random look: put-back checked: %zu inventory styles and %zu kits were missing, put on again:%s", inv_on, extra,
+        line.substr(0, 120).c_str());
+}
 
 void random_pad_tick(const vise::Host& host)
 {
@@ -4265,6 +4327,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                   !g_in_loading);
     underwear_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                    !g_in_loading);
+    restore_verify_tick(EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
     if (g_random_loop.load(std::memory_order_relaxed)) {
         // Not while a shop menu is open or a look is still loading; the first roll comes right after switching on.
         double& since = g_loop_since;
