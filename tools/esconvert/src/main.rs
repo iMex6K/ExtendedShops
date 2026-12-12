@@ -1,0 +1,393 @@
+//! ExtendedShops style converter (esconvert.exe).
+//!
+//! NPC hair, piercings and grills are modelled for an NPC body: the game names each model with its body
+//! (`fr1` female, `mr1` male). Worn by the other body (a male grill on Lucia) they sit at that body's height.
+//! This tool reads the models from the user's own game files, moves every vertex from the body it was made
+//! for onto the other body (skin-weighted, per bone: v' = v * IB_from(b) * inv(IB_to(b))) and writes the
+//! result under the ORIGINAL name (the game streams only names its own catalog lists) into
+//! `<out>/converted/r<body>/`. The mod points the model's streaming slot at that file while the body is played.
+//!
+//!   esconvert --game <game folder> --out <plugins\ExtendedShops> --list <models.txt> [--measure]
+//!
+//! models.txt: one "<model name> <body>" per line (body 1 = female/Lucia, 2 = male/Jason: the body the copy
+//! is FOR). Writes `<out>/converted.txt` (replace lines) and `<out>/convert_progress.txt`
+//! ("<done> <total> <bytes written> <state> <current>"). --measure only sums the sizes.
+
+use anyhow::{bail, ensure, Context, Result};
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use vicerpf_core::exe::Exe;
+use vicerpf_core::hash::murmur3_lo;
+use vicerpf_core::rpf::{Archive, Entry};
+
+fn name64(s: &str) -> u64 { murmur3_lo(s.to_lowercase().as_bytes()) }
+
+// ---------- resource reader (pointers 0x5xxxxxxx = virtual block, 0x6xxxxxxx = physical block) ----------
+struct Res<'a> {
+    d: &'a [u8],
+    virt: usize,
+}
+impl<'a> Res<'a> {
+    fn at(&self, p: u64) -> Result<usize> {
+        let o = (p & 0xFFF_FFFF) as usize;
+        let a = match p >> 28 {
+            5 => o,
+            6 => self.virt + o,
+            _ => bail!("bad pointer {p:#x}"),
+        };
+        ensure!(a < self.d.len(), "pointer {p:#x} out of range");
+        Ok(a)
+    }
+    fn q(&self, p: u64, o: usize) -> Result<u64> { let a = self.at(p)? + o; Ok(u64::from_le_bytes(self.d.get(a..a + 8).context("short")?.try_into()?)) }
+    fn u32(&self, p: u64, o: usize) -> Result<u32> { let a = self.at(p)? + o; Ok(u32::from_le_bytes(self.d.get(a..a + 4).context("short")?.try_into()?)) }
+    fn u16(&self, p: u64, o: usize) -> Result<u16> { let a = self.at(p)? + o; Ok(u16::from_le_bytes(self.d.get(a..a + 2).context("short")?.try_into()?)) }
+    fn f32(&self, p: u64, o: usize) -> Result<f32> { Ok(f32::from_bits(self.u32(p, o)?)) }
+}
+
+type M4 = [[f64; 4]; 4];
+fn mul(a: &M4, b: &M4) -> M4 {
+    let mut r = [[0.0; 4]; 4];
+    for i in 0..4 { for j in 0..4 { for k in 0..4 { r[i][j] += a[i][k] * b[k][j]; } } }
+    r
+}
+fn inv(m: &M4) -> M4 {
+    // affine row-vector matrix: rows 0..2 = linear part, row 3 = translation, column 3 = 0,0,0,1
+    let a = [[m[0][0], m[0][1], m[0][2]], [m[1][0], m[1][1], m[1][2]], [m[2][0], m[2][1], m[2][2]]];
+    let det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+        + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+    let mut r = [[0.0; 4]; 4];
+    if det.abs() < 1e-12 { for i in 0..4 { r[i][i] = 1.0; } return r; }
+    let c = |i: usize, j: usize| {
+        let (i1, i2) = ((i + 1) % 3, (i + 2) % 3);
+        let (j1, j2) = ((j + 1) % 3, (j + 2) % 3);
+        a[i1][j1] * a[i2][j2] - a[i1][j2] * a[i2][j1]
+    };
+    for i in 0..3 { for j in 0..3 { r[i][j] = c(j, i) / det; } }
+    for j in 0..3 { r[3][j] = -(m[3][0] * r[0][j] + m[3][1] * r[1][j] + m[3][2] * r[2][j]); }
+    r[3][3] = 1.0;
+    r
+}
+const EYE: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+
+/// Inverse bind matrices of a body fragment (.zft) by bone name hash (joaat at bone +0x1C).
+fn skeleton(d: &[u8], virt: usize) -> Result<HashMap<u32, M4>> {
+    let r = Res { d, virt };
+    let v = &d[..virt];
+    let mut off = 0;
+    while off + 0x70 < v.len() {
+        let n = u16::from_le_bytes([v[off + 0x6C], v[off + 0x6D]]) as usize;
+        let bp = u64::from_le_bytes(v[off + 0x28..off + 0x30].try_into()?);
+        let ok = (300..700).contains(&n) && bp >> 28 == 5 && (|| -> Result<bool> {
+            let np = r.q(bp, 0x30)?;
+            if np >> 28 != 5 { return Ok(false); }
+            let a = r.at(np)?;
+            let end = d[a..].iter().position(|&c| c == 0).context("no name end")?;
+            Ok(end > 0 && d[a..a + end].iter().all(|c| c.is_ascii_graphic() || *c == b' '))
+        })().unwrap_or(false);
+        if ok {
+            let sk = 0x5000_0000u64 | off as u64;
+            let invb = r.q(sk, 0x30)?;
+            ensure!(invb != 0, "skeleton without inverse bind matrices");
+            let mut out = HashMap::new();
+            for i in 0..n {
+                let h = r.u32(bp, i * 0x50 + 0x1C)?;
+                let mut m = [[0.0; 4]; 4];
+                for row in 0..4 { for col in 0..4 { m[row][col] = r.f32(invb, 64 * i + 16 * row + 4 * col)? as f64; } }
+                for row in 0..3 { m[row][3] = 0.0; }
+                m[3][3] = 1.0;
+                out.insert(h, m);
+            }
+            return Ok(out);
+        }
+        off += 16;
+    }
+    bail!("no skeleton found in the body fragment")
+}
+
+/// Moves a drawable dictionary's vertices from one body to the other. `d` = decoded resource (virtual block,
+/// then physical block).
+fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>) -> Result<usize> {
+    let snapshot = d.clone();
+    let r = Res { d: &snapshot, virt };
+    let root = 0x5000_0000u64;
+    let cnt = r.u16(root, 0x38)? as usize;
+    let ptrs = r.q(root, 0x30)?;
+    let mut writes: Vec<(usize, Vec<u8>)> = Vec::new();
+    let mut verts = 0usize;
+    let mut shift_sum = [0.0f64; 3];
+    let mut shift_n = 0usize;
+    let mut drawables = Vec::new();
+    for i in 0..cnt {
+        let dr = r.q(ptrs, 8 * i)?;
+        drawables.push(dr);
+        for lod in 0..4 {
+            let ml = r.q(dr, 0x50 + 8 * lod)?;
+            if ml == 0 { continue; }
+            let mp = r.q(ml, 0)?;
+            for mi in 0..r.u16(ml, 8)? as usize {
+                let m = r.q(mp, 8 * mi)?;
+                let gp = r.q(m, 8)?;
+                let nb = r.u16(m, 0x14)? as usize;
+                let bl = r.q(m, 0x28)?;
+                let mut xs = Vec::with_capacity(nb);
+                for k in 0..nb {
+                    let h = if bl != 0 { r.u32(bl, 4 * k)? } else { 0 };
+                    xs.push(match (from.get(&h), to.get(&h)) { (Some(a), Some(b)) => mul(a, &inv(b)), _ => EYE });
+                }
+                for gi in 0..r.u16(m, 0x10)? as usize {
+                    let g = r.q(gp, 8 * gi)?;
+                    let vb = r.q(g, 8)?;
+                    let data = r.q(vb, 0x18)?;
+                    let decl = r.q(vb, 0x40)?;
+                    let mut offs = [0usize; 52];
+                    let mut sizes = [0u8; 52];
+                    let da = r.at(decl)?;
+                    for k in 0..52 {
+                        offs[k] = r.u32(decl, 4 * k)? as usize;
+                        sizes[k] = snapshot[da + 0xD0 + k];
+                    }
+                    ensure!(sizes[0] == 8 && snapshot[da + 0x104] == 0x10, "position format not supported");
+                    ensure!(r.u32(data, 0x6C)? == 2, "axis order not supported");
+                    let next = (0..52).filter(|&k| sizes[k] != 0 && offs[k] > offs[0]).map(|k| offs[k]).min().context("no slot after positions")?;
+                    let n = (next - offs[0]) / 8;
+                    let base = r.at(data)?;
+                    let off = [r.f32(data, 0x60)? as f64, r.f32(data, 0x64)? as f64, r.f32(data, 0x68)? as f64];
+                    let sc = [r.f32(data, 0x70)? as f64, r.f32(data, 0x74)? as f64, r.f32(data, 0x78)? as f64];
+                    let wslots: Vec<usize> = [16, 17].into_iter().filter(|&s| sizes[s] != 0).collect();
+                    let islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] != 0).collect();
+                    let mut np = vec![[0.0f64; 3]; n];
+                    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+                    for v in 0..n {
+                        let a = base + offs[0] + 8 * v;
+                        let q = u64::from_le_bytes(snapshot[a..a + 8].try_into()?);
+                        let fa = ((q >> 8) & 0xFF_FFFF) as f64;
+                        let fb = ((((q >> 32) & 0xFFFF) << 8) | (q & 0xFF)) as f64;
+                        let fc = (q >> 48) as f64;
+                        let p = [fa * sc[0] + off[0], fb * sc[1] + off[1], fc * sc[2] + off[2], 1.0];
+                        let mut acc = [0.0f64; 3];
+                        let mut wsum = 0.0;
+                        for (ws, is) in wslots.iter().zip(islots.iter()) {
+                            for c in 0..4 {
+                                let w = snapshot[base + offs[*ws] + 4 * v + c] as f64 / 255.0;
+                                if w == 0.0 { continue; }
+                                let j = snapshot[base + offs[*is] + 4 * v + c] as usize;
+                                let t = xs.get(j).unwrap_or(&EYE);
+                                for col in 0..3 { acc[col] += w * (p[0] * t[0][col] + p[1] * t[1][col] + p[2] * t[2][col] + t[3][col]); }
+                                wsum += w;
+                            }
+                        }
+                        let out = if wsum > 0.0 { [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum] } else { [p[0], p[1], p[2]] };
+                        for c in 0..3 {
+                            shift_sum[c] += out[c] - p[c];
+                            lo[c] = lo[c].min(out[c]);
+                            hi[c] = hi[c].max(out[c]);
+                        }
+                        shift_n += 1;
+                        np[v] = out;
+                    }
+                    if n == 0 { continue; }
+                    let maxq = [16777215.0, 16777215.0, 65535.0];
+                    let mut nsc = [0f32; 3];
+                    let mut lo32 = [0f32; 3];
+                    for c in 0..3 {
+                        nsc[c] = (((hi[c] - lo[c]).max(1e-6)) / maxq[c]) as f32;
+                        lo32[c] = lo[c] as f32;
+                    }
+                    let mut bytes = Vec::with_capacity(8 * n);
+                    for p in &np {
+                        let mut f = [0u64; 3];
+                        for c in 0..3 { f[c] = ((p[c] - lo32[c] as f64) / nsc[c] as f64).round().clamp(0.0, maxq[c]) as u64; }
+                        let nq = ((f[0] & 0xFF_FFFF) << 8) | (f[1] & 0xFF) | ((f[1] >> 8) << 32) | (f[2] << 48);
+                        bytes.extend_from_slice(&nq.to_le_bytes());
+                    }
+                    writes.push((base + offs[0], bytes));
+                    let mut hdr = Vec::new();
+                    for c in 0..3 { hdr.extend_from_slice(&lo32[c].to_le_bytes()); }
+                    writes.push((base + 0x60, hdr));
+                    let mut s = Vec::new();
+                    for c in 0..3 { s.extend_from_slice(&nsc[c].to_le_bytes()); }
+                    writes.push((base + 0x70, s));
+                    verts += n;
+                }
+            }
+        }
+    }
+    for (at, b) in writes { d[at..at + b.len()].copy_from_slice(&b); }
+    // drawable bounds follow the mean shift
+    if shift_n > 0 {
+        let s = [shift_sum[0] / shift_n as f64, shift_sum[1] / shift_n as f64, shift_sum[2] / shift_n as f64];
+        for dr in drawables {
+            for o in [0x30usize, 0x40] {
+                let a = r.at(dr)? + o;
+                for c in 0..3 {
+                    let v = f32::from_le_bytes(snapshot[a + 4 * c..a + 4 * c + 4].try_into()?) as f64 + s[c];
+                    d[a + 4 * c..a + 4 * c + 4].copy_from_slice(&(v as f32).to_le_bytes());
+                }
+            }
+        }
+    }
+    Ok(verts)
+}
+
+/// RSC8 head of a loose resource (as the game builds it for packfile entries, 0x28CED60): the two location
+/// words carry the block sizes; byte 5 0x1F = stored uncompressed.
+fn rsc8(virt: usize, phys: usize) -> [u8; 16] {
+    let w0 = (virt as u32 & 0x7FFF_FFF0) | 0xB;
+    let w1 = (phys as u32 & !0xF) | 1;
+    let mut h = [0u8; 16];
+    h[..4].copy_from_slice(b"RSC8");
+    h[4] = (((w0 & 0xF) << 4) | (w1 & 0xF)) as u8;
+    h[5] = 0x1F;
+    h[8..12].copy_from_slice(&w0.to_le_bytes());
+    h[12..16].copy_from_slice(&w1.to_le_bytes());
+    h
+}
+
+struct Found { arc: usize, entry: usize }
+
+fn arg(args: &[String], k: &str) -> Option<String> { args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()) }
+
+fn progress(path: &Path, done: usize, total: usize, bytes: u64, state: &str, cur: &str) {
+    let tmp = path.with_extension("tmp");
+    if std::fs::write(&tmp, format!("{done} {total} {bytes} {state} {cur}\n")).is_ok() {
+        let _ = std::fs::rename(&tmp, path);
+    }
+}
+
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("esconvert: {e:#}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("retarget") {
+        // developer check: retarget <decoded zdd> <virt> <female zft> <virt> <male zft> <virt> <out> (male -> female)
+        let n = |i: usize| -> Result<usize> { Ok(args.get(i).context("argument missing")?.parse()?) };
+        let mut d = std::fs::read(&args[2])?;
+        let female = skeleton(&std::fs::read(&args[4])?, n(5)?)?;
+        let male = skeleton(&std::fs::read(&args[6])?, n(7)?)?;
+        let v = n(3)?;
+        let verts = retarget(&mut d, v, &male, &female)?;
+        let mut f = std::fs::File::create(&args[8])?;
+        f.write_all(&rsc8(v, d.len() - v))?;
+        f.write_all(&d)?;
+        println!("{verts} vertices");
+        return Ok(());
+    }
+    let game = PathBuf::from(arg(&args, "--game").context("--game <folder> missing")?);
+    let out = PathBuf::from(arg(&args, "--out").context("--out <folder> missing")?);
+    let list = PathBuf::from(arg(&args, "--list").context("--list <file> missing")?);
+    let measure = args.iter().any(|a| a == "--measure");
+    let prog = out.join("convert_progress.txt");
+    #[cfg(windows)]
+    unsafe {
+        extern "system" { fn GetCurrentProcess() -> isize; fn SetPriorityClass(h: isize, c: u32) -> i32; }
+        SetPriorityClass(GetCurrentProcess(), 0x4000); // BELOW_NORMAL_PRIORITY_CLASS: the game keeps its frames
+    }
+    progress(&prog, 0, 0, 0, "opening", "game files");
+    let exe = Exe::load(&Exe::find(&game)?)?;
+    let packs = Archive::open(&exe, &game.join("packs.rpf")).context("opening packs.rpf")?;
+    // every nested archive of packs.rpf that holds ped models or body fragments
+    let mut arcs: Vec<Archive> = Vec::new();
+    for want in ["packs/base/models/metaped_fragments", "packs/base/models/metapeds_t"] {
+        if let Some(e) = packs.entries.iter().find(|e| e.name == name64(want)) {
+            arcs.push(packs.nested(&exe, e, want)?);
+        }
+    }
+    // other ped model archives: any nested archive of packs.rpf whose name hash is a "packs/base/models/metapeds_*"
+    for suffix in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "u", "v", "w", "x", "y", "z"] {
+        let want = format!("packs/base/models/metapeds_{suffix}");
+        if let Some(e) = packs.entries.iter().find(|e| e.name == name64(&want)) {
+            if let Ok(a) = packs.nested(&exe, e, &want) { arcs.push(a); }
+        }
+    }
+    let mut index: HashMap<u64, Found> = HashMap::new();
+    for (ai, a) in arcs.iter().enumerate() {
+        for (ei, e) in a.entries.iter().enumerate() {
+            index.entry(e.name).or_insert(Found { arc: ai, entry: ei });
+        }
+    }
+    let read = |name: &str| -> Result<(Vec<u8>, usize)> {
+        let f = index.get(&name64(name)).with_context(|| format!("{name} not in the game files"))?;
+        let a = &arcs[f.arc];
+        let e: &Entry = &a.entries[f.entry];
+        Ok((a.read(&exe, e)?, e.virt as usize))
+    };
+    let size_of = |name: &str| -> Option<u64> { index.get(&name64(name)).map(|f| arcs[f.arc].entries[f.entry].size + 16) };
+
+    let text = std::fs::read_to_string(&list).context("reading the model list")?;
+    let kinds: Option<Vec<String>> = arg(&args, "--kinds").map(|k| k.split(',').map(|s| s.trim().to_lowercase()).collect());
+    let mut jobs: Vec<(String, u8)> = Vec::new();
+    for l in text.lines() {
+        if l.starts_with('#') { continue; }
+        let mut it = l.split_whitespace();
+        if let (Some(n), Some(b)) = (it.next(), it.next()) {
+            if let (Some(k), Some(want)) = (it.next(), &kinds) {
+                if !want.iter().any(|w| w == &k.to_lowercase()) { continue; }
+            }
+            if let Ok(b) = b.parse::<u8>() { if b == 1 || b == 2 { jobs.push((n.to_lowercase(), b)); } }
+        }
+    }
+    if measure {
+        let mut total = 0u64;
+        let mut found = 0usize;
+        for (n, _) in &jobs {
+            let mut any = false;
+            for s in ["", "+hi", "+lo"] {
+                if let Some(z) = size_of(&format!("{n}{s}")) { total += z; any = true; }
+            }
+            found += any as usize;
+        }
+        progress(&prog, found, jobs.len(), total, "measured", "");
+        println!("{found} {} {total}", jobs.len());
+        return Ok(());
+    }
+    let (fd, fv) = read("ambient_femalebody")?;
+    let (md, mv) = read("ambient_malebody")?;
+    let female = skeleton(&fd, fv)?;
+    let male = skeleton(&md, mv)?;
+    let total = jobs.len();
+    let mut lines = Vec::new();
+    let mut bytes = 0u64;
+    let mut failed = 0usize;
+    for (i, (n, body)) in jobs.iter().enumerate() {
+        progress(&prog, i, total, bytes, "converting", n);
+        let (from, to) = if *body == 1 { (&male, &female) } else { (&female, &male) };
+        let dir = out.join("converted").join(format!("r{body}"));
+        std::fs::create_dir_all(&dir)?;
+        for s in ["", "+hi", "+lo"] {
+            let full = format!("{n}{s}");
+            if !index.contains_key(&name64(&full)) { continue; }
+            let res = (|| -> Result<u64> {
+                let (mut d, virt) = read(&full)?;
+                retarget(&mut d, virt, from, to)?;
+                let path = dir.join(format!("{full}.zdd"));
+                let mut f = std::fs::File::create(&path)?;
+                f.write_all(&rsc8(virt, d.len() - virt))?;
+                f.write_all(&d)?;
+                Ok(d.len() as u64 + 16)
+            })();
+            match res {
+                Ok(z) => {
+                    bytes += z;
+                    lines.push(format!("replace {:016X} {body} converted\\r{body}\\{full}.zdd", name64(&full)));
+                }
+                Err(e) => {
+                    failed += 1;
+                    eprintln!("{full}: {e:#}");
+                }
+            }
+        }
+        if i % 8 == 7 { std::thread::yield_now(); }
+    }
+    let mut txt = String::from("# converted models (esconvert): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    for l in &lines { txt.push_str(l); txt.push('\n'); }
+    std::fs::write(out.join("converted.txt"), txt)?;
+    progress(&prog, total, total, bytes, if failed > 0 { "done-with-errors" } else { "done" }, "");
+    println!("{} files written, {failed} failed, {bytes} bytes", lines.len());
+    Ok(())
+}

@@ -345,6 +345,18 @@ int fit_kit(uint32_t kit, int rig)
         uintptr_t parts = 0;
         if (!rec || !rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
             break;
+        if (depth == 0) {
+            // a kit whose own model streams a converted file draws that file: its base kits (the shop grill it was
+            // made from ...) keep their models, a stand-in from them would be drawn instead (silver grill, 0.32.130)
+            bool own_replaced = false;
+            for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
+                uint64_t m0 = 0;
+                if (rd(parts + size_t(i) * 184 + 8, m0) && replaced_now(m0, rig))
+                    own_replaced = true;
+            }
+            if (own_replaced)
+                base = 0;
+        }
         for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
             const uintptr_t at = parts + size_t(i) * 184 + 8;
             uint64_t v[4];
@@ -563,6 +575,12 @@ void body_fit_load_converted(const std::wstring& file)
         g_log("body fit: " + std::to_string(g_converted.size()) + " converted models and " + std::to_string(g_repl.size()) +
               " converted files listed in converted.txt");
 }
+namespace { std::wstring g_reload_file; std::mutex g_reload_mx; }
+void body_fit_reload_converted_later(const std::wstring& file)
+{
+    std::lock_guard<std::mutex> l(g_reload_mx);
+    g_reload_file = file;
+}
 void body_fit_set(bool on) { g_on = on; }
 void body_fit_material_test(bool on)
 {
@@ -588,6 +606,18 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     std::vector<uint32_t> reload;
     static double since = 0.0;
     since += dt;
+    {
+        std::wstring file;
+        {
+            std::lock_guard<std::mutex> l(g_reload_mx);
+            file.swap(g_reload_file);
+        }
+        if (!file.empty()) {
+            std::lock_guard<std::mutex> l(g_mx);
+            undo_all();
+            body_fit_load_converted(file); // slots back first, then the new list (game thread)
+        }
+    }
     std::lock_guard<std::mutex> l(g_mx);
     const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
     if (rig != g_rig) {
