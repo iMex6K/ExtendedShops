@@ -72,7 +72,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.44";
+constexpr const char* kVersion = "0.32.48";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -338,7 +338,7 @@ void try_register_menu(double dt)
     using S = extshops::RuleSettings;
     const char* page = "extendedshops";
     const S& s = g_rules.settings();
-    g_menu_items.reserve(16); // handles are written through pointers into this vector
+    g_menu_items.reserve(32); // handles are written through pointers into this vector
     g_menu_ext = ext;
     if (ext->register_submenu(page, "ExtendedShops", "Every style in every barber, salon and tattoo studio",
                               &g_menu_page) != VISE_OK)
