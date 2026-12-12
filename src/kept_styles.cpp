@@ -460,6 +460,7 @@ RandomLookOptions g_random;
 // 0.32.17: random mode (menu toggle "Random look"): the look before it is kept in a backup and comes back when the
 // mode is switched off. The backup is in RandomLookBackup.txt too, so a game start or hot reload brings it back.
 std::atomic<bool> g_random_on{false};
+std::atomic<int> g_random_what{0}; // RandomWhat
 std::atomic<bool> g_restore_asked{false};
 void (*g_random_state_changed)(bool on, bool loop) = nullptr; // the menu's toggles follow the controller
 int g_retries_left = 0;  // more tries after a dressing that could not take every kept style
@@ -3123,20 +3124,28 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         if (key)
             picks.push_back(key);
     };
-    add(pick(hair));
-    add(pick(hair_colour));
-    // One make-up (the game lets a character wear one at a time), with makeup_chance percent.
-    const bool makeup_rolled = roll(1, 100) <= g_random.makeup_chance;
+    // 0.32.45: what this roll changes (controller D-pad up/down while random mode is on).
+    const RandomWhat what = static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
+    const bool all = what == RandomWhat::All;
+    const bool do_hair = all || what == RandomWhat::Hair, do_makeup = all || what == RandomWhat::Makeup;
+    const bool do_tattoos = all || what == RandomWhat::Tattoos, do_piercings = all || what == RandomWhat::Piercings;
+    if (do_hair) {
+        add(pick(hair));
+        add(pick(hair_colour));
+    }
+    // One make-up (the game lets a character wear one at a time), with makeup_chance percent (always when only
+    // make-up is rolled).
+    const bool makeup_rolled = do_makeup && (!all || roll(1, 100) <= g_random.makeup_chance);
     if (makeup_rolled)
         add(pick(makeup));
-    const bool beard_wanted = g_random.beard && model != kLuciaModel;
+    const bool beard_wanted = model != kLuciaModel && (all ? g_random.beard : what == RandomWhat::Beard);
     if (beard_wanted) {
         add(pick(beard));
         add(pick(beard_colour));
     }
     // Tattoos and piercings: one per body position (kit category), so none hides another.
-    const auto several = [&](const RandomPools& p, int max) {
-        const int want = roll(0, std::max(0, max));
+    const auto several = [&](const RandomPools& p, int max, int least) {
+        const int want = roll(std::min(least, std::max(0, max)), std::max(0, max));
         std::vector<uint32_t> places;
         int got = 0;
         for (int tries = 0; got < want && tries < want * 25; ++tries) {
@@ -3157,8 +3166,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     if (g_random.replace_all) {
         if (!g_inventory.load(std::memory_order_relaxed) && inventory)
             g_inventory.store(inventory, std::memory_order_relaxed);
-        remove_styles(host, ped, model, kResetActions[1].all_item, true);
-        remove_styles(host, ped, model, kResetActions[2].all_item, true);
+        if (do_tattoos)
+            remove_styles(host, ped, model, kResetActions[1].all_item, true);
+        if (do_piercings)
+            remove_styles(host, ped, model, kResetActions[2].all_item, true);
     } else {
         std::vector<uint32_t> old;
         {
@@ -3166,7 +3177,8 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             if (const auto it = g_kept.find(model); it != g_kept.end()) {
                 std::vector<uint32_t> stay;
                 for (uint32_t kit : it->second)
-                    (style_is_of(kit, group_bit(StyleGroup::Tattoos) | group_bit(StyleGroup::Piercings)) ? old : stay).push_back(kit);
+                    (style_is_of(kit, (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) |
+                                          (do_piercings ? group_bit(StyleGroup::Piercings) : 0u)) ? old : stay).push_back(kit);
                 it->second = std::move(stay);
                 g_dirty = true;
             }
@@ -3176,17 +3188,25 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             take_style_off_ped(ped, kit);
         g_dressing = false;
     }
-    const auto [tattoos_wanted, tattoos_got] = several(tattoos, g_random.tattoos_max);
-    const auto [piercings_wanted, piercings_got] = several(piercings, g_random.piercings_max);
+    // Only tattoos (or only piercings): at least one.
+    const auto [tattoos_wanted, tattoos_got] =
+        do_tattoos ? several(tattoos, g_random.tattoos_max, all ? 0 : 1) : std::make_pair(0, 0);
+    const auto [piercings_wanted, piercings_got] =
+        do_piercings ? several(piercings, g_random.piercings_max, all ? 0 : 1) : std::make_pair(0, 0);
+    uint32_t rolled_groups = (do_hair ? group_bit(StyleGroup::Hair) : 0u) | (do_makeup ? group_bit(StyleGroup::Makeup) : 0u) |
+                             (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) |
+                             (do_piercings ? group_bit(StyleGroup::Piercings) : 0u) |
+                             (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u);
+    if (all)
+        rolled_groups |= kStripGroups;
     // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.
     // NPC styles an earlier roll gave that the inventory still wears (the game booked them when they were dressed).
     if (inventory && inventory_calls_ready())
-        for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
+        for (uint32_t k : inventory_worn_styles(inventory, rolled_groups))
             if (is_virtual_item(k) && g_rolled.count(k) && std::find(picks.begin(), picks.end(), k) == picks.end())
                 take_off_inventory_item(inventory, k);
     if (g_random.replace_all)
-        reset_style_groups(ped, model, inventory,
-                           kStripGroups | (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u), picks);
+        reset_style_groups(ped, model, inventory, rolled_groups & ~group_bit(StyleGroup::Hair), picks);
 
     // Kept NPC styles a pick replaces come off the ped (dressing only puts kits on).
     std::vector<uint32_t> kept_before;
@@ -3571,11 +3591,15 @@ void pad_thread_main()
             if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
         } else if (g_random_on.load(std::memory_order_relaxed)) {
-            want = static_cast<uint16_t>(o.pad_new | o.pad_loop);
+            want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev);
             if (pressed & o.pad_new)
                 g_pad_events.fetch_or(2);
             else if (pressed & o.pad_loop)
                 g_pad_events.fetch_or(4);
+            else if (pressed & o.pad_next)
+                g_pad_events.fetch_or(8);
+            else if (pressed & o.pad_prev)
+                g_pad_events.fetch_or(16);
         }
         set_my_mask(want);
     }
@@ -3608,9 +3632,48 @@ void random_message(const vise::Host& host, const std::string& line)
 
 void set_random_loop(bool on, bool from_pad);
 
+// The panel while random mode is on: what is randomized, the loop, the buttons.
+void random_panel_tick()
+{
+    static int last = -1;
+    const bool on = g_random_on.load() && g_random.panel;
+    const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0)) : 0;
+    if (state == last)
+        return;
+    static uint64_t tried = 0;
+    if (!on) {
+        if (overlay_panel("", ""))
+            last = state;
+        return;
+    }
+    if (GetTickCount64() - tried < 500)
+        return;
+    tried = GetTickCount64();
+    const auto name = [](uint16_t b) -> std::string {
+        static const std::pair<uint16_t, const char*> names[] = {
+            {0x0001, "Up"}, {0x0002, "Down"}, {0x0004, "Left"}, {0x0008, "Right"}, {0x0010, "Menu"}, {0x0020, "View"},
+            {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "LB"}, {0x0200, "RB"}, {0x1000, "A"}, {0x2000, "B"},
+            {0x4000, "X"}, {0x8000, "Y"}};
+        std::string out;
+        for (const auto& [bit, n] : names)
+            if (b & bit)
+                out += (out.empty() ? "" : "+") + std::string(n);
+        return out.empty() ? "-" : out;
+    };
+    const RandomLookOptions& o = g_random;
+    const std::string text =
+        std::string("Randomizes: ") + random_what_name(static_cast<RandomWhat>(g_random_what.load())) +
+        "\nLoop: " + (g_random_loop.load() ? "on, every " + std::to_string(std::max(3, o.loop_seconds)) + " s" : std::string("off")) +
+        "\n\n" + name(o.pad_new) + ": new look\n" + name(o.pad_next) + " / " + name(o.pad_prev) + ": what to randomize\n" +
+        name(o.pad_loop) + ": loop on/off\n" + name(o.pad_hold) + " + " + name(o.pad_toggle) + ": random look off";
+    if (overlay_panel("Random look", text))
+        last = state;
+}
+
 void random_pad_tick(const vise::Host& host)
 {
     pad_thread_start();
+    random_panel_tick();
     const uint32_t ev = g_pad_events.exchange(0);
     if (!ev || shop_menu_open())
         return;
@@ -3624,10 +3687,21 @@ void random_pad_tick(const vise::Host& host)
     }
     if (!g_random_on.load(std::memory_order_relaxed))
         return;
-    if (ev & 2) {
+    if (ev & (8 | 16)) {
+        const int n = static_cast<int>(RandomWhat::Count);
+        int w = g_random_what.load();
+        for (int i = 0; i < n; ++i) {
+            w = (w + ((ev & 8) ? 1 : n - 1)) % n;
+            // No beard for Lucia.
+            if (!(w == static_cast<int>(RandomWhat::Beard) && g_player_model.load() == kLuciaModel))
+                break;
+        }
+        g_random_what = w;
+        log("random look: now randomizes %s", random_what_name(static_cast<RandomWhat>(w)));
+    } else if (ev & 2) {
         g_random_asked = true;
         log("random look: new look asked on the controller");
-        random_message(host, "New random look");
+        random_message(host, std::string("New random look (") + random_what_name(static_cast<RandomWhat>(g_random_what.load())) + ")");
     } else if (ev & 4) {
         const bool on = !g_random_loop.load(std::memory_order_relaxed);
         set_random_loop(on, true);
@@ -4204,6 +4278,19 @@ bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, ou
 
 void kept_styles_redress_now() { g_redress_asked = true; }
 void kept_styles_set_random(const RandomLookOptions& o) { g_random = o; }
+
+const char* random_what_name(RandomWhat w)
+{
+    switch (w) {
+    case RandomWhat::All: return "everything";
+    case RandomWhat::Hair: return "hair";
+    case RandomWhat::Tattoos: return "tattoos";
+    case RandomWhat::Piercings: return "piercings";
+    case RandomWhat::Makeup: return "make-up";
+    case RandomWhat::Beard: return "beard";
+    default: return "?";
+    }
+}
 void kept_styles_random_look()
 {
     if (!g_random_on.load())

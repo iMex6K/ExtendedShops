@@ -52,6 +52,10 @@ struct KeptStylesOptions {
 // piercings, optionally a beard with a random colour. Picks from every NPC style the game has loaded and from the
 // game's own styles the character owns (those are put on through the inventory, so the game keeps them); each NPC style
 // weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
+// What a roll changes (0.32.45): everything, or one kind only.
+enum class RandomWhat { All, Hair, Tattoos, Piercings, Makeup, Beard, Count };
+const char* random_what_name(RandomWhat w);
+
 struct RandomLookOptions {
     bool beard = false;         // also a beard and a beard colour (Jason only)
     int tattoos_max = 8;        // 0..tattoos_max tattoos
@@ -66,7 +70,10 @@ struct RandomLookOptions {
     uint16_t pad_toggle = 0x0001; // D-pad up
     uint16_t pad_new = 0x0008;    // D-pad right
     uint16_t pad_loop = 0x0004;   // D-pad left
-    bool pad_messages = true;   // a card with the logo for each
+    uint16_t pad_next = 0x0001;   // D-pad up: next kind to randomize (while on)
+    uint16_t pad_prev = 0x0002;   // D-pad down: previous kind
+    bool pad_messages = true;
+    bool panel = true;          // a panel with the settings and buttons while random mode is on   // a card with the logo for each
 };
 void kept_styles_set_random(const RandomLookOptions& o);
 void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen

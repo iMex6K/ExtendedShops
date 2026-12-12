@@ -193,6 +193,11 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_toggle = buttons(L"pad_toggle", L"up");
     g_random.pad_new = buttons(L"pad_new", L"right");
     g_random.pad_loop = buttons(L"pad_loop", L"left");
+    g_random.pad_next = buttons(L"pad_next", L"up");
+    g_random.pad_prev = buttons(L"pad_prev", L"down");
+    g_random.panel = num(L"panel", 1, 0, 1) != 0;
+    if (GetPrivateProfileIntW(L"Random", L"panel", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
+        WritePrivateProfileStringW(L"Random", L"panel", L"1", g_ini.c_str());
     g_random.pad_messages = num(L"pad_messages", 1, 0, 1) != 0;
     if (GetPrivateProfileIntW(L"Random", L"pad_messages", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
         WritePrivateProfileStringW(L"Random", L"pad_messages", L"1", g_ini.c_str());

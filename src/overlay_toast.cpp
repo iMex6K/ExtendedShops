@@ -15,6 +15,7 @@ namespace extshops {
 namespace {
 
 constexpr UINT kShow = WM_APP + 0x51; // lParam = new Text
+constexpr UINT kPanelMsg = WM_APP + 0x52; // lParam = new std::pair<title, text> (empty title: hide)
 constexpr UINT_PTR kHideTimer = 1, kFadeTimer = 2;
 constexpr BYTE kPanelAlpha = 228;
 constexpr COLORREF kPanel = RGB(18, 18, 22);
@@ -51,6 +52,13 @@ int g_fade_step = 0; // + fading in, - fading out
 HBITMAP g_bitmap = nullptr;
 SIZE g_size{};
 POINT g_place{};
+// 0.32.45: a panel that stays (the random look's settings and buttons), left side, middle.
+HWND g_panel = nullptr;
+HBITMAP g_panel_bmp = nullptr;
+SIZE g_panel_size{};
+POINT g_panel_place{};
+std::wstring g_panel_title, g_panel_text; // UI thread only
+bool g_panel_shown = false;
 
 std::wstring wide(const std::string& s)
 {
@@ -67,7 +75,7 @@ BOOL CALLBACK find_game_window(HWND h, LPARAM lp)
 {
     DWORD pid = 0;
     GetWindowThreadProcessId(h, &pid);
-    if (pid != GetCurrentProcessId() || h == g_window || !IsWindowVisible(h))
+    if (pid != GetCurrentProcessId() || h == g_window || h == g_panel || !IsWindowVisible(h))
         return TRUE;
     RECT r;
     GetWindowRect(h, &r);
@@ -78,24 +86,27 @@ BOOL CALLBACK find_game_window(HWND h, LPARAM lp)
     return TRUE;
 }
 
-void push(BYTE alpha)
+void push_to(HWND window, HBITMAP bitmap, POINT place, SIZE size, BYTE alpha)
 {
-    if (!g_bitmap)
+    if (!bitmap || !window)
         return;
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
-    HGDIOBJ old = SelectObject(mem, g_bitmap);
+    HGDIOBJ old = SelectObject(mem, bitmap);
     POINT from{0, 0};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
-    UpdateLayeredWindow(g_window, screen, &g_place, &g_size, mem, &from, 0, &blend, ULW_ALPHA);
+    UpdateLayeredWindow(window, screen, &place, &size, mem, &from, 0, &blend, ULW_ALPHA);
     SelectObject(mem, old);
     DeleteDC(mem);
     ReleaseDC(nullptr, screen);
 }
 
+void push(BYTE alpha) { push_to(g_window, g_bitmap, g_place, g_size, alpha); }
+
 // Draws the card into a 32-bit picture with alpha: a dark panel with round corners, a pink bar, the logo, the
 // mod's name and the line.
-void build(const Text& t)
+void render(const std::wstring& title, const std::wstring& line, bool panel, HBITMAP& out_bmp, SIZE& out_size,
+            POINT& out_place)
 {
     std::pair<HWND, long> game{nullptr, 0};
     EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
@@ -117,13 +128,13 @@ void build(const Text& t)
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
     // Measure: the line wraps at about a quarter of the screen's width.
-    const int max_text = std::max(unit * 26, screen_w / 4);
+    const int max_text = panel ? std::max(unit * 30, screen_w / 5) : std::max(unit * 26, screen_w / 4);
     HGDIOBJ old_font = SelectObject(mem, title_font);
     RECT title_r{0, 0, max_text, 0};
-    DrawTextW(mem, t.title.c_str(), -1, &title_r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+    DrawTextW(mem, title.c_str(), -1, &title_r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(mem, line_font);
     RECT line_r{0, 0, max_text, 0};
-    DrawTextW(mem, t.line.c_str(), -1, &line_r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    DrawTextW(mem, line.c_str(), -1, &line_r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
     const int text_w = std::max(title_r.right, line_r.right);
     const int text_h = title_r.bottom + unit / 3 + line_r.bottom;
     const int has_logo = g_logo_size ? 1 : 0;
@@ -148,9 +159,9 @@ void build(const Text& t)
     }
     HGDIOBJ old_bmp = SelectObject(mem, bmp);
     RECT all{0, 0, w, h};
-    HBRUSH panel = CreateSolidBrush(kPanel);
-    FillRect(mem, &all, panel);
-    DeleteObject(panel);
+    HBRUSH panel_brush = CreateSolidBrush(kPanel);
+    FillRect(mem, &all, panel_brush);
+    DeleteObject(panel_brush);
     RECT bar{0, 0, unit / 2, h};
     HBRUSH accent = CreateSolidBrush(kAccent);
     FillRect(mem, &bar, accent);
@@ -161,11 +172,11 @@ void build(const Text& t)
     SelectObject(mem, title_font);
     SetTextColor(mem, kTitle);
     RECT tr{text_x, text_y, text_x + text_w, text_y + title_r.bottom};
-    DrawTextW(mem, t.title.c_str(), -1, &tr, DT_SINGLELINE | DT_NOPREFIX);
+    DrawTextW(mem, title.c_str(), -1, &tr, DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(mem, line_font);
     SetTextColor(mem, kLine);
     RECT lr{text_x, tr.bottom + unit / 3, text_x + text_w, h};
-    DrawTextW(mem, t.line.c_str(), -1, &lr, DT_WORDBREAK | DT_NOPREFIX);
+    DrawTextW(mem, line.c_str(), -1, &lr, DT_WORDBREAK | DT_NOPREFIX);
     GdiFlush();
 
     // The logo, scaled to its square by nearest pixel, laid over the panel.
@@ -205,15 +216,39 @@ void build(const Text& t)
     DeleteObject(title_font);
     DeleteObject(line_font);
 
-    if (g_bitmap)
-        DeleteObject(g_bitmap);
-    g_bitmap = bmp;
-    g_size = {w, h};
+    if (out_bmp)
+        DeleteObject(out_bmp);
+    out_bmp = bmp;
+    out_size = {w, h};
     const int margin_x = screen_w / 40, margin_y = screen_h / 14;
     const bool right = g_corner == 0 || g_corner == 2, bottom = g_corner >= 2;
-    g_place = {right ? area.right - margin_x - w : area.left + margin_x,
-               bottom ? area.bottom - margin_y - h : area.top + margin_y};
+    if (panel)
+        out_place = {area.left + margin_x, area.top + (screen_h - h) / 2};
+    else
+        out_place = {right ? area.right - margin_x - w : area.left + margin_x,
+                     bottom ? area.bottom - margin_y - h : area.top + margin_y};
 }
+
+void build(const Text& t) { render(t.title, t.line, false, g_bitmap, g_size, g_place); }
+
+void panel_update(bool front)
+{
+    if (!g_panel)
+        return;
+    const bool want = front && !g_panel_title.empty();
+    if (!want) {
+        if (g_panel_shown)
+            ShowWindow(g_panel, SW_HIDE);
+        g_panel_shown = false;
+        return;
+    }
+    render(g_panel_title, g_panel_text, true, g_panel_bmp, g_panel_size, g_panel_place);
+    SetWindowPos(g_panel, HWND_TOPMOST, g_panel_place.x, g_panel_place.y, g_panel_size.cx, g_panel_size.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    push_to(g_panel, g_panel_bmp, g_panel_place, g_panel_size, 255);
+    g_panel_shown = true;
+}
+
 
 LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -222,6 +257,8 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == kWaitTimer) {
             // Only over the game: while another program is in front, messages wait (and one up is hidden).
             const bool front = game_in_front();
+            if (front != g_panel_shown && !g_panel_title.empty())
+                panel_update(front);
             if (g_visible && !front) {
                 KillTimer(h, kHideTimer);
                 KillTimer(h, kFadeTimer);
@@ -296,6 +333,9 @@ DWORD WINAPI ui_thread(void*)
     g_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                                wc.lpszClassName, L"ExtendedShops", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance,
                                nullptr);
+    g_panel = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                              wc.lpszClassName, L"ExtendedShops panel", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
+                              instance, nullptr);
     MSG msg;
     // The message queue exists now: overlay_show may post.
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
@@ -310,6 +350,14 @@ DWORD WINAPI ui_thread(void*)
             g_waiting.push_back(t);
             continue;
         }
+        if (msg.message == kPanelMsg) {
+            auto* p = reinterpret_cast<std::pair<std::wstring, std::wstring>*>(msg.lParam);
+            g_panel_title = p->first;
+            g_panel_text = p->second;
+            delete p;
+            panel_update(game_in_front());
+            continue;
+        }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
@@ -319,6 +367,13 @@ DWORD WINAPI ui_thread(void*)
     if (g_window)
         DestroyWindow(g_window);
     g_window = nullptr;
+    if (g_panel)
+        DestroyWindow(g_panel);
+    g_panel = nullptr;
+    if (g_panel_bmp)
+        DeleteObject(g_panel_bmp);
+    g_panel_bmp = nullptr;
+    g_panel_shown = false;
     if (g_bitmap)
         DeleteObject(g_bitmap);
     g_bitmap = nullptr;
@@ -360,6 +415,19 @@ bool overlay_show(const std::string& title, const std::string& line, float secon
     auto* t = new Text{wide(title), wide(line), static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f)};
     if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
         delete t;
+        return false;
+    }
+    return true;
+}
+
+bool overlay_panel(const std::string& title, const std::string& text)
+{
+    const DWORD id = g_thread_id.load();
+    if (!id)
+        return false;
+    auto* p = new std::pair<std::wstring, std::wstring>(wide(title), wide(text));
+    if (!PostThreadMessageW(id, kPanelMsg, 0, reinterpret_cast<LPARAM>(p))) {
+        delete p;
         return false;
     }
     return true;

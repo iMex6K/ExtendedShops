@@ -18,5 +18,8 @@ void overlay_stop();
 // Whether the window is there (shown messages then cover nothing and take no keys).
 bool overlay_ready();
 bool overlay_show(const std::string& title, const std::string& line, float seconds);
+// A panel that stays until called with an empty title (left side, middle; hidden while another program is in
+// front). `text` may hold line breaks. Any thread.
+bool overlay_panel(const std::string& title, const std::string& text);
 
 } // namespace extshops
