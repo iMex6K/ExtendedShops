@@ -858,7 +858,7 @@ const GuiSwitch kGuiSwitches[] = {
      "as extra items in the shops.", true},
     {"cross", &extshops::RuleSettings::cross_character, "Shops sell the other character's styles",
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
-     "(see Body fit).", false},
+     "(see Fit to your body).", false},
     {"prices", &extshops::RuleSettings::prices, "NPC styles have prices",
      "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always "
      "keep their prices.", true},
@@ -1038,75 +1038,32 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         shops.rows.push_back(toggle_row(w.id, w.label, w.help, s.*(w.field), w.rec));
     pages.push_back(std::move(shops));
 
+    // 0.32.144 (Nico): what the random look's own panel sets (style, loop, underwear, categories) is not repeated here,
+    // and the categories page is gone (they are only for the random look: its panel has them)
     GuiPage random{"Random look", "A random look from every style in the game, free. Your own look comes back afterwards.", {}};
+    random.rows.push_back(action_row("random_panel_open", "Open the random look panel",
+                                     "Switches Random look on (your look is saved first) and shows its panel at the left: new "
+                                     "look, style, loop speed, underwear and the categories. B / circle or Esc there ends it "
+                                     "and your own look comes back. Controller anywhere: hold R3 + D-pad up."));
     if (!setup) {
-        random.rows.push_back(toggle_row("random_mode", "Random look",
-                                         "On: your look is saved and a random look is put on. Off: your own look comes back. "
-                                         "Controller: hold R3 + D-pad up.",
-                                         g_info_random_on.load(), false));
+        random.rows.push_back(toggle_row("random_mode", "Random look is on",
+                                         "Off: the random look ends and your own look comes back.", g_info_random_on.load(), false));
         random.rows.back().recommended.clear();
         random.rows.back().changed = false;
-        random.rows.push_back(action_row("random_new", "Put on a new random look now",
-                                         "Rolls a new random look right away (switches Random look on if it is off)."));
-        random.rows.push_back(toggle_row("random_loop", "Change the look on its own",
-                                         "A new random look again and again, every few seconds (see Change every), until "
-                                         "switched off.",
-                                         g_info_random_loop.load(), false));
-        random.rows.back().recommended.clear();
-        random.rows.back().changed = false;
-        random.rows.push_back(toggle_row("underwear", "Underwear only",
-                                         "Takes the clothes off so tattoos can be seen (they are saved first); off puts them "
-                                         "back on.",
-                                         extshops::kept_styles_underwear_on(), false));
-        random.rows.back().recommended.clear();
-        random.rows.back().changed = false;
-        random.rows.push_back(section_row("Settings"));
     }
-    {
-        std::string name = extshops::kept_styles_random_style_name() ? extshops::kept_styles_random_style_name() : "Balanced";
-        random.rows.push_back(choice_row("random_style", "Style",
-                                         "How much a random look puts on: Clean, Natural, Balanced, Glam (makeup), Bold, "
-                                         "Inked (tattoos), Punk (piercings) or Wild.",
-                                         name, "Balanced"));
-        random.rows.push_back(choice_row("loop_speed", "Change every",
-                                         "How often \"Change the look on its own\" puts on a new look.",
-                                         std::to_string(extshops::kept_styles_loop_seconds()) + " s", "3 s"));
-        random.rows.push_back(toggle_row("random_panel", "Show the random look panel",
-                                         "A panel at the left edge while Random look is on: what is randomized, style, "
-                                         "loop and its own small menu.",
-                                         g_random.panel, true));
-        random.rows.push_back(choice_row("sound", "Sound volume", "The short sound on every new random look. 0 = silent.",
-                                         std::to_string(g_random.sound) + " %", "50 %"));
-        random.rows.push_back(choice_row("pad_symbols", "Button symbols",
-                                         "Which controller buttons the mod's panels and this menu show. Automatic: "
-                                         "PlayStation symbols when a PlayStation controller is plugged in.",
-                                         kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
-    }
+    random.rows.push_back(section_row("Settings"));
+    random.rows.push_back(choice_row("sound", "Sound volume", "The short sound on every new random look. 0 = silent.",
+                                     std::to_string(g_random.sound) + " %", "50 %"));
     pages.push_back(std::move(random));
 
-    GuiPage tags{"Categories", "What \"Everything\" of the random look puts on: the shops' categories.", {}};
-    int on_count = 0;
-    for (int i = 0; i < extshops::kRandomTagCount; ++i)
-        on_count += extshops::kept_styles_random_tag(i) ? 1 : 0;
-    tags.rows.push_back(action_row("tags_all", on_count == extshops::kRandomTagCount ? "Switch all categories off" : "Switch all categories on",
-                                   "All categories in or out of \"Everything\" at once."));
-    tags.rows.push_back(section_row("Everything includes"));
-    for (int i = 0; i < extshops::kRandomTagCount; ++i) {
-        static char ids[extshops::kRandomTagCount][8];
-        snprintf(ids[i], sizeof ids[i], "tag%d", i);
-        tags.rows.push_back(toggle_row(ids[i], extshops::random_tag_title(i),
-                                       std::string("On: a random look of \"Everything\" can put on ") +
-                                           extshops::random_tag_title(i) + ". Off: it stays as it is.",
-                                       extshops::kept_styles_random_tag(i), true));
-    }
-    pages.push_back(std::move(tags));
-
-    GuiPage fit{"Body fit", "NPC hair, piercings and grillz made for the other body, fitted to Jason or Lucia.", {}};
-    fit.rows.push_back(toggle_row("body_fit", "Use this body's model where the game has one",
-                                  "A style made for the other body (a man's grill on Lucia ...) uses the model for this "
-                                  "body when the game has one: every grill, some piercings and hairstyles.",
+    // 0.32.144 (Nico): named after what it does, with a short explanation
+    GuiPage fit{"Fit to your body", "NPC styles made for a man or a woman, adjusted so they sit right on Jason or Lucia.", {}};
+    fit.rows.push_back(toggle_row("body_fit", "Swap in this body's model",
+                                  "Many NPC hairstyles, piercings and grillz exist only for a male or a female body and float "
+                                  "or sit wrong on the other one. On: where the game has the same style for your body, that "
+                                  "one is used (every grill, some piercings and hairstyles).",
                                   g_body_fit != 0, true));
-    fit.rows.push_back(section_row("Fit from your game files"));
+    fit.rows.push_back(section_row("Convert the rest from your game files"));
     {
         const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz"};
         static const char* ids[extshops::kConvKinds] = {"conv0", "conv1", "conv2"};
@@ -1136,13 +1093,17 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                   "The game's own models are used again. A new Start replaces the fitted files."));
     pages.push_back(std::move(fit));
 
-    GuiPage msg{"Messages", "The mod's small message window.", {}};
+    GuiPage msg{"Messages", "The mod's small message window and the buttons it shows.", {}};
     msg.rows.push_back(choice_row("notify", "Messages",
                                   "Off: no messages. Problems only: when something did not work. Problems and actions: "
                                   "also what the mod did (styles put back, a style bought ...).",
                                   kNotifyNames[std::clamp(g_notify_level, 0, 2)], "Problems and actions"));
     msg.rows.push_back(choice_row("corner", "Message corner", "Where the small messages show up on the screen.",
                                   kCornerNames[std::clamp(g_notice_corner, 0, 3)], "Top right"));
+    msg.rows.push_back(choice_row("pad_symbols", "Button symbols",
+                                  "Which controller buttons the mod's panels and this menu show. Automatic: PlayStation "
+                                  "symbols when a PlayStation controller is plugged in.",
+                                  kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
     msg.rows.push_back(toggle_row("updates", "Look for updates at game start",
                                   "Asks GitHub once per game start whether a newer ExtendedShops release exists and says "
                                   "so in a message. Nothing is downloaded.",
@@ -1303,9 +1264,15 @@ void gui_do(const extshops::GuiInput& in)
                     start_fitting_if_needed();
             }
             if (extshops::gui_in_setup())
-                extshops::gui_set_page(1 + 5); // the setup's last page (Done)
+                extshops::gui_set_page(5); // the setup's last page: Start, Shops, Random look, Fit, Messages, Done
         }
         g_gui_build_wait = 0.0;
+        return;
+    }
+    if (id == "random_panel_open") {
+        g_info_random_on = true;
+        extshops::kept_styles_open_panel();
+        extshops::gui_close(); // the panel takes the keys
         return;
     }
     if (id == "random_mode") {
