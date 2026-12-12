@@ -635,15 +635,18 @@ void detour(NativeCallContext* c)
                 const uint32_t stand_in = worn == 0 && asked ? unworn_game_beard_colour() : 0;
                 if (stand_in)
                     call_as(I, c, stand_in);
-                else if (worn == 0)
+                else if (worn == 0 && !asked)
                     c->result[0] = 1;
+                // An NPC style asked by its own key with no beard colour to stand in stays "not found": a "found"
+                // without kits in the out list made the tattoo studio's script read a kit 0 and crash
+                // (2026-12-12 01:43, beard colour D78B3D56 asked 11 times, then _INSERT_OUTFIT_COLLECTION_ITEM 0).
                 static std::atomic<int> lines{0}, after_purchase{0};
                 if (g_dev_log && (makeup_bought_just_now() ? after_purchase.fetch_add(1) < 400
                                                            : worn >= 0 && lines.fetch_add(1) < 12)) {
                     char line[200];
                     std::snprintf(line, sizeof line, "dev: the kits of %s %08X were asked for a model: none; %s -> %lld",
                                   asked ? "NPC style" : "outfit 0, last kit asked for", key,
-                                  worn < 0 ? "look not readable, left as it is" : worn ? "worn, left as it is (applied)" : "answered as found (not applied)",
+                                  worn < 0 ? "look not readable, left as it is" : worn ? "worn, left as it is (applied)" : stand_in ? "answered with a beard colour of the game (not applied)" : asked ? "no beard colour to stand in, left as not found" : "answered as found (not applied)",
                                   static_cast<long long>(c->result[0]));
                     g_dev_log(line);
                 }
