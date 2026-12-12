@@ -116,7 +116,8 @@ const char* random_tag_key(int i);
 bool kept_styles_random_tag(int i);
 void kept_styles_set_random_tag(int i, bool on);
 int kept_styles_take_tag_change(); // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
-void kept_styles_tags_loaded();    // after g_random.tags was set from the ini // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
+void kept_styles_tags_loaded();
+int kept_styles_take_loop_change(); // 0.32.110: loop seconds set in the panel menu (0 = none), for the ini    // after g_random.tags was set from the ini // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
 void kept_styles_random_style_next(); // Natural -> Balanced -> Bold -> Wild -> Natural
 const char* kept_styles_random_style_name();
 // Called when the controller changes the mode or the loop (the menu's toggles follow).
