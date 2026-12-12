@@ -635,21 +635,23 @@ void detour(NativeCallContext* c)
             // Loop guard: a shop that gets the kits of the stand-in beard colour may find the asked style among
             // them and ask for that style's kits again, over and over, until the game's script fails (crashes
             // 2026-12-12 01:43 and 01:49: beard colour D78B3D56 is a part of a game beard colour's outfit). The
-            // third ask for the same style within a second is left as the game answers it, and the style is
+            // fifth ask for the same style within a second is left as the game answers it, and the style is
             // recorded so that its sorting can be fixed later.
-            thread_local uint32_t t_loop_key = 0;
-            thread_local int t_loop_count = 0;
-            thread_local uint64_t t_loop_since = 0;
+            // Counted per style: the shop asks for the stand-in's other kits in between (83AA2AEA ... in the
+            // log of 01:58), so only the last key would never repeat.
+            thread_local std::unordered_map<uint32_t, std::pair<int, uint64_t>> t_loop_asks;
             bool looping = false;
             if (key && asked) {
                 const uint64_t now = GetTickCount64();
-                if (key != t_loop_key || now - t_loop_since > 1000) {
-                    t_loop_key = key;
+                if (t_loop_asks.size() > 256)
+                    t_loop_asks.clear();
+                auto& [t_loop_count, t_loop_since] = t_loop_asks[key];
+                if (now - t_loop_since > 1000) {
                     t_loop_count = 0;
                     t_loop_since = now;
                 }
-                looping = ++t_loop_count > 2;
-                if (t_loop_count == 3 && g_problem_log) {
+                looping = ++t_loop_count > 4;
+                if (t_loop_count == 5 && g_problem_log) {
                     static SafeMutex told_mutex;
                     static std::unordered_set<uint32_t> told;
                     std::lock_guard<SafeMutex> g(told_mutex);
