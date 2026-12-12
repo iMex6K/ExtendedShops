@@ -59,7 +59,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.31.2";
+constexpr const char* kVersion = "0.32.0";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -276,6 +276,20 @@ void VISE_CALL on_tick(void*, double dt)
     const bool npc_styles = s.enabled && s.npc_styles;
     extshops::tick_step("NPC outfits");
     extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos, npc_styles && s.preload_npc_outfits}, &log_line);
+    // NPC piercings get a metal once their kits are in the store (they come and go with NPC outfits).
+    if (npc_styles && s.piercing_metal) {
+        static double since = 0.0;
+        since += dt;
+        if (since >= 2.0) {
+            since = 0.0;
+            extshops::tick_step("piercing metal");
+            size_t in_store = 0;
+            const size_t changed = extshops::give_npc_piercings_material(g_image_base, 0x2CD39019u, &in_store);
+            if (changed)
+                log_line("NPC piercings: " + std::to_string(changed) + " got silver as their metal (" +
+                         std::to_string(in_store) + " NPC piercings in the kit store)");
+        }
+    }
     extshops::tick_step("kept styles");
     extshops::kept_styles_tick(vise::Host(g_host), dt);
     extshops::tick_step("shop hint");

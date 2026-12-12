@@ -31,6 +31,11 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 
 // True when this NPC style has UI data (name, image) of its own in the game's table.
 bool npc_style_has_own_ui_data(uint32_t key);
+// NPC piercings come without a metal: their kit record (+0x24, the variant's material) is 0 where every piercing the
+// studios sell has one (2CD39019 = Silver), and the shop shows them black. Gives the NPC piercings in the game's kit
+// stores `material` where theirs is 0. Returns how many records were changed now; `in_store` gets how many NPC
+// piercing records the stores hold. Script thread.
+size_t give_npc_piercings_material(uintptr_t image_base, uint32_t material, size_t* in_store = nullptr);
 
 // Prices: writes into each NPC style's own item entry the costs of the item whose price it shows (see
 // native_aliases price_item), so that the game's own purchase code and the menu's scripts read the same price.

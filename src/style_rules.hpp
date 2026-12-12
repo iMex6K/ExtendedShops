@@ -41,6 +41,7 @@ struct RuleSettings {
     bool compare_hair = false;         // NPC hair tab sorted by 3D model, shop hairstyles of the same model beside them
     bool npc_kind_tabs = true;         // NPC hair colours, make-up, tattoos and piercings in tabs of their own
     bool npc_list_tabs = true;         // Facial Hair Color and Grillz get tabs (own items, NPC styles)
+    bool piercing_metal = true;        // NPC piercings without a metal get silver (else the shop shows them black)
     bool remove_all_tiles = true;      // the studios' remove entries hold a second tile for every tattoo / piercing
     bool book_npc_styles = true;       // a bought NPC style goes into the inventory (item_tables.cpp)
     bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)
