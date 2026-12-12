@@ -40,6 +40,7 @@ struct KeptStylesOptions {
     bool makeup_replace = true;
     bool start_refresh = true;               // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
     bool tidy_old_styles = true;             // [Developer] tidy_old_styles: once per session, owned but unworn NPC make-ups and nails are used up
+    bool unworn_grillz = true;               // [Developer] unworn_grillz: a kept NPC grill the inventory holds but does not wear leaves the list
 };
 
 // Reads the kept styles from `file` (KeptStyles.txt).
