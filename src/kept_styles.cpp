@@ -2917,6 +2917,9 @@ void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, ui
 // Random mode off: the look of the backup again.
 std::vector<uint32_t> worn_style_kits_of(const std::vector<uint32_t>& kits, uint32_t groups);
 
+std::vector<uint32_t> g_restore_inv_off; // 0.32.82: rolled inventory items to unequip after the put-back's load
+uint32_t g_restore_inv_inventory = 0;
+
 bool restore_look(EntityHandle ped, uint32_t model)
 {
     LookBackup b;
@@ -3003,10 +3006,15 @@ bool restore_look(EntityHandle ped, uint32_t model)
     // mod dresses into the inventory, and dresses the player from there: the rolled hair stayed, 0.32.33).
     size_t inv_on = 0, inv_off = 0, extra = 0, ped_off = 0;
     if (inventory && inventory_calls_ready()) {
+        // 0.32.82: taken off the inventory only once the outfit load below is through: the game takes the hair off
+        // the ped at once when its item is unequipped (the bald moment).
+        g_restore_inv_off.clear();
         for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
-            if (is_virtual_item(k) && !in(b.inv_npc, k) && !in(b.kept, k) &&
-                take_off_inventory_item(inventory, k) == TakeOff::Asked)
+            if (is_virtual_item(k) && !in(b.inv_npc, k) && !in(b.kept, k)) {
+                g_restore_inv_off.push_back(k);
                 ++inv_off;
+            }
+        g_restore_inv_inventory = inventory;
         for (uint32_t k : b.inv_npc)
             if (inventory_item_count(inventory, k) > 0 && !inventory_item_worn(inventory, k) &&
                 put_on_inventory_item(inventory, k))
@@ -3016,11 +3024,17 @@ bool restore_look(EntityHandle ped, uint32_t model)
     g_dressing = true;
     // 0.32.75: a rolled hairstyle stays on until the dressing puts the old one over it (no bald moment); the check
     // after the put-back takes it off if it is still there.
+    // 0.32.82 (Nico: still no hair, then the random hair, then the right one): the rolled hair comes out of the same
+    // outfit load that puts the old hair on (one swap), not off the ped before it.
     const std::vector<uint32_t> snapshot_hair = worn_style_kits_of(b.ped_npc, group_bit(StyleGroup::Hair));
     for (uint32_t k : worn_style_kits(ped, kRandomGroups))
         if (!in(b.ped_npc, k) && !in(b.kept, k) && (b.own_known || g_rolled.count(k) || is_virtual_item(k))) {
-            if (!snapshot_hair.empty() && !worn_style_kits_of({k}, group_bit(StyleGroup::Hair)).empty())
+            if (!snapshot_hair.empty() && !worn_style_kits_of({k}, group_bit(StyleGroup::Hair)).empty()) {
+                if (!in(g_take_off, k))
+                    g_take_off.push_back(k);
+                ++ped_off;
                 continue;
+            }
             remove_kit_from_ped(ped, k);
             if (!in(g_take_off, k))
                 g_take_off.push_back(k);
@@ -3030,8 +3044,10 @@ bool restore_look(EntityHandle ped, uint32_t model)
     {
         std::vector<uint32_t> on, parts;
         ped_worn_kits(ped, on, parts);
+        // 0.32.82: kept styles too: a look kept from the random look has no inventory count, so the dressing of the
+        // kept list skips it (per_save) and only the check 2 s later put it on (the flicker Nico saw).
         for (uint32_t k : b.ped_npc)
-            if (!in(b.kept, k) && !wears(on, parts, k) && !in(g_put_on_extra, k)) {
+            if (!wears(on, parts, k) && !in(g_put_on_extra, k)) {
                 g_put_on_extra.push_back(k);
                 ++extra;
             }
@@ -3712,6 +3728,7 @@ GetMaskFn g_get_mask = nullptr;
 std::thread g_pad_thread;
 std::atomic<bool> g_pad_stop{false};
 std::atomic<uint32_t> g_pad_events{0}; // 1 toggle, 2 new look, 4 loop
+std::atomic<uint32_t> g_camera_pad{0}; // 1 next tattoo camera (R3 + right), 2 previous (R3 + left)
 uint16_t g_my_mask = 0;
 
 void set_my_mask(uint16_t want)
@@ -3748,6 +3765,12 @@ void pad_thread_main()
                 g_pad_events.fetch_or(256);
             else if (o.pad_underwear && (pressed & o.pad_underwear) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(512);
+            // 0.32.85: with random mode off, R3 + D-pad right / left steps the studio camera of an NPC tattoo
+            // (tattoo_camera.cpp; Nico 2026-12-12: same combo as the random look).
+            else if (!g_random_on.load(std::memory_order_relaxed) && (pressed & 0x0008))
+                g_camera_pad.fetch_or(1);
+            else if (!g_random_on.load(std::memory_order_relaxed) && (pressed & 0x0004))
+                g_camera_pad.fetch_or(2);
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev);
             if (pressed & o.pad_new)
@@ -4040,6 +4063,110 @@ uint64_t g_underwear_redress_at = 0;
 std::vector<uint32_t> g_underwear_removed; // the kits underwear only took off (script thread)
 uint32_t g_underwear_release = 0; // a collection to let go together with the redress
 
+// 0.32.82: the underwear look as the tattoo studio shows it (Nico: underwear like at the tattoo artist). The studio
+// dresses its copy of the player in underwear: the probe compares that copy with the player and learns, per model,
+// which clothing categories come off and which kits (the underwear) go on. Kept in UnderwearLook.txt.
+struct UnderwearLook {
+    std::vector<uint32_t> add;  // kits put on (underwear)
+    std::vector<uint32_t> cats; // clothing categories taken off
+};
+std::map<uint32_t, UnderwearLook> g_uw_looks;
+std::vector<uint32_t> g_underwear_added; // the underwear kits put on (script thread)
+uint64_t g_underwear_check_at = 0;
+
+std::wstring underwear_look_file()
+{
+    std::wstring f = backup_file();
+    const size_t slash = f.find_last_of(L"\\/");
+    return (slash == std::wstring::npos ? std::wstring() : f.substr(0, slash + 1)) + L"UnderwearLook.txt";
+}
+
+void underwear_looks_save()
+{
+    if (std::FILE* f = _wfopen(underwear_look_file().c_str(), L"w")) {
+        std::fprintf(f, "# learned in the tattoo studio: model add <kits> / model cat <clothing categories>\n");
+        for (const auto& [m, l] : g_uw_looks) {
+            std::fprintf(f, "%08X add", m);
+            for (uint32_t k : l.add)
+                std::fprintf(f, " %08X", k);
+            std::fprintf(f, "\n%08X cat", m);
+            for (uint32_t c : l.cats)
+                std::fprintf(f, " %08X", c);
+            std::fprintf(f, "\n");
+        }
+        std::fclose(f);
+    }
+}
+
+void underwear_looks_load()
+{
+    // Lucia, from the studio of 2026-12-12 13:21:24 (Vodka): until a studio visit teaches it again.
+    g_uw_looks[0x3F959856u] = {{0xB86D267Cu, 0xB2613700u}, {0x7B420F92u, 0xD7C6BADDu, 0x3F50F104u, 0x1D4C528Au}};
+    std::FILE* f = _wfopen(underwear_look_file().c_str(), L"r");
+    if (!f)
+        return;
+    char line[1024];
+    while (std::fgets(line, sizeof line, f)) {
+        unsigned m = 0;
+        char what[8]{};
+        int used = 0;
+        if (line[0] == '#' || std::sscanf(line, "%x %7s%n", &m, what, &used) < 2)
+            continue;
+        std::vector<uint32_t> v;
+        for (char* t = std::strtok(line + used, " \r\n"); t; t = std::strtok(nullptr, " \r\n"))
+            v.push_back(static_cast<uint32_t>(std::strtoul(t, nullptr, 16)));
+        if (!std::strcmp(what, "add"))
+            g_uw_looks[m].add = v;
+        else if (!std::strcmp(what, "cat"))
+            g_uw_looks[m].cats = v;
+    }
+    std::fclose(f);
+}
+
+bool is_style_kit(uint32_t k)
+{
+    AppearanceItem d{};
+    uint32_t item = 0;
+    StyleGroup grp{};
+    return describe_style(k, d) || style_of_kit(k, item, grp);
+}
+
+// The studio's copy against the player: kits only the copy wears are the underwear, the categories of kits only the
+// player wears are clothes. Styles (a tattoo preview, hair) do not count.
+void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32_t>& player, uint32_t model)
+{
+    const auto in = [](const std::vector<uint32_t>& v, uint32_t k) { return std::find(v.begin(), v.end(), k) != v.end(); };
+    std::vector<uint32_t> add, cats;
+    for (uint32_t k : shop)
+        if (!in(player, k) && !is_style_kit(k))
+            add.push_back(k);
+    for (uint32_t k : player)
+        if (!in(shop, k) && !is_style_kit(k))
+            if (const uint32_t c = kit_category(k); c && !in(cats, c))
+                cats.push_back(c);
+    if (add.empty() || cats.empty() || !model)
+        return;
+    UnderwearLook& l = g_uw_looks[model];
+    bool changed = l.add != add;
+    l.add = add;
+    for (uint32_t c : cats)
+        if (!in(l.cats, c)) {
+            l.cats.push_back(c);
+            changed = true;
+        }
+    if (!changed)
+        return;
+    underwear_looks_save();
+    std::string line;
+    for (uint32_t k : add) {
+        char w[12];
+        std::snprintf(w, sizeof w, " %08X", k);
+        line += w;
+    }
+    log("underwear: learned in the shop for model %08X: underwear kits%s, %zu clothing categories", model, line.c_str(),
+        l.cats.size());
+}
+
 std::wstring underwear_file()
 {
     std::wstring f = backup_file();
@@ -4051,8 +4178,10 @@ void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, 
 {
     // 0.32.69: the kits taken off go back on by the mod's dressing (as styles do); the saved collection is only for a
     // reload, where the list is gone.
-    if (!g_underwear_removed.empty()) {
+    if (!g_underwear_removed.empty() || !g_underwear_added.empty()) {
         g_put_on_extra.insert(g_put_on_extra.end(), g_underwear_removed.begin(), g_underwear_removed.end());
+        g_take_off.insert(g_take_off.end(), g_underwear_added.begin(), g_underwear_added.end());
+        g_underwear_added.clear();
         log("underwear: clothes put back (%s): %zu kits", why, g_underwear_removed.size());
         g_underwear_removed.clear();
         if (const uint32_t model = g_player_model.load(); model && ped.valid())
@@ -4078,11 +4207,13 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         static const uint64_t kit_type_probe = native_of(host, "MISC::_GET_KIT_TYPE");
         if (shop_menu_open() && GetTickCount64() >= next && kit_type_probe) {
             next = GetTickCount64() + 1500;
+            std::vector<uint32_t> seen[2];
             for (int who = 0; who < 2; ++who) {
                 const EntityHandle p = who == 0 ? shop_ped() : ped;
                 std::vector<uint32_t> on, parts;
                 if (!p.valid() || !ped_worn_kits(p, on, parts))
                     continue;
+                seen[who] = on;
                 size_t h = static_cast<size_t>(who) * 7919u;
                 for (uint32_t k : on)
                     h = h * 1000003u ^ k;
@@ -4106,7 +4237,29 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
                 if (!line.empty())
                     log("shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
             }
+            if (!seen[0].empty() && !seen[1].empty())
+                underwear_learn(seen[0], seen[1], g_player_model.load());
         }
+    }
+    {
+        static bool loaded = false;
+        if (!loaded) {
+            loaded = true;
+            underwear_looks_load();
+        }
+    }
+    if (g_underwear_check_at && GetTickCount64() >= g_underwear_check_at && g_state != Dress::Loading && ped.valid()) {
+        g_underwear_check_at = 0;
+        std::vector<uint32_t> on, parts;
+        size_t worn = 0, left = 0;
+        if (ped_worn_kits(ped, on, parts)) {
+            for (uint32_t k : g_underwear_added)
+                worn += std::find(on.begin(), on.end(), k) != on.end() ? 1 : 0;
+            for (uint32_t k : g_underwear_removed)
+                left += std::find(on.begin(), on.end(), k) != on.end() ? 1 : 0;
+        }
+        log("underwear: on, checked: %zu of %zu underwear kits worn, %zu of %zu clothing kits still on", worn,
+            g_underwear_added.size(), left, g_underwear_removed.size());
     }
     if (g_underwear_redress_at && GetTickCount64() >= g_underwear_redress_at && in_game && ped.valid()) {
         g_underwear_redress_at = 0;
@@ -4116,16 +4269,24 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             unsigned model = 0;
             std::vector<uint32_t> kits;
             char word[32];
+            std::vector<uint32_t> added;
             if (std::fscanf(f, "model %x", &model) == 1)
                 while (std::fscanf(f, "%31s", word) == 1)
                     if (std::strlen(word) == 8)
                         kits.push_back(static_cast<uint32_t>(std::strtoul(word, nullptr, 16)));
+                    else if (word[0] == '-' && std::strlen(word) == 9)
+                        added.push_back(static_cast<uint32_t>(std::strtoul(word + 1, nullptr, 16)));
             std::fclose(f);
             std::vector<uint32_t> on, parts;
-            if (model == g_player_model.load() && ped_worn_kits(ped, on, parts))
+            if (model == g_player_model.load() && ped_worn_kits(ped, on, parts)) {
                 for (uint32_t k : kits)
                     if (std::find(on.begin(), on.end(), k) == on.end() && std::find(parts.begin(), parts.end(), k) == parts.end())
                         missing.push_back(k);
+                for (uint32_t k : added)
+                    if (std::find(kits.begin(), kits.end(), k) == kits.end() &&
+                        std::find(on.begin(), on.end(), k) != on.end())
+                        g_take_off.push_back(k);
+            }
             DeleteFileW(underwear_file().c_str());
         }
         if (g_underwear_release)
@@ -4181,12 +4342,15 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     }
     if (g_underwear_on || g_underwear_redress_at)
         return;
-    if (!g_random.underwear_types) {
+    const uint32_t uw_model = g_player_model.load();
+    const auto uw = g_uw_looks.find(uw_model);
+    if (uw == g_uw_looks.end() || uw->second.add.empty()) {
         notify(Notice::Action, "underwear-not-ready",
-               "Underwear only is not ready yet: open the tattoo studio's menu once, the mod learns the underwear there");
-        log("underwear: not done, [Random] underwear_types is none (research: shop look probe in a tattoo studio)");
+               "Underwear only is not ready for this character yet: open the tattoo studio's menu once, the mod learns the underwear there");
+        log("underwear: not done, no underwear look learned for model %08X (open a tattoo studio's menu)", uw_model);
         return;
     }
+    const UnderwearLook look = uw->second;
     static const uint64_t base_copy = native_of(host, "MISC::_COPY_PED_BASE_OUTFIT_TO_COLLECTION"),
                           kit_type = native_of(host, "MISC::_GET_KIT_TYPE");
     if (!base_copy || !outfit_calls_ready()) {
@@ -4207,6 +4371,8 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         std::fprintf(f, "model %08X\n", g_player_model.load());
         for (uint32_t k : on)
             std::fprintf(f, "%08X\n", k);
+        for (uint32_t k : look.add)
+            std::fprintf(f, "-%08X\n", k);
         std::fclose(f);
     }
     // 0.32.69: the clothes come off the ped by kit type (0.32.67's base outfit load changed nothing). Types from the
@@ -4229,18 +4395,29 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         AppearanceItem d{};
         uint32_t item = 0;
         StyleGroup grp{};
-        if (t >= 0 && t < 32 && (g_random.underwear_types & (1u << t)) && !describe_style(k, d) && !style_of_kit(k, item, grp)) {
-            take_kit_off_wearer(ped, k);
-            remove_kit_from_ped(ped, k);
+        // 0.32.82: the clothing categories the studio takes off; all of it goes in one outfit load with the underwear.
+        if (std::find(look.cats.begin(), look.cats.end(), kit_category(k)) != look.cats.end() &&
+            std::find(look.add.begin(), look.add.end(), k) == look.add.end() && !describe_style(k, d) &&
+            !style_of_kit(k, item, grp)) {
+            g_take_off.push_back(k);
             g_underwear_removed.push_back(k);
             line_off += w;
             ++off;
         }
     }
     g_dressing = false;
+    g_underwear_added.clear();
+    for (uint32_t k : look.add)
+        if (std::find(on.begin(), on.end(), k) == on.end()) {
+            g_put_on_extra.push_back(k);
+            g_underwear_added.push_back(k);
+        }
+    start_dressing(ped, uw_model, true);
+    g_underwear_check_at = GetTickCount64() + 1500;
     if (!line_all.empty())
         log("underwear: worn kits (kit:type:category):%s", line_all.c_str());
-    log("underwear: on, %zu clothing kits off:%s", off, line_off.substr(0, 150).c_str());
+    log("underwear: on, %zu clothing kits off, %zu underwear kits on:%s", off, g_underwear_added.size(),
+        line_off.substr(0, 150).c_str());
     (void)base_copy;
     g_no_store = true;
     g_underwear_on = true;
@@ -4266,6 +4443,16 @@ std::vector<uint32_t> worn_style_kits_of(const std::vector<uint32_t>& kits, uint
 
 void restore_verify_tick(EntityHandle ped)
 {
+    if (!g_restore_inv_off.empty() && g_state != Dress::Loading) {
+        size_t n = 0;
+        if (g_restore_inv_inventory && inventory_calls_ready())
+            for (uint32_t k : g_restore_inv_off)
+                if (inventory_item_worn(g_restore_inv_inventory, k) &&
+                    take_off_inventory_item(g_restore_inv_inventory, k) == TakeOff::Asked)
+                    ++n;
+        log("random look: put back: %zu rolled NPC styles taken off the inventory after the load", n);
+        g_restore_inv_off.clear();
+    }
     if (!g_restore_check_at || GetTickCount64() < g_restore_check_at || !g_verify_backup)
         return;
     if (g_state == Dress::Loading || g_random_on.load())
@@ -5165,6 +5352,11 @@ void kept_styles_forget()
     g_look_check_off = false;
     g_look_strikes = 0;
     log("kept NPC styles forgotten");
+}
+
+uint32_t take_tattoo_camera_pad()
+{
+    return g_camera_pad.exchange(0);
 }
 
 } // namespace extshops
