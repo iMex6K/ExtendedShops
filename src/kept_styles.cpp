@@ -455,6 +455,7 @@ double g_since_watch = 0.0;
 double g_since_save = 0.0;
 std::atomic<bool> g_redress_asked{false};
 std::atomic<bool> g_random_asked{false}; // the menu's random look
+std::atomic<bool> g_loop_armed{false}; // 0.32.134 (Nico): the Loop row only sets the time, Randomize starts / stops
 std::atomic<bool> g_random_loop{false};  // ... again every loop_seconds until switched off
 RandomLookOptions g_random;
 // 0.32.17: random mode (menu toggle "Random look"): the look before it is kept in a backup and comes back when the
@@ -4094,6 +4095,40 @@ int menu_cursor_clamped(const std::vector<MenuItem>& rows)
     return c;
 }
 
+// 0.32.134: a line under the menu explaining the focused row (Nico: what does the chosen style do?)
+std::string menu_caption(const MenuItem& it)
+{
+    static const char* const kStyleText[] = {
+        "Hair and hair color only, sometimes light makeup",
+        "A few tattoos (up to 2) and maybe one piercing, makeup half the time",
+        "Up to 4 tattoos and 2 piercings, makeup as set in the ini",
+        "Always makeup, 1 to 3 piercings, hardly any tattoos",
+        "2 to 7 tattoos, 1 to 3 piercings, mostly makeup",
+        "Lots of tattoos (6 to 12), almost no piercings",
+        "Many piercings (3 to 6), some tattoos, always makeup",
+        "Everything at once: 5 to 12 tattoos, 2 to 6 piercings, makeup",
+    };
+    switch (it.type) {
+    case MenuRow::Randomize:
+        return !g_loop_armed.load() ? "A new random look now"
+               : g_random_loop.load() ? "The loop is running: press to stop it"
+                                      : "Press to start the loop (Loop sets the time)";
+    case MenuRow::Save: return "Keep this look when the random look closes";
+    case MenuRow::Previous: return "Back to the look before this one";
+    case MenuRow::Kind: return "What a new look changes";
+    case MenuRow::Style: {
+        const int st = std::clamp(g_random_style.load(), 0, static_cast<int>(std::size(kStyleText)) - 1);
+        return kStyleText[st];
+    }
+    case MenuRow::Loop: return "Set the time between looks, then start it with Randomize";
+    case MenuRow::Underwear: return "Off, a studio set or one of your own sets";
+    case MenuRow::UnderwearSave: return "Put on a bikini from the wardrobe first, then save it";
+    case MenuRow::Group: return "Select: all on or off \xC2\xB7 right: open \xC2\xB7 left: close";
+    case MenuRow::Tag: return "Select: use this in random looks or not";
+    default: return "";
+    }
+}
+
 void random_panel_tick()
 {
     static int last = -1;
@@ -4137,14 +4172,21 @@ void random_panel_tick()
         const MenuItem& it = rows[r];
         const std::string sel = r == cur ? "1" : "0";
         switch (it.type) {
-        case MenuRow::Randomize: menu += "[" + sel + "b|Randomize|\n"; break;
+        case MenuRow::Randomize:
+            if (!g_loop_armed.load())
+                menu += "[" + sel + "b|Randomize|\n";
+            else if (g_random_loop.load())
+                menu += "[" + sel + "c|\xE2\x96\xA0 Stop loop|running\n";
+            else
+                menu += "[" + sel + "o|\xE2\x96\xB6 Start loop|every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s\n";
+            break;
         case MenuRow::Save: menu += "[" + sel + "b|Save this look|\n"; break;
         case MenuRow::Previous: menu += "[" + sel + "b|Previous look|\n"; break;
         case MenuRow::Kind: menu += "[" + sel + "v|Randomizes|" + random_what_title(what) + "\n"; break;
         case MenuRow::Style: menu += "[" + sel + "v|Style|" + random_style_title(g_random_style.load()) + "\n"; break;
         case MenuRow::Loop:
-            menu += "[" + sel + "v|Loop|" + (g_random_loop.load() ? "every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s"
-                                                                   : std::string("off")) + "\n";
+            menu += "[" + sel + "v|Loop|" + (g_loop_armed.load() ? "every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s"
+                                                                  : std::string("Off")) + "\n";
             break;
         case MenuRow::Underwear:
             menu += "[" + sel + "v|Underwear|" + (g_uw_choice.load() < 0 ? std::string("Off") : underwear_set_name()) + "\n";
@@ -4167,6 +4209,7 @@ void random_panel_tick()
     }
     if (first + kVisible < total)
         menu += "=\xE2\x96\xBC more\n";
+    menu += "=" + menu_caption(rows[cur]) + "\n"; // 0.32.134 (Nico): what the focused row does
     const std::string text =
         (g_random_loop.load() ? "~+Loop on \xC2\xB7 next look in " + std::to_string((g_loop_left_ms.load() + 999) / 1000) + " s\n%" +
                                     std::to_string(1000 - std::min(1000, g_loop_left_ms.load() * 1000 / every_ms))
@@ -4332,6 +4375,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 // The look is put back from the full copy; the mod's own dressing waits until that load is through (0.32.65 dressed
 // at once from the still bare ped, so the clothes did not come back).
 uint64_t g_underwear_redress_at = 0;
+bool underwear_busy() { return g_underwear_on || g_underwear_redress_at || g_underwear_want.load() >= 0; }
 std::vector<uint32_t> g_underwear_removed; // the kits underwear only took off (script thread)
 uint32_t g_underwear_release = 0; // a collection to let go together with the redress
 
@@ -5077,22 +5121,17 @@ bool menu_value_change(int dir)
         return true;
     }
     case MenuRow::Loop: {
-        // off, 3, 5, 10, 20, 30 s
-        static const int steps[] = {0, 3, 5, 10, 20, 30};
-        const int now = g_random_loop.load() ? std::max(3, g_random.loop_seconds) : 0;
-        int at = 0;
-        for (int i = 0; i < 6; ++i)
-            if (steps[i] <= now)
-                at = i;
-        at = std::clamp(at + dir, 0, 5);
-        if (steps[at] == 0) {
+        // 0.32.134 (Nico): Off, then 3 .. 60 s second by second; nothing starts here (Randomize starts the loop)
+        int now = g_loop_armed.load() ? std::max(3, g_random.loop_seconds) : 2;
+        now = std::clamp(now + dir, 2, 60);
+        if (now < 3) {
+            g_loop_armed = false;
             if (g_random_loop.load())
                 set_random_loop(false, true);
         } else {
-            g_random.loop_seconds = steps[at];
-            g_loop_change = steps[at];
-            if (!g_random_loop.load())
-                set_random_loop(true, true);
+            g_loop_armed = true;
+            g_random.loop_seconds = now;
+            g_loop_change = now;
         }
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
         g_random_include_gen.fetch_add(1);
@@ -5168,18 +5207,31 @@ void random_pad_tick(const vise::Host& host)
         const MenuItem it = rows[menu_cursor_clamped(rows)];
         switch (it.type) {
         case MenuRow::Randomize:
-            g_random_asked = true;
-            play_sound_cue(SoundCue::Tick);
-            log("random look: new look asked in the panel menu");
+            if (g_loop_armed.load()) {
+                const bool start = !g_random_loop.load();
+                set_random_loop(start, true);
+                if (start)
+                    g_random_asked = true;
+                play_sound_cue(start ? SoundCue::On : SoundCue::Off);
+                log("random look: loop %s with Randomize", start ? "started" : "stopped");
+            } else {
+                g_random_asked = true;
+                play_sound_cue(SoundCue::Tick);
+                log("random look: new look asked in the panel menu");
+            }
+            g_random_include_gen.fetch_add(1);
             break;
         case MenuRow::Save: g_pad_events.fetch_or(128); break;
         case MenuRow::Previous: g_pad_events.fetch_or(64); break;
         case MenuRow::Kind: ev_next_kind(1); break;
         case MenuRow::Style: kept_styles_random_style_next(); break;
         case MenuRow::Loop: {
-            const bool on = !g_random_loop.load(std::memory_order_relaxed);
-            set_random_loop(on, true);
-            play_sound_cue(on ? SoundCue::On : SoundCue::Off);
+            const bool armed = !g_loop_armed.load();
+            g_loop_armed = armed;
+            if (!armed && g_random_loop.load())
+                set_random_loop(false, true);
+            play_sound_cue(armed ? SoundCue::On : SoundCue::Off);
+            g_random_include_gen.fetch_add(1);
             break;
         }
         case MenuRow::Underwear: {
@@ -5459,7 +5511,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_dressed = false;
         if (const uint32_t tile = ped.valid() && !loading ? g_remove_asked.exchange(0) : 0)
             remove_styles(host, ped, model, tile);
-        else if (ped.valid() && !loading && g_restore_asked.load() && restore_look(ped, model))
+        else if (ped.valid() && !loading && g_restore_asked.load() && !underwear_busy() && restore_look(ped, model))
             g_restore_asked = false;
         else if (ped.valid() && !loading && g_random_asked.exchange(false))
             apply_random_look(host, ped, model);
@@ -5606,7 +5658,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         remove_styles(host, ped, model, tile);
         return;
     }
-    if (g_restore_asked.load() && restore_look(ped, model)) {
+    if (g_restore_asked.load() && !underwear_busy() && restore_look(ped, model)) {
         g_restore_asked = false;
         return;
     }
@@ -6036,8 +6088,12 @@ void kept_styles_random_mode(bool on)
         g_random_loop = false;
         g_random_asked = false;
         g_restore_asked = true;
-        if (g_random.underwear_auto)
+        // 0.32.134 (Nico 15:52): leaving in underwear kept it on: the clothes always come back first
+        if (g_underwear_on || g_uw_choice.load() >= 0) {
+            g_uw_choice = -1;
+            g_uw_apply_at = 0;
             g_underwear_want = 0;
+        }
     }
     log("random look %s", on ? "on: the look is backed up, then a random one" : "off: the look before it is put back");
     if (g_random_state_changed)
