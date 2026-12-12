@@ -76,7 +76,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.86";
+constexpr const char* kVersion = "0.32.90";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -266,6 +266,8 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.inc_makeup = num_once(L"everything_makeup", 1, 0, 1) != 0;
     g_random.inc_tattoos = num_once(L"everything_tattoos", 1, 0, 1) != 0;
     g_random.inc_piercings = num_once(L"everything_piercings", 1, 0, 1) != 0;
+    g_random.inc_grillz = num_once(L"everything_grillz", 1, 0, 1) != 0;
+    g_random.grill_mouth = num_once(L"grill_mouth", 1, 0, 1) != 0;
     g_random.panel = num(L"panel", 1, 0, 1) != 0;
     if (GetPrivateProfileIntW(L"Random", L"panel", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
         WritePrivateProfileStringW(L"Random", L"panel", L"1", g_ini.c_str());
@@ -316,9 +318,9 @@ void VISE_CALL on_loop_speed(void*)
 void VISE_CALL on_random_include(void* user, int32_t on)
 {
     static const wchar_t* keys[] = {L"everything_hair", L"everything_hair_colour", L"everything_makeup", L"everything_tattoos",
-                                    L"everything_piercings"};
+                                    L"everything_piercings", L"everything_grillz"};
     const int kind = static_cast<int>(reinterpret_cast<intptr_t>(user));
-    if (kind < 0 || kind > 4)
+    if (kind < 0 || kind > 5)
         return;
     extshops::kept_styles_set_random_include(kind, on != 0);
     WritePrivateProfileStringW(L"Random", keys[kind], on ? L"1" : L"0", g_ini.c_str());
@@ -601,9 +603,10 @@ void try_register_menu(double dt)
     {
         // 0.32.67 (Nico: tags): which kinds "Everything" rolls
         static const char* labels[] = {"Random everything: hair", "Random everything: hair colour", "Random everything: make-up",
-                                       "Random everything: tattoos", "Random everything: piercings"};
-        const bool now[] = {g_random.inc_hair, g_random.inc_hair_colour, g_random.inc_makeup, g_random.inc_tattoos, g_random.inc_piercings};
-        for (int i = 0; i < 5; ++i)
+                                       "Random everything: tattoos", "Random everything: piercings", "Random everything: grillz"};
+        const bool now[] = {g_random.inc_hair, g_random.inc_hair_colour, g_random.inc_makeup, g_random.inc_tattoos, g_random.inc_piercings,
+                            g_random.inc_grillz};
+        for (int i = 0; i < 6; ++i)
             ext->register_toggle(page, labels[i], "On: \"Everything\" rolls this kind too. Off: it stays as it is (saved in the ini)",
                                  now[i] ? 1 : 0, &on_random_include, reinterpret_cast<void*>(static_cast<intptr_t>(i)), next_handle());
     }

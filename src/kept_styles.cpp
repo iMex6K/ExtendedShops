@@ -3183,7 +3183,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     if (g_random_on.load(std::memory_order_relaxed))
         take_look_backup(ped, model, inventory);
     // The pools: NPC styles the game has loaded now (others cannot go on), the game's own styles this character owns.
-    RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings, makeup;
+    RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings, makeup, grillz;
     for (uint32_t kit : kVirtualHairKits)
         if (random_style_usable(kit))
             hair.npc.push_back(kit);
@@ -3196,6 +3196,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                          : a.group == StyleGroup::Tattoos                       ? &tattoos
                          : a.group == StyleGroup::Piercings                     ? &piercings
                          : a.group == StyleGroup::Makeup                        ? &makeup
+                         : a.group == StyleGroup::Grills                        ? &grillz
                                                                                 : nullptr;
         if (p && random_style_usable(a.hash))
             p->npc.push_back(a.hash);
@@ -3209,6 +3210,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                              : a.group == StyleGroup::Tattoos                       ? &tattoos
                              : a.group == StyleGroup::Piercings                     ? &piercings
                              : a.group == StyleGroup::Makeup                        ? &makeup
+                             : a.group == StyleGroup::Grills                        ? &grillz
                                                                                     : nullptr;
             if (p && inventory_item_count(inventory, a.hash) > 0)
                 p->game.push_back(a.hash);
@@ -3251,6 +3253,12 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const bool do_hair = do_hair_style || do_hair_colour, do_makeup = (all && ro.inc_makeup) || what == RandomWhat::Makeup;
     const bool do_tattoos = (all && ro.inc_tattoos) || what == RandomWhat::Tattoos;
     const bool do_piercings = (all && ro.inc_piercings) || what == RandomWhat::Piercings;
+    // 0.32.90 (Nico): grillz as a kind of their own; in "Everything" now and then (more often in the louder styles).
+    const bool do_grillz = (all && ro.inc_grillz) || what == RandomWhat::Grillz;
+    static constexpr int kGrillChance[] = {0, 10, 20, 25, 40, 25, 50, 60};
+    const bool grill_rolled = !forced && do_grillz && (!all || roll(1, 100) <= kGrillChance[style]);
+    if (grill_rolled)
+        add(pick(grillz));
     if (do_hair_style && !forced)
         add(pick(hair));
     if (do_hair_colour && !forced)
@@ -3337,9 +3345,11 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     uint32_t rolled_groups = (do_hair ? group_bit(StyleGroup::Hair) : 0u) | (do_makeup ? group_bit(StyleGroup::Makeup) : 0u) |
                              (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) |
                              (do_piercings ? group_bit(StyleGroup::Piercings) : 0u) |
-                             (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u);
+                             (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u) |
+                             (do_grillz ? group_bit(StyleGroup::Grills) : 0u);
     if (all)
         rolled_groups |= kStripGroups & ~((ro.inc_makeup ? 0u : group_bit(StyleGroup::Makeup)) |
+                                          (ro.inc_grillz ? 0u : group_bit(StyleGroup::Grills)) |
                                           (ro.inc_tattoos ? 0u : group_bit(StyleGroup::Tattoos)) |
                                           (ro.inc_piercings ? 0u : group_bit(StyleGroup::Piercings)));
     // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.
@@ -3432,6 +3442,9 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             log("random look: %zu rolled NPC styles are not loaded yet, their outfits are asked for", g_random_wait_kits.size());
     }
     start_dressing(ped, model, true);
+    if (do_grillz)
+        log("random look: grillz pool NPC/own %zu/%zu, %s", grillz.npc.size(), grillz.game.size(),
+            grill_rolled ? "one rolled" : "none this time");
     log("random look (%s, %s%s) for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
         "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d wanted, piercings %d of %d; "
         "%zu NPC styles kept, %zu own styles (%zu put on through inventory %08X), %zu older kept styles taken off; %llu ms",
@@ -3834,6 +3847,7 @@ const char* random_what_title(RandomWhat w)
     case RandomWhat::Piercings: return "Piercings";
     case RandomWhat::Makeup: return "Make-up";
     case RandomWhat::Beard: return "Beard";
+    case RandomWhat::Grillz: return "Grillz";
     default: return "?";
     }
 }
@@ -3884,7 +3898,7 @@ void random_panel_tick()
             std::string off;
             const std::pair<bool, const char*> inc[] = {{o.inc_hair, "hair"}, {o.inc_hair_colour, "hair colour"},
                                                         {o.inc_makeup, "make-up"}, {o.inc_tattoos, "tattoos"},
-                                                        {o.inc_piercings, "piercings"}};
+                                                        {o.inc_piercings, "piercings"}, {o.inc_grillz, "grillz"}};
             for (const auto& [yes, name] : inc)
                 if (!yes)
                     off += (off.empty() ? "" : ", ") + std::string(name);
@@ -4589,12 +4603,90 @@ void random_pad_tick(const vise::Host& host)
     }
 }
 
+// 0.32.90 (Nico: in grillz mode Lucia opens her mouth as in the shop). The shop plays a facial clip from its
+// dictionary (shared.cs func_31A285 / func_20BDD7): intro once, then the loop whenever nothing of it plays, the outro
+// at the end. Female dictionary 5AAF78B4 (C133C6BC, 7431C6D6, 5E1165D5), male 151CF4DB (5C84FC6C, 67EA706D, 02CC121D).
+void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
+{
+    static bool open = false;
+    static uint64_t next = 0;
+    static EntityHandle open_ped{};
+    static uint32_t open_dict = 0, open_outro = 0;
+    static const uint64_t play = native_of(host, "PED::PLAY_FACIAL_ANIM"),
+                          playing = native_of(host, "ENTITY::IS_ENTITY_PLAYING_ANIM"),
+                          request = native_of(host, "STREAMING::REQUEST_ANIM_DICT"),
+                          loaded = native_of(host, "STREAMING::HAS_ANIM_DICT_LOADED");
+    if (!play || !playing || !request || !loaded)
+        return;
+    const auto clip = [&](EntityHandle p, uint32_t anim, uint32_t dict) {
+        vise::NativeCall c;
+        c.push_handle({p.lo, p.hi});
+        c.push_u32(anim);
+        c.push_u32(dict);
+        return host.invoke_native(play, c) == VISE_OK;
+    };
+    const bool want = g_random.grill_mouth && g_random_on.load() && in_game && ped.valid() && !shop_menu_open() &&
+                      static_cast<RandomWhat>(g_random_what.load()) == RandomWhat::Grillz;
+    if (!want) {
+        if (open) {
+            open = false;
+            if (open_ped.valid() && in_game)
+                clip(open_ped, open_outro, open_dict);
+            log("random look: grillz mouth closed again");
+        }
+        return;
+    }
+    if (GetTickCount64() < next)
+        return;
+    next = GetTickCount64() + 200;
+    const bool female = g_player_model.load() == kLuciaModel;
+    const uint32_t dict = female ? 0x5AAF78B4u : 0x151CF4DBu;
+    const uint32_t intro = female ? 0xC133C6BCu : 0x5C84FC6Cu, loop = female ? 0x7431C6D6u : 0x67EA706Du,
+                   outro = female ? 0x5E1165D5u : 0x02CC121Du;
+    {
+        vise::NativeCall c;
+        c.push_u32(dict);
+        if (host.invoke_native(loaded, c) != VISE_OK || !c.return_u32()) {
+            vise::NativeCall r;
+            r.push_u32(dict);
+            host.invoke_native(request, r);
+            static uint32_t told = 0;
+            if (told != dict) {
+                told = dict;
+                log("random look: grillz mouth: clip dictionary %08X asked for", dict);
+            }
+            return;
+        }
+    }
+    const auto is_playing = [&](uint32_t anim) {
+        vise::NativeCall c;
+        c.push_handle({ped.lo, ped.hi});
+        c.push_u32(dict);
+        c.push_u32(anim);
+        c.push_i32(1);
+        return host.invoke_native(playing, c) == VISE_OK && c.return_u32() != 0;
+    };
+    if (!open) {
+        const bool ok = clip(ped, intro, dict);
+        open = true;
+        open_ped = ped;
+        open_dict = dict;
+        open_outro = outro;
+        log("random look: grillz mouth open (clip %08X of %08X %s)", intro, dict, ok ? "played" : "NOT played");
+        return;
+    }
+    if (!is_playing(loop) && !is_playing(intro))
+        clip(ped, loop, dict);
+}
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
     random_pad_tick(host);
     face_cam_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                   !g_in_loading);
+    mouth_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+               !g_in_loading);
     underwear_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                    !g_in_loading);
     restore_verify_tick(EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
@@ -5199,6 +5291,7 @@ const char* random_what_name(RandomWhat w)
     case RandomWhat::Piercings: return "piercings";
     case RandomWhat::Makeup: return "make-up";
     case RandomWhat::Beard: return "beard";
+    case RandomWhat::Grillz: return "grillz";
     default: return "?";
     }
 }
@@ -5304,8 +5397,9 @@ const char* kept_styles_random_style_name() { return random_style_title(g_random
 
 void kept_styles_set_random_include(int kind, bool on)
 {
-    bool* f[] = {&g_random.inc_hair, &g_random.inc_hair_colour, &g_random.inc_makeup, &g_random.inc_tattoos, &g_random.inc_piercings};
-    if (kind >= 0 && kind < 5)
+    bool* f[] = {&g_random.inc_hair, &g_random.inc_hair_colour, &g_random.inc_makeup, &g_random.inc_tattoos, &g_random.inc_piercings,
+                 &g_random.inc_grillz};
+    if (kind >= 0 && kind < 6)
         *f[kind] = on;
     g_random_include_gen.fetch_add(1);
     play_sound_cue(on ? SoundCue::Up : SoundCue::Down);
