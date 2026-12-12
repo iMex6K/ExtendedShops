@@ -426,6 +426,7 @@ double g_since_watch = 0.0;
 double g_since_save = 0.0;
 std::atomic<bool> g_redress_asked{false};
 std::atomic<bool> g_random_asked{false}; // the menu's random look
+std::atomic<bool> g_random_loop{false};  // ... again every loop_seconds until switched off
 RandomLookOptions g_random;
 int g_retries_left = 0;  // more tries after a dressing that could not take every kept style
 double g_retry_at = 0.0; // seconds until that try, 0 = none
@@ -2190,7 +2191,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         inventory = g_inventory.load(std::memory_order_relaxed);
     const bool can_own = inventory && inventory_calls_ready();
     // The pools: NPC styles the game has loaded now (others cannot go on), the game's own styles this character owns.
-    RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings;
+    RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings, makeup;
     for (uint32_t kit : kVirtualHairKits)
         if (kit_in_store_now(kit))
             hair.npc.push_back(kit);
@@ -2202,6 +2203,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                          : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
                          : a.group == StyleGroup::Tattoos                       ? &tattoos
                          : a.group == StyleGroup::Piercings                     ? &piercings
+                         : a.group == StyleGroup::Makeup                        ? &makeup
                                                                                 : nullptr;
         if (p && kit_in_store_now(a.hash))
             p->npc.push_back(a.hash);
@@ -2214,6 +2216,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                              : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
                              : a.group == StyleGroup::Tattoos                       ? &tattoos
                              : a.group == StyleGroup::Piercings                     ? &piercings
+                             : a.group == StyleGroup::Makeup                        ? &makeup
                                                                                     : nullptr;
             if (p && inventory_item_count(inventory, a.hash) > 0)
                 p->game.push_back(a.hash);
@@ -2237,6 +2240,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     };
     add(pick(hair));
     add(pick(hair_colour));
+    // One make-up (the game lets a character wear one at a time), with makeup_chance percent.
+    const bool makeup_rolled = roll(1, 100) <= g_random.makeup_chance;
+    if (makeup_rolled)
+        add(pick(makeup));
     const bool beard_wanted = g_random.beard && model != kLuciaModel;
     if (beard_wanted) {
         add(pick(beard));
@@ -2334,11 +2341,12 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     g_dressing = false;
     start_dressing(ped, model, true);
     log("random look for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
-        "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu; tattoos %d of %d wanted, piercings %d of %d; "
+        "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d wanted, piercings %d of %d; "
         "%zu NPC styles kept, %zu own styles (%zu put on through inventory %08X), %zu older kept styles taken off; %llu ms",
         model, line.c_str(), hair.npc.size(), hair.game.size(), hair_colour.npc.size(), hair_colour.game.size(),
         beard.npc.size(), beard.game.size(), beard_wanted ? "on" : "off", beard_colour.npc.size(), beard_colour.game.size(),
-        tattoos.npc.size(), tattoos.game.size(), piercings.npc.size(), piercings.game.size(), tattoos_got, tattoos_wanted,
+        tattoos.npc.size(), tattoos.game.size(), piercings.npc.size(), piercings.game.size(), makeup.npc.size(),
+        makeup.game.size(), makeup_rolled ? "rolled" : "not rolled", tattoos_got, tattoos_wanted,
         piercings_got, piercings_wanted, npc, own, own_asked, inventory, dropped.size(),
         static_cast<unsigned long long>(GetTickCount64() - started));
 }
@@ -2610,6 +2618,16 @@ int g_companion_tries = 0; // right after a load the other character's inventory
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
+    if (g_random_loop.load(std::memory_order_relaxed)) {
+        // Not while a shop menu is open or a look is still loading; the first roll comes right after switching on.
+        static double since = 1e9;
+        since += dt;
+        if (since >= std::max(3, g_random.loop_seconds) && g_state == Dress::Idle && !shop_menu_open() &&
+            !g_random_asked.load(std::memory_order_relaxed)) {
+            since = 0.0;
+            g_random_asked = true;
+        }
+    }
     {
         // Research while the price range is on: every call the game makes about one NPC hairstyle (the first tile
         // of the barbers' NPC tab), from the moment a shop builds its lists.
@@ -3199,6 +3217,11 @@ bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, ou
 void kept_styles_redress_now() { g_redress_asked = true; }
 void kept_styles_set_random(const RandomLookOptions& o) { g_random = o; }
 void kept_styles_random_look() { g_random_asked = true; }
+void kept_styles_random_loop(bool on)
+{
+    g_random_loop = on;
+    log("random look loop %s (every %d s)", on ? "on" : "off", std::max(3, g_random.loop_seconds));
+}
 
 std::vector<uint32_t> kept_style_kits()
 {

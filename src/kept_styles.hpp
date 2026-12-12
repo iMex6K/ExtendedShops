@@ -51,11 +51,14 @@ struct RandomLookOptions {
     bool beard = false;         // also a beard and a beard colour (Jason only)
     int tattoos_max = 8;        // 0..tattoos_max tattoos
     int piercings_max = 4;      // 0..piercings_max piercings
+    int loop_seconds = 10;      // the loop's interval
+    int makeup_chance = 80;     // percent: one make-up
     int npc_weight = 150;       // an NPC style's weight against a game style's 100
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
 };
 void kept_styles_set_random(const RandomLookOptions& o);
 void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen
+void kept_styles_random_loop(bool on); // a new random look every loop_seconds while on (not kept over a game start)
 
 // Reads the kept styles from `file` (KeptStyles.txt).
 void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log)(const std::string&));

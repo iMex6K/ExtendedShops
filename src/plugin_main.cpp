@@ -61,7 +61,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.13";
+constexpr const char* kVersion = "0.32.14";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -148,6 +148,8 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.tattoos_max = num(L"tattoos_max", 8, 0, 30);
     g_random.piercings_max = num(L"piercings_max", 4, 0, 12);
     g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
+    g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
+    g_random.loop_seconds = num(L"loop_seconds", 10, 3, 3600);
     g_random.replace_all = num(L"replace_all", 1, 0, 1) != 0;
     // Written once with comments, so the keys can be found.
     if (GetPrivateProfileIntW(L"Random", L"tattoos_max", -1, g_ini.c_str()) == static_cast<UINT>(-1)) {
@@ -155,6 +157,10 @@ void load_random_options(const extshops::RuleSettings& s)
         WritePrivateProfileStringW(L"Random", L"piercings_max", std::to_wstring(g_random.piercings_max).c_str(), g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"replace_all", g_random.replace_all ? L"1" : L"0", g_ini.c_str());
     }
+    if (GetPrivateProfileIntW(L"Random", L"loop_seconds", 0, g_ini.c_str()) == 0)
+        WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(g_random.loop_seconds).c_str(), g_ini.c_str());
+    if (GetPrivateProfileIntW(L"Random", L"makeup_chance", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
+        WritePrivateProfileStringW(L"Random", L"makeup_chance", std::to_wstring(g_random.makeup_chance).c_str(), g_ini.c_str());
     if (GetPrivateProfileIntW(L"Random", L"npc_weight", 0, g_ini.c_str()) == 0) {
         WritePrivateProfileStringW(L"Random", L"npc_chance", nullptr, g_ini.c_str()); // 0.32.11's key
         WritePrivateProfileStringW(L"Random", L"npc_weight", std::to_wstring(g_random.npc_weight).c_str(), g_ini.c_str());
@@ -163,6 +169,7 @@ void load_random_options(const extshops::RuleSettings& s)
 }
 
 void VISE_CALL on_random_look(void*) { extshops::kept_styles_random_look(); }
+void VISE_CALL on_random_loop(void*, int32_t on) { extshops::kept_styles_random_loop(on != 0); }
 
 // ---- settings changed from the menu --------------------------------------------------------------------------------
 
@@ -259,8 +266,10 @@ void try_register_menu(double dt)
                          "Off: like in the game, every shop has its own range of the mod's styles",
                          s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, nullptr, next_handle());
     ext->register_action(page, "Random look",
-                         "A random hairstyle and hair colour, a random number of tattoos and piercings (free; each NPC style 1.5 times as likely as a game style)",
+                         "A random hairstyle, hair colour and make-up, a random number of tattoos and piercings (free; each NPC style 1.5 times as likely as a game style)",
                          &on_random_look, nullptr, next_handle());
+    ext->register_toggle(page, "Random look loop", "A new random look every 10 s ([Random] loop_seconds) until switched off",
+                         0, &on_random_loop, nullptr, next_handle());
     ext->register_toggle(page, "Random look: beard too", "The random look also gives Jason a beard with a random colour",
                          s.random_beard, &on_toggle<&S::random_beard>, nullptr, next_handle());
     if (s.developer)
