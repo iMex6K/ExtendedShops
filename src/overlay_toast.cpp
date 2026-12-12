@@ -1082,14 +1082,11 @@ bool overlay_side_panel(const std::string& title, const std::string& text)
     return true;
 }
 
-<<<<<<< HEAD
 void overlay_logo_mark(bool show)
 {
     if (const DWORD id = g_thread_id.load())
         PostThreadMessageW(id, kMarkMsg, show ? 1 : 0, 0);
 }
-=======
 void overlay_set_corner(int corner) { g_corner = std::clamp(corner, 0, 3); }
->>>>>>> origin/claude/project-thread-uc2csd
 
 } // namespace extshops
