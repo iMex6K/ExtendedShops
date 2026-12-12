@@ -147,8 +147,11 @@ void step(const vise::Host& host, int direction)
     }
     const std::vector<uint32_t> candidates = tattoo_camera_candidates(studio);
     if (candidates.empty()) {
+        char why[160];
+        std::snprintf(why, sizeof why, "tattoo camera: key pressed, but list %08X of studio %08X is in no tattoo zone",
+                      last_studio_node(), studio);
         if (g_log)
-            g_log("tattoo camera: key pressed, but the studio's current list is no NPC tattoo tab");
+            g_log(why);
         return;
     }
     const uint32_t now = pose_stand_in(kit);
