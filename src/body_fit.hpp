@@ -18,6 +18,7 @@ void body_fit_material_test(bool on);
 // Game thread, from kept_styles_tick: the player's ped and model. Returns kits the player wears whose model was
 // changed just now (they must be taken off and put on again to show it).
 std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt);
-void body_fit_on_preview(uint32_t kit); // a shop previews a kit: point it at the played body's model first
+void body_fit_on_preview(uint32_t kit);
+void body_fit_shutdown(); // puts the game's own models back // a shop previews a kit: point it at the played body's model first
 
 } // namespace extshops

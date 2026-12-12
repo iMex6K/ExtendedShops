@@ -21,7 +21,19 @@ constexpr uint32_t kJason = 0x1545B75Du, kLucia = 0x3F959856u;
 constexpr uint64_t kGoodGrillMaterial[3] = {0xD2288F458AC8C7E2ull, 0x13B3A5B916AC7F30ull, 0x8DC90D4805245ED9ull};
 
 uintptr_t g_base = 0;
-std::atomic<bool> g_on{true}, g_material{false};
+std::atomic<bool> g_on{true}, g_material{true};
+// Material sets (2nd hash of a part) each grill model is drawn with by the game's own kits. Another set (an NPC grill's,
+// made for a model of the other body) draws black: such a part gets kGoodGrillMaterial, which both models use.
+constexpr uint64_t kFemaleGrillSets[] = {0xDB74B93326BEAF3Full, 0x6EB9DCFFA44D73E3ull, 0xD2288F458AC8C7E2ull};
+constexpr uint64_t kMaleGrillSets[] = {0x010BEF701CBAF3B7ull, 0xD2288F458AC8C7E2ull};
+bool set_works(uint64_t model, uint64_t material)
+{
+    if (model == 0x9B29D574E588E437ull)
+        return std::find(std::begin(kFemaleGrillSets), std::end(kFemaleGrillSets), material) != std::end(kFemaleGrillSets);
+    if (model == 0x2767914AD41EAA07ull)
+        return std::find(std::begin(kMaleGrillSets), std::end(kMaleGrillSets), material) != std::end(kMaleGrillSets);
+    return true;
+}
 void (*g_log)(const std::string&) = nullptr;
 
 bool copy(void* dst, uintptr_t src, size_t n)
@@ -108,15 +120,17 @@ int fit_kit(uint32_t kit, int rig)
             if (!copy(v, at, sizeof v))
                 break;
             const RigPair* p = pair_for(v[0], rig);
-            // a grill already on this body's model (swapped by an earlier instance of the mod) for the colour test
+            // a grill already on this body's model (swapped by an earlier instance of the mod) whose material set
+            // that model cannot draw (black)
             const uint64_t own_grill = rig == 1 ? 0x9B29D574E588E437ull : 0x2767914AD41EAA07ull;
-            const bool recolour = !p && g_material && v[0] == own_grill && std::memcmp(v + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial) != 0 &&
-                                  k != kit; // only kits that take the model from a base kit (NPC grills), not the game's own
+            const bool recolour = !p && g_material && v[0] == own_grill && !set_works(v[0], v[1]);
             if (!p && !recolour)
                 continue;
             uint64_t n[4] = {p ? p->to : v[0], v[1], v[2], v[3]};
-            if (g_material && is_grill(n[0]))
+            if (g_material && is_grill(n[0]) && !set_works(n[0], n[1]))
                 std::memcpy(n + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial);
+            if (!std::memcmp(n, v, sizeof n))
+                continue;
             if (!write_mem(at, n, sizeof n))
                 continue;
             Patch pt{at, {}, {}, kit};
@@ -124,9 +138,9 @@ int fit_kit(uint32_t kit, int rig)
             std::memcpy(pt.mine, n, sizeof n);
             g_patches.push_back(pt);
             ++changed;
-            if (g_log) {
+            if (g_log && changed == 1) {
                 char line[200];
-                std::snprintf(line, sizeof line, "body fit: kit %08X (record of %08X) part %u model %016llX -> %016llX for the %s body", kit,
+                std::snprintf(line, sizeof line, "body fit: kit %08X (record of %08X) part %u model %016llX -> %016llX for the %s body (and its other parts)", kit,
                               k, i, static_cast<unsigned long long>(v[0]), static_cast<unsigned long long>(n[0]),
                               rig == 1 ? "female" : "male");
                 g_log(line);
@@ -165,6 +179,11 @@ void body_fit_material_test(bool on)
     g_material = on;
     std::lock_guard<std::mutex> l(g_mx);
     undo_all(); // the next tick fits again, with or without the material
+}
+void body_fit_shutdown()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    undo_all();
 }
 void body_fit_on_preview(uint32_t kit)
 {

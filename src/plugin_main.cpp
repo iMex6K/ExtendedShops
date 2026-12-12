@@ -85,7 +85,7 @@ std::wstring g_ini;
 extshops::StyleRules g_rules;
 uintptr_t g_image_base = 0;
 int g_body_fit = 1;               // [ExtendedShops] body_fit
-bool g_body_fit_material = false; // developer: grill colour test
+bool g_body_fit_material = true;  // grills get a material set their new model draws (developer switch)
 bool g_hooked = false;
 
 // ---- log file: plugins\ExtendedShops\ExtendedShops.log -----------------------------------------------------------
@@ -405,7 +405,7 @@ void VISE_CALL on_body_fit_material(void*)
 {
     g_body_fit_material = !g_body_fit_material;
     extshops::body_fit_material_test(g_body_fit_material);
-    menu_message(g_body_fit_material ? "Grill colour test on" : "Grill colour test off");
+    menu_message(g_body_fit_material ? "Grill material fix on" : "Grill material fix off");
 }
 void VISE_CALL on_worn_styles(void*, int32_t on)
 {
@@ -616,7 +616,7 @@ void try_register_menu(double dt)
                              &on_fit_flatten, nullptr, next_handle());
         ext->register_action(dbg, "Dev: grill test - female grill model", "Male-body grills get the female grill model; then take the grill off and on",
                              &on_fit_swap, nullptr, next_handle());
-        ext->register_action(dbg, "Dev: body fit - grill colour test", "On/off: swapped grills also get a material set that works on the other body's grill",
+        ext->register_action(dbg, "Dev: body fit - grill material on/off", "Default on: swapped grills whose colour would be black get a material set the new model draws",
                              &on_body_fit_material, nullptr, next_handle());
         ext->register_action(dbg, "Dev: grill test - undo", "Undoes the grill test", &on_fit_undo, nullptr, next_handle());
     }
@@ -1101,6 +1101,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::update_check_stop();
     extshops::tick_watch_stop();
     extshops::kept_styles_shutdown();
+    extshops::body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)
     extshops::overlay_stop();
     if (vise_handle_valid(g_tick))
         h.unregister_tick(g_tick);
