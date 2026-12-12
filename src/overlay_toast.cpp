@@ -604,69 +604,51 @@ void side_build()
                 }
                 y += rows_h + u / 2;
             } else if (k == L'[' && rest.size() >= 2) {
-                // 0.32.125 (Nico: buttons over the whole width, a real hover): a menu row "[<sel><type>|label|value";
-                // type b = button, c = tick on, o = tick off, v = value (left / right). Every row spans the panel;
-                // the selected one gets the accent (filled for buttons, tinted with an accent edge for the others).
+                // 0.32.102: a menu row "[<sel><type>|label|value": type c = tick on, o = tick off, v = value
                 const bool sel = rest[0] == L'1';
                 const wchar_t type = rest[1];
                 const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
-                const std::wstring value = parts.size() > 2 && type == L'v' ? parts[2] : std::wstring();
-                HFONT lf = type == L'b' ? f_key : f_line;
-                const SIZE ls = measure(lf, label), vs = measure(f_chip, L"\x2039  " + value + L"  \x203A");
-                const int rh = std::max<int>(ls.cy, vs.cy) + u * 11 / 10, box = ls.cy * 7 / 10;
-                const int inner = u, row_min = std::max<int>(u * 30, (type == L'c' || type == L'o' ? box + u : 0) + ls.cx +
-                                                                       (value.empty() ? 0 : u * 3 + vs.cx) + inner * 2);
+                const std::wstring value = parts.size() > 2 && type == L'v' ? L"\x2039 " + parts[2] + L" \x203A" : std::wstring();
+                const SIZE ls = measure(f_line, label), vs = measure(f_chip, value);
+                const int row = ls.cy + u / 2, box = ls.cy * 7 / 10;
+                const int row_w = std::max<int>({u * 26, static_cast<int>(box + u + ls.cx + u), static_cast<int>(std::max<int>(ls.cx + u * 2, u * 12) + vs.cx + u)});
                 if (draw) {
-                    const int rx = x0 - u / 2, rw = std::max(row_min, w - pad - u / 2 - rx);
-                    const int radius = rh * 2 / 5;
-                    const auto fill_round = [&](int x, int yy, int ww, int hh, COLORREF fill, COLORREF line, int r) {
-                        HBRUSH br = CreateSolidBrush(fill);
-                        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 8), line);
-                        HGDIOBJ ob = SelectObject(mem, br), op = SelectObject(mem, pen);
-                        RoundRect(mem, x, yy, x + ww, yy + hh, r, r);
+                    if (sel)
+                        round_box(x0 - u / 2, y, std::max(row_w, w - pad - u / 2 - x0 + u / 2), row, RGB(70, 40, 62), kAccent);
+                    const int by = y + (row - box) / 2, tx = x0 + box + u;
+                    if (type == L'c' || type == L'o') {
+                        const bool on = type == L'c';
+                        HBRUSH b = CreateSolidBrush(on ? kGreen : kPanel);
+                        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 6), on ? kGreen : kDim);
+                        HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
+                        RoundRect(mem, x0, by, x0 + box, by + box, box / 3, box / 3);
                         SelectObject(mem, ob);
                         SelectObject(mem, op);
-                        DeleteObject(br);
+                        DeleteObject(b);
                         DeleteObject(pen);
-                    };
-                    constexpr COLORREF kTint = RGB(74, 34, 62), kButton = RGB(40, 40, 48);
-                    if (type == L'b')
-                        fill_round(rx, y, rw, rh, sel ? kAccent : kButton, sel ? kAccent : kChipLine, radius);
-                    else if (sel)
-                        fill_round(rx, y, rw, rh, kTint, kAccent, radius);
-                    const int tx = rx + inner;
-                    if (type == L'b') {
-                        text_at(f_key, sel ? kTitle : kLine, rx + (rw - ls.cx) / 2, y + (rh - ls.cy) / 2, label);
-                    } else if (type == L'c' || type == L'o') {
-                        const bool on = type == L'c';
-                        const int by = y + (rh - box) / 2;
-                        fill_round(tx, by, box, box, on ? kGreen : kPanel, on ? kGreen : kDim, box / 3);
                         if (on) {
                             HPEN tick = CreatePen(PS_SOLID, std::max(2, u / 4), kPanel);
                             HGDIOBJ ot = SelectObject(mem, tick);
-                            MoveToEx(mem, tx + box / 4, by + box / 2, nullptr);
-                            LineTo(mem, tx + box * 2 / 5, by + box * 3 / 4);
-                            LineTo(mem, tx + box * 3 / 4, by + box / 4);
+                            MoveToEx(mem, x0 + box / 4, by + box / 2, nullptr);
+                            LineTo(mem, x0 + box * 2 / 5, by + box * 3 / 4);
+                            LineTo(mem, x0 + box * 3 / 4, by + box / 4);
                             SelectObject(mem, ot);
                             DeleteObject(tick);
                         }
-                        text_at(f_line, on || sel ? kTitle : kDim, tx + box + u, y + (rh - ls.cy) / 2, label);
+                        text_at(f_line, on ? kTitle : kDim, tx, y + (row - ls.cy) / 2, label);
+                    } else if (type == L'b') {
+                        // a button row: a pill with the label
+                        const SIZE bs = measure(f_key, label);
+                        round_box(x0, y + u / 8, bs.cx + u * 2, row - u / 4, sel ? kAccent : kKeyBg, sel ? kAccent : kChipLine);
+                        text_at(f_key, kTitle, x0 + u, y + (row - bs.cy) / 2, label);
                     } else {
-                        text_at(f_line, sel ? kTitle : kLine, tx, y + (rh - ls.cy) / 2, label);
-                        // value on the right: ‹ value ›, the arrows light up on the selected row
-                        const SIZE a1 = measure(f_chip, L"\x2039  "), a2 = measure(f_chip, L"  \x203A"), v1 = measure(f_chip, value);
-                        int vx = rx + rw - inner - a2.cx - v1.cx - a1.cx;
-                        const int vy = y + (rh - v1.cy) / 2;
-                        text_at(f_chip, sel ? kTitle : kDim, vx, vy, L"\x2039  ");
-                        vx += a1.cx;
-                        text_at(f_chip, kAccent, vx, vy, value);
-                        vx += v1.cx;
-                        text_at(f_chip, sel ? kTitle : kDim, vx, vy, L"  \x203A");
+                        text_at(f_line, kLine, x0, y + (row - ls.cy) / 2, label);
+                        text_at(f_chip, kAccent, x0 + std::max<int>(ls.cx + u * 2, u * 12), y + (row - vs.cy) / 2, value);
                     }
                 }
-                right = std::max<int>(right, x0 - u / 2 + row_min);
-                y += rh + u / 3;
+                right = std::max<int>(right, x0 + row_w);
+                y += row + u / 6;
             } else if (k == L'>') {
                 const std::vector<std::wstring> parts = split(rest, L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
