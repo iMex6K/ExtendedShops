@@ -2,7 +2,7 @@
 //
 // NPC tattoos have no camera position of their own; they borrow a game tattoo's (native_hooks.cpp). Where that
 // shows the wrong side (a face tattoo on the left cheek, camera on the right), the player looks at the NPC tattoo
-// in the studio and presses Page Up / Page Down (controller: left / right stick click): the tattoo borrows the next / previous camera of its row's
+// in the studio and presses Page Up / Page Down (controller: hold R3 + D-pad right / left, since 0.32.85): the tattoo borrows the next / previous camera of its row's
 // candidates. Since 0.32.76 the mod moves the menu off the tile and back itself, so it shows at once. Picks are kept per studio in TattooCameras.txt.
 #pragma once
 

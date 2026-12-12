@@ -3741,6 +3741,7 @@ GetMaskFn g_get_mask = nullptr;
 std::thread g_pad_thread;
 std::atomic<bool> g_pad_stop{false};
 std::atomic<uint32_t> g_pad_events{0}; // 1 toggle, 2 new look, 4 loop
+std::atomic<uint32_t> g_camera_pad{0}; // 1 next tattoo camera (R3 + right), 2 previous (R3 + left)
 uint16_t g_my_mask = 0;
 
 void set_my_mask(uint16_t want)
@@ -3777,6 +3778,12 @@ void pad_thread_main()
                 g_pad_events.fetch_or(256);
             else if (o.pad_underwear && (pressed & o.pad_underwear) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(512);
+            // 0.32.85: with random mode off, R3 + D-pad right / left steps the studio camera of an NPC tattoo
+            // (tattoo_camera.cpp; Nico 2026-12-12: same combo as the random look).
+            else if (!g_random_on.load(std::memory_order_relaxed) && (pressed & 0x0008))
+                g_camera_pad.fetch_or(1);
+            else if (!g_random_on.load(std::memory_order_relaxed) && (pressed & 0x0004))
+                g_camera_pad.fetch_or(2);
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev);
             if (pressed & o.pad_new)
@@ -5439,6 +5446,11 @@ void kept_styles_forget()
     g_look_check_off = false;
     g_look_strikes = 0;
     log("kept NPC styles forgotten");
+}
+
+uint32_t take_tattoo_camera_pad()
+{
+    return g_camera_pad.exchange(0);
 }
 
 } // namespace extshops

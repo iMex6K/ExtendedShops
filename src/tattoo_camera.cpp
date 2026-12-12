@@ -223,37 +223,18 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
         log("tattoo camera: " + std::to_string(n) + " picked cameras of NPC tattoos read from TattooCameras.txt");
 }
 
-// Controller (XInput, pad 0): left stick click = next camera, right stick click = previous (the studio menus use
-// A, B, the shoulders, the triggers, the D-pad and the right stick's movement).
-static WORD pad_buttons()
-{
-    struct PadState {
-        DWORD packet;
-        WORD buttons;
-        BYTE rest[10];
-    };
-    using GetState = DWORD(WINAPI*)(DWORD, PadState*);
-    static const GetState get = [] {
-        HMODULE pad = GetModuleHandleW(L"xinput1_4.dll");
-        if (!pad)
-            pad = GetModuleHandleW(L"xinput1_3.dll");
-        return pad ? reinterpret_cast<GetState>(reinterpret_cast<void*>(GetProcAddress(pad, "XInputGetState"))) : nullptr;
-    }();
-    PadState state{};
-    return get && get(0, &state) == 0 ? state.buttons : 0;
-}
-
 void tattoo_camera_tick(const vise::Host& host)
 {
     refresh_tick();
     if (g_r.stage)
         return; // no new pick while the menu is moved
+    // Keyboard: Page Up = next, Page Down = previous. Controller (0.32.85, Nico: like the random look): hold R3 +
+    // D-pad right = next, left = previous; the pad thread in kept_styles.cpp hides the combo from the game.
     const int keys[2] = {VK_PRIOR, VK_NEXT};
-    const WORD buttons = pad_buttons();
-    const WORD pad_bits[2] = {0x0040, 0x0080}; // XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB
+    const uint32_t pad = take_tattoo_camera_pad();
     for (int i = 0; i < 2; ++i) {
-        const bool down = (GetAsyncKeyState(keys[i]) & 0x8000) != 0 || (buttons & pad_bits[i]) != 0;
-        if (down && !g_was_down[i])
+        const bool down = (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
+        if ((down && !g_was_down[i]) || (pad & (i == 0 ? 1u : 2u)))
             step(host, i == 0 ? 1 : -1);
         g_was_down[i] = down;
     }
