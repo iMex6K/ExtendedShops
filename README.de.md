@@ -233,8 +233,8 @@ zweite Kachel im Tattoostudio ab (**Remove All Tattoos**, **Remove All Piercings
 
 Im Spiel: <kbd>F4</kbd> → *Extensions & Custom Menus*. ExtendedShops hat dort zwei Seiten:
 
-- **ExtendedShops**: die Shop-Schalter (**All styles in shops**, **Include locked styles**, **NPC styles in shops**,
-  **Other character's styles**, **Prices for NPC styles**, **Same styles in every shop**) und der Zufallslook
+- **ExtendedShops**: die Shop-Schalter (**ExtendedShops active**, **Sell locked styles**, **Sell NPC styles**,
+  **Sell the other character's styles**, **Charge for NPC styles**, **Same range in every shop**) und der Zufallslook
   (**Random look**, **Random look: new look**, **Random look: loop**, **Random look: with beard**).
 - **ExtendedShops - Debug & Developer**: **Worn styles panel** (zeigt alles, was du trägst, für Fehlerberichte). Mit
   `developer=1` in der ini kommen dort die Entwickler-Werkzeuge (**Dev: ...**) dazu.

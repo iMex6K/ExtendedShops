@@ -233,8 +233,8 @@ studio (**Remove All Tattoos**, **Remove All Piercings**); they stay yours.
 
 In game: <kbd>F4</kbd> → *Extensions & Custom Menus*. ExtendedShops has two pages there:
 
-- **ExtendedShops**: the shop switches (**All styles in shops**, **Include locked styles**, **NPC styles in shops**,
-  **Other character's styles**, **Prices for NPC styles**, **Same styles in every shop**) and the random look
+- **ExtendedShops**: the shop switches (**ExtendedShops active**, **Sell locked styles**, **Sell NPC styles**,
+  **Sell the other character's styles**, **Charge for NPC styles**, **Same range in every shop**) and the random look
   (**Random look**, **Random look: new look**, **Random look: loop**, **Random look: with beard**).
 - **ExtendedShops - Debug & Developer**: **Worn styles panel** (lists everything you wear, for bug reports). With
   `developer=1` in the ini it also has the developer tools (**Dev: ...**).
