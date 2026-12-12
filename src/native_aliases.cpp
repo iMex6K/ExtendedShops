@@ -243,6 +243,20 @@ void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
         g_dev_log(line);
 }
 
+std::atomic<uint32_t> g_camera_kit{0};
+std::atomic<uint64_t> g_camera_kit_ms{0};
+
+} // namespace
+
+uint32_t last_camera_tattoo(uint64_t* at_ms)
+{
+    if (at_ms)
+        *at_ms = g_camera_kit_ms.load(std::memory_order_relaxed);
+    return g_camera_kit.load(std::memory_order_relaxed);
+}
+
+namespace {
+
 void call_with_alias(size_t site, NativeCallContext* c)
 {
     if (c->arg_count < 1 || !c->args) {
@@ -259,6 +273,13 @@ void call_with_alias(size_t site, NativeCallContext* c)
                       std::to_string(c->arg_count) + " arguments");
     }
     if (site == g_kit_props) {
+        // The studio reads the kit properties of the tile the player is on (its camera and pose): the NPC tattoo
+        // a camera pick is for (tattoo_camera.cpp). The preview's last kit is no good for that, the shop puts the
+        // worn look in after it.
+        if (is_virtual_tattoo(key)) {
+            g_camera_kit.store(key, std::memory_order_relaxed);
+            g_camera_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
+        }
         // The studio reads a tattoo's pose (lying on the belly for the back ...) from its kit properties. The other
         // character's tattoos and NPC styles borrow them from an own item of the same list, NPC tattoos without
         // one from their template.
