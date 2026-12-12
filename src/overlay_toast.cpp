@@ -420,25 +420,244 @@ void side_push(bool show)
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
+// 0.32.58: the panel is drawn from a small markup, one entry per line (Nico: the panel can look better):
+//   ~+text / ~-text  status line with a green / grey dot      =TEXT     small section label
+//   ^text            the big current value                    *i|a|b|c  chips, chip i lit
+//   >KEY|label       a key cap and what it does               -         a thin separator line
+//   anything else    a plain line
+std::vector<std::wstring> split(const std::wstring& s, wchar_t sep)
+{
+    std::vector<std::wstring> out(1);
+    for (wchar_t c : s) {
+        if (c == sep)
+            out.emplace_back();
+        else
+            out.back() += c;
+    }
+    return out;
+}
+
 void side_build()
 {
     if (g_side_title.empty())
         return;
-    Text t{};
-    t.title = g_side_title;
-    t.line = g_side_text;
-    t.list = true;
-    build(t);
-    if (!g_bitmap)
+    std::pair<HWND, long> game{nullptr, 0};
+    EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
+    RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (game.first) {
+        GetClientRect(game.first, &area);
+        MapWindowPoints(game.first, nullptr, reinterpret_cast<POINT*>(&area), 2);
+    }
+    const int screen_h = std::max(360L, area.bottom - area.top), screen_w = std::max(640L, area.right - area.left);
+    const int u = std::max(4, screen_h / 108); // 10 at 1080p
+    const int pad = u * 2, bar_w = u / 2, logo = u * 5;
+    auto font = [&](int tenths, int weight) {
+        return CreateFontW(-(u * tenths / 10), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    };
+    HFONT f_title = font(22, FW_BOLD), f_status = font(14, FW_NORMAL), f_label = font(12, FW_SEMIBOLD),
+          f_big = font(24, FW_BOLD), f_chip = font(13, FW_SEMIBOLD), f_key = font(13, FW_BOLD), f_line = font(15, FW_NORMAL);
+    constexpr COLORREF kDim = RGB(140, 140, 150), kChipLine = RGB(70, 70, 80), kKeyBg = RGB(48, 48, 56),
+                       kGreen = RGB(90, 210, 120), kSep = RGB(52, 52, 60);
+    const std::vector<std::wstring> lines = split(g_side_text, L'\n');
+
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    SetBkMode(mem, TRANSPARENT);
+    auto measure = [&](HFONT f, const std::wstring& t) {
+        SelectObject(mem, f);
+        SIZE sz{};
+        GetTextExtentPoint32W(mem, t.c_str(), static_cast<int>(t.size()), &sz);
+        return sz;
+    };
+    auto text_at = [&](HFONT f, COLORREF c, int x, int y, const std::wstring& t) {
+        SelectObject(mem, f);
+        SetTextColor(mem, c);
+        TextOutW(mem, x, y, t.c_str(), static_cast<int>(t.size()));
+    };
+    auto round_box = [&](int x, int y, int w, int h, COLORREF fill, COLORREF line) {
+        HBRUSH b = CreateSolidBrush(fill);
+        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 8), line);
+        HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
+        RoundRect(mem, x, y, x + w, y + h, h * 2 / 3, h * 2 / 3);
+        SelectObject(mem, ob);
+        SelectObject(mem, op);
+        DeleteObject(b);
+        DeleteObject(pen);
+    };
+    // Key caps share one column width.
+    int key_col = u * 3;
+    for (const auto& l : lines)
+        if (!l.empty() && l[0] == L'>')
+            key_col = std::max<int>(key_col, measure(f_key, split(l.substr(1), L'|')[0]).cx + u * 2);
+
+    // Two passes: measure (draw = false), then draw at the measured size.
+    int w = 0, h = 0;
+    auto layout = [&](bool draw) {
+        const int x0 = bar_w + pad;
+        int y = pad, right = 0;
+        // header: logo, title, status line(s) beside it
+        const int head_x = x0 + (g_logo_size ? logo + u * 3 / 2 : 0);
+        const SIZE ts = measure(f_title, g_side_title);
+        if (draw)
+            text_at(f_title, kTitle, head_x, y, g_side_title);
+        int hy = y + ts.cy;
+        right = std::max<int>(right, head_x + ts.cx);
+        size_t i = 0;
+        for (; i < lines.size() && lines[i].size() > 1 && lines[i][0] == L'~'; ++i) {
+            const bool on = lines[i][1] == L'+';
+            const std::wstring t = lines[i].substr(2);
+            const SIZE ss = measure(f_status, t);
+            const int dot = u * 9 / 10;
+            if (draw) {
+                HBRUSH b = CreateSolidBrush(on ? kGreen : kDim);
+                HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, GetStockObject(NULL_PEN));
+                Ellipse(mem, head_x, hy + (ss.cy - dot) / 2, head_x + dot, hy + (ss.cy - dot) / 2 + dot);
+                SelectObject(mem, ob);
+                SelectObject(mem, op);
+                DeleteObject(b);
+                text_at(f_status, on ? kGreen : kDim, head_x + dot + u * 2 / 3, hy, t);
+            }
+            right = std::max<int>(right, head_x + dot + u * 2 / 3 + ss.cx);
+            hy += ss.cy;
+        }
+        y = std::max(y + logo, hy) + u * 3 / 2;
+        for (; i < lines.size(); ++i) {
+            const std::wstring& l = lines[i];
+            const wchar_t k = l.empty() ? L' ' : l[0];
+            const std::wstring rest = l.size() > 1 ? l.substr(1) : std::wstring();
+            if (l.empty()) {
+                y += u;
+            } else if (k == L'-' && l.size() == 1) {
+                if (draw) {
+                    RECT r{x0, y + u / 2, w - pad - u / 2, y + u / 2 + std::max(1, u / 8)};
+                    HBRUSH b = CreateSolidBrush(kSep);
+                    FillRect(mem, &r, b);
+                    DeleteObject(b);
+                }
+                y += u * 3 / 2;
+            } else if (k == L'=') {
+                const SIZE s2 = measure(f_label, rest);
+                if (draw)
+                    text_at(f_label, kDim, x0, y, rest);
+                right = std::max<int>(right, x0 + s2.cx);
+                y += s2.cy + u / 4;
+            } else if (k == L'^') {
+                const std::wstring t = L"‹  " + rest + L"  ›";
+                const SIZE s2 = measure(f_big, t);
+                if (draw)
+                    text_at(f_big, kAccent, x0, y, t);
+                right = std::max<int>(right, x0 + s2.cx);
+                y += s2.cy + u / 3;
+            } else if (k == L'*') {
+                const std::vector<std::wstring> parts = split(rest, L'|');
+                const int lit = _wtoi(parts[0].c_str());
+                const int max_x = x0 + u * 36; // same in both passes
+                int cx = x0, rows_h = 0;
+                for (size_t c = 1; c < parts.size(); ++c) {
+                    const SIZE s2 = measure(f_chip, parts[c]);
+                    const int cw = s2.cx + u * 2, ch = s2.cy + u * 2 / 3;
+                    if (cx > x0 && cx + cw > max_x) {
+                        cx = x0;
+                        y += ch + u / 2;
+                    }
+                    const bool on = static_cast<int>(c) - 1 == lit;
+                    if (draw) {
+                        round_box(cx, y, cw, ch, on ? kAccent : kPanel, on ? kAccent : kChipLine);
+                        text_at(f_chip, on ? kTitle : kLine, cx + u, y + u / 3, parts[c]);
+                    }
+                    right = std::max(right, cx + cw);
+                    cx += cw + u / 2;
+                    rows_h = ch;
+                }
+                y += rows_h + u / 2;
+            } else if (k == L'>') {
+                const std::vector<std::wstring> parts = split(rest, L'|');
+                const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
+                const SIZE ks = measure(f_key, parts[0]), ls = measure(f_line, label);
+                const int row = std::max<int>(ks.cy + u * 2 / 3, ls.cy);
+                if (draw) {
+                    round_box(x0, y + (row - ks.cy - u * 2 / 3) / 2, key_col, ks.cy + u * 2 / 3, kKeyBg, kChipLine);
+                    text_at(f_key, kTitle, x0 + (key_col - ks.cx) / 2, y + (row - ks.cy) / 2, parts[0]);
+                    text_at(f_line, kLine, x0 + key_col + u, y + (row - ls.cy) / 2, label);
+                }
+                right = std::max<int>(right, x0 + key_col + u + ls.cx);
+                y += row + u / 2;
+            } else {
+                const SIZE s2 = measure(f_line, l);
+                if (draw)
+                    text_at(f_line, kLine, x0, y, l);
+                right = std::max<int>(right, x0 + s2.cx);
+                y += s2.cy;
+            }
+        }
+        if (!draw) {
+            w = right + pad + u / 2;
+            h = y - u / 2 + pad;
+        }
+    };
+    layout(false);
+
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HBITMAP bmp = w > 0 && h > 0 ? CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    if (bmp) {
+        HGDIOBJ old_bmp = SelectObject(mem, bmp);
+        RECT all{0, 0, w, h};
+        HBRUSH panel_brush = CreateSolidBrush(kPanel);
+        FillRect(mem, &all, panel_brush);
+        DeleteObject(panel_brush);
+        RECT bar{0, 0, bar_w, h};
+        HBRUSH accent = CreateSolidBrush(kAccent);
+        FillRect(mem, &bar, accent);
+        DeleteObject(accent);
+        layout(true);
+        GdiFlush();
+        auto* px = static_cast<uint8_t*>(bits); // BGRA
+        if (g_logo_size) {
+            const int lx = bar_w + pad, ly = pad;
+            for (int y = 0; y < logo; ++y)
+                for (int x = 0; x < logo; ++x) {
+                    const uint8_t* s = &g_logo[(static_cast<size_t>(y * g_logo_size / logo) * g_logo_size +
+                                                static_cast<size_t>(x * g_logo_size / logo)) * 4];
+                    uint8_t* d = &px[(static_cast<size_t>(ly + y) * w + lx + x) * 4];
+                    const int a = s[3];
+                    d[0] = static_cast<uint8_t>((s[2] * a + d[0] * (255 - a)) / 255);
+                    d[1] = static_cast<uint8_t>((s[1] * a + d[1] * (255 - a)) / 255);
+                    d[2] = static_cast<uint8_t>((s[0] * a + d[2] * (255 - a)) / 255);
+                }
+        }
+        const int r = u;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                int a = kPanelAlpha;
+                const int cx = x < r ? r - x : (x >= w - r ? x - (w - r - 1) : 0);
+                const int cy = y < r ? r - y : (y >= h - r ? y - (h - r - 1) : 0);
+                if (cx && cy && cx * cx + cy * cy > r * r)
+                    a = 0;
+                uint8_t* d = &px[(static_cast<size_t>(y) * w + x) * 4];
+                d[0] = static_cast<uint8_t>(d[0] * a / 255);
+                d[1] = static_cast<uint8_t>(d[1] * a / 255);
+                d[2] = static_cast<uint8_t>(d[2] * a / 255);
+                d[3] = static_cast<uint8_t>(a);
+            }
+        SelectObject(mem, old_bmp);
+    }
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    for (HFONT f : {f_title, f_status, f_label, f_big, f_chip, f_key, f_line})
+        DeleteObject(f);
+    if (!bmp)
         return;
     if (g_side_bitmap)
         DeleteObject(g_side_bitmap);
-    g_side_bitmap = g_bitmap;
-    g_bitmap = nullptr;
-    g_side_size = g_size;
-    const RECT area = g_area;
-    const int screen_h = std::max(360L, area.bottom - area.top), screen_w = std::max(640L, area.right - area.left);
-    g_side_place = {area.left + screen_w / 40, area.top + (screen_h - g_size.cy) / 2};
+    g_side_bitmap = bmp;
+    g_side_size = {w, h};
+    g_side_place = {area.left + screen_w / 40, area.top + (screen_h - h) / 2};
 }
 
 void side_tick()

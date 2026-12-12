@@ -72,8 +72,14 @@ struct RandomLookOptions {
     uint16_t pad_loop = 0x0004;   // D-pad left
     uint16_t pad_next = 0x0001;   // D-pad up: next kind to randomize (while on)
     uint16_t pad_prev = 0x0002;   // D-pad down: previous kind
+    uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
     bool pad_messages = true;
-    bool panel = true;          // a panel with the settings and buttons while random mode is on   // a card with the logo for each
+    bool panel = true;          // a panel with the settings and buttons while random mode is on
+    int sound = 50;             // 0.32.58: volume (percent) of the mod's sound on each change; 0 = none
+    bool face_camera = true;    // 0.32.58: a camera on the face while only make-up or piercings are randomized
+    float face_distance = 0.75f; // metres in front of the face
+    float face_height = 0.62f;   // head height above the ped's origin
+    int face_fov = 40;
 };
 void kept_styles_set_random(const RandomLookOptions& o);
 void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen

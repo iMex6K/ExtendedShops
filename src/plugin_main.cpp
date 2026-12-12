@@ -18,6 +18,7 @@
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "kept_styles.hpp"
+#include "sound_cue.hpp"
 #include "mod_picture.hpp"
 #include "native_hooks.hpp"
 #include "alert_dialog.hpp"
@@ -72,7 +73,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.57";
+constexpr const char* kVersion = "0.32.58";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -196,6 +197,19 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_loop = buttons(L"pad_loop", L"left");
     g_random.pad_next = buttons(L"pad_next", L"up");
     g_random.pad_prev = buttons(L"pad_prev", L"down");
+    g_random.pad_hide = buttons(L"pad_hide", L"down");
+    // 0.32.58: sound volume, face camera (make-up / piercings only); written once so they can be found.
+    const auto num_once = [&](const wchar_t* key, int def, int lo, int hi) {
+        if (static_cast<int>(GetPrivateProfileIntW(L"Random", key, -12345, g_ini.c_str())) == -12345)
+            WritePrivateProfileStringW(L"Random", key, std::to_wstring(def).c_str(), g_ini.c_str());
+        return num(key, def, lo, hi);
+    };
+    g_random.sound = num_once(L"sound_volume", 50, 0, 100);
+    extshops::sound_cue_volume(g_random.sound);
+    g_random.face_camera = num_once(L"face_camera", 1, 0, 1) != 0;
+    g_random.face_distance = static_cast<float>(num_once(L"face_distance_cm", 75, 30, 300)) / 100.0f;
+    g_random.face_height = static_cast<float>(num_once(L"face_height_cm", 62, 20, 120)) / 100.0f;
+    g_random.face_fov = num_once(L"face_fov", 40, 15, 90);
     g_random.panel = num(L"panel", 1, 0, 1) != 0;
     if (GetPrivateProfileIntW(L"Random", L"panel", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
         WritePrivateProfileStringW(L"Random", L"panel", L"1", g_ini.c_str());
@@ -458,7 +472,7 @@ void try_register_menu(double dt)
     // -- random look
     ext->register_toggle(page, "Random look",
                          "On: your look is saved and a random look put on (free). Off: your look comes back. "
-                         "Controller: hold R3 + D-pad up = on/off; while on: right = new look, left = loop, up/down = what is randomized",
+                         "Controller: hold R3 + D-pad up = on/off; while on: right = new look, left = loop, up/down = what is randomized, R3 + down = hide the panel",
                          0, &on_random_mode, nullptr, next_handle());
     g_random_mode_item = g_menu_items.size() - 1;
     ext->register_action(page, "Random look: new look",
