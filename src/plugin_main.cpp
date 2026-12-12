@@ -72,7 +72,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.50";
+constexpr const char* kVersion = "0.32.53";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -287,7 +287,7 @@ void VISE_CALL on_fit_undo(void*)
     extshops::fit_test_request(2);
     menu_message("Grill test undone");
 }
-void VISE_CALL on_worn_styles(void*) { extshops::worn_styles_request(); }
+void VISE_CALL on_worn_styles(void*, int32_t on) { extshops::worn_styles_set(on != 0); }
 
 // ---- vise-menu page ------------------------------------------------------------------------------------------------
 
@@ -374,10 +374,10 @@ void try_register_menu(double dt)
     g_random_loop_item = g_menu_items.size() - 1;
     ext->register_toggle(page, "Random look: beard too", "The random look also gives Jason a beard with a random colour",
                          s.random_beard, &on_toggle<&S::random_beard>, const_cast<char*>("Random look: beard too"), next_handle());
-    ext->register_action(page, "Show worn styles (debug)",
-                         "Lists every style you wear (name, number, kind, game or NPC style) and saves it to "
-                         "ExtendedShops_worn_styles.txt for bug reports",
-                         &on_worn_styles, nullptr, next_handle());
+    ext->register_toggle(page, "Show worn styles (debug)",
+                         "On: a panel at the right edge lists every style you wear (name, number, kind, game or NPC "
+                         "style) and follows every change; saved to ExtendedShops_worn_styles.txt for bug reports",
+                         0, &on_worn_styles, nullptr, next_handle());
     if (s.developer)
         ext->register_action(page, "Write style data (developer)", "ExtendedShops_dump.txt for the generators in tools/",
                              &on_dump, nullptr, next_handle());

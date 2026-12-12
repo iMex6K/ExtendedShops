@@ -22,8 +22,11 @@ bool overlay_ready();
 bool overlay_show(const std::string& title, const std::string& line, float seconds, const std::string& key = {});
 // A list ('\n' between entries) in a smaller font, for `seconds`; queued like any message.
 bool overlay_show_list(const std::string& title, const std::string& lines, float seconds);
-// A panel that stays until called with an empty title (left side, middle; hidden while another program is in
-// front). `text`: lines with '\n'. Any thread.
-bool overlay_panel(const std::string& title, const std::string& text);
+// 0.32.47: the debug panel, a window of its own at the right edge below the messages; stays (refreshed by calling
+// again) until overlay_panel_hide. Shown only while the game is in front.
+bool overlay_panel(const std::string& title, const std::string& lines);
+void overlay_panel_hide();
+// The random look's panel (left side, middle), until called with an empty title. `text`: lines with '\n'.
+bool overlay_side_panel(const std::string& title, const std::string& text);
 
 } // namespace extshops

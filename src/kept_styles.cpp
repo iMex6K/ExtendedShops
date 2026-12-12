@@ -3642,7 +3642,7 @@ void random_panel_tick()
         return;
     static uint64_t tried = 0;
     if (!on) {
-        if (overlay_panel("", ""))
+        if (overlay_side_panel("", ""))
             last = state;
         return;
     }
@@ -3666,7 +3666,7 @@ void random_panel_tick()
         "\nLoop: " + (g_random_loop.load() ? "on, every " + std::to_string(std::max(3, o.loop_seconds)) + " s" : std::string("off")) +
         "\n\n" + name(o.pad_new) + ": new look\n" + name(o.pad_next) + " / " + name(o.pad_prev) + ": what to randomize\n" +
         name(o.pad_loop) + ": loop on/off\n" + name(o.pad_hold) + " + " + name(o.pad_toggle) + ": random look off";
-    if (overlay_panel("Random look", text))
+    if (overlay_side_panel("Random look", text))
         last = state;
 }
 

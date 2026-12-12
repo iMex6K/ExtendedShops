@@ -27,16 +27,20 @@ namespace {
 
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;   // PLAYER::PLAYER_PED_ID() -> Ped
 constexpr uint64_t kGetEntityModel = 0x6DEF2C9A2589560Cull; // ENTITY::GET_ENTITY_MODEL(Entity) -> u32
-constexpr size_t kLinesPerPage = 18;
-constexpr double kPageSeconds = 12.0;
+constexpr size_t kMostPanelLines = 22;   // more: "+N more" (the file has them all)
+constexpr double kRefreshSeconds = 2.0;  // while the panel is on: how often the look is read again
 
 std::wstring g_file;
 void (*g_log)(const std::string&) = nullptr;
-std::atomic<bool> g_asked{false};
+std::atomic<bool> g_asked{false};     // one list to the file and the log (request file)
+std::atomic<int> g_switch{-1};        // the menu's toggle: 1 on, 0 off, -1 nothing new
+bool g_on = false;
+double g_since_refresh = 0.0;
+std::string g_panel_text;             // what the panel shows now (refreshed only when it changes)
 double g_since_file_check = 0.0;
 
-std::vector<std::string> g_pages; // the window's pages of the last list
 std::string g_title;
+std::string g_lines; // the panel's lines of the last read
 
 // Game kits worn for an item of another hash (an item can name an outfit: beard 8B570C29 -> kit D4D4A60C).
 std::unordered_map<uint32_t, uint32_t> g_item_of_kit;
@@ -120,14 +124,12 @@ void write_line(FILE* f, const std::string& s)
         g_log("worn: " + s);
 }
 
-void collect(const vise::Host& host)
+// Reads the player's look into g_title / g_lines; writes file + log when `write` or when the list changed.
+bool collect(const vise::Host& host, bool write)
 {
-    g_pages.clear();
     vise::NativeCall c;
-    if (host.invoke_native(kPlayerPedId, c) != VISE_OK) {
-        overlay_show("Worn styles", "The player could not be found", 6.0f);
-        return;
-    }
+    if (host.invoke_native(kPlayerPedId, c) != VISE_OK)
+        return false;
     const vise::NativeHandle h = c.return_handle();
     const EntityHandle ped{h.lo, h.hi};
     uint32_t model = 0;
@@ -138,12 +140,8 @@ void collect(const vise::Host& host)
             model = static_cast<uint32_t>(m.return_u64());
     }
     std::vector<uint32_t> kits, parts;
-    if (!ped.valid() || !ped_worn_kits(ped, kits, parts)) {
-        overlay_show("Worn styles", "The player's look could not be read", 6.0f);
-        if (g_log)
-            g_log("worn: the player's look could not be read");
-        return;
-    }
+    if (!ped.valid() || !ped_worn_kits(ped, kits, parts))
+        return false;
     build_maps();
     const std::vector<uint32_t> kept_list = kept_style_kits();
     const std::unordered_set<uint32_t> kept(kept_list.begin(), kept_list.end());
@@ -193,6 +191,28 @@ void collect(const vise::Host& host)
     }
     std::stable_sort(rows.begin(), rows.end(), [](const Row& x, const Row& y) { return x.order < y.order; });
 
+    std::vector<std::string> shown;
+    char line[320];
+    for (const Row& r : rows) {
+        const char* tag = r.source == "NPC style (mod)" ? "NPC" : r.source == "other character's item" ? "other" : r.source == "game kit" ? "kit" : "game";
+        std::snprintf(line, sizeof line, "%s: %s  %08X  [%s%s]", r.kind.c_str(), r.name.c_str(), r.kit, tag,
+                      r.kept ? ", kept" : "");
+        shown.push_back(line);
+    }
+    std::string lines;
+    for (size_t i = 0; i < shown.size() && i < kMostPanelLines; ++i)
+        lines += (lines.empty() ? "" : "\n") + shown[i];
+    if (shown.size() > kMostPanelLines)
+        lines += "\n+" + std::to_string(shown.size() - kMostPanelLines) + " more in ExtendedShops_worn_styles.txt";
+    if (shown.empty())
+        lines = "No styles found on the player";
+    std::snprintf(line, sizeof line, "Worn styles (%zu)  \xC2\xB7  model %08X", rows.size(), model);
+    const bool changed = lines != g_lines || g_title != line;
+    g_title = line;
+    g_lines = lines;
+    if (!write && !changed)
+        return true;
+
     FILE* f = nullptr;
     if (!g_file.empty())
         _wfopen_s(&f, g_file.c_str(), L"w");
@@ -204,8 +224,6 @@ void collect(const vise::Host& host)
                   parts.size());
     write_line(f, head);
     write_line(f, "kind | name | kit | shop item | source | kept by the mod");
-    std::vector<std::string> shown;
-    char line[320];
     for (const Row& r : rows) {
         char item_text[16] = "-";
         if (r.item)
@@ -213,10 +231,6 @@ void collect(const vise::Host& host)
         std::snprintf(line, sizeof line, "%s | %s | %08X | %s | %s%s", r.kind.c_str(), r.name.c_str(), r.kit, item_text,
                       r.source.c_str(), r.kept ? " | kept" : "");
         write_line(f, line);
-        const char* tag = r.source == "NPC style (mod)" ? "NPC" : r.source == "other character's item" ? "other" : r.source == "game kit" ? "kit" : "game";
-        std::snprintf(line, sizeof line, "%s: %s  %08X  [%s%s]", r.kind.c_str(), r.name.c_str(), r.kit, tag,
-                      r.kept ? ", kept" : "");
-        shown.push_back(line);
     }
     std::string rest = "other kits (clothes, body ...):";
     for (uint32_t k : others) {
@@ -232,19 +246,7 @@ void collect(const vise::Host& host)
     write_line(f, rest);
     if (f)
         std::fclose(f);
-    if (rows.empty())
-        shown.push_back("No styles found on the player");
-
-    const size_t pages = (shown.size() + kLinesPerPage - 1) / kLinesPerPage;
-    for (size_t p = 0; p < pages; ++p) {
-        std::string text;
-        for (size_t i = p * kLinesPerPage; i < std::min(shown.size(), (p + 1) * kLinesPerPage); ++i)
-            text += (text.empty() ? "" : "\n") + shown[i];
-        if (p + 1 == pages)
-            text += "\n\nSaved to ExtendedShops_worn_styles.txt";
-        g_pages.push_back(std::move(text));
-    }
-    g_title = "Worn styles (" + std::to_string(rows.size()) + ")";
+    return true;
 }
 
 } // namespace
@@ -256,32 +258,60 @@ void worn_styles_configure(const std::wstring& file, void (*log)(const std::stri
 }
 
 void worn_styles_request() { g_asked = true; }
+void worn_styles_set(bool on) { g_switch = on ? 1 : 0; }
 
 void worn_styles_tick(const vise::Host& host, double dt)
 {
-    // A file "worn_styles.request" beside the ini asks too (testing without the menu); it is deleted.
+    // A file "worn_styles.request" beside the ini writes one list to the file and the log (testing without the menu);
+    // "worn_styles.on" / "worn_styles.off" switch the panel. The files are deleted.
     g_since_file_check += dt;
     if (g_since_file_check >= 2.0 && !g_file.empty()) {
         g_since_file_check = 0.0;
-        const std::wstring request = g_file.substr(0, g_file.find_last_of(L'\\') + 1) + L"worn_styles.request";
-        if (GetFileAttributesW(request.c_str()) != INVALID_FILE_ATTRIBUTES) {
-            DeleteFileW(request.c_str());
+        const std::wstring dir = g_file.substr(0, g_file.find_last_of(L'\\') + 1);
+        auto take = [&](const wchar_t* name) {
+            const std::wstring path = dir + name;
+            if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+                return false;
+            DeleteFileW(path.c_str());
+            return true;
+        };
+        if (take(L"worn_styles.request"))
             g_asked = true;
-        }
+        if (take(L"worn_styles.on"))
+            g_switch = 1;
+        if (take(L"worn_styles.off"))
+            g_switch = 0;
     }
-    if (!g_asked.exchange(false))
+    if (const int sw = g_switch.exchange(-1); sw >= 0 && (sw == 1) != g_on) {
+        g_on = sw == 1;
+        if (g_log)
+            g_log(g_on ? "worn styles panel on" : "worn styles panel off");
+        g_panel_text.clear();
+        g_since_refresh = kRefreshSeconds; // read at once
+        if (!g_on)
+            overlay_panel_hide();
+        else
+            g_asked = true; // switching on also writes the file
+    }
+    const bool asked = g_asked.exchange(false);
+    g_since_refresh += dt;
+    if (!asked && !(g_on && g_since_refresh >= kRefreshSeconds))
         return;
-    collect(host);
-    // The window shows queued messages one after another: all pages go in at once.
-    for (size_t p = 0; p < g_pages.size(); ++p) {
-        std::string title = g_title;
-        if (g_pages.size() > 1)
-            title += "  " + std::to_string(p + 1) + "/" + std::to_string(g_pages.size());
-        if (!overlay_show_list(title, g_pages[p], static_cast<float>(kPageSeconds)) && g_log) {
-            g_log("worn: the mod's own window is not there, the list is only in the file and the log");
-            break;
-        }
+    g_since_refresh = 0.0;
+    if (!collect(host, asked)) {
+        if (asked && g_log)
+            g_log("worn: the player's look could not be read");
+        return;
     }
+    if (!g_on)
+        return;
+    const std::string text = g_title + "\n" + g_lines;
+    if (text == g_panel_text)
+        return;
+    if (overlay_panel(g_title, g_lines))
+        g_panel_text = text;
+    else if (g_log && g_panel_text.empty())
+        g_log("worn: the mod's own window is not there, the list is only in the file and the log");
 }
 
 } // namespace extshops
