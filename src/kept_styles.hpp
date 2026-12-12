@@ -163,4 +163,7 @@ bool describe_style(uint32_t key, AppearanceItem& out);
 // 0.32.85: R3 + D-pad right (1) / left (2) pressed since the last call, random mode off (tattoo camera).
 uint32_t take_tattoo_camera_pad();
 
+// Whether random mode is on (any thread).
+bool random_look_on();
+
 } // namespace extshops

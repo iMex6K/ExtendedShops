@@ -5453,4 +5453,9 @@ uint32_t take_tattoo_camera_pad()
     return g_camera_pad.exchange(0);
 }
 
+bool random_look_on()
+{
+    return g_random_on.load(std::memory_order_relaxed);
+}
+
 } // namespace extshops
