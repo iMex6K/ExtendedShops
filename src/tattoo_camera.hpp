@@ -14,6 +14,8 @@
 namespace extshops {
 
 void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&));
+// The message title ([Texts] mod_name).
+void tattoo_camera_set_title(const std::string& title);
 // Every tick (game thread).
 void tattoo_camera_tick(const vise::Host& host);
 

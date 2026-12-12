@@ -607,7 +607,7 @@ void try_register_menu(double dt)
             ext->register_toggle(page, labels[i], "On: \"Everything\" rolls this kind too. Off: it stays as it is (saved in the ini)",
                                  now[i] ? 1 : 0, &on_random_include, reinterpret_cast<void*>(static_cast<intptr_t>(i)), next_handle());
     }
-    ext->register_toggle(page, "Random look changes on its own", "A new random look every 3 s until switched off (time: [Random] loop_seconds in the ini)",
+    ext->register_toggle(page, "Random look changes on its own", "A new random look again and again until switched off. How often: Random look: loop speed",
                          0, &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;
     ext->register_toggle(page, "Random look includes a beard", "Jason also gets a random beard and beard colour",
@@ -1068,6 +1068,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         return VISE_ERR_UNAVAILABLE;
     }
     extshops::tattoo_camera_load(g_dir + L"TattooCameras.txt", &log_line);
+    extshops::tattoo_camera_set_title(g_start_title);
     extshops::set_logo_file(g_dir + L"logo.png", s.mod_symbol ? g_dir + L"symbol.png" : std::wstring());
     extshops::mod_picture_swap_red_blue(GetPrivateProfileIntW(L"Developer", L"logo_swap_red_blue", 1, g_ini.c_str()) != 0);
     extshops::mod_picture_fill(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 75, g_ini.c_str())));

@@ -22,6 +22,7 @@ std::wstring g_file;
 void (*g_log)(const std::string&) = nullptr;
 std::map<uint64_t, uint32_t> g_picks; // studio << 32 | NPC tattoo -> game item whose camera it borrows
 bool g_was_down[2] = {};
+std::string g_title = "ExtendedShops"; // 0.32.70: [Texts] mod_name
 
 void save()
 {
@@ -75,10 +76,16 @@ void step(const vise::Host& host, int direction)
     }
     char body[160];
     std::snprintf(body, sizeof body, "Camera %d of %d (%s). Move off the tile and back to see it.", index + 1, n, name);
-    show_shop_hint(host, "ExtendedShops", body, 2.0f);
+    show_shop_hint(host, g_title, body, 2.0f);
 }
 
 } // namespace
+
+void tattoo_camera_set_title(const std::string& title)
+{
+    if (!title.empty())
+        g_title = title;
+}
 
 void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&))
 {

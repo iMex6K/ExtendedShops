@@ -308,9 +308,6 @@ void note_bought(uint32_t model, uint32_t kit)
     if (kits.size() != before || npc) {
         g_dirty = true;
         log("bought %s style %08X for model %08X: %zu NPC styles kept", npc ? "NPC" : "real", kit, model, kits.size());
-        if (npc)
-            notify(Notice::Action, "bought", "NPC style bought: it stays on after loading (" + std::to_string(kits.size()) +
-                                                 " kept for this character)");
     }
     if (kits.empty())
         g_kept.erase(model);
@@ -1438,8 +1435,8 @@ void poll_dressing(double dt)
             const std::string n = std::to_string(g_dress_put_on);
             const std::string why = g_dress_why;
             notify(Notice::Action, why.c_str(),
-                   why == "after-load"  ? n + " bought NPC styles put back on after loading"
-                   : why == "companion" ? "The other character's NPC styles were put on (" + n + ")"
+                   why == "after-load"  ? n + " NPC styles were set after loading"
+                   : why == "companion" ? n + " styles of the other character were set"
                                         : n + " NPC styles were taken off by the game and put back on");
         }
         g_dress_why = nullptr;
