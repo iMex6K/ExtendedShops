@@ -89,7 +89,7 @@ struct RandomLookOptions {
     int face_fov = 40;
     // 0.32.67 (Nico: tags): what "Everything" rolls; a kind switched off stays as it is
     bool inc_hair = true, inc_hair_colour = true, inc_makeup = true, inc_tattoos = true, inc_piercings = true;
-    uint32_t underwear_types = (1u << 1) | (1u << 3) | (1u << 5) | (1u << 6) | (1u << 7) | (1u << 8) | (1u << 9) | (1u << 11);
+    uint32_t underwear_types = 0; // 0.32.75: off until the studio's underwear is known
     bool underwear_auto = false; // 0.32.65: underwear only while random mode is on
 };
 void kept_styles_set_random(const RandomLookOptions& o);
