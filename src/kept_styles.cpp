@@ -1623,6 +1623,25 @@ bool tied_hair_blocks_store(EntityHandle ped, uint32_t model)
 // own hair goes back on.
 void tied_hair_tick(EntityHandle ped, uint32_t model)
 {
+    // Once per model and session: whether the short hairstyle can go on at all (its kits loaded), and the hair worn.
+    if (static std::unordered_set<uint32_t> told; tied_hair_item(model) && outfit_calls_ready() && told.insert(model).second) {
+        std::string kits, hair;
+        for (uint32_t k : tied_hair_kits(model)) {
+            char w[24];
+            std::snprintf(w, sizeof w, " %08X%s", k, kit_in_store_now(k) ? "" : "(not loaded)");
+            kits += w;
+        }
+        std::vector<uint32_t> on, parts;
+        if (ped_worn_kits(ped, on, parts))
+            for (uint32_t k : on)
+                if (is_hair_kit(k)) {
+                    char w[12];
+                    std::snprintf(w, sizeof w, " %08X", k);
+                    hair += w;
+                }
+        log("tied-back hair for Head & Neck of model %08X: item %08X, kits%s; the player's hair kits now:%s", model,
+            tied_hair_item(model), kits.c_str(), hair.empty() ? " none read" : hair.c_str());
+    }
     if (!g_tied_ms.load(std::memory_order_relaxed) || !tied_hair_item(model) || g_state != Dress::Idle)
         return;
     static uint64_t checked = 0;
