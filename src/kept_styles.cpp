@@ -1,5 +1,6 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
+#include "mod_gui.hpp"
 #include "input_device.hpp"
 #include "body_fit.hpp"
 #include "sound_cue.hpp"
@@ -3841,7 +3842,7 @@ void keyboard_keys(WORD pad_now)
 {
     static bool was[9] = {};
     static uint64_t held_since = 0, last_repeat = 0;
-    if (!game_has_focus()) {
+    if (!game_has_focus() || gui_is_open()) { // 0.32.137: the mod's own menu window has the keys
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
         return;
     }
@@ -3890,6 +3891,12 @@ void pad_thread_main()
         const WORD now = o.pad_hold && g_raw_state && g_raw_state(0, &st) == 0 ? st.buttons : 0;
         const WORD pressed = static_cast<WORD>(now & ~last);
         last = now;
+        if (gui_is_open()) {
+            // 0.32.137: the mod's own menu window reads the pad itself (mod_gui.cpp)
+            set_my_mask(0);
+            keyboard_keys(now);
+            continue;
+        }
         uint16_t want = 0;
         if (o.pad_hold && (now & o.pad_hold) == o.pad_hold) {
             want = static_cast<uint16_t>(o.pad_hold | 0x000F | (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));

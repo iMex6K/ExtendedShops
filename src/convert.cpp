@@ -306,7 +306,7 @@ void convert_tick(double dt)
         ini_set(L"asked", L"1");
         notify(Notice::Action, "convert_offer",
                "NPC hair, piercings and grillz made for the other body can be fitted to your character from your own "
-               "game files. VISE menu (F4) > ExtendedShops > Fit styles to the body: choose what, then Start");
+               "game files. ExtendedShops menu (VISE menu > ExtendedShops) > Body fit: choose what, then Start");
     }
     if (!g_proc)
         return;
