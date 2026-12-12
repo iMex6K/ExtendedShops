@@ -72,7 +72,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.59";
+constexpr const char* kVersion = "0.32.60";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -236,7 +236,7 @@ void VISE_CALL on_random_loop(void*, int32_t on)
     g_info_random_loop = on != 0;
     extshops::kept_styles_random_loop(on != 0);
     if (g_menu_echo.load() == 0)
-        menu_message(on ? "Random look loop: on" : "Random look loop: off", "random-loop");
+        menu_message(on ? "Random look changes on its own: on" : "Random look changes on its own: off", "random-loop");
 }
 void VISE_CALL on_random_mode(void*, int32_t on)
 {
@@ -436,29 +436,29 @@ void try_register_menu(double dt)
                          "The ExtendedShops version that is loaded now. Select it to see it in a message",
                          &on_version, nullptr, next_handle());
     // -- shops (0.32.57: names and descriptions checked against what each switch really does)
-    ext->register_toggle(page, "ExtendedShops active",
+    ext->register_toggle(page, "ExtendedShops is on",
                          "Main switch. Off: the shops sell only what the game sells and bought NPC styles are not put "
                          "back on after loading",
-                         s.enabled, &on_toggle<&S::enabled>, const_cast<char*>("ExtendedShops active"), next_handle());
-    ext->register_toggle(page, "Sell locked styles",
+                         s.enabled, &on_toggle<&S::enabled>, const_cast<char*>("ExtendedShops is on"), next_handle());
+    ext->register_toggle(page, "Shops sell locked styles",
                          "Styles that need a magazine, a story chapter, an edition or a pack can be bought without it",
-                         s.unlock_locked_styles, &on_toggle<&S::unlock_locked_styles>, const_cast<char*>("Sell locked styles"), next_handle());
-    ext->register_toggle(page, "Sell NPC styles",
+                         s.unlock_locked_styles, &on_toggle<&S::unlock_locked_styles>, const_cast<char*>("Shops sell locked styles"), next_handle());
+    ext->register_toggle(page, "Shops sell NPC styles",
                          "Hair, beards, tattoos, piercings, make-up, nails, grillz and hair colours only NPCs wear, as "
                          "extra shop items",
-                         s.npc_styles, &on_toggle<&S::npc_styles>, const_cast<char*>("Sell NPC styles"), next_handle());
-    ext->register_toggle(page, "Sell the other character's styles",
+                         s.npc_styles, &on_toggle<&S::npc_styles>, const_cast<char*>("Shops sell NPC styles"), next_handle());
+    ext->register_toggle(page, "Shops sell the other character's styles",
                          "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can "
                          "look wrong",
-                         s.cross_character, &on_toggle<&S::cross_character>, const_cast<char*>("Sell the other character's styles"), next_handle());
-    ext->register_toggle(page, "Charge for NPC styles",
+                         s.cross_character, &on_toggle<&S::cross_character>, const_cast<char*>("Shops sell the other character's styles"), next_handle());
+    ext->register_toggle(page, "NPC styles have prices",
                          "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own "
                          "styles keep their prices",
-                         s.prices, &on_toggle<&S::prices>, const_cast<char*>("Charge for NPC styles"), next_handle());
-    ext->register_toggle(page, "Same range in every shop",
+                         s.prices, &on_toggle<&S::prices>, const_cast<char*>("NPC styles have prices"), next_handle());
+    ext->register_toggle(page, "Every shop has every style",
                          "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own "
                          "fixed part of them",
-                         s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, const_cast<char*>("Same range in every shop"), next_handle());
+                         s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, const_cast<char*>("Every shop has every style"), next_handle());
 
     // -- random look
     ext->register_toggle(page, "Random look",
@@ -466,14 +466,14 @@ void try_register_menu(double dt)
                          "Controller: hold R3 + D-pad up = on/off; while on: right = new look, left = loop, up/down = what is randomized",
                          0, &on_random_mode, nullptr, next_handle());
     g_random_mode_item = g_menu_items.size() - 1;
-    ext->register_action(page, "Random look: new look",
+    ext->register_action(page, "Random look: new look now",
                          "Puts on another random look now (switches Random look on if it is off)",
                          &on_random_look, nullptr, next_handle());
-    ext->register_toggle(page, "Random look: loop", "A new random look every 10 s until switched off (time: [Random] loop_seconds in the ini)",
+    ext->register_toggle(page, "Random look changes on its own", "A new random look every 10 s until switched off (time: [Random] loop_seconds in the ini)",
                          0, &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;
-    ext->register_toggle(page, "Random look: with beard", "Jason also gets a random beard and beard colour",
-                         s.random_beard, &on_toggle<&S::random_beard>, const_cast<char*>("Random look: with beard"), next_handle());
+    ext->register_toggle(page, "Random look includes a beard", "Jason also gets a random beard and beard colour",
+                         s.random_beard, &on_toggle<&S::random_beard>, const_cast<char*>("Random look includes a beard"), next_handle());
 
     // -- debug & developer (own page; falls back to the main page if vise-menu refused the second page)
     const char* dbg = g_menu_debug_page ? debug : page;
@@ -481,7 +481,7 @@ void try_register_menu(double dt)
                          "Version, game, folder, loaded NPC styles, random look and panel state and every ini switch, "
                          "in the small window and in ExtendedShops.log",
                          &on_mod_info, nullptr, next_handle());
-    ext->register_toggle(dbg, g_menu_debug_page ? "Worn styles panel" : "Worn styles panel (debug)",
+    ext->register_toggle(dbg, g_menu_debug_page ? "Worn styles panel is shown" : "Worn styles panel (debug)",
                          "On: a panel at the right edge lists every style you wear (name, number, kind, game or NPC "
                          "style). Saved to ExtendedShops_worn_styles.txt for bug reports",
                          0, &on_worn_styles, nullptr, next_handle());
