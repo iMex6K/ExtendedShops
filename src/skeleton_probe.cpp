@@ -330,7 +330,9 @@ bool parse_blob(uintptr_t at, Blob& o)
         const uint32_t qa = static_cast<uint32_t>((((q >> 16) & 0xffff) << 8) | (q & 0xff));
         const uint32_t qb = static_cast<uint32_t>((((q >> 32) & 0xffff) << 8) | ((q >> 8) & 0xff));
         const uint32_t qc = static_cast<uint32_t>(q >> 48);
-        const float p[3] = {o.base[2] + o.step[2] * qc, o.base[1] + o.step[1] * qb, o.base[0] + o.step[0] * qa}; // x side, y, z up
+        // 0.32.34 log: base/step are x, y, z in model order; x and y 24-bit, z (up) 16-bit; the stored z starts 1 m
+        // below the model's own (the NPC grill's blob z 0.619..0.645 for model z 1.619..1.645)
+        const float p[3] = {o.base[0] + o.step[0] * qa, o.base[1] + o.step[1] * qb, o.base[2] + o.step[2] * qc};
         for (int k = 0; k < 3; ++k)
             o.lo[k] = std::fmin(o.lo[k], p[k]), o.hi[k] = std::fmax(o.hi[k], p[k]);
     }
@@ -702,6 +704,8 @@ void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&)
             if (pieces[e].model && model_box(pieces[e].model, mb) && blob_matches(bl, mb))
                 piece = static_cast<int>(e);
         }
+        if (piece < 0)
+            continue;
         std::snprintf(line, sizeof line, "fit test:   blob %p %u vertices piece %d base %.5f %.5f %.5f x %.4f..%.4f y %.4f..%.4f z %.4f..%.4f",
                       reinterpret_cast<void*>(bl.at), bl.n, piece, bl.base[0], bl.base[1], bl.base[2], bl.lo[0], bl.hi[0], bl.lo[1],
                       bl.hi[1], bl.lo[2], bl.hi[2]);
@@ -713,11 +717,11 @@ void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&)
         Moved m;
         m.blob = bl.at;
         std::memcpy(m.base, bl.base, sizeof m.base);
-        float nb[3] = {bl.base[0] + g_pending_dz, bl.base[1] + g_pending_dy, bl.base[2]}; // base[0] = z (up), base[1] = y, base[2] = x
+        float nb[3] = {bl.base[0], bl.base[1] + g_pending_dy, bl.base[2] + g_pending_dz}; // x, y, z (up)
         if (write_mem(bl.at + 0x60, nb, sizeof nb)) {
             g_moved.push_back(m);
-            std::snprintf(line, sizeof line, "fit test: blob %p (%u vertices) base %.5f %.5f -> %.5f %.5f", reinterpret_cast<void*>(bl.at), bl.n,
-                          bl.base[0], bl.base[1], nb[0], nb[1]);
+            std::snprintf(line, sizeof line, "fit test: blob %p (%u vertices) base y %.5f z %.5f -> y %.5f z %.5f", reinterpret_cast<void*>(bl.at), bl.n,
+                          bl.base[1], bl.base[2], nb[1], nb[2]);
             log(line);
         }
     }
