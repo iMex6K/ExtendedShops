@@ -64,3 +64,11 @@ Compared by 3D model (the hair part's drawable in the kit data, `tools/gen_hair_
 
 Of the 443 store hairstyles of 0.29.7, 185 are variants of a game hairstyle; 128 share a model with an older NPC
 hairstyle, 106 only with other store hairstyles, 24 could not be compared.
+
+## All NPC styles: original or variant
+
+Every NPC style against the game's styles, by kit data: [`style_check.md`](style_check.md) (per kit:
+`style_check.csv`, `tools/gen_style_check.py`). In short: 4,768 NPC styles; 383 use the model of a game style
+(variants: 251 hairstyles, 74 nails, 52 piercings, 6 grillz), 849 have look data no game style has, and 3,536
+(tattoos, make-up, hair and beard colours, brows) can not be compared from the kit data because their texture is not
+named there.
