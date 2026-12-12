@@ -156,7 +156,36 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
         if (host.invoke_native(objective, c) == VISE_OK && c.return_i32() != 0)
             return true;
     }
-    return show_hint(host, title, body, seconds);
+    // 0.32.28: never the hint box here (Nico: no big messages); the mod's own small window instead.
+    return overlay_show(title, body, seconds);
+}
+
+bool show_small(const vise::Host& host, const std::string& title, const std::string& body, float seconds, bool in_shop,
+                const char** how)
+{
+    static const uintptr_t image_base = find_game_image();
+    *how = "";
+    if (!in_shop && mod_picture_held() && image_base &&
+        show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, nullptr)) {
+        *how = "card";
+        return true;
+    }
+    if (overlay_show(title, body, seconds)) {
+        *how = "own window";
+        return true;
+    }
+    uint64_t objective = 0;
+    if (!in_shop && host.resolve_native_name(kShowObjective, &objective) == VISE_OK && objective) {
+        const std::string line = title + ": " + body;
+        vise::NativeCall c;
+        c.push_u64(reinterpret_cast<uint64_t>(line.c_str()));
+        c.push_u32(static_cast<uint32_t>(seconds * 1000.0f));
+        if (host.invoke_native(objective, c) == VISE_OK && c.return_i32() != 0) {
+            *how = "objective line";
+            return true;
+        }
+    }
+    return false;
 }
 
 void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
