@@ -2708,6 +2708,14 @@ struct LookBackup {
 SafeMutex g_backup_mutex;
 std::optional<LookBackup> g_backup;
 bool g_backup_from_file = false; // read at start: put back once the player is in game
+// 0.32.61: this instance came by a hot reload (the marker stays in the process environment from the instance before)
+const bool g_hot_reload = [] {
+    constexpr wchar_t kMark[] = L"EXTSHOPS_LOADED_ONCE";
+    const bool again = GetEnvironmentVariableW(kMark, nullptr, 0) != 0;
+    SetEnvironmentVariableW(kMark, L"1");
+    return again;
+}();
+bool g_restore_after_reload = false;
 
 std::wstring backup_file()
 {
@@ -2776,7 +2784,8 @@ void load_backup_file()
         else if (key == "own") {
             b.own_worn = list;
             b.own_known = true;
-        }
+        } else if (key == "rolled") // 0.32.61: what the rolls gave, so a restore after a reload knows it
+            g_rolled.insert(list.begin(), list.end());
     }
     std::fclose(f);
     if (!b.model)
@@ -2785,6 +2794,7 @@ void load_backup_file()
     g_backup = std::move(b);
     g_backup_from_file = true;
     g_restore_asked = true;
+    g_restore_after_reload = g_hot_reload;
     log("random look: a backup of the look before it was found (model %08X), it is put back once in game", g_backup->model);
 }
 
@@ -2905,11 +2915,13 @@ bool restore_look(EntityHandle ped, uint32_t model)
         }
         b = *g_backup;
         if (g_backup_from_file) {
-            // After a game start or a reload: not before the game has settled and reads the inventory.
+            // After a game start: not before the game has settled and reads the inventory. 0.32.61 (Nico): after a
+            // hot reload in game the mode ends and the look comes back right away.
             static uint64_t first = 0;
             if (!first)
                 first = GetTickCount64();
-            if (GetTickCount64() - first < 15000 || g_state != Dress::Idle)
+            if (g_hot_reload ? (GetTickCount64() - first < 1500 || g_state == Dress::Loading)
+                             : (GetTickCount64() - first < 15000 || g_state != Dress::Idle))
                 return false;
         }
     }
@@ -3017,6 +3029,10 @@ bool restore_look(EntityHandle ped, uint32_t model)
         g_backup_from_file = false;
     }
     DeleteFileW(backup_file().c_str());
+    if (g_restore_after_reload) {
+        g_restore_after_reload = false;
+        notify(Notice::Action, "random-reload", "Random look ended by the mod's reload: your look is back");
+    }
     log("random look: look before it put back on model %08X: %zu rolled NPC styles off, %zu own styles off, %zu own "
         "styles on again, %zu kept NPC styles",
         model, npc_off, own_off, own_on, b.kept.size() + b.free.size());
@@ -3218,9 +3234,20 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
     std::string line;
     size_t npc = 0, own = 0, own_asked = 0;
-    for (uint32_t key : picks)
-        if (is_virtual_item(key))
-            g_rolled.insert(key);
+    {
+        std::vector<uint32_t> rolled_now;
+        for (uint32_t key : picks)
+            if (is_virtual_item(key)) {
+                g_rolled.insert(key);
+                rolled_now.push_back(key);
+            }
+        // 0.32.61: kept in the backup file too (a reload loses g_rolled, and the restore must take these off).
+        if (!rolled_now.empty() && GetFileAttributesW(backup_file().c_str()) != INVALID_FILE_ATTRIBUTES)
+            if (std::FILE* f = _wfopen(backup_file().c_str(), L"a")) {
+                write_list(f, "rolled", rolled_now);
+                std::fclose(f);
+            }
+    }
     for (uint32_t key : picks) {
         note_bought(model, key); // kept when an NPC style; drops kept styles of its slot either way
         if (is_virtual_item(key)) {
