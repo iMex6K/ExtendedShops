@@ -85,16 +85,24 @@ uint32_t cash_price_of(uint32_t item)
     return 0;
 }
 
+// Set while price_lists() is built on this thread: its cost questions about the game's items pass through the
+// mod's own detours, and an item that is also one of the mod's styles would ask price_lists() again from inside
+// its call_once (the script thread waited for itself forever, 0.29.7).
+thread_local bool t_building_price_lists = false;
+
 const PriceLists& price_lists()
 {
     static PriceLists lists;
     static std::once_flag once;
     std::call_once(once, [] {
+        t_building_price_lists = true;
         static const char* const kNames[] = {"hairstyles", "hair colours", "facial hair", "make-up",
                                              "nails",      "tattoos",      "piercings",   "grillz"};
         uint32_t low[std::size(kNames)], high[std::size(kNames)] = {};
         std::fill(std::begin(low), std::end(low), UINT32_MAX);
         for (const ShopItemKind& i : kShopItemKinds) {
+            if (is_virtual_item(i.item))
+                continue; // one of the mod's styles: its price would come from these lists
             const uint32_t price = cash_price_of(i.item);
             if (!price)
                 continue;
@@ -110,6 +118,7 @@ const PriceLists& price_lists()
                               kNames[k], lists.of[k].size(), lists.of[k].empty() ? 0 : low[k], high[k]);
                 g_dev_log(line);
             }
+        t_building_price_lists = false;
     });
     return lists;
 }
@@ -123,6 +132,8 @@ uint32_t price_item(uint32_t key, uint32_t tmpl)
         return kFreeItem;
     if (!g_price_range.load(std::memory_order_relaxed))
         return tmpl; // like every other answer about the style: the item it stands on
+    if (t_building_price_lists)
+        return tmpl; // asked from inside price_lists(): never wait for it on its own thread
     static std::mutex mutex;
     static std::unordered_map<uint32_t, uint32_t> known;
     {
