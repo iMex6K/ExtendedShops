@@ -79,7 +79,7 @@ struct RandomLookOptions {
     int style = 2;                // RandomStyle at start (Balanced)
     uint16_t pad_style = 0x0100;  // with pad_hold (R3 + LB): next style (0.32.65)
     uint16_t pad_underwear = 0x0200; // with pad_hold (R3 + RB): underwear only on/off
-    uint16_t pad_include = 0x4000;   // 0.32.102: X switches the panel menu's row (while the panel is shown)
+    uint16_t pad_include = 0x1000;   // 0.32.110: A (PS5 cross) switches the panel menu's row (while the panel is shown)
     uint32_t tags = 0x3FFFF;         // 0.32.102: the tags of "Everything" (kRandomTags order)
     uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
     bool pad_messages = true;

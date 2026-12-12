@@ -3904,7 +3904,7 @@ std::string pad_name(uint16_t b)
     static const std::pair<uint16_t, const char*> names[] = {
         {0x0001, "\xE2\x86\x91"}, {0x0002, "\xE2\x86\x93"}, {0x0004, "\xE2\x86\x90"}, {0x0008, "\xE2\x86\x92"},
         {0x0010, "Menu"}, {0x0020, "View"}, {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "LB"}, {0x0200, "RB"},
-        {0x1000, "A"}, {0x2000, "B"}, {0x4000, "X"}, {0x8000, "Y"}};
+        {0x1000, "A / \xE2\x9C\x95"}, {0x2000, "B / \xE2\x97\x8B"}, {0x4000, "X / \xE2\x96\xA1"}, {0x8000, "Y / \xE2\x96\xB3"}};
     std::string out;
     for (const auto& [bit, n] : names)
         if (b & bit)

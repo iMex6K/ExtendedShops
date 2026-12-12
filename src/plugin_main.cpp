@@ -218,7 +218,12 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_keep = buttons(L"pad_keep", L"right");
     g_random.pad_style = buttons(L"pad_style", L"lb");
     g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
-    g_random.pad_include = buttons(L"pad_switch", L"x"); // 0.32.102: X switches the panel menu's row
+    // 0.32.110 (Nico: he meant the PS5 cross = Xbox A): the 0.32.106 default x becomes a once.
+    if (GetPrivateProfileIntW(L"Random", L"pad_switch_a_done", 0, g_ini.c_str()) == 0) {
+        WritePrivateProfileStringW(L"Random", L"pad_switch", L"a", g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"pad_switch_a_done", L"1", g_ini.c_str());
+    }
+    g_random.pad_include = buttons(L"pad_switch", L"a"); // A (cross on a PS5 pad) switches the panel menu's row
     {
         // clean | natural | balanced | glam | bold | inked | punk | wild
         wchar_t text[32] = {};
