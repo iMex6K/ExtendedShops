@@ -792,6 +792,11 @@ DWORD WINAPI ui_thread(void*)
         uint32_t size = 128;
         uint32_t height = 128;
         if (decode_png(g_logo_file, pixels, size, height) && size == height) {
+            // The decoded rows come out with red and blue the other way round from what the drawing below
+            // expects: the same swap the tiles need ([Developer] logo_swap_red_blue), else pink turns blue.
+            if (mod_picture_swaps_red_blue())
+                for (size_t i = 0; i + 3 < pixels.size(); i += 4)
+                    std::swap(pixels[i], pixels[i + 2]);
             g_logo = std::move(pixels);
             g_logo_size = size;
         }
