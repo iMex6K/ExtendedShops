@@ -24,7 +24,7 @@ constexpr COLORREF kLine = RGB(205, 205, 210);
 constexpr COLORREF kAccent = RGB(232, 74, 160); // the pink of the game's menus
 
 struct Text {
-    std::wstring title, line;
+    std::wstring title, line, key;
     UINT ms;
     ULONGLONG at = 0; // when it was asked for
     bool list = false; // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
@@ -32,8 +32,6 @@ struct Text {
 constexpr UINT_PTR kWaitTimer = 3;      // looks every 200 ms whether the next waiting message can be shown
 constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
 std::deque<Text*> g_waiting;            // UI thread only
-bool g_visible = false;
-std::wstring g_shown_title, g_shown_line; // the message up now
 constexpr ULONGLONG kCooldownMs = 10000;   // 0.32.43: the same message at most every 10 s (Nico: a small cooldown)
 std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
@@ -46,16 +44,28 @@ bool game_in_front()
 
 HANDLE g_thread = nullptr;
 std::atomic<DWORD> g_thread_id{0};
-HWND g_window = nullptr;
+HWND g_window = nullptr; // the first slot's window (ready test)
+RECT g_area{};
 std::wstring g_logo_file;
 int g_corner = 0;
 std::vector<uint8_t> g_logo; // RGBA, g_logo_size square
 uint32_t g_logo_size = 0;
-int g_fade = 0;      // current constant alpha 0..255
-int g_fade_step = 0; // + fading in, - fading out
-HBITMAP g_bitmap = nullptr;
+HBITMAP g_bitmap = nullptr; // build()'s result
 SIZE g_size{};
-POINT g_place{};
+
+// 0.32.43: up to four messages at once, stacked from the corner (Nico); one window each.
+struct Slot {
+    HWND window = nullptr;
+    HBITMAP bitmap = nullptr;
+    SIZE size{};
+    POINT place{};
+    int fade = 0, step = 0; // constant alpha 0..255; + fading in, - fading out
+    bool visible = false;
+    ULONGLONG since = 0;    // when it went up (stack order)
+    std::wstring title, line, key;
+};
+constexpr int kSlots = 4;
+Slot g_slots[kSlots];
 
 std::wstring wide(const std::string& s)
 {
@@ -72,7 +82,7 @@ BOOL CALLBACK find_game_window(HWND h, LPARAM lp)
 {
     DWORD pid = 0;
     GetWindowThreadProcessId(h, &pid);
-    if (pid != GetCurrentProcessId() || h == g_window || !IsWindowVisible(h))
+    if (pid != GetCurrentProcessId() || !IsWindowVisible(h) || GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_LAYERED)
         return TRUE;
     RECT r;
     GetWindowRect(h, &r);
@@ -83,20 +93,6 @@ BOOL CALLBACK find_game_window(HWND h, LPARAM lp)
     return TRUE;
 }
 
-void push(BYTE alpha)
-{
-    if (!g_bitmap)
-        return;
-    HDC screen = GetDC(nullptr);
-    HDC mem = CreateCompatibleDC(screen);
-    HGDIOBJ old = SelectObject(mem, g_bitmap);
-    POINT from{0, 0};
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
-    UpdateLayeredWindow(g_window, screen, &g_place, &g_size, mem, &from, 0, &blend, ULW_ALPHA);
-    SelectObject(mem, old);
-    DeleteDC(mem);
-    ReleaseDC(nullptr, screen);
-}
 
 // Draws the card into a 32-bit picture with alpha: a dark panel with round corners, a pink bar, the logo, the
 // mod's name and the line.
@@ -213,74 +209,159 @@ void build(const Text& t)
     DeleteObject(title_font);
     DeleteObject(line_font);
 
-    if (g_bitmap)
-        DeleteObject(g_bitmap);
-    g_bitmap = bmp;
+    g_bitmap = bmp; // taken over by the slot that shows it
     g_size = {w, h};
-    const int margin_x = screen_w / 40, margin_y = screen_h / 14;
+    g_area = area;
+}
+
+void push(Slot& sl)
+{
+    if (!sl.bitmap || !sl.window)
+        return;
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    HGDIOBJ old = SelectObject(mem, sl.bitmap);
+    POINT from{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, static_cast<BYTE>(sl.fade), AC_SRC_ALPHA};
+    UpdateLayeredWindow(sl.window, screen, &sl.place, &sl.size, mem, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+}
+
+// The shown messages stacked from the corner, oldest nearest to it.
+void layout()
+{
+    const RECT area = g_area;
+    const int screen_h = std::max(360L, area.bottom - area.top);
+    const int screen_w = std::max(640L, area.right - area.left);
+    const int margin_x = screen_w / 40, margin_y = screen_h / 14, gap = screen_h / 140;
     const bool right = g_corner == 0 || g_corner == 2, bottom = g_corner >= 2;
-    g_place = {right ? area.right - margin_x - w : area.left + margin_x,
-               bottom ? area.bottom - margin_y - h : area.top + margin_y};
+    std::vector<Slot*> order;
+    for (Slot& sl : g_slots)
+        if (sl.visible)
+            order.push_back(&sl);
+    std::sort(order.begin(), order.end(), [](const Slot* a, const Slot* b) { return a->since < b->since; });
+    int offset = 0;
+    for (Slot* sl : order) {
+        sl->place = {right ? area.right - margin_x - sl->size.cx : area.left + margin_x,
+                     bottom ? area.bottom - margin_y - offset - sl->size.cy : area.top + margin_y + offset};
+        offset += sl->size.cy + gap;
+        push(*sl);
+    }
+}
+
+void hide(Slot& sl)
+{
+    KillTimer(sl.window, kHideTimer);
+    KillTimer(sl.window, kFadeTimer);
+    sl.fade = 0;
+    push(sl);
+    ShowWindow(sl.window, SW_HIDE);
+    sl.visible = false;
+    sl.key.clear();
+}
+
+// Puts `t` into `sl` (a free slot, or the one showing the same setting: replaced at once).
+void show_in(Slot& sl, const Text& t, bool replace)
+{
+    build(t);
+    if (!g_bitmap)
+        return;
+    if (sl.bitmap)
+        DeleteObject(sl.bitmap);
+    sl.bitmap = g_bitmap;
+    g_bitmap = nullptr;
+    sl.size = g_size;
+    sl.title = t.title;
+    sl.line = t.line;
+    sl.key = t.key;
+    const bool was = replace && sl.visible;
+    if (!was) {
+        sl.since = GetTickCount64();
+        sl.fade = 0;
+    }
+    sl.visible = true;
+    if (!was || sl.step < 0) {
+        sl.step = 40;
+        SetTimer(sl.window, kFadeTimer, 16, nullptr);
+    }
+    layout();
+    SetWindowPos(sl.window, HWND_TOPMOST, sl.place.x, sl.place.y, sl.size.cx, sl.size.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetTimer(sl.window, kHideTimer, t.ms, nullptr);
+    g_last_shown[t.title + L"\n" + t.line] = GetTickCount64();
+    if (g_last_shown.size() > 200)
+        g_last_shown.clear();
+}
+
+Slot* slot_of(HWND h)
+{
+    for (Slot& sl : g_slots)
+        if (sl.window == h)
+            return &sl;
+    return nullptr;
+}
+
+void wait_tick()
+{
+    // Only over the game: while another program is in front, messages wait (and the ones up are hidden).
+    const bool front = game_in_front();
+    if (!front)
+        for (Slot& sl : g_slots)
+            if (sl.visible)
+                hide(sl);
+    const ULONGLONG now = GetTickCount64();
+    while (!g_waiting.empty() && now - g_waiting.front()->at > kMostWaitMs) {
+        delete g_waiting.front();
+        g_waiting.pop_front();
+    }
+    while (front && !g_waiting.empty()) {
+        Text* t = g_waiting.front();
+        Slot* target = nullptr;
+        bool replace = false;
+        for (Slot& sl : g_slots)
+            if (sl.visible && !t->key.empty() && sl.key == t->key) {
+                target = &sl;
+                replace = true;
+            }
+        for (Slot& sl : g_slots)
+            if (!target && !sl.visible)
+                target = &sl;
+        if (!target)
+            break; // all four in use: waits for one to go
+        g_waiting.pop_front();
+        show_in(*target, *t, replace);
+        delete t;
+    }
 }
 
 LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
-    case WM_TIMER:
+    case WM_TIMER: {
         if (wp == kWaitTimer) {
-            // Only over the game: while another program is in front, messages wait (and one up is hidden).
-            const bool front = game_in_front();
-            if (g_visible && !front) {
-                KillTimer(h, kHideTimer);
-                KillTimer(h, kFadeTimer);
-                g_fade = 0;
-                push(0);
-                ShowWindow(h, SW_HIDE);
-                g_visible = false;
-            }
-            const ULONGLONG now = GetTickCount64();
-            while (!g_waiting.empty() && now - g_waiting.front()->at > kMostWaitMs) {
-                delete g_waiting.front();
-                g_waiting.pop_front();
-            }
-            if (!g_visible && front && !g_waiting.empty()) {
-                Text* t = g_waiting.front();
-                g_waiting.pop_front();
-                g_shown_title = t->title;
-                g_shown_line = t->line;
-                g_last_shown[t->title + L"\n" + t->line] = GetTickCount64();
-                if (g_last_shown.size() > 200)
-                    g_last_shown.clear();
-                build(*t);
-                if (g_bitmap) {
-                    g_fade = 0;
-                    push(0);
-                    SetWindowPos(h, HWND_TOPMOST, g_place.x, g_place.y, g_size.cx, g_size.cy,
-                                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
-                    g_visible = true;
-                    g_fade_step = 40;
-                    SetTimer(h, kFadeTimer, 16, nullptr);
-                    SetTimer(h, kHideTimer, t->ms, nullptr);
-                }
-                delete t;
-            }
+            wait_tick();
             return 0;
         }
+        Slot* sl = slot_of(h);
+        if (!sl)
+            return 0;
         if (wp == kHideTimer) {
             KillTimer(h, kHideTimer);
-            g_fade_step = -40;
+            sl->step = -40;
             SetTimer(h, kFadeTimer, 16, nullptr);
         } else if (wp == kFadeTimer) {
-            g_fade = std::clamp(g_fade + g_fade_step, 0, 255);
-            push(static_cast<BYTE>(g_fade));
-            if (g_fade == 0 || g_fade == 255)
+            sl->fade = std::clamp(sl->fade + sl->step, 0, 255);
+            push(*sl);
+            if (sl->fade == 255)
                 KillTimer(h, kFadeTimer);
-            if (g_fade == 0 && g_fade_step < 0) {
-                ShowWindow(h, SW_HIDE);
-                g_visible = false;
+            if (sl->fade == 0 && sl->step < 0) {
+                hide(*sl);
+                layout(); // the others close the gap
             }
         }
         return 0;
+    }
     case WM_NCHITTEST:
         return HTTRANSPARENT;
     case WM_MOUSEACTIVATE:
@@ -306,31 +387,45 @@ DWORD WINAPI ui_thread(void*)
     wc.hInstance = instance;
     wc.lpszClassName = L"ExtendedShopsNotice";
     RegisterClassW(&wc);
-    g_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                               wc.lpszClassName, L"ExtendedShops", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance,
-                               nullptr);
+    for (Slot& sl : g_slots)
+        sl.window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                    wc.lpszClassName, L"ExtendedShops", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
+                                    instance, nullptr);
     MSG msg;
     // The message queue exists now: overlay_show may post.
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
-    if (g_window)
-        SetTimer(g_window, kWaitTimer, 200, nullptr);
+    if (g_slots[0].window)
+        SetTimer(g_slots[0].window, kWaitTimer, 100, nullptr);
+    g_window = g_slots[0].window;
     g_thread_id = GetCurrentThreadId();
-
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (msg.message == kShow) {
             Text* t = reinterpret_cast<Text*>(msg.lParam);
             t->at = GetTickCount64();
-            // 0.32.43: the same message up right now or already waiting is not shown again (Nico).
-            bool same = g_visible && t->title == g_shown_title && t->line == g_shown_line;
-            for (const Text* w : g_waiting)
-                same = same || (w->title == t->title && w->line == t->line);
+            // The same message up right now or waiting is not shown again, and at most every 10 s. A message for
+            // a setting replaces the waiting one of that setting (and the shown one, at once).
+            bool same = false;
+            for (const Slot& sl : g_slots)
+                same = same || (sl.visible && sl.title == t->title && sl.line == t->line);
+            for (auto it = g_waiting.begin(); it != g_waiting.end();) {
+                if ((*it)->title == t->title && (*it)->line == t->line)
+                    same = true;
+                if (!t->key.empty() && (*it)->key == t->key) {
+                    delete *it;
+                    it = g_waiting.erase(it);
+                    continue;
+                }
+                ++it;
+            }
             const auto last = g_last_shown.find(t->title + L"\n" + t->line);
-            if (last != g_last_shown.end() && t->at - last->second < kCooldownMs)
+            if (t->key.empty() && last != g_last_shown.end() && t->at - last->second < kCooldownMs)
                 same = true;
-            if (same)
+            if (same) {
                 delete t;
-            else
+            } else {
                 g_waiting.push_back(t);
+                wait_tick();
+            }
             continue;
         }
         TranslateMessage(&msg);
@@ -339,12 +434,14 @@ DWORD WINAPI ui_thread(void*)
     for (Text* t : g_waiting)
         delete t;
     g_waiting.clear();
-    if (g_window)
-        DestroyWindow(g_window);
     g_window = nullptr;
-    if (g_bitmap)
-        DeleteObject(g_bitmap);
-    g_bitmap = nullptr;
+    for (Slot& sl : g_slots) {
+        if (sl.window)
+            DestroyWindow(sl.window);
+        if (sl.bitmap)
+            DeleteObject(sl.bitmap);
+        sl = Slot{};
+    }
     UnregisterClassW(wc.lpszClassName, instance);
     return 0;
 }
@@ -375,13 +472,13 @@ void overlay_stop()
 bool overlay_ready() { return g_thread_id.load() != 0 && g_window != nullptr; }
 
 namespace {
-bool post_text(const std::string& title, const std::string& line, float seconds, bool list)
+bool post_text(const std::string& title, const std::string& line, float seconds, bool list, const std::string& key)
 {
     const DWORD id = g_thread_id.load();
     if (!id || !g_window)
         return false;
     // Shown when the game is in front; while another program is, it waits there (up to a minute).
-    auto* t = new Text{wide(title), wide(line), static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f)};
+    auto* t = new Text{wide(title), wide(line), wide(key), static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f)};
     t->list = list;
     if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
         delete t;
@@ -391,14 +488,14 @@ bool post_text(const std::string& title, const std::string& line, float seconds,
 }
 } // namespace
 
-bool overlay_show(const std::string& title, const std::string& line, float seconds)
+bool overlay_show(const std::string& title, const std::string& line, float seconds, const std::string& key)
 {
-    return post_text(title, line, seconds, false);
+    return post_text(title, line, seconds, false, key);
 }
 
 bool overlay_show_list(const std::string& title, const std::string& lines, float seconds)
 {
-    return post_text(title, lines, seconds, true);
+    return post_text(title, lines, seconds, true, "list:" + title); // a newer list replaces the shown one
 }
 
 } // namespace extshops

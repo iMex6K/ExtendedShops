@@ -72,7 +72,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.48";
+constexpr const char* kVersion = "0.32.49";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -214,25 +214,25 @@ void load_random_options(const extshops::RuleSettings& s)
     apply_random_options(s);
 }
 
-void menu_message(const std::string& line);
+void menu_message(const std::string& line, const std::string& key = {});
 // The menu sets a toggle from code too (on_random_state): that echo is no use of the menu and gets no message.
 std::atomic<int> g_menu_echo{0};
 void VISE_CALL on_random_look(void*)
 {
     extshops::kept_styles_random_look();
-    menu_message("New random look");
+    menu_message("New random look", "random-new");
 }
 void VISE_CALL on_random_loop(void*, int32_t on)
 {
     extshops::kept_styles_random_loop(on != 0);
     if (g_menu_echo.load() == 0)
-        menu_message(on ? "Random look loop: on" : "Random look loop: off");
+        menu_message(on ? "Random look loop: on" : "Random look loop: off", "random-loop");
 }
 void VISE_CALL on_random_mode(void*, int32_t on)
 {
     extshops::kept_styles_random_mode(on != 0);
     if (g_menu_echo.load() == 0)
-        menu_message(on ? "Random look: on (your look is saved)" : "Random look: off (your look comes back)");
+        menu_message(on ? "Random look: on (your look is saved)" : "Random look: off (your look comes back)", "random-mode");
 }
 // The controller (or the loop toggle) changed the random mode: the menu's toggles are set on the next tick, outside
 // any menu callback.
@@ -257,7 +257,7 @@ void VISE_CALL on_toggle(void* user, int32_t on)
     s.*Field = on != 0;
     apply_settings(s);
     if (user)
-        menu_message(std::string(static_cast<const char*>(user)) + (on ? ": on" : ": off"));
+        menu_message(std::string(static_cast<const char*>(user)) + (on ? ": on" : ": off"), static_cast<const char*>(user));
 }
 
 
@@ -412,9 +412,9 @@ int g_outfit_keep_seconds = 90;
 int g_outfits_max = 60;
 std::string g_start_title, g_start_text, g_ready_text;
 // 0.32.40: every use of the mod's vise-menu entries gets a word in the small window (Nico). Any thread.
-void menu_message(const std::string& line)
+void menu_message(const std::string& line, const std::string& key)
 {
-    extshops::overlay_show(g_start_title, line, 3.0f);
+    extshops::overlay_show(g_start_title, line, 3.0f, key); // the same setting again replaces its message at once
 }
 
 bool g_hot_reloaded = false; // 0.32.33: loaded again into a running game (Nico: say when it is ready again)
