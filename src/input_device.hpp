@@ -11,4 +11,10 @@ void input_device_tick();
 // The device used last (keyboard until a pad is touched).
 InputDevice last_input_device();
 
+// 0.32.126: which controller (a Sony pad among the HID devices = PlayStation, else Xbox). Key names for panels:
+// PlayStation: cross / circle / square / triangle, L1/R1, L3/R3; Xbox: A/B/X/Y, LB/RB, LS/RS (R3 is fine for both).
+enum class PadKind { Xbox = 0, PlayStation = 1 };
+PadKind last_pad_kind();
+const char* pad_confirm_key(); // "A" or the cross sign (UTF-8)
+
 } // namespace extshops

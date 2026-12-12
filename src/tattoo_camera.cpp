@@ -393,7 +393,10 @@ void panel_tick()
                                           ? std::to_string(candidates.size()) + " cameras"
                                           : "Camera " + std::to_string(it - candidates.begin() + 1) + " of " +
                                                 std::to_string(candidates.size());
-            text = "~+" + count + "\n=Camera\n^" + std::string(it == candidates.end() ? "the game's choice" : camera_name(cur)) +
+            // 0.32.126: a thin bar under the count shows where the camera sits in the zone's list
+            const int frac = it == candidates.end() ? 0
+                                                    : static_cast<int>((it - candidates.begin() + 1) * 1000 / candidates.size());
+            text = "~+" + count + "\n%" + std::to_string(frac) + "\n=Camera\n^" + std::string(it == candidates.end() ? "the game's choice" : camera_name(cur)) +
                    "\n-\n" +
                    (last_input_device() == InputDevice::Controller
                         ? std::string(">D-pad \xE2\x86\x91|Next camera\n>D-pad \xE2\x86\x93|Previous camera")
