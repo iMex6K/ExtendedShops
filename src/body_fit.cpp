@@ -94,8 +94,52 @@ uintptr_t kit_record(uint32_t kit)
     return it == g_index.end() ? 0 : it->second;
 }
 
+// Models converted for the other body (files in mods\stream\ExtendedShops, list "converted.txt" beside the ini:
+// "<original hash> <converted hash> <rig 1|2>" per line). A converted model keeps its own material sets.
+std::vector<RigPair> g_converted;
+bool is_converted(uint64_t model)
+{
+    for (const RigPair& p : g_converted)
+        if (p.to == model)
+            return true;
+    return false;
+}
+// Whether the zdd streaming module has a slot for a model hash (a converted file vise-vfs registered).
+// GetStreamingModuleByTypeId 0x55AEC90; module vtable +0x10 FindSlotFromHashKey(module, &idx, {kind 4, hash64}).
+bool model_known(uint64_t hash)
+{
+    using GetModule = void* (*)(uint32_t);
+    struct Key { uint32_t kind, pad; uint64_t hash; };
+    using Find = void (*)(void*, uint32_t*, const Key*);
+    void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(4);
+    if (!module)
+        return false;
+    uintptr_t vt = 0, fn = 0;
+    if (!rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0x10, fn) || !fn)
+        return false;
+    uint32_t idx = 0x3FFFFF;
+    const Key key{4, 0, hash};
+    reinterpret_cast<Find>(fn)(module, &idx, &key);
+    return idx != 0x3FFFFF;
+}
 const RigPair* pair_for(uint64_t model, int rig)
 {
+    for (const RigPair& p : g_converted)
+        if (p.from == model && p.rig == rig) {
+            static std::unordered_map<uint64_t, bool> known;
+            auto it = known.find(p.to);
+            if (it == known.end()) {
+                it = known.emplace(p.to, model_known(p.to)).first;
+                if (g_log) {
+                    char line[160];
+                    snprintf(line, sizeof line, "body fit: converted model %016llX %s", (unsigned long long)p.to,
+                             it->second ? "is registered, used" : "is NOT registered (file missing or VFS not rescanned), pair used instead");
+                    g_log(line);
+                }
+            }
+            if (it->second)
+                return &p;
+        }
     for (const RigPair& p : kRigPairs)
         if (p.from == model && p.rig == rig)
             return &p;
@@ -127,7 +171,7 @@ int fit_kit(uint32_t kit, int rig)
             if (!p && !recolour)
                 continue;
             uint64_t n[4] = {p ? p->to : v[0], v[1], v[2], v[3]};
-            if (g_material && is_grill(n[0]) && !set_works(n[0], n[1]))
+            if (g_material && is_grill(n[0]) && !is_converted(n[0]) && !set_works(n[0], n[1]))
                 std::memcpy(n + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial);
             if (!std::memcmp(n, v, sizeof n))
                 continue;
@@ -172,6 +216,23 @@ void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::st
     g_base = image_base;
     g_on = on;
     g_log = log;
+}
+void body_fit_load_converted(const std::wstring& file)
+{
+    g_converted.clear();
+    FILE* f = _wfopen(file.c_str(), L"r");
+    if (!f)
+        return;
+    char line[256];
+    while (fgets(line, sizeof line, f)) {
+        unsigned long long a = 0, b = 0;
+        unsigned rig = 0;
+        if (sscanf(line, "%llx %llx %u", &a, &b, &rig) == 3 && (rig == 1 || rig == 2))
+            g_converted.push_back(RigPair{a, b, uint8_t(rig)});
+    }
+    fclose(f);
+    if (g_log)
+        g_log("body fit: " + std::to_string(g_converted.size()) + " converted models listed in converted.txt");
 }
 void body_fit_set(bool on) { g_on = on; }
 void body_fit_material_test(bool on)
