@@ -563,6 +563,12 @@ void body_fit_load_converted(const std::wstring& file)
         g_log("body fit: " + std::to_string(g_converted.size()) + " converted models and " + std::to_string(g_repl.size()) +
               " converted files listed in converted.txt");
 }
+namespace { std::wstring g_reload_file; std::mutex g_reload_mx; }
+void body_fit_reload_converted_later(const std::wstring& file)
+{
+    std::lock_guard<std::mutex> l(g_reload_mx);
+    g_reload_file = file;
+}
 void body_fit_set(bool on) { g_on = on; }
 void body_fit_material_test(bool on)
 {
@@ -588,6 +594,18 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     std::vector<uint32_t> reload;
     static double since = 0.0;
     since += dt;
+    {
+        std::wstring file;
+        {
+            std::lock_guard<std::mutex> l(g_reload_mx);
+            file.swap(g_reload_file);
+        }
+        if (!file.empty()) {
+            std::lock_guard<std::mutex> l(g_mx);
+            undo_all();
+            body_fit_load_converted(file); // slots back first, then the new list (game thread)
+        }
+    }
     std::lock_guard<std::mutex> l(g_mx);
     const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
     if (rig != g_rig) {
