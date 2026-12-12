@@ -31,6 +31,8 @@
 #include "virtual_styles.hpp"
 #include "virtual_items.hpp"
 #include "vise_menu_ext.hpp"
+#include "notify.hpp"
+#include "overlay_toast.hpp"
 
 #include <vise.hpp>
 
@@ -398,6 +400,18 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::kept_styles_tick(vise::Host(g_host), dt);
     extshops::tick_step("shop hint");
     extshops::shop_hint_tick(vise::Host(g_host));
+    {
+        static bool said = false;
+        static double waited = 0.0;
+        waited += dt;
+        if (!said && (extshops::overlay_ready() || waited > 30.0)) {
+            said = true;
+            log_line(extshops::overlay_ready() ? "shop notices: the mod's own window is ready"
+                                               : "shop notices: no own window (off in the ini or not made), the hint box is used");
+        }
+    }
+    extshops::tick_step("notices");
+    extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
     if (s.developer && g_skeleton_probe) {
@@ -429,7 +443,11 @@ void VISE_CALL on_tick(void*, double dt)
             bool there = true;
             const int holders = extshops::mod_picture_watch(&there);
             if (!there && last_there)
+            {
                 log_line("logo: no longer in the game's texture store, tiles and messages go without it");
+                extshops::notify(extshops::Notice::Problem, "logo",
+                                 "The mod's logo was dropped by the game. If the game gets unstable, save and restart.");
+            }
             static int last_users = INT32_MIN;
             const int users = extshops::mod_picture_texture_users();
             if (holders != last || users != last_users)
@@ -443,6 +461,18 @@ void VISE_CALL on_tick(void*, double dt)
             }
             last = holders;
             last_there = there;
+        }
+    }
+    if (g_self_test == 15) {
+        // 0.32.20: the mod's own small window and a message card, once, 10 s after the player is in the game.
+        static double in_game = 0.0;
+        static bool done = false;
+        in_game = extshops::player_in_game(vise::Host(g_host)) ? in_game + dt : 0.0;
+        if (!done && in_game > 10.0) {
+            done = true;
+            log_line(std::string("self-test 15: own window ") +
+                     (extshops::overlay_show(g_start_title, "Self-test: a small message over the game", 6.0f) ? "shown" : "NOT shown (window missing or game not in front)"));
+            extshops::notify(extshops::Notice::Problem, "self-test", "Self-test: a problem message");
         }
     }
     if (g_self_test == 7 && s.developer) {
@@ -685,11 +715,36 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::mod_picture_fill(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 75, g_ini.c_str())));
     g_outfit_keep_seconds = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfit_keep_seconds", 90, g_ini.c_str()));
     g_outfits_max = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfits_max", 60, g_ini.c_str()));
+    {
+        // 0.32.18: messages when the mod does something notable or hits a problem (notify.cpp); written with their
+        // defaults when missing, so they can be found.
+        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", -1, g_ini.c_str())) == -1)
+            WritePrivateProfileStringW(L"ExtendedShops", L"notifications", L"2", g_ini.c_str());
+        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"memory_warning_mb", -1, g_ini.c_str())) == -1)
+            WritePrivateProfileStringW(L"ExtendedShops", L"memory_warning_mb", L"13500", g_ini.c_str());
+        const int level = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str()));
+        const int memory_mb = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"memory_warning_mb", 13500, g_ini.c_str()));
+        extshops::notify_configure(s.enabled ? level : 0, g_start_title, memory_mb, &log_line);
+        // Inside shop menus the game shows no message cards: the mod's own small window instead (overlay_toast.cpp).
+        // shop_notices: 1 own window (default), 0 the game's hint box. notice_corner: 0 top right, 1 top left,
+        // 2 bottom right, 3 bottom left.
+        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"shop_notices", -1, g_ini.c_str())) == -1)
+            WritePrivateProfileStringW(L"ExtendedShops", L"shop_notices", L"1", g_ini.c_str());
+        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", -1, g_ini.c_str())) == -1)
+            WritePrivateProfileStringW(L"ExtendedShops", L"notice_corner", L"0", g_ini.c_str());
+        if (GetPrivateProfileIntW(L"ExtendedShops", L"shop_notices", 1, g_ini.c_str()) != 0)
+            extshops::overlay_start(g_dir + L"logo.png",
+                                    static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
+    }
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
     log_line(r.details);
     g_hooked = r.installed > 0;
     if (g_hooked && s.enabled && s.npc_styles && s.book_npc_styles)
         extshops::start_item_tables(g_image_base, &log_line);
+    if (r.installed != r.wanted)
+        extshops::notify(extshops::Notice::Problem, "hooks",
+                         std::to_string(r.wanted - r.installed) + " of " + std::to_string(r.wanted) +
+                             " hooks failed: some features are off (see ExtendedShops.log)");
     if (r.installed != r.wanted)
         host_log(VISE_LOG_WARN, std::to_string(r.installed) + " of " + std::to_string(r.wanted) +
                                     " hooks installed, see ExtendedShops.log");
@@ -705,6 +760,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
     extshops::tick_watch_stop();
+    extshops::overlay_stop();
     if (vise_handle_valid(g_tick))
         h.unregister_tick(g_tick);
     unregister_menu();
