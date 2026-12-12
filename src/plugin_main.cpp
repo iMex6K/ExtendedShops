@@ -246,9 +246,11 @@ void load_random_options(const extshops::RuleSettings& s)
         // kit types the underwear switch takes off, comma separated (the log names each worn kit's type)
         wchar_t text[96] = {};
         GetPrivateProfileStringW(L"Random", L"underwear_types", L"", text, 96, g_ini.c_str());
-        if (!text[0]) {
-            WritePrivateProfileStringW(L"Random", L"underwear_types", L"1,3,5,6,7,8,9,11", g_ini.c_str());
-            wcscpy_s(text, L"1,3,5,6,7,8,9,11");
+        // 0.32.75: by type only the trousers came off (the tops are type 0 like the body) and nothing is under them;
+        // off until the tattoo studio's underwear is known (research log "shop look probe").
+        if (!text[0] || wcscmp(text, L"1,3,5,6,7,8,9,11") == 0) {
+            WritePrivateProfileStringW(L"Random", L"underwear_types", L"none", g_ini.c_str());
+            wcscpy_s(text, L"none");
         }
         uint32_t bits = 0;
         wchar_t* ctx = nullptr;
