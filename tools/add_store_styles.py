@@ -38,7 +38,10 @@ for line in open(scan, errors="replace"):
 
 styles_path, hair_path, cat_path = (os.path.join(src, n) for n in ("virtual_styles.hpp", "virtual_hair.hpp", "npc_kit_categories.hpp"))
 styles_text, hair_text, cat_text = (open(p).read() for p in (styles_path, hair_path, cat_path))
-styles = {k: (g, int(pg)) for k, g, pg in re.findall(r"\{0x([0-9A-F]{8})u, StyleGroup::(\w+), (\d+)\}", styles_text)}
+# Only the NPC style list: the real items in kExtraTemplateItems below it are shop items, not NPC styles (0.29.7
+# took them in by mistake, so Pale Brown Gel, Smoke & Gloss, Wasted ... were treated as NPC styles).
+styles_list = styles_text.split("kVirtualStyleKits[] = {", 1)[1].split("};", 1)[0]
+styles = {k: (g, int(pg)) for k, g, pg in re.findall(r"\{0x([0-9A-F]{8})u, StyleGroup::(\w+), (\d+)\}", styles_list)}
 hair = set(re.findall(r"0x([0-9A-F]{8})u", hair_text.split("{", 1)[1]))
 cats = dict(re.findall(r"\{0x([0-9A-F]{8})u, 0x([0-9A-F]{8})u\}", cat_text))
 known = set(styles) | hair | set(cats)

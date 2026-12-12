@@ -2472,6 +2472,24 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 const bool has_guid = inventory_guid_of_item(inv, v.hash, guid);
                 if (!count && !has_guid)
                     continue;
+                // Nails bought before 0.29.4 sit in slot 6D815602 (the record they borrowed then); the salon's
+                // "Remove Polish" and its one-pair purchase only see the nail slot 908CE235, so such a pair could
+                // never be taken off. It is used up even when worn; the next pair bought lands in 908CE235.
+                if (v.group == StyleGroup::Nails) {
+                    uint64_t g_old[2], g_new[2];
+                    const bool in_old = inventory_guid_in_slot(inv, v.hash, 0x6D815602u, g_old);
+                    const bool in_new = inventory_guid_in_slot(inv, v.hash, 0x908CE235u, g_new);
+                    log("tidy: NPC nails %08X: in the old slot 6D815602 %s, in the salon's slot 908CE235 %s, worn %s",
+                        v.hash, in_old ? "yes" : "no", in_new ? "yes" : "no", inventory_item_worn(inv, v.hash) ? "yes" : "no");
+                    if (in_old && !in_new) {
+                        const bool asked = use_up_inventory_item(inv, v.hash);
+                        asked ? ++used : ++failed;
+                        log("tidy: NPC nails %08X from before 0.29.4: %s", v.hash,
+                            asked ? "the game is asked to use them up (buy a pair again to get Remove Polish)"
+                                  : "could not be asked");
+                        continue;
+                    }
+                }
                 if (inventory_item_worn(inv, v.hash)) {
                     ++worn;
                     continue;

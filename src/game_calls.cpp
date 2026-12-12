@@ -202,6 +202,19 @@ bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[
     return inventory_calls_ready() && guid_of_item(inventory, item, guid);
 }
 
+// The same lookup limited to one slot (INVENTORY_GET_GUID_FROM_ITEMID's fourth argument instead of "any slot").
+bool inventory_guid_in_slot(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2])
+{
+    uint64_t parent[2] = {0, 0};
+    uint64_t res[4];
+    guid[0] = guid[1] = 0;
+    return call_inventory(kGuidOfItem,
+                          {inventory, reinterpret_cast<uint64_t>(&parent[0]), item, slot,
+                           reinterpret_cast<uint64_t>(&guid[0])},
+                          res) &&
+           (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
+}
+
 bool inventory_item_worn(uint32_t inventory, uint32_t item) { return inventory_item_equipped(inventory, item) == 1; }
 
 // Make-up is a stackable item the game uses up: the barber's "remove" does exactly this call for the make-up worn.
