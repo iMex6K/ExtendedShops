@@ -1,6 +1,7 @@
 #include "safe_lock.hpp"
 #include <unordered_set>
 #include "native_aliases.hpp"
+#include "wide_trace.hpp"
 #include "npc_outfits.hpp"
 #include "mod_actions.hpp"
 
@@ -616,6 +617,8 @@ template <size_t I>
 void detour(NativeCallContext* c)
 {
     void* const caller = __builtin_return_address(0);
+    if (wide_trace_running())
+        wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
     const HookTimer timer(Timed::ItemNatives);
     if (g_trace_until.load(std::memory_order_relaxed) && GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
         trace_call(I, c);

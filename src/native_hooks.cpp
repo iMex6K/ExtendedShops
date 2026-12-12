@@ -17,6 +17,7 @@
 #include "kept_styles.hpp"
 #include "mod_picture.hpp"
 #include "wheel_trace.hpp"
+#include "wide_trace.hpp"
 #include "native_aliases.hpp"
 #include "npc_outfits.hpp"
 #include "hair_duplicates.hpp"
@@ -46,6 +47,8 @@ void set_pin_logo_slots(bool on);
 void set_logo_own_entry(bool on);
 bool g_wheel_trace = false; // [Developer] wheel_trace=1: research trace of the character natives
 void set_wheel_trace(bool on) { g_wheel_trace = on; }
+bool g_wide_trace = false; // [Developer] wide_trace=1: research trace of ~2900 natives, runs on a request file
+void set_wide_trace(bool on) { g_wide_trace = on; }
 
 namespace {
 
@@ -2605,6 +2608,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wheel_trace && g_log)
         install_wheel_trace(image_base, g_log, r.details);
+    if (g_wide_trace && g_log)
+        install_wide_trace(image_base, g_log, r.details);
     const MH_STATUS applied = MH_ApplyQueued();
     if (applied != MH_OK) {
         r.details += std::string("enabling the hooks failed: ") + MH_StatusToString(applied) + "\n";
