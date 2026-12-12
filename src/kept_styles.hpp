@@ -79,7 +79,7 @@ struct RandomLookOptions {
     int style = 2;                // RandomStyle at start (Balanced)
     uint16_t pad_style = 0x0100;  // with pad_hold (R3 + LB): next style (0.32.65)
     uint16_t pad_underwear = 0x0200; // with pad_hold (R3 + RB): underwear only on/off
-    uint16_t pad_include = 0x4000;   // 0.32.102: X switches the panel menu's row (while the panel is shown)
+    uint16_t pad_include = 0x1000;   // 0.32.110: A (PS5 cross) switches the panel menu's row (while the panel is shown)
     uint32_t tags = 0x3FFFF;         // 0.32.102: the tags of "Everything" (kRandomTags order)
     uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
     bool pad_messages = true;
@@ -116,7 +116,8 @@ const char* random_tag_key(int i);
 bool kept_styles_random_tag(int i);
 void kept_styles_set_random_tag(int i, bool on);
 int kept_styles_take_tag_change(); // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
-void kept_styles_tags_loaded();    // after g_random.tags was set from the ini // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
+void kept_styles_tags_loaded();
+int kept_styles_take_loop_change(); // 0.32.110: loop seconds set in the panel menu (0 = none), for the ini    // after g_random.tags was set from the ini // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
 void kept_styles_random_style_next(); // Natural -> Balanced -> Bold -> Wild -> Natural
 const char* kept_styles_random_style_name();
 // Called when the controller changes the mode or the loop (the menu's toggles follow).

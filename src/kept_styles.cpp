@@ -3822,6 +3822,7 @@ std::atomic<bool> g_panel_hidden{false}; // R3 + down; shown again each time ran
 void pad_thread_main()
 {
     WORD last = 0;
+    uint64_t held_since = 0, last_repeat = 0;
     while (!g_pad_stop.load(std::memory_order_relaxed)) {
         Sleep(4);
         const RandomLookOptions o = g_random;
@@ -3856,14 +3857,24 @@ void pad_thread_main()
             want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev | (menu ? o.pad_include : 0));
             if (menu && o.pad_include && (pressed & o.pad_include))
                 g_pad_events.fetch_or(1024);
-            else if (pressed & o.pad_new)
+            else if ((now & (o.pad_next | o.pad_prev)) && !(pressed & (o.pad_next | o.pad_prev)) && menu) {
+                // 0.32.110: up / down held scroll through the menu (after 350 ms, every 90 ms)
+                const uint64_t t = GetTickCount64();
+                if (t - held_since >= 350 && t - last_repeat >= 90) {
+                    last_repeat = t;
+                    g_pad_events.fetch_or((now & o.pad_next) ? 8 : 16);
+                }
+            } else if (pressed & o.pad_new)
                 g_pad_events.fetch_or(2);
             else if (pressed & o.pad_loop)
                 g_pad_events.fetch_or(4);
-            else if (pressed & o.pad_next)
+            else if (pressed & o.pad_next) {
                 g_pad_events.fetch_or(8);
-            else if (pressed & o.pad_prev)
+                held_since = last_repeat = GetTickCount64();
+            } else if (pressed & o.pad_prev) {
                 g_pad_events.fetch_or(16);
+                held_since = last_repeat = GetTickCount64();
+            }
         }
         set_my_mask(want);
     }
@@ -3904,7 +3915,7 @@ std::string pad_name(uint16_t b)
     static const std::pair<uint16_t, const char*> names[] = {
         {0x0001, "\xE2\x86\x91"}, {0x0002, "\xE2\x86\x93"}, {0x0004, "\xE2\x86\x90"}, {0x0008, "\xE2\x86\x92"},
         {0x0010, "Menu"}, {0x0020, "View"}, {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "LB"}, {0x0200, "RB"},
-        {0x1000, "A"}, {0x2000, "B"}, {0x4000, "X"}, {0x8000, "Y"}};
+        {0x1000, "A / \xE2\x9C\x95"}, {0x2000, "B / \xE2\x97\x8B"}, {0x4000, "X / \xE2\x96\xA1"}, {0x8000, "Y / \xE2\x96\xB3"}};
     std::string out;
     for (const auto& [bit, n] : names)
         if (b & bit)
@@ -3952,7 +3963,7 @@ const char* random_what_title(RandomWhat w)
 
 // The panel while random mode is on: what is randomized, the loop, the buttons (markup: overlay_toast.cpp).
 // 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
-enum class MenuRow : uint8_t { Kind, Style, Loop, Underwear, Label, Tag };
+enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, Label, Tag };
 struct MenuItem {
     MenuRow type;
     int tag;
@@ -3960,8 +3971,10 @@ struct MenuItem {
 std::atomic<int> g_menu_cursor{0};
 std::vector<MenuItem> menu_rows(bool lucia)
 {
-    std::vector<MenuItem> rows = {{MenuRow::Kind, -1}, {MenuRow::Style, -1}, {MenuRow::Loop, -1}, {MenuRow::Underwear, -1},
-                                  {MenuRow::Label, -1}};
+    // 0.32.110 (Nico): buttons on top (A), options below change with left / right.
+    std::vector<MenuItem> rows = {{MenuRow::Randomize, -1}, {MenuRow::Save, -1}, {MenuRow::Previous, -1},
+                                  {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::Loop, -1},
+                                  {MenuRow::Underwear, -1}, {MenuRow::Label, -1}};
     for (int i = 0; i < kRandomTagCount; ++i)
         if (!(lucia && (i == kTagBeard || i == kTagBeardColour)))
             rows.push_back({MenuRow::Tag, i});
@@ -4016,11 +4029,17 @@ void random_panel_tick()
         const MenuItem& it = rows[r];
         const std::string sel = r == cur ? "1" : "0";
         switch (it.type) {
+        case MenuRow::Randomize: menu += "[" + sel + "b|Randomize|\n"; break;
+        case MenuRow::Save: menu += "[" + sel + "b|Save this look|\n"; break;
+        case MenuRow::Previous: menu += "[" + sel + "b|Previous look|\n"; break;
         case MenuRow::Kind: menu += "[" + sel + "v|Randomizes|" + random_what_title(what) + "\n"; break;
         case MenuRow::Style: menu += "[" + sel + "v|Style|" + random_style_title(g_random_style.load()) + "\n"; break;
-        case MenuRow::Loop: menu += "[" + sel + (g_random_loop.load() ? "c" : "o") + "|Loop|\n"; break;
+        case MenuRow::Loop:
+            menu += "[" + sel + "v|Loop|" + (g_random_loop.load() ? "every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s"
+                                                                   : std::string("off")) + "\n";
+            break;
         case MenuRow::Underwear: menu += "[" + sel + (g_underwear_on ? "c" : "o") + "|Underwear only|\n"; break;
-        case MenuRow::Label: menu += "=IN EVERYTHING\n"; break;
+        case MenuRow::Label: menu += "=CATEGORIES\n"; break;
         case MenuRow::Tag: menu += "[" + sel + (tag_on(it.tag) ? "c" : "o") + "|" + random_tag_title(it.tag) + "|\n"; break;
         }
     }
@@ -4032,11 +4051,8 @@ void random_panel_tick()
                               : std::string("~-Loop off")) +
         "\n~+Randomizes: " + random_what_title(what) +
         (g_underwear_on ? std::string("\n~+Underwear only") : std::string()) + "\n" + menu + "-\n" +
-        ">" + pad_name(o.pad_next) + " " + pad_name(o.pad_prev) + "|Move\n" +
-        ">" + pad_name(o.pad_include) + "|Switch / change\n" +
-        ">" + pad_name(o.pad_new) + "|New look\n" +
-        ">" + pad_name(o.pad_loop) + "|Look before\n" +
-        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_keep) + "|Keep this look\n" +
+        ">" + pad_name(o.pad_include) + "|Select\n" +
+        ">" + pad_name(o.pad_loop) + " " + pad_name(o.pad_new) + "|Change value\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_toggle) + "|Random look off";
     if (overlay_side_panel("Random look", text)) {
@@ -4646,6 +4662,7 @@ void restore_verify_tick(EntityHandle ped)
         line.substr(0, 120).c_str());
 }
 
+bool menu_value_change(int dir);
 void ev_next_kind(int dir)
 {
     const int n = static_cast<int>(RandomWhat::Count);
@@ -4661,6 +4678,47 @@ void ev_next_kind(int dir)
     play_sound_cue(dir < 0 ? SoundCue::Down : SoundCue::Up);
     log("random look: now randomizes %s", random_what_name(static_cast<RandomWhat>(w)));
 }
+
+// 0.32.110: left / right on an option row of the panel menu; false when the row has no value.
+std::atomic<int> g_loop_change{0};
+bool menu_value_change(int dir)
+{
+    const std::vector<MenuItem> rows = menu_rows(g_player_model.load() == kLuciaModel);
+    switch (rows[menu_cursor_clamped(rows)].type) {
+    case MenuRow::Kind: ev_next_kind(dir); return true;
+    case MenuRow::Style: {
+        const int n = static_cast<int>(RandomStyle::Count);
+        g_random_style = (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
+        play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        log("random look: style %s", random_style_title(g_random_style.load()));
+        return true;
+    }
+    case MenuRow::Loop: {
+        // off, 3, 5, 10, 20, 30 s
+        static const int steps[] = {0, 3, 5, 10, 20, 30};
+        const int now = g_random_loop.load() ? std::max(3, g_random.loop_seconds) : 0;
+        int at = 0;
+        for (int i = 0; i < 6; ++i)
+            if (steps[i] <= now)
+                at = i;
+        at = std::clamp(at + dir, 0, 5);
+        if (steps[at] == 0) {
+            if (g_random_loop.load())
+                set_random_loop(false, true);
+        } else {
+            g_random.loop_seconds = steps[at];
+            g_loop_change = steps[at];
+            if (!g_random_loop.load())
+                set_random_loop(true, true);
+        }
+        play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        g_random_include_gen.fetch_add(1);
+        return true;
+    }
+    default: return false;
+    }
+}
+int kept_styles_take_loop_change() { return g_loop_change.exchange(0); }
 
 void random_pad_tick(const vise::Host& host)
 {
@@ -4711,6 +4769,13 @@ void random_pad_tick(const vise::Host& host)
         const std::vector<MenuItem> rows = menu_rows(lucia);
         const MenuItem it = rows[menu_cursor_clamped(rows)];
         switch (it.type) {
+        case MenuRow::Randomize:
+            g_random_asked = true;
+            play_sound_cue(SoundCue::Tick);
+            log("random look: new look asked in the panel menu");
+            break;
+        case MenuRow::Save: g_pad_events.fetch_or(128); break;
+        case MenuRow::Previous: g_pad_events.fetch_or(64); break;
         case MenuRow::Kind: ev_next_kind(1); break;
         case MenuRow::Style: kept_styles_random_style_next(); break;
         case MenuRow::Loop: {
@@ -4763,6 +4828,8 @@ void random_pad_tick(const vise::Host& host)
         } else {
             ev_next_kind((ev & 8) ? 1 : -1);
         }
+    } else if ((ev & (2 | 4)) && g_random.panel && !g_panel_hidden.load() && menu_value_change((ev & 2) ? 1 : -1)) {
+        // 0.32.110: left / right changed the value of the panel menu's row
     } else if (ev & 2) {
         g_random_asked = true;
         log("random look: new look asked on the controller");
