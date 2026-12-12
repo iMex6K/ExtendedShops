@@ -55,7 +55,7 @@ struct KeptStylesOptions {
 // What a roll changes (0.32.45): everything, or one kind only.
 // 0.32.63: how much the random look puts on (tattoo / piercing counts, make-up chance).
 enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Count };
-enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Count };
+enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Count };
 const char* random_what_name(RandomWhat w);
 
 struct RandomLookOptions {
@@ -88,7 +88,8 @@ struct RandomLookOptions {
     float face_height = 0.62f;   // head height above the ped's origin
     int face_fov = 40;
     // 0.32.67 (Nico: tags): what "Everything" rolls; a kind switched off stays as it is
-    bool inc_hair = true, inc_hair_colour = true, inc_makeup = true, inc_tattoos = true, inc_piercings = true;
+    bool inc_hair = true, inc_hair_colour = true, inc_makeup = true, inc_tattoos = true, inc_piercings = true, inc_grillz = true;
+    bool grill_mouth = true; // 0.32.90: mouth open while grillz are rolled (ini [Random] grill_mouth)
     uint32_t underwear_types = 0; // 0.32.75: off until the studio's underwear is known
     bool underwear_auto = false; // 0.32.65: underwear only while random mode is on
 };
