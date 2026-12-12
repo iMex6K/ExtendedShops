@@ -237,7 +237,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
             order.push_back(old[i]);
     size_t behind = 0;
     for (size_t i = 0; i < order.size(); ++i)
-        if (readable(order[i], kNodeBytes) && key_of(order[i]) == kNpcTabNode)
+        if (readable(order[i], kNodeBytes) && (key_of(order[i]) == kNpcTabNode || key_of(order[i]) == kNpcHairVariantTabNode))
             behind = i;
     order.insert(order.begin() + static_cast<std::ptrdiff_t>(std::min(behind + 1, order.size())), node);
     if (added || std::memcmp(old, order.data(), *row.count * sizeof(void*)) != 0) {

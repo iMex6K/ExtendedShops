@@ -40,8 +40,27 @@ Kits that NPCs wear and that are no shop item. The mod gives each a shop entry o
 | Grillz | Tattoo parlours | 6 | 1 |
 | Hair Colour | Barbers | 184 | 184 |
 | Hairstyle | Barbers | 298 | 1 |
+
+The hairstyle row above is the list before 0.29.7. Since 0.29.7 the mod has **741 NPC hairstyles** (443 more that the game keeps in its kit store by itself, `store_styles.txt`); see [Hairstyles: variants and unique](#hairstyles-variants-and-unique).
 | Make-up | Barbers | 218 | 169 |
 | Moustache | Barbers | 1 | 0 |
 | Nails | Nail salon | 190 | 9 |
 | Piercing | Tattoo parlours | 255 | 30 |
 | Tattoo | Tattoo parlours | 75 | 56 |
+
+## Hairstyles: variants and unique
+
+Compared by 3D model (the hair part's drawable in the kit data, `tools/gen_hair_duplicates.py`, full list in
+[`hair_duplicates.md`](hair_duplicates.md)). The game's own hairstyles are not counted.
+
+| | NPC hairstyles | Barber tab |
+|---|---:|---|
+| **Variants**: same 3D model as a hairstyle the game sells (other colour, texture or pattern) | **251** | Variants |
+| **Unique**: no hairstyle of the game has their model | **490** | NPCs |
+| &nbsp;&nbsp;share a model only with other NPC hairstyles | 424 | |
+| &nbsp;&nbsp;model of their own | 42 | |
+| &nbsp;&nbsp;not comparable (in no extracted game file) | 24 | |
+| **All NPC hairstyles** | **741** | |
+
+Of the 443 store hairstyles of 0.29.7, 185 are variants of a game hairstyle; 128 share a model with an older NPC
+hairstyle, 106 only with other store hairstyles, 24 could not be compared.

@@ -55,10 +55,14 @@ constexpr Switch kSwitches[] = {
     {L"npc_tab", nullptr, &RuleSettings::npc_tab,
      "1: the barbers get a tab of their own for the NPC hairstyles (its title: [Texts] npc_tab); 0: they are in\n"
      ";    the Special tab."},
+    {L"hair_variants_tab", nullptr, &RuleSettings::hair_variants_tab,
+     "1: NPC hairstyles that use the 3D model of a hairstyle the game sells (variants) are in a tab of their own\n"
+     ";    behind the NPC tab (its title: [Texts] variants_tab); the NPC tab keeps the hairstyles only the mod\n"
+     ";    brings. 0: all NPC hairstyles in the NPC tab. Needs npc_tab and a game restart."},
     {L"compare_hair", nullptr, &RuleSettings::compare_hair,
-     "1 (for sorting out duplicates): the NPC hairstyle tab is sorted by 3D model. Hairstyles that use the same\n"
-     ";    model stand together, the game's own hairstyles of that model in front of them, and every NPC tile is\n"
-     ";    named with its group (NPC Hairstyle 12 Â· G4). List: docs/styles/hair_duplicates.md. Needs a game restart."},
+     "1 (for sorting out duplicates): the NPC hairstyle tabs are sorted by 3D model, so hairstyles with the same\n"
+     ";    model stand together, and every NPC tile is named with its group (NPC Hairstyle 12 \xc2\xb7 G4). List:\n"
+     ";    docs/styles/hair_duplicates.md. Needs a game restart."},
     {L"npc_kind_tabs", nullptr, &RuleSettings::npc_kind_tabs,
      "1: NPC hair colours and NPC make-up (barbers), NPC tattoos of each body zone and NPC piercings (tattoo\n"
      ";    studios) are in a tab of their own beside the game's tabs; 0: they are mixed into the game's tabs."},

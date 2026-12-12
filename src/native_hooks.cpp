@@ -466,6 +466,12 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
 // The barbers' tab of the mod's own for the NPC hairstyles. The tab is one more node in the game's shop tree, added
 // before the first menu asks for its tabs (on the script thread, which reads the tree).
 std::atomic<bool> g_npc_tab{false};
+std::atomic<bool> g_variant_tab{false}; // the NPC hairstyle variants have a tab of their own
+
+bool is_hair_variant(uint32_t kit)
+{
+    return std::binary_search(std::begin(kHairVariantKits), std::end(kHairVariantKits), kit);
+}
 
 void add_npc_tab()
 {
@@ -493,6 +499,20 @@ void add_npc_tab()
         return; // the shop catalog is not loaded yet
     tried = true;
     g_npc_tab.store(added);
+    if (!added || !s.hair_variants_tab)
+        return;
+    bool variants = true;
+    for (uint32_t type : {kBarberJason, kBarberLucia}) {
+        const TabResult r = add_tab_after(g_game_base, type, kNpcTabNode, kNpcHairVariantTabNode);
+        variants = variants && r != TabResult::NotFound && r != TabResult::NotReady;
+        if (g_log) {
+            char line[120];
+            std::snprintf(line, sizeof line, "NPC hair variants tab of barber %08X: %s", type,
+                          r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already");
+            g_log(line);
+        }
+    }
+    g_variant_tab.store(variants);
 }
 
 // The nail salon's tab of the mod's own for the NPC nails, behind the salon's three.
@@ -1102,7 +1122,9 @@ void answer_set_entries(NativeCallContext* c)
     }
     if (answer_npc_kind_tab(c, type, node))
         return;
-    const bool npc_tab = node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia);
+    // The mod's own hairstyle tabs: NPCs (hairstyles only the mod brings) and Variants (the game's models).
+    const bool variant_tab = node == kNpcHairVariantTabNode && (type == kBarberJason || type == kBarberLucia);
+    const bool npc_tab = (node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia)) || variant_tab;
     if (npc_tab) {
         const uint64_t asked = c->args[1];
         c->args[1] = kHairstyleSpecialNode;
@@ -1258,18 +1280,21 @@ void answer_set_entries(NativeCallContext* c)
         size_t hair_count = 0;
         if (npc_hair) {
             const SetEntry model = span->entries[0];
-            // compare_hair: hairstyles of one 3D model together, the game's own ones of that model first (they are
-            // real items of other tabs, shown here once more to compare), the rest of the NPC hair after them.
+            // With the Variants tab, it takes the NPC hairstyles that share a game hairstyle's model and the NPC tab
+            // the others; the game's own hairstyles are in neither.
+            const bool split = g_variant_tab.load() && node != kHairstyleSpecialNode;
+            auto wanted = [&](uint32_t kit) { return !split || is_hair_variant(kit) == variant_tab; };
+            // compare_hair: hairstyles of one 3D model together (group order), the rest after them.
             if (g_rules->settings().compare_hair)
                 for (const HairDuplicate& h : kHairDuplicates)
-                    if ((h.shop_item || is_virtual_hair(h.kit)) && have.insert(h.kit).second) {
+                    if (!h.shop_item && is_virtual_hair(h.kit) && wanted(h.kit) && have.insert(h.kit).second) {
                         SetEntry e = model;
                         e.item = h.kit;
                         merged.push_back(e);
                         ++hair_count;
                     }
             for (uint32_t kit : kVirtualHairKits)
-                if (have.insert(kit).second) {
+                if (wanted(kit) && have.insert(kit).second) {
                     SetEntry e = model;
                     e.item = kit;
                     merged.push_back(e);
