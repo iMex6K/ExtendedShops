@@ -21,7 +21,7 @@ namespace extshops {
 // Game thread, about once a second. Logs only when the player's skeleton parts change.
 void skeleton_probe_tick(uintptr_t image_base, double dt, void (*log)(const std::string&));
 
-// Developer menu: 1 = move an NPC grill onto the player's own mouth (test), 2 = put it back. Runs in the next tick.
+// Developer menu: 1 = move an NPC grill onto the player's own mouth (test), 2 = put it back, 3 = flatten it. Runs in the next tick.
 void fit_test_request(int what);
 
 } // namespace extshops

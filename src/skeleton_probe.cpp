@@ -454,8 +454,16 @@ struct WalkState {
     std::vector<Blob> hits;
     size_t nodes = 0;
     double secs = 0;
+    struct Copy {
+        uintptr_t at;    // where the bytes were found
+        uintptr_t blob;  // the blob whose base (kind 0) or step (kind 1) they repeat
+        int kind;
+        uint8_t around[48];
+    };
+    std::vector<Copy> copies;
 };
 WalkState g_walk;
+Box g_walk_box; // the grill's model box: its blobs' base/step are searched for elsewhere (the GPU's copy?)
 
 void walk_thread(uintptr_t handler, uintptr_t app)
 {
@@ -557,6 +565,36 @@ void walk_thread(uintptr_t handler, uintptr_t app)
             nodes.push_back({v, static_cast<uint16_t>(depth), vr});
         }
     }
+    // the header base change of 0.32.42 did not show: the drawing takes base/step from somewhere else. Search every
+    // object the walk visited for the same 12 bytes as a grill blob's base or step.
+    std::vector<WalkState::Copy> copies;
+    for (const Blob& b : hits) {
+        bool same = std::fabs((b.hi[2] - b.lo[2]) - g_walk_box.h()) < 0.006f;
+        for (int a = 0; a < 2; ++a)
+            same = same && std::fabs(b.lo[a] - g_walk_box.lo[a]) < 0.006f && std::fabs(b.hi[a] - g_walk_box.hi[a]) < 0.006f;
+        if (!same)
+            continue;
+        uint8_t pat[2][12];
+        std::memcpy(pat[0], b.base, 12);
+        std::memcpy(pat[1], b.step, 12);
+        for (const Node& nd : nodes) {
+            const size_t len = std::min<size_t>(NODE, room(nd.at)) & ~size_t(3);
+            if (len < 12 || !copy(buf.data(), nd.at, len))
+                continue;
+            const uint8_t* m = reinterpret_cast<const uint8_t*>(buf.data());
+            for (size_t o = 0; o + 12 <= len && copies.size() < 200; o += 4)
+                for (int k = 0; k < 2; ++k) {
+                    const uintptr_t at = nd.at + o;
+                    if (std::memcmp(m + o, pat[k], 12) != 0 || at == b.at + 0x60 || at == b.at + 0x70)
+                        continue;
+                    WalkState::Copy c{at, b.at, k, {}};
+                    copy(c.around, at - 16, sizeof c.around);
+                    if (std::none_of(copies.begin(), copies.end(), [&](const WalkState::Copy& x) { return x.at == at; }))
+                        copies.push_back(c);
+                }
+        }
+    }
+    g_walk.copies = std::move(copies);
     g_walk.hits = std::move(hits);
     g_walk.nodes = nodes.size();
     g_walk.secs = (GetTickCount() - t0) / 1000.0;
@@ -597,10 +635,11 @@ void dump_meshes(const std::vector<Piece>& pieces, void (*log)(const std::string
 // space). The test takes the grill-sized piece above the player's own mouth piece and moves its vertex blob's base
 // (header +0x60, base of the decoded positions) so it lines up with the mouth piece. Undo puts the base back.
 struct Moved {
-    uintptr_t blob = 0;
-    float base[3] = {};
+    uintptr_t at = 0;
+    std::vector<uint8_t> old;
 };
 std::vector<Moved> g_moved;
+std::vector<Blob> g_grill_blobs; // the grill's blobs found by the last search (for the flatten test)
 uintptr_t g_image_base_for_walk = 0;
 Box g_pending_box;
 float g_pending_dz = 0, g_pending_dy = 0;
@@ -615,13 +654,46 @@ bool write_mem(uintptr_t at, const void* src, size_t n)
 void fit_undo(void (*log)(const std::string&))
 {
     int back = 0;
-    for (const Moved& m : g_moved) {
-        uint32_t w0 = 0;
-        if (rd(m.blob, w0) && w0 == 0x4042 && write_mem(m.blob + 0x60, m.base, sizeof m.base))
+    for (auto it = g_moved.rbegin(); it != g_moved.rend(); ++it)
+        if (write_mem(it->at, it->old.data(), it->old.size()))
             ++back;
-    }
-    log("fit test: " + std::to_string(back) + " of " + std::to_string(g_moved.size()) + " moved blobs put back");
+    log("fit test: " + std::to_string(back) + " of " + std::to_string(g_moved.size()) + " changes put back");
     g_moved.clear();
+}
+
+bool patch(uintptr_t at, const void* src, size_t n)
+{
+    Moved m;
+    m.at = at;
+    m.old.resize(n);
+    if (!copy(m.old.data(), at, n) || !write_mem(at, src, n))
+        return false;
+    g_moved.push_back(std::move(m));
+    return true;
+}
+
+// Flatten test: every z word of the grill's blobs set to 0, so the grill is drawn flat at its lowest point. Shows
+// whether the drawing reads the position words from this memory (Modmee's face shapes write the words, too).
+void fit_flatten(void (*log)(const std::string&))
+{
+    if (g_grill_blobs.empty()) {
+        log("fit test: flatten needs the grill test first (no grill blobs known)");
+        return;
+    }
+    int done = 0;
+    for (const Blob& b : g_grill_blobs) {
+        uint32_t w0 = 0;
+        if (!rd(b.at, w0) || w0 != 0x4042)
+            continue;
+        std::vector<uint64_t> w(b.n);
+        if (!copy(w.data(), b.at + 0x80, w.size() * 8))
+            continue;
+        for (uint64_t& q : w)
+            q &= 0x0000FFFFFFFFFFFFull;
+        if (patch(b.at + 0x80, w.data(), w.size() * 8))
+            ++done;
+    }
+    log("fit test: flattened " + std::to_string(done) + " grill blobs (z words 0)");
 }
 
 void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&))
@@ -677,6 +749,7 @@ void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&)
     g_pending_box = grill->b;
     g_pending_dz = dz;
     g_pending_dy = dy;
+    g_walk_box = grill->b;
     g_walk.state.store(1);
     std::thread(walk_thread, handler, app).detach();
     log("fit test: vertex search started (Modmee-style walk)");
@@ -711,18 +784,38 @@ void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&)
                       bl.hi[1], bl.lo[2], bl.hi[2]);
         log(line);
     }
+    g_grill_blobs.clear();
     for (const Blob& bl : g_walk.hits) {
         if (!blob_matches(bl, g_pending_box))
             continue;
-        Moved m;
-        m.blob = bl.at;
-        std::memcpy(m.base, bl.base, sizeof m.base);
+        g_grill_blobs.push_back(bl);
         float nb[3] = {bl.base[0], bl.base[1] + g_pending_dy, bl.base[2] + g_pending_dz}; // x, y, z (up)
-        if (write_mem(bl.at + 0x60, nb, sizeof nb)) {
-            g_moved.push_back(m);
+        if (patch(bl.at + 0x60, nb, sizeof nb)) {
             std::snprintf(line, sizeof line, "fit test: blob %p (%u vertices) base y %.5f z %.5f -> y %.5f z %.5f", reinterpret_cast<void*>(bl.at), bl.n,
                           bl.base[1], bl.base[2], nb[1], nb[2]);
             log(line);
+        }
+    }
+    std::snprintf(line, sizeof line, "fit test: %zu copies of a grill blob's base/step elsewhere", g_walk.copies.size());
+    log(line);
+    for (const WalkState::Copy& c : g_walk.copies) {
+        std::string hx;
+        char h[4];
+        for (int i = 0; i < 48; ++i) {
+            std::snprintf(h, sizeof h, "%02x", c.around[i]);
+            hx += h;
+            if (i % 4 == 3)
+                hx += ' ';
+        }
+        std::snprintf(line, sizeof line, "fit test:   %s copy at %p (blob %p): %s", c.kind ? "step" : "base", reinterpret_cast<void*>(c.at),
+                      reinterpret_cast<void*>(c.blob), hx.c_str());
+        log(line);
+        if (c.kind == 0) {
+            float f[3];
+            std::memcpy(f, c.around + 16, 12);
+            float nb[3] = {f[0], f[1] + g_pending_dy, f[2] + g_pending_dz};
+            if (patch(c.at, nb, sizeof nb))
+                log("fit test:   moved this copy too");
         }
     }
     if (g_moved.empty())
@@ -761,6 +854,8 @@ void skeleton_probe_tick(uintptr_t image_base, double dt, void (*log)(const std:
             fit_apply(pieces, log);
         else if (req == 2)
             fit_undo(log);
+        else if (req == 3)
+            fit_flatten(log);
     }
     if (have_pieces) {
         std::string msig;
