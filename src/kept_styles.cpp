@@ -1,7 +1,7 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
-
 #include "body_fit.hpp"
+#include "sound_cue.hpp"
 #include "notify.hpp"
 #include "overlay_toast.hpp"
 #include "shop_item_kinds.hpp"
@@ -2710,6 +2710,14 @@ struct LookBackup {
 SafeMutex g_backup_mutex;
 std::optional<LookBackup> g_backup;
 bool g_backup_from_file = false; // read at start: put back once the player is in game
+// 0.32.61: this instance came by a hot reload (the marker stays in the process environment from the instance before)
+const bool g_hot_reload = [] {
+    constexpr wchar_t kMark[] = L"EXTSHOPS_LOADED_ONCE";
+    const bool again = GetEnvironmentVariableW(kMark, nullptr, 0) != 0;
+    SetEnvironmentVariableW(kMark, L"1");
+    return again;
+}();
+bool g_restore_after_reload = false;
 
 std::wstring backup_file()
 {
@@ -2778,7 +2786,8 @@ void load_backup_file()
         else if (key == "own") {
             b.own_worn = list;
             b.own_known = true;
-        }
+        } else if (key == "rolled") // 0.32.61: what the rolls gave, so a restore after a reload knows it
+            g_rolled.insert(list.begin(), list.end());
     }
     std::fclose(f);
     if (!b.model)
@@ -2787,6 +2796,7 @@ void load_backup_file()
     g_backup = std::move(b);
     g_backup_from_file = true;
     g_restore_asked = true;
+    g_restore_after_reload = g_hot_reload;
     log("random look: a backup of the look before it was found (model %08X), it is put back once in game", g_backup->model);
 }
 
@@ -2907,11 +2917,13 @@ bool restore_look(EntityHandle ped, uint32_t model)
         }
         b = *g_backup;
         if (g_backup_from_file) {
-            // After a game start or a reload: not before the game has settled and reads the inventory.
+            // After a game start: not before the game has settled and reads the inventory. 0.32.61 (Nico): after a
+            // hot reload in game the mode ends and the look comes back right away.
             static uint64_t first = 0;
             if (!first)
                 first = GetTickCount64();
-            if (GetTickCount64() - first < 15000 || g_state != Dress::Idle)
+            if (g_hot_reload ? (GetTickCount64() - first < 1500 || g_state == Dress::Loading)
+                             : (GetTickCount64() - first < 15000 || g_state != Dress::Idle))
                 return false;
         }
     }
@@ -3019,6 +3031,10 @@ bool restore_look(EntityHandle ped, uint32_t model)
         g_backup_from_file = false;
     }
     DeleteFileW(backup_file().c_str());
+    if (g_restore_after_reload) {
+        g_restore_after_reload = false;
+        notify(Notice::Action, "random-reload", "Random look ended by the mod's reload: your look is back");
+    }
     log("random look: look before it put back on model %08X: %zu rolled NPC styles off, %zu own styles off, %zu own "
         "styles on again, %zu kept NPC styles",
         model, npc_off, own_off, own_on, b.kept.size() + b.free.size());
@@ -3220,9 +3236,20 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
     std::string line;
     size_t npc = 0, own = 0, own_asked = 0;
-    for (uint32_t key : picks)
-        if (is_virtual_item(key))
-            g_rolled.insert(key);
+    {
+        std::vector<uint32_t> rolled_now;
+        for (uint32_t key : picks)
+            if (is_virtual_item(key)) {
+                g_rolled.insert(key);
+                rolled_now.push_back(key);
+            }
+        // 0.32.61: kept in the backup file too (a reload loses g_rolled, and the restore must take these off).
+        if (!rolled_now.empty() && GetFileAttributesW(backup_file().c_str()) != INVALID_FILE_ATTRIBUTES)
+            if (std::FILE* f = _wfopen(backup_file().c_str(), L"a")) {
+                write_list(f, "rolled", rolled_now);
+                std::fclose(f);
+            }
+    }
     for (uint32_t key : picks) {
         note_bought(model, key); // kept when an NPC style; drops kept styles of its slot either way
         if (is_virtual_item(key)) {
@@ -3593,6 +3620,8 @@ void pad_thread_main()
             want = static_cast<uint16_t>(o.pad_hold | 0x000F);
             if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
+            else if (o.pad_hide && (pressed & o.pad_hide) && g_random_on.load(std::memory_order_relaxed))
+                g_pad_events.fetch_or(32);
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev);
             if (pressed & o.pad_new)
@@ -3635,12 +3664,43 @@ void random_message(const vise::Host& host, const std::string& line)
 
 void set_random_loop(bool on, bool from_pad);
 
-// The panel while random mode is on: what is randomized, the loop, the buttons.
+bool g_in_loading = true; // the last 0.5 s check saw a loading screen (script thread)
+std::atomic<bool> g_panel_hidden{false}; // R3 + down; shown again each time random mode goes on
+
+std::string pad_name(uint16_t b)
+{
+    // Arrows for the D-pad (Segoe UI has them), names for the rest.
+    static const std::pair<uint16_t, const char*> names[] = {
+        {0x0001, "\xE2\x86\x91"}, {0x0002, "\xE2\x86\x93"}, {0x0004, "\xE2\x86\x90"}, {0x0008, "\xE2\x86\x92"},
+        {0x0010, "Menu"}, {0x0020, "View"}, {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "LB"}, {0x0200, "RB"},
+        {0x1000, "A"}, {0x2000, "B"}, {0x4000, "X"}, {0x8000, "Y"}};
+    std::string out;
+    for (const auto& [bit, n] : names)
+        if (b & bit)
+            out += (out.empty() ? "" : " + ") + std::string(n);
+    return out.empty() ? "-" : out;
+}
+
+const char* random_what_title(RandomWhat w)
+{
+    switch (w) {
+    case RandomWhat::All: return "Everything";
+    case RandomWhat::Hair: return "Hair";
+    case RandomWhat::Tattoos: return "Tattoos";
+    case RandomWhat::Piercings: return "Piercings";
+    case RandomWhat::Makeup: return "Make-up";
+    case RandomWhat::Beard: return "Beard";
+    default: return "?";
+    }
+}
+
+// The panel while random mode is on: what is randomized, the loop, the buttons (markup: overlay_toast.cpp).
 void random_panel_tick()
 {
     static int last = -1;
-    const bool on = g_random_on.load() && g_random.panel;
-    const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0)) : 0;
+    const bool lucia = g_player_model.load() == kLuciaModel;
+    const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
+    const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0)) : 0;
     if (state == last)
         return;
     static uint64_t tried = 0;
@@ -3649,28 +3709,166 @@ void random_panel_tick()
             last = state;
         return;
     }
-    if (GetTickCount64() - tried < 500)
+    if (GetTickCount64() - tried < 200)
         return;
     tried = GetTickCount64();
-    const auto name = [](uint16_t b) -> std::string {
-        static const std::pair<uint16_t, const char*> names[] = {
-            {0x0001, "Up"}, {0x0002, "Down"}, {0x0004, "Left"}, {0x0008, "Right"}, {0x0010, "Menu"}, {0x0020, "View"},
-            {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "LB"}, {0x0200, "RB"}, {0x1000, "A"}, {0x2000, "B"},
-            {0x4000, "X"}, {0x8000, "Y"}};
-        std::string out;
-        for (const auto& [bit, n] : names)
-            if (b & bit)
-                out += (out.empty() ? "" : "+") + std::string(n);
-        return out.empty() ? "-" : out;
-    };
     const RandomLookOptions& o = g_random;
+    const auto what = static_cast<RandomWhat>(g_random_what.load());
+    std::string chips;
+    int lit = 0, n = 0;
+    for (int i = 0; i < static_cast<int>(RandomWhat::Count); ++i) {
+        if (i == static_cast<int>(RandomWhat::Beard) && lucia)
+            continue;
+        if (i == static_cast<int>(what))
+            lit = n;
+        chips += std::string("|") + random_what_title(static_cast<RandomWhat>(i));
+        ++n;
+    }
     const std::string text =
-        std::string("Randomizes: ") + random_what_name(static_cast<RandomWhat>(g_random_what.load())) +
-        "\nLoop: " + (g_random_loop.load() ? "on, every " + std::to_string(std::max(3, o.loop_seconds)) + " s" : std::string("off")) +
-        "\n\n" + name(o.pad_new) + ": new look\n" + name(o.pad_next) + " / " + name(o.pad_prev) + ": what to randomize\n" +
-        name(o.pad_loop) + ": loop on/off\n" + name(o.pad_hold) + " + " + name(o.pad_toggle) + ": random look off";
+        (g_random_loop.load() ? "~+Loop on \xC2\xB7 every " + std::to_string(std::max(3, o.loop_seconds)) + " s"
+                              : std::string("~-Loop off")) +
+        "\n=RANDOMIZES\n^" + random_what_title(what) + "\n*" + std::to_string(lit) + chips + "\n-\n" +
+        ">" + pad_name(o.pad_new) + "|New look\n" +
+        ">" + pad_name(o.pad_next) + " " + pad_name(o.pad_prev) + "|What to randomize\n" +
+        ">" + pad_name(o.pad_loop) + "|Loop on / off\n" +
+        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel\n" +
+        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_toggle) + "|Random look off";
     if (overlay_side_panel("Random look", text))
         last = state;
+}
+
+// ---- 0.32.58: a camera on the face while only make-up or piercings are randomized (Nico) ----
+// Script camera (CAMERA natives, same calls as the game's scripts in shared.cs): put in front of the player's face
+// each tick, rendered with a short blend. A hot reload leaves no camera behind: the next instance finds the marker
+// (process environment) and switches script cameras off once.
+constexpr wchar_t kFaceCamMark[] = L"EXTSHOPS_FACE_CAM";
+int32_t g_face_cam = 0;
+
+uint64_t native_of(const vise::Host& host, const char* name)
+{
+    uint64_t h = 0;
+    return host.resolve_native_name(name, &h) == VISE_OK ? h : 0;
+}
+
+void face_cam_off(const vise::Host& host, bool blend)
+{
+    static const uint64_t render = native_of(host, "CAMERA::RENDER_SCRIPT_CAMS"),
+                          destroy = native_of(host, "CAMERA::DESTROY_CAM");
+    if (render) {
+        vise::NativeCall c;
+        c.push_bool(false);
+        c.push_bool(blend);
+        c.push_i32(blend ? 500 : 0);
+        c.push_bool(true);
+        c.push_bool(false);
+        c.push_i32(0);
+        host.invoke_native(render, c);
+    }
+    int32_t cam = g_face_cam;
+    if (!cam) {
+        wchar_t buf[32]{};
+        if (GetEnvironmentVariableW(kFaceCamMark, buf, 32))
+            cam = _wtoi(buf);
+    }
+    if (cam && destroy) {
+        vise::NativeCall c;
+        c.push_i32(cam);
+        c.push_bool(false);
+        host.invoke_native(destroy, c);
+    }
+    g_face_cam = 0;
+    SetEnvironmentVariableW(kFaceCamMark, nullptr);
+}
+
+void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
+{
+    static bool checked = false;
+    if (!checked) {
+        checked = true;
+        if (GetEnvironmentVariableW(kFaceCamMark, nullptr, 0)) {
+            face_cam_off(host, false);
+            log("random look: face camera of the instance before the reload switched off");
+        }
+    }
+    const auto what = static_cast<RandomWhat>(g_random_what.load());
+    const bool want = g_random.face_camera && g_random_on.load() && in_game && ped.valid() && !shop_menu_open() &&
+                      (what == RandomWhat::Makeup || what == RandomWhat::Piercings);
+    if (!want) {
+        if (g_face_cam) {
+            face_cam_off(host, true);
+            log("random look: face camera off");
+        }
+        return;
+    }
+    static const uint64_t create = native_of(host, "CAMERA::CREATE_CAMERA"),
+                          active = native_of(host, "CAMERA::SET_CAM_ACTIVE"),
+                          render = native_of(host, "CAMERA::RENDER_SCRIPT_CAMS"),
+                          coord = native_of(host, "CAMERA::SET_CAM_COORD"),
+                          point = native_of(host, "CAMERA::POINT_CAM_AT_COORD"),
+                          fov = native_of(host, "CAMERA::SET_CAM_FOV"),
+                          offset = native_of(host, "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS");
+    if (!create || !active || !render || !coord || !point || !offset)
+        return;
+    auto at = [&](float x, float y, float z, vise::Vec3& out) {
+        vise::NativeCall c;
+        c.push_handle({ped.lo, ped.hi});
+        c.push_vec3({x, y, z});
+        if (host.invoke_native(offset, c) != VISE_OK)
+            return false;
+        out = c.return_vec3();
+        return true;
+    };
+    vise::Vec3 eye{}, face{};
+    if (!at(0.0f, g_random.face_distance, g_random.face_height + 0.03f, eye) || !at(0.0f, 0.0f, g_random.face_height, face))
+        return;
+    const bool fresh = !g_face_cam;
+    if (fresh) {
+        vise::NativeCall c;
+        c.push_u32(0x019286A9u); // the scripts' default script camera
+        c.push_bool(false);
+        if (host.invoke_native(create, c) != VISE_OK || !(g_face_cam = c.return_i32())) {
+            static bool told = false;
+            if (!told)
+                log("random look: the face camera could not be made");
+            told = true;
+            return;
+        }
+        SetEnvironmentVariableW(kFaceCamMark, std::to_wstring(g_face_cam).c_str());
+    }
+    {
+        vise::NativeCall c;
+        c.push_i32(g_face_cam);
+        c.push_vec3(eye);
+        c.push_bool(true);
+        host.invoke_native(coord, c);
+    }
+    {
+        vise::NativeCall c;
+        c.push_i32(g_face_cam);
+        c.push_vec3(face);
+        host.invoke_native(point, c);
+    }
+    if (fresh) {
+        if (fov) {
+            vise::NativeCall c;
+            c.push_i32(g_face_cam);
+            c.push_f32(static_cast<float>(std::clamp(g_random.face_fov, 15, 90)));
+            host.invoke_native(fov, c);
+        }
+        vise::NativeCall a;
+        a.push_i32(g_face_cam);
+        a.push_bool(true);
+        host.invoke_native(active, a);
+        vise::NativeCall r;
+        r.push_bool(true);
+        r.push_bool(true);
+        r.push_i32(500);
+        r.push_bool(true);
+        r.push_bool(false);
+        r.push_i32(0);
+        host.invoke_native(render, r);
+        log("random look: face camera on (camera %d, face at %.1f %.1f %.1f)", g_face_cam, face.x, face.y, face.z);
+    }
 }
 
 void random_pad_tick(const vise::Host& host)
@@ -3683,13 +3881,20 @@ void random_pad_tick(const vise::Host& host)
     if (ev & 1) {
         const bool on = !g_random_on.load(std::memory_order_relaxed);
         log("random look switched %s on the controller", on ? "on" : "off");
+        play_sound_cue(on ? SoundCue::On : SoundCue::Off);
         kept_styles_random_mode(on);
-        random_message(host, on ? "Random look on: D-pad right = new look, left = loop on/off"
-                                : "Random look off: your look is back");
+        random_message(host, on ? "Random look on" : "Random look off: your look is back");
         return;
     }
     if (!g_random_on.load(std::memory_order_relaxed))
         return;
+    if (ev & 32) {
+        const bool hide = !g_panel_hidden.load();
+        g_panel_hidden = hide;
+        play_sound_cue(SoundCue::Tick);
+        log("random look: panel %s", hide ? "hidden" : "shown");
+        return;
+    }
     if (ev & (8 | 16)) {
         const int n = static_cast<int>(RandomWhat::Count);
         int w = g_random_what.load();
@@ -3700,6 +3905,7 @@ void random_pad_tick(const vise::Host& host)
                 break;
         }
         g_random_what = w;
+        play_sound_cue((ev & 16) ? SoundCue::Down : SoundCue::Up);
         log("random look: now randomizes %s", random_what_name(static_cast<RandomWhat>(w)));
     } else if (ev & 2) {
         g_random_asked = true;
@@ -3708,6 +3914,7 @@ void random_pad_tick(const vise::Host& host)
     } else if (ev & 4) {
         const bool on = !g_random_loop.load(std::memory_order_relaxed);
         set_random_loop(on, true);
+        play_sound_cue(on ? SoundCue::On : SoundCue::Off);
         random_message(host, on ? "Random look loop on (every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s)"
                                 : "Random look loop stopped");
     }
@@ -3717,6 +3924,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
     random_pad_tick(host);
+    face_cam_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+                  !g_in_loading);
     if (g_random_loop.load(std::memory_order_relaxed)) {
         // Not while a shop menu is open or a look is still loading; the first roll comes right after switching on.
         static double since = 1e9;
@@ -3775,6 +3984,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         if (loading && !was_loading)
             random_look_end_at_loading();
         was_loading = loading;
+        g_in_loading = loading;
     }
     const uint32_t model = [&] { SlowPart t("model"); return ped.valid() ? entity_model(host, ped) : 0; }();
     if (model)
@@ -4341,6 +4551,7 @@ void kept_styles_random_mode(bool on)
         return;
     g_random_on = on;
     if (on) {
+        g_panel_hidden = false; // Nico: the panel is back each time random mode goes on
         g_restore_asked = false;
         g_random_asked = true; // the backup is taken right before this roll
     } else {
