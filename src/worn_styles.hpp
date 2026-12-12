@@ -2,7 +2,7 @@
 //
 // For bug reports: every kit on the player's ped, sorted by kind (hairstyle, tattoo, piercing ...), with its name
 // (the game's text, or the mod's name of an NPC style), its hash and where it comes from (a game item, the mod's NPC
-// style, the other character's item). While the menu's toggle is on, a panel of the mod's own at the left edge shows
+// style, the other character's item). While the menu's toggle is on, a panel of the mod's own at the right edge shows
 // it and follows every change (0.32.47); it is also written to
 // plugins\ExtendedShops\ExtendedShops_worn_styles.txt and the log, so users can send it.
 #pragma once

@@ -27,7 +27,7 @@ namespace {
 
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;   // PLAYER::PLAYER_PED_ID() -> Ped
 constexpr uint64_t kGetEntityModel = 0x6DEF2C9A2589560Cull; // ENTITY::GET_ENTITY_MODEL(Entity) -> u32
-constexpr size_t kMostPanelLines = 30;   // more: "+N more" (the file has them all)
+constexpr size_t kMostPanelLines = 22;   // more: "+N more" (the file has them all)
 constexpr double kRefreshSeconds = 2.0;  // while the panel is on: how often the look is read again
 
 std::wstring g_file;
