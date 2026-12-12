@@ -265,8 +265,12 @@ bool category_kind(uint32_t category, PriceKind& kind)
             if (!cat)
                 continue;
             ++g_category_kind_items;
-            const auto [it, fresh] = g_category_kind.emplace(cat, i.kind);
-            if (!fresh && it->second != i.kind)
+            // The Z-ROX appearance table knows how the shops file an item (shop_items.csv calls the beard and
+            // moustache colours of 435C1AA9 / 9B1A6338 "creative hair": 0.29.12's guard kept 906 good styles out).
+            const AppearanceItem* filed = appearance_item(i.item);
+            const PriceKind kind = filed && expected_kind(*filed) != PriceKind::Count ? expected_kind(*filed) : i.kind;
+            const auto [it, fresh] = g_category_kind.emplace(cat, kind);
+            if (!fresh && it->second != kind)
                 it->second = PriceKind::Count;
         }
     }
