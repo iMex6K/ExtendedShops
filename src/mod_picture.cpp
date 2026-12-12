@@ -57,6 +57,7 @@ uint8_t* g_dictionary = nullptr; // the logo's texture dictionary (kept over a r
 constexpr wchar_t kDictionaryMark[] = L"EXTENDEDSHOPS_LOGO_DICTIONARY";
 constexpr LONG kOwnHolds = 0x4000;
 uint8_t* g_texture = nullptr;
+std::atomic<uint32_t> g_width{0}, g_height{0};
 void (*g_log)(const std::string&) = nullptr;
 constexpr wchar_t kTextureMark[] = L"EXTENDEDSHOPS_LOGO_TEXTURE";
 constexpr SHORT kOwnTextureHolds = 0x1000;
@@ -219,6 +220,8 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
         log("logo: logo.png is missing, not a picture or larger than 512 x 512; tiles stay without it");
         return;
     }
+    g_width.store(width); // also kept when the texture is already in the store from before a reload
+    g_height.store(height);
     for (const GameFn* f : {&kCreateTexture, &kMakeDictionary, &kAddTexture, &kRegister, &kKeyExists, &kReleaseTexture,
                             &kStoreLookup})
         if (!matches(*f)) {
@@ -409,6 +412,12 @@ void* mod_picture_asset(void* context, void* data, void* place)
         g_log(line);
     }
     return answer;
+}
+
+void mod_picture_size(uint32_t& width, uint32_t& height)
+{
+    width = g_width.load();
+    height = g_height.load();
 }
 
 void mod_picture_fill(int percent) { g_fill_percent.store(std::clamp(percent, 20, 100)); }

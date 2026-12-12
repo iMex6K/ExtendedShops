@@ -65,5 +65,9 @@ void set_wheel_trace(bool on);
 void set_logo_fallback(bool on);
 // [Developer] pin_logo_slots=0: the mod takes no hold of its own on the game's picture slots lent to the logo.
 void set_pin_logo_slots(bool on);
+// [Developer] logo_own_entry=0: the logo borrows the stand-in picture's asset entry again (before 0.30.0). Default 1:
+// the logo's key is unknown to the game's asset list and the mod answers the tile's picture reference, loaded test and
+// size query for it itself.
+void set_logo_own_entry(bool on);
 
 } // namespace extshops

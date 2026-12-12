@@ -40,6 +40,7 @@ namespace extshops {
 
 void set_logo_fallback(bool on);
 void set_pin_logo_slots(bool on);
+void set_logo_own_entry(bool on);
 bool g_wheel_trace = false; // [Developer] wheel_trace=1: research trace of the character natives
 void set_wheel_trace(bool on) { g_wheel_trace = on; }
 
@@ -1921,6 +1922,85 @@ void pin_lent_slot(const void* entry)
     g_log(text);
 }
 
+// 0.30.0: the logo no longer borrows an entry of the game's asset list. Every crash with the logo on (2026-12-11
+// 15:19 and 18:12, 2026-12-12 00:02 and 02:42, logo=0 never) stopped in the same place: the game's per-frame texture
+// residency update (0x1B2B30) counts the entries of one of its lists (0x4F9A3D0) and then takes that many off the
+// list's head (0x3E43980), and the list was empty (play.log: mov eax,[rcx+4] with rcx 0 at 0x3E439B4). The entries
+// of those lists stand for asset entries; hundreds of logo tiles worked on the entry lent to them (the stand-in's),
+// beside the game's own tiles of that picture. Holding the lent slot (0.29.1) did not help: on 02:42 the hold was in
+// place, the slot never changed and the logo's texture count was balanced.
+// So the logo's key stays unknown to the asset list (the game's own pictures are never touched for it), and the three
+// places of a tile's picture that asked the list for it are answered by the mod for that key alone:
+//  - the picture reference (0x1969970): its state becomes "found" (1) without a request of the game's,
+//  - the "is it loaded" test of a tile's picture holder (0x13B8A20): yes (the caller makes state 4, shown, of it),
+//  - the size query (0x15BE960): the logo texture's size.
+// The picture lookup (0x4037A10) already answers the logo's own texture from the mod's dictionary.
+// [Developer] logo_own_entry=0: the old way (the stand-in's entry lent to the logo).
+bool g_logo_own_entry = true;
+std::atomic<unsigned> g_own_answers[3] = {};
+
+void note_own_answer(int which)
+{
+    static const char* const kWhat[] = {"picture reference set to found", "loaded test answered yes",
+                                        "size query answered with the logo's size"};
+    if (g_own_answers[which].fetch_add(1) < 2 && g_log)
+        g_log(std::string("logo (own entry): ") + kWhat[which]);
+}
+
+constexpr uint32_t kPictureRefRva = 0x01969970u;
+constexpr uint8_t kPictureRefCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0x48, 0x8B, 0x49, 0x18};
+using PictureRefFn = void (*)(void* reference);
+PictureRefFn g_orig_picture_ref = nullptr;
+
+void detour_picture_ref(void* reference)
+{
+    auto* const r = static_cast<uint8_t*>(reference);
+    if (g_logo_own_entry && r && mod_picture_key() && *reinterpret_cast<const uint64_t*>(r + 0x18) == kModPictureKey) {
+        // What the game does for a picture it found (0x19699B0 with state 1): new state, then the reference's
+        // second virtual function hears of the change.
+        *reinterpret_cast<uint32_t*>(r + 0x10) = 1;
+        auto* const* vtable = *reinterpret_cast<void* const* const*>(r);
+        reinterpret_cast<void (*)(void*, uint32_t)>(vtable[1])(reference, 1);
+        note_own_answer(0);
+        return;
+    }
+    g_orig_picture_ref(reference);
+}
+
+constexpr uint32_t kHolderLoadedRva = 0x013B8A20u;
+constexpr uint8_t kHolderLoadedCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                         0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30};
+using HolderLoadedFn = bool (*)(void* holder);
+HolderLoadedFn g_orig_holder_loaded = nullptr;
+
+bool detour_holder_loaded(void* holder)
+{
+    if (g_logo_own_entry && holder && mod_picture_key() &&
+        *reinterpret_cast<const uint64_t*>(static_cast<uint8_t*>(holder) + 8) == kModPictureKey) {
+        note_own_answer(1);
+        return true;
+    }
+    return g_orig_holder_loaded(holder);
+}
+
+constexpr uint32_t kPictureSizeRva = 0x015BE960u;
+constexpr uint8_t kPictureSizeCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0xC7, 0x01, 0x00, 0x00, 0x00, 0x00};
+using PictureSizeFn = void (*)(float* size, uint64_t key);
+PictureSizeFn g_orig_picture_size = nullptr;
+
+void detour_picture_size(float* size, uint64_t key)
+{
+    if (g_logo_own_entry && size && key == kModPictureKey && mod_picture_key()) {
+        uint32_t w = 0, h = 0;
+        mod_picture_size(w, h);
+        size[0] = static_cast<float>(w ? w : 256);
+        size[1] = static_cast<float>(h ? h : 256);
+        note_own_answer(2);
+        return;
+    }
+    g_orig_picture_size(size, key);
+}
+
 void* detour_asset_entry(uint64_t key)
 {
     const HookTimer timer(Timed::Pictures);
@@ -1947,8 +2027,10 @@ void* detour_asset_entry(uint64_t key)
         }
         return entry;
     }
-    void* entry = g_orig_asset_entry(kStandInPictureKey);
     g_logo_asset_asks.fetch_add(1, std::memory_order_relaxed);
+    if (g_logo_own_entry)
+        return nullptr; // 0.30.0: the logo has no entry in the game's asset list, see logo_own_answers below
+    void* entry = g_orig_asset_entry(kStandInPictureKey);
     static std::atomic<int> lines{0};
     if (developer() && lines.fetch_add(1) < 3)
         g_log(entry ? "dev: logo asked for in the asset list, stand-in entry given" :
@@ -2051,6 +2133,7 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 
 void set_logo_fallback(bool on) { g_logo_fallback = on; }
 void set_pin_logo_slots(bool on) { g_pin_slots = on; }
+void set_logo_own_entry(bool on) { g_logo_own_entry = on; }
 
 void logo_research_tick() { log_stand_in_entry(); }
 
@@ -2211,6 +2294,18 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
                       &g_orig_asset_entry, "picture asset list", r.details) &&
             hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode, &detour_asset_lookup,
                       &g_orig_asset_lookup, "picture lookup", r.details);
+        // 0.30.0: the logo's own answers; without all three the logo falls back to the lent entry.
+        if (logo && g_logo_own_entry) {
+            g_logo_own_entry =
+                hook_code(image_base, kPictureRefRva, kPictureRefCode, sizeof kPictureRefCode, &detour_picture_ref,
+                          &g_orig_picture_ref, "picture reference (logo)", r.details) &&
+                hook_code(image_base, kHolderLoadedRva, kHolderLoadedCode, sizeof kHolderLoadedCode,
+                          &detour_holder_loaded, &g_orig_holder_loaded, "picture holder loaded test (logo)", r.details) &&
+                hook_code(image_base, kPictureSizeRva, kPictureSizeCode, sizeof kPictureSizeCode, &detour_picture_size,
+                          &g_orig_picture_size, "picture size (logo)", r.details);
+            r.details += g_logo_own_entry ? "logo: own answers, no entry of the game's asset list is lent to it\n"
+                                          : "logo: own answers incomplete, the stand-in's entry is lent as before\n";
+        }
         if (!logo)
             g_logo_file.clear();
     }
