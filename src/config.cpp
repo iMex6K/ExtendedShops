@@ -70,6 +70,9 @@ constexpr Switch kSwitches[] = {
      "1: Facial Hair Color (barbers) and Grillz (tattoo studios), lists without tabs in the game, get two tabs:\n"
      ";    their own items (title: [Texts] own_tab) and the NPC styles; 0: the lists stay as the game has them,\n"
      ";    with the NPC styles mixed in. Needs npc_kind_tabs."},
+    {L"piercing_metal", nullptr, &RuleSettings::piercing_metal,
+     "1: NPC piercings, which come without a metal of their own (the studio shows them black), are silver like\n"
+     ";    most piercings the studios sell; 0: as the game has them."},
     {L"remove_all_tiles", nullptr, &RuleSettings::remove_all_tiles,
      "1: the studios' entries Remove Mod Tattoos and Remove Mod Piercings hold a second tile that takes every\n"
      ";    tattoo / every piercing off, the game's own included (they stay owned)."},

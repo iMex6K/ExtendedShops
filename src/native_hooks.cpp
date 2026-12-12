@@ -9,6 +9,7 @@
 #include "item_tables.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
+#include "tattoo_poses.hpp"
 
 #include "catalog_seed.hpp"
 #include "game_calls.hpp"
@@ -315,6 +316,41 @@ bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
 // Adds the NPC styles of the categories this node's items have; returns how many. Kit categories stream in late,
 // so where they are not known yet (for the list's items or the NPC style), the Z-ROX group and page decide, and
 // `incomplete` tells the caller to put the list together again next time.
+// The camera and pose of a tattoo come from a position value of its kit; NPC tattoos have none and borrow a game
+// tattoo's. Of the game tattoos of the same kind (kit category) in the list (or the other studio's of that row), the
+// one with the position most tattoos of that kind have (tools/gen_tattoo_poses.py), else `fallback`.
+uint32_t usual_pose_item(uint32_t category, const std::vector<SetEntry>& merged, size_t own,
+                         const std::vector<SetEntry>* more_models, uint32_t fallback)
+{
+    static const std::unordered_map<uint32_t, uint32_t> usual = [] {
+        std::unordered_map<uint32_t, uint32_t> m;
+        for (const TattooPosition& p : kTattooCategoryPositions)
+            m.emplace(p.key, p.position);
+        return m;
+    }();
+    static const std::unordered_map<uint32_t, uint32_t> of_item = [] {
+        std::unordered_map<uint32_t, uint32_t> m;
+        for (const TattooPosition& p : kTattooItemPositions)
+            m.emplace(p.key, p.position);
+        return m;
+    }();
+    const auto u = usual.find(category);
+    if (u == usual.end())
+        return fallback;
+    auto fits = [&](uint32_t item) {
+        const auto p = of_item.find(item);
+        return p != of_item.end() && p->second == u->second && kit_category(item) == category;
+    };
+    for (size_t i = 0; i < own && i < merged.size(); ++i)
+        if (fits(merged[i].item))
+            return merged[i].item;
+    if (more_models)
+        for (const SetEntry& e : *more_models)
+            if (fits(e.item))
+                return e.item;
+    return fallback;
+}
+
 size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have, size_t own, uint32_t node,
                       uint32_t studio, bool& incomplete, int whole_group = -1, uint64_t whole_pages = ~0ull,
                       const std::vector<SetEntry>* more_models = nullptr)
@@ -399,9 +435,14 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         // Camera and pose of the list's own item of that kind (a nose piercing's for a nose piercing). NPC tattoos
         // of Head & Neck take the face camera (at Jason's his right eyebrow piercing: the whole face from the
         // front, Nico's pick; the row's own items show the neck from the side).
-        if (studio)
-            set_pose_stand_in(studio, kit, node == kHeadNeckRow && kVirtualStyleKits[i].group == StyleGroup::Tattoos
-                                               ? face_pose_item(studio) : model->item);
+        if (studio) {
+            uint32_t pose = model->item;
+            if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && node == kHeadNeckRow)
+                pose = face_pose_item(studio);
+            else if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && cat)
+                pose = usual_pose_item(cat, merged, own, more_models, pose);
+            set_pose_stand_in(studio, kit, pose);
+        }
         SetEntry e = *model;
         e.item = kit;
         merged.push_back(e);
@@ -422,8 +463,8 @@ std::vector<uint32_t> loaded_face_tattoos()
 {
     std::vector<uint32_t> out;
     for (const AppearanceItem& v : kVirtualStyleKits)
-        if (v.group == StyleGroup::Tattoos && v.sub_page == 20)
-            out.push_back(v.hash);
+        if (v.group == StyleGroup::Tattoos && v.sub_page == 20 && !is_reset_item(v.hash))
+            out.push_back(v.hash); // the remove tiles share the page, they belong in the mod's own menu entry only
     return out;
 }
 
@@ -884,16 +925,23 @@ void log_subsets(const NativeCallContext* c)
 // turns: without this, a tab being moved by one call was read half-moved by the other, and a barber showed no menu.
 std::recursive_mutex g_tree_mutex;
 
-void detour_subsets(NativeCallContext* c)
+// The mod's nodes in the shop trees and what it keeps about them (the other character's tabs, the rows with an NPC
+// tab). Each step runs until it is done once per load of the mod.
+void prepare_shop_trees()
 {
-    const HookTimer timer(Timed::ItemLists);
-    std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
-    // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     add_npc_tab();
     add_missing_tabs();
     add_npc_kind_tabs();
     add_npc_nails_tab(); // before the entry that stands behind it
     add_reset_entry();
+}
+
+void detour_subsets(NativeCallContext* c)
+{
+    const HookTimer timer(Timed::ItemLists);
+    std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
+    // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
+    prepare_shop_trees();
     load_logo_now();
     g_orig_subsets(c);
     if (g_rules->settings().developer)
@@ -1110,6 +1158,11 @@ void answer_set_entries(NativeCallContext* c)
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     if (c->arg_count < 2 || !c->result)
         return g_orig_set_entries(c);
+    // A shop menu that was open while the mod was loaded again asks for no tabs any more: without this its tab for
+    // the other character's styles stayed empty and nameless, and the NPC styles of rows with an NPC tab were mixed
+    // into the game's tabs (2026-12-12, hot reload in the studio).
+    if (std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), arg_u32(c, 0)) != std::end(kStyleShopTypes))
+        prepare_shop_trees();
     const uint32_t type = arg_u32(c, 0);
     const uint32_t node = arg_u32(c, 1);
     // The mod's own tab has no items in the game's tree: the barber's Special tab is asked instead, whose first
@@ -1619,7 +1672,8 @@ const void* detour_item_lookup(const void* db, uint32_t key)
     return record;
 }
 
-// Developer only: the item definitions lookup (object B; database, key -> entry + 8 or null).
+// The item definitions lookup (object B; database, key -> entry + 8 or null). A saved game's inventory is read
+// through it: an NPC style missing there before the tables are extended is dropped from the inventory.
 constexpr uint32_t kItemDefLookupRva = 0x00B1ED80u;
 constexpr uint8_t kItemDefLookupCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x89, 0xD6, 0x48, 0x89, 0xCF};
 ItemLookupFn g_orig_item_def_lookup = nullptr;
@@ -1628,6 +1682,12 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
 {
     const HookTimer timer(Timed::ItemLookup);
     const void* entry = g_orig_item_def_lookup(db, key);
+    if (!entry && db && is_virtual_item(key) && extend_tables_on_lookup(g_game_base, key)) {
+        entry = g_orig_item_def_lookup(db, key);
+        if (developer())
+            log_once("definition lookup of NPC style (after extending)", key,
+                     reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry ? "found" : "missing");
+    }
     if (developer() && is_virtual_item(key))
         log_once("definition lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
                  entry ? "found" : "missing");
@@ -2353,12 +2413,10 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
                                  r.details);
         ++r.wanted;
     }
-    if (rules.settings().developer) {
-        r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
-                                 &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup (developer)",
-                                 r.details);
-        ++r.wanted;
-    }
+    // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.
+    r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
+                             &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup", r.details);
+    ++r.wanted;
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wheel_trace && g_log)

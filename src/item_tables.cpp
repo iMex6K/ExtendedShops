@@ -18,6 +18,7 @@
 #include <iterator>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace extshops {
@@ -610,6 +611,44 @@ DWORD WINAPI early_extension_thread(void* param)
 
 } // namespace
 
+// A saved game can be read before the start thread got to the tables (Vodka 2026-12-12 03:26: the save's NPC
+// styles were looked up 1 s before the extension, the hairstyle and the nails were dropped from the inventory).
+// Called from the item definition lookup when an NPC style is missing: extends the tables right there, on the
+// thread that reads the save, so the lookup can be asked again.
+bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key)
+{
+    if (!image_base || g_tables[2].verified < 0)
+        return false;
+    std::lock_guard<SafeMutex> lock(g_extend_mutex);
+    if (g_tables[2].db)
+        return false; // done already: the key is not one the tables can hold
+    static ULONGLONG last_try = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (last_try && now - last_try < 200)
+        return false;
+    last_try = now;
+    const DbTable& t = kDbTables[2];
+    if (std::memcmp(reinterpret_cast<const void*>(image_base + t.check_rva), t.check, sizeof t.check) != 0)
+        return false;
+    auto* db = *reinterpret_cast<uint8_t**>(image_base + t.global_rva);
+    if (!db || !readable(db, t.count_off + 2) || *reinterpret_cast<const uint16_t*>(db + t.count_off) <= 1000)
+        return false;
+    size_t total = 0;
+    work_out_style_templates(image_base, total, false);
+    if (total == 0)
+        return false;
+    if (g_log) {
+        char line[200];
+        std::snprintf(line, sizeof line,
+                      "start: the game asked for NPC style %08X before the item tables were extended (a saved game "
+                      "being read?): extended now, templates by group %zu",
+                      static_cast<unsigned>(key), total);
+        g_log(line);
+    }
+    extend_tables(image_base);
+    return g_tables[2].db != nullptr;
+}
+
 void start_item_tables(uintptr_t image_base, void (*log)(const std::string&))
 {
     g_log = log;
@@ -754,6 +793,70 @@ void item_tables_tick(uintptr_t image_base)
             dump_kit_store(image_base, g_kit_dump_path.c_str());
     }
     extend_tables(image_base);
+}
+
+size_t give_npc_piercings_material(uintptr_t image_base, uint32_t material, size_t* in_store)
+{
+    if (in_store)
+        *in_store = 0;
+    if (!material || std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
+                                 sizeof kKitLookupCheck) != 0)
+        return 0;
+    static std::unordered_set<uint32_t> piercings;
+    if (piercings.empty())
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            if (a.group == StyleGroup::Piercings && !is_reset_item(a.hash))
+                piercings.insert(a.hash);
+    auto* stores = *reinterpret_cast<uint8_t**>(image_base + kKitStoresRva);
+    if (!stores || !readable(stores, 0x30))
+        return 0;
+    size_t changed = 0, found = 0;
+    uint8_t* region_from = nullptr;
+    uint8_t* region_to = nullptr;
+    for (int st = 0; st < 32; ++st) {
+        const uint8_t* store = stores + st * 0x30;
+        if (!readable(store, 0x30) || store[0x28] != 1)
+            break;
+        uint8_t* records = *reinterpret_cast<uint8_t* const*>(store + 0x10);
+        const uint32_t groups = *reinterpret_cast<const uint32_t*>(store + 0x18);
+        const uint8_t* ctrl = *reinterpret_cast<uint8_t* const*>(store + 0x20);
+        if (!records || !ctrl || !groups || groups > (1u << 20) || !readable(ctrl, size_t(groups) * 0xD0))
+            break;
+        for (uint32_t g = 0; g < groups; ++g) {
+            const uint8_t* grp = ctrl + size_t(g) * 0xD0;
+            for (int i = 0; i < 16; ++i) {
+                if (grp[i] & 0x80)
+                    continue;
+                const uint8_t* slot = grp + 0x10 + i * 12;
+                const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
+                if (!piercings.count(hash))
+                    continue;
+                uint8_t* rec = records + size_t(*reinterpret_cast<const uint32_t*>(slot + 4)) * 0x58;
+                if (rec < region_from || rec + 0x58 > region_to) {
+                    MEMORY_BASIC_INFORMATION mbi{};
+                    region_from = region_to = nullptr;
+                    if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi) &&
+                        (mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) {
+                        region_from = static_cast<uint8_t*>(mbi.BaseAddress);
+                        region_to = region_from + mbi.RegionSize;
+                    }
+                    if (!region_from)
+                        continue;
+                }
+                if (*reinterpret_cast<const uint32_t*>(rec) != hash)
+                    continue; // not the record layout this was made for
+                ++found;
+                auto* mat = reinterpret_cast<uint32_t*>(rec + 0x24);
+                if (*mat == 0) {
+                    *mat = material;
+                    ++changed;
+                }
+            }
+        }
+    }
+    if (in_store)
+        *in_store = found;
+    return changed;
 }
 
 } // namespace extshops
