@@ -1608,6 +1608,8 @@ bool studio_head_neck_open()
     return current_studio() != 0 && g_head_neck_open.load(std::memory_order_relaxed);
 }
 
+uint32_t last_studio_node() { return g_last_studio_node.load(); }
+
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
 {
     const uint32_t node = g_last_studio_node.load();
@@ -1616,7 +1618,27 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
         if (k.studio && k.node == node && k.row != 0x9AB9D8BEu)
             row = k.row;
     std::vector<uint32_t> out;
-    if (!row || !g_game_base || (studio != kTattooJason && studio != kTattooLucia))
+    if (!g_game_base || (studio != kTattooJason && studio != kTattooLucia))
+        return out;
+    if (!row) {
+        // 0.32.79: the game's own tabs of a zone (face tattoos also sit in Head & Neck's Signature list, Nico
+        // 2026-12-12 13:15: nothing happened there): the row whose tree holds the list.
+        std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
+        for (const NpcKindTab& k : kNpcKindTabs) {
+            if (!k.studio || k.row == 0x9AB9D8BEu || row)
+                continue;
+            if (k.row == node) {
+                row = k.row;
+                break;
+            }
+            std::vector<TabItem> items;
+            std::vector<uint32_t> nodes;
+            if (items_below(g_game_base, studio, k.row, items, nodes) &&
+                std::find(nodes.begin(), nodes.end(), node) != nodes.end())
+                row = k.row;
+        }
+    }
+    if (!row)
         return out;
     if (row == kHeadNeckRow) {
         // Right brow bar (the default at Jason's), left and right beauty mark studs (left / right cheek), Medusa
