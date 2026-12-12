@@ -37,6 +37,7 @@
 #include "notify.hpp"
 #include "overlay_toast.hpp"
 #include "worn_styles.hpp"
+#include "wheel_probe.hpp"
 
 #include <vise.hpp>
 
@@ -718,6 +719,7 @@ void VISE_CALL on_tick(void*, double dt)
     }
     extshops::tick_step("notices");
     extshops::worn_styles_tick(vise::Host(g_host), dt);
+    extshops::wheel_probe_tick(vise::Host(g_host), dt);
     extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
@@ -906,6 +908,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
     g_ini = g_dir + L"ExtendedShops.ini";
     extshops::worn_styles_configure(g_dir + L"ExtendedShops_worn_styles.txt", &log_line);
+    extshops::wheel_probe_configure(g_dir, &log_line);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
     g_rules.set_logger(&log_line);
