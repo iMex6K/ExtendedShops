@@ -80,6 +80,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 constexpr const char* kName = "ExtendedShops";
 constexpr const char* kVersion = "0.32.108";
 constexpr const char* kAuthor = "iMex6K";
+void write_tags_off(); // 0.32.102
 
 HMODULE g_module = nullptr;
 const vise_host_api_v1* g_host = nullptr;
@@ -217,7 +218,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_keep = buttons(L"pad_keep", L"right");
     g_random.pad_style = buttons(L"pad_style", L"lb");
     g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
-    g_random.pad_include = buttons(L"pad_include", L"y");
+    g_random.pad_include = buttons(L"pad_switch", L"x"); // 0.32.102: X switches the panel menu's row
     {
         // clean | natural | balanced | glam | bold | inked | punk | wild
         wchar_t text[32] = {};
@@ -270,6 +271,38 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.inc_tattoos = num_once(L"everything_tattoos", 1, 0, 1) != 0;
     g_random.inc_piercings = num_once(L"everything_piercings", 1, 0, 1) != 0;
     g_random.inc_grillz = num_once(L"everything_grillz", 1, 0, 1) != 0;
+    {
+        // 0.32.102: the tags of "Everything" ([Random] tags_off = keys of the tags that are off). First time: from the
+        // old everything_* switches and the beard switch.
+        wchar_t text[1024] = {};
+        GetPrivateProfileStringW(L"Random", L"tags_off", L"\x01", text, 1024, g_ini.c_str());
+        uint32_t bits = 0x3FFFF;
+        if (text[0] == 1) {
+            const bool zones = g_random.inc_tattoos;
+            const bool old[] = {g_random.inc_hair, g_random.inc_hair_colour, s.random_beard, s.random_beard, g_random.inc_makeup};
+            for (int i = 0; i < 5; ++i)
+                if (!old[i])
+                    bits &= ~(1u << i);
+            if (!zones)
+                bits &= ~(0x7FFu << 5);
+            if (!g_random.inc_piercings)
+                bits &= ~(1u << 16);
+            if (!g_random.inc_grillz)
+                bits &= ~(1u << 17);
+        } else {
+            std::wstring list = std::wstring(L",") + text + L",";
+            for (wchar_t& c : list)
+                c = static_cast<wchar_t>(towlower(c) == L' ' ? L',' : towlower(c));
+            for (int i = 0; i < extshops::kRandomTagCount; ++i) {
+                const std::string k = extshops::random_tag_key(i);
+                if (list.find(L"," + std::wstring(k.begin(), k.end()) + L",") != std::wstring::npos)
+                    bits &= ~(1u << i);
+            }
+        }
+        g_random.tags = bits;
+        extshops::kept_styles_tags_loaded();
+        write_tags_off();
+    }
     g_random.grill_mouth = num_once(L"grill_mouth", 1, 0, 1) != 0;
     g_random.panel = num(L"panel", 1, 0, 1) != 0;
     if (GetPrivateProfileIntW(L"Random", L"panel", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
@@ -316,6 +349,24 @@ void VISE_CALL on_loop_speed(void*)
     extshops::kept_styles_set_loop_seconds(next);
     WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(next).c_str(), g_ini.c_str());
     menu_message("Random look loop: every " + std::to_string(next) + " s", "loop-speed");
+}
+
+void write_tags_off()
+{
+    std::string off;
+    for (int i = 0; i < extshops::kRandomTagCount; ++i)
+        if (!extshops::kept_styles_random_tag(i))
+            off += (off.empty() ? "" : ",") + std::string(extshops::random_tag_key(i));
+    WritePrivateProfileStringW(L"Random", L"tags_off", std::wstring(off.begin(), off.end()).c_str(), g_ini.c_str());
+}
+
+void VISE_CALL on_random_tag(void* user, int32_t on)
+{
+    if (g_menu_echo.load())
+        return;
+    const int tag = static_cast<int>(reinterpret_cast<intptr_t>(user));
+    extshops::kept_styles_set_random_tag(tag, on != 0);
+    write_tags_off();
 }
 
 void VISE_CALL on_random_include(void* user, int32_t on)
@@ -490,6 +541,8 @@ int g_menu_tries = 0;
 double g_since_menu_try = 0.0;
 const vise_menu_ext_v1* g_menu_ext = nullptr;
 vise_menu_ext_handle_t g_menu_page = 0;
+vise_menu_ext_handle_t g_menu_tags_page = 0; // 0.32.102: random look tags
+size_t g_tag_items[32];
 vise_menu_ext_handle_t g_menu_debug_page = 0; // 0.32.54: debug & developer tools
 std::vector<vise_menu_ext_handle_t> g_menu_items;
 size_t g_random_mode_item = SIZE_MAX, g_random_loop_item = SIZE_MAX;
@@ -511,6 +564,9 @@ void unregister_menu()
             g_menu_ext->unregister_item(item);
     if (g_menu_debug_page)
         g_menu_ext->unregister_submenu(g_menu_debug_page);
+    if (g_menu_tags_page)
+        g_menu_ext->unregister_submenu(g_menu_tags_page);
+    g_menu_tags_page = 0;
     if (g_menu_page)
         g_menu_ext->unregister_submenu(g_menu_page);
     g_menu_items.clear();
@@ -547,7 +603,7 @@ void try_register_menu(double dt)
     const char* page = "extendedshops";
     const char* debug = "extendedshops_debug";
     const S& s = g_rules.settings();
-    g_menu_items.reserve(32); // handles are written through pointers into this vector
+    g_menu_items.reserve(128); // handles are written through pointers into this vector
     g_menu_ext = ext;
     // 0.32.54 (Nico): the loaded version stands in both page titles and as the first row.
     const std::string main_title = std::string("ExtendedShops ") + kVersion;
@@ -555,6 +611,11 @@ void try_register_menu(double dt)
     const std::string version_row = std::string("Loaded version: ") + kVersion;
     if (ext->register_submenu(page, main_title.c_str(), "Shop options and random look", &g_menu_page) != VISE_OK)
         return;
+    const char* tags = "extendedshops_tags";
+    const std::string tags_title = std::string("ExtendedShops ") + kVersion + " - Random look tags";
+    if (ext->register_submenu(tags, tags_title.c_str(), "What \"Everything\" of the random look rolls: the shops' categories",
+                              &g_menu_tags_page) != VISE_OK)
+        g_menu_tags_page = 0;
     if (ext->register_submenu(debug, debug_title.c_str(),
                               "Test and debug tools for bug reports. Not needed for normal play",
                               &g_menu_debug_page) != VISE_OK)
@@ -606,24 +667,22 @@ void try_register_menu(double dt)
     ext->register_action(page, "Random look: loop speed",
                          "How often the loop puts on a new look: 3, 5, 10, 20 or 30 s, one step each press (saved in the ini)",
                          &on_loop_speed, nullptr, next_handle());
-    {
-        // 0.32.67 (Nico: tags): which kinds "Everything" rolls
-        static const char* labels[] = {"Random everything: hair", "Random everything: hair colour", "Random everything: make-up",
-                                       "Random everything: tattoos", "Random everything: piercings", "Random everything: grillz"};
-        const bool now[] = {g_random.inc_hair, g_random.inc_hair_colour, g_random.inc_makeup, g_random.inc_tattoos, g_random.inc_piercings,
-                            g_random.inc_grillz};
-        for (int i = 0; i < 6; ++i) {
-            ext->register_toggle(page, labels[i], "On: \"Everything\" rolls this kind too. Off: it stays as it is (saved in the ini). "
-                                 "Controller while random look is on: pick the kind, then R3 + Y",
-                                 now[i] ? 1 : 0, &on_random_include, reinterpret_cast<void*>(static_cast<intptr_t>(i)), next_handle());
-            g_include_items[i] = g_menu_items.size() - 1;
+    if (g_menu_tags_page) {
+        // 0.32.102 (Nico: the shops' categories): one switch per tag of "Everything", the same as the panel's menu
+        static std::string labels[extshops::kRandomTagCount];
+        for (int i = 0; i < extshops::kRandomTagCount; ++i) {
+            labels[i] = extshops::random_tag_title(i);
+            ext->register_toggle(tags, labels[i].c_str(),
+                                 "On: \"Everything\" rolls this too. Saved in the ini. In game: the random look panel's menu "
+                                 "(D-pad up / down, X)",
+                                 extshops::kept_styles_random_tag(i) ? 1 : 0, &on_random_tag,
+                                 reinterpret_cast<void*>(static_cast<intptr_t>(i)), next_handle());
+            g_tag_items[i] = g_menu_items.size() - 1;
         }
     }
     ext->register_toggle(page, "Random look changes on its own", "A new random look again and again until switched off. How often: Random look: loop speed",
                          0, &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;
-    ext->register_toggle(page, "Random look includes a beard", "Jason also gets a random beard and beard colour",
-                         s.random_beard, &on_toggle<&S::random_beard>, const_cast<char*>("Random look includes a beard"), next_handle());
 
     ext->register_toggle(page, "Fit styles to the body",
                          "NPC styles made for the other body (a man's grill on Lucia ...) use the model for this body where "
@@ -709,6 +768,17 @@ void VISE_CALL on_tick(void*, double dt)
         if (g_random_loop_item < g_menu_items.size() && g_menu_items[g_random_loop_item])
             g_menu_ext->set_toggle_state(g_menu_items[g_random_loop_item], (st >> 1) & 1);
         --g_menu_echo;
+    }
+    if (const int ch = extshops::kept_styles_take_tag_change(); ch >= 0) {
+        // 0.32.102: a tag switched in the panel menu: ini and menu follow
+        const int tag = ch & 255;
+        write_tags_off();
+        if (g_menu_ext && g_menu_ext->set_toggle_state && g_menu_tags_page && tag < extshops::kRandomTagCount &&
+            g_tag_items[tag] < g_menu_items.size() && g_menu_items[g_tag_items[tag]]) {
+            ++g_menu_echo;
+            g_menu_ext->set_toggle_state(g_menu_items[g_tag_items[tag]], (ch & 256) ? 1 : 0);
+            --g_menu_echo;
+        }
     }
     if (const int ch = extshops::kept_styles_take_include_change(); ch >= 0) {
         // 0.32.98: a kind switched in or out of "Everything" on the controller: ini and menu follow.
