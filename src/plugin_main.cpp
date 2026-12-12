@@ -14,6 +14,7 @@
 #include "hook_times.hpp"
 #include "item_tables.hpp"
 #include "tattoo_camera.hpp"
+#include "skeleton_probe.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "kept_styles.hpp"
@@ -359,6 +360,8 @@ double g_since_tables = 0.0;
 int g_outfit_keep_seconds = 90;
 int g_outfits_max = 60;
 std::string g_start_title, g_start_text, g_ready_text;
+// [Developer] skeleton_probe (0.32.20, default 1 with developer=1): logs the player's skeleton parts (grill/hair fit research)
+bool g_skeleton_probe = true;
 
 void VISE_CALL on_tick(void*, double dt)
 {
@@ -420,6 +423,10 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
+    if (s.developer && g_skeleton_probe) {
+        extshops::tick_step("skeleton probe");
+        extshops::skeleton_probe_tick(g_image_base, dt, &log_line);
+    }
     // The logo is in the game's picture store two seconds after the player is in the game: the start message's
     // card shows it, and the first shop menu need not wait for it.
     if (s.enabled && s.logo) {
@@ -668,6 +675,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::set_pin_logo_slots(GetPrivateProfileIntW(L"Developer", L"pin_logo_slots", 1, g_ini.c_str()) != 0);
     extshops::set_logo_own_entry(GetPrivateProfileIntW(L"Developer", L"logo_own_entry", 1, g_ini.c_str()) != 0);
     extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
+    g_skeleton_probe = GetPrivateProfileIntW(L"Developer", L"skeleton_probe", 1, g_ini.c_str()) != 0;
     g_per_save = GetPrivateProfileIntW(L"Developer", L"per_save", 0, g_ini.c_str()) != 0;
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
     extshops::kept_styles_on_random_state(&on_random_state);
