@@ -1768,9 +1768,30 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
             std::lock_guard<SafeMutex> g(g_tied_mutex);
             all.assign(g_hair_kit_set.begin(), g_hair_kit_set.end());
         }
+        // The removal answers true for kits the look does not hold too (seen 2026-12-12: hundreds "taken"), so only
+        // the hair the preview ped, the player or the kept list really wear counts as taken (back in later).
+        std::vector<uint32_t> worn_hair;
+        {
+            std::lock_guard<SafeMutex> g(g_tied_mutex);
+            worn_hair = g_real_hair;
+        }
+        {
+            std::vector<uint32_t> on, parts;
+            if (const EntityHandle other = shop_ped(); other.valid() && ped_worn_kits(other, on, parts)) {
+                on.insert(on.end(), parts.begin(), parts.end());
+                for (uint32_t k : on)
+                    if (is_hair_kit(k))
+                        worn_hair.push_back(k);
+            }
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_kept.find(model); it != g_kept.end())
+                worn_hair.insert(worn_hair.end(), it->second.begin(), it->second.end());
+        }
         std::vector<uint32_t> taken;
         for (uint32_t k : all)
-            if (std::find(tied.begin(), tied.end(), k) == tied.end() && remove_collection_item(coll, k))
+            if (std::find(tied.begin(), tied.end(), k) == tied.end() && remove_collection_item(coll, k) &&
+                std::find(worn_hair.begin(), worn_hair.end(), k) != worn_hair.end() &&
+                std::find(taken.begin(), taken.end(), k) == taken.end())
                 taken.push_back(k);
         size_t in = 0;
         for (uint32_t k : tied)
