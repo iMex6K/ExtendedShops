@@ -1,5 +1,6 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
+#include "input_device.hpp"
 #include "body_fit.hpp"
 #include "sound_cue.hpp"
 #include "notify.hpp"
@@ -3819,6 +3820,53 @@ void set_my_mask(uint16_t want)
 
 std::atomic<bool> g_panel_hidden{false}; // R3 + down; shown again each time random mode goes on
 
+// 0.32.118 (Nico: keyboard too, keys shown for the device in use): the panel menu on the keyboard while the game
+// window has the focus. Arrows up / down move (held: repeat), left / right change, Enter selects, Backspace hides
+// the panel; Ctrl + Shift + R switches random mode.
+bool game_has_focus()
+{
+    DWORD pid = 0;
+    HWND w = GetForegroundWindow();
+    return w && GetWindowThreadProcessId(w, &pid) && pid == GetCurrentProcessId();
+}
+void keyboard_keys()
+{
+    static bool was[8] = {};
+    static uint64_t held_since = 0, last_repeat = 0;
+    if (!game_has_focus()) {
+        std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
+        return;
+    }
+    const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+    const bool ctrl_shift = down(VK_CONTROL) && down(VK_SHIFT);
+    const bool now[8] = {down(VK_UP), down(VK_DOWN), down(VK_LEFT), down(VK_RIGHT), down(VK_RETURN), down(VK_BACK),
+                         ctrl_shift && down('R'), false};
+    const bool on = g_random_on.load(std::memory_order_relaxed);
+    const bool menu = on && g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
+    const uint64_t t = GetTickCount64();
+    const auto edge = [&](int i) { return now[i] && !was[i]; };
+    if (edge(6))
+        g_pad_events.fetch_or(1);
+    if (on) {
+        if (edge(0) || edge(1)) {
+            g_pad_events.fetch_or(edge(0) ? 8 : 16);
+            held_since = last_repeat = t;
+        } else if ((now[0] || now[1]) && menu && t - held_since >= 350 && t - last_repeat >= 90) {
+            last_repeat = t;
+            g_pad_events.fetch_or(now[0] ? 8 : 16);
+        }
+        if (edge(2))
+            g_pad_events.fetch_or(4);
+        if (edge(3))
+            g_pad_events.fetch_or(2);
+        if (edge(4) && menu)
+            g_pad_events.fetch_or(1024);
+        if (edge(5))
+            g_pad_events.fetch_or(32);
+    }
+    std::copy(std::begin(now), std::end(now), std::begin(was));
+}
+
 void pad_thread_main()
 {
     WORD last = 0;
@@ -3877,6 +3925,7 @@ void pad_thread_main()
             }
         }
         set_my_mask(want);
+        keyboard_keys();
     }
     set_my_mask(0);
 }
@@ -3994,10 +4043,12 @@ int menu_cursor_clamped(const std::vector<MenuItem>& rows)
 void random_panel_tick()
 {
     static int last = -1;
+    input_device_tick();
+    const bool keyboard = last_input_device() == InputDevice::Keyboard;
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
     const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
-                            (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) | ((g_random_include_gen.load() << 13) ^ (g_menu_cursor.load() << 20))) : 0;
+                            (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) | ((g_random_include_gen.load() << 13) ^ (g_menu_cursor.load() << 20)) | (keyboard ? (1 << 30) : 0)) : 0;
     // The loop's countdown: a new picture every quarter second while the loop runs.
     const int every_ms = std::max(3, g_random.loop_seconds) * 1000;
     const int left_q = on && g_random_loop.load() ? (g_loop_left_ms.load() + 249) / 250 : -1;
@@ -4057,10 +4108,12 @@ void random_panel_tick()
                               : std::string("~-Loop off")) +
         "\n~+Randomizes: " + random_what_title(what) +
         (g_underwear_on ? std::string("\n~+Underwear only") : std::string()) + "\n" + menu + "-\n" +
-        ">" + pad_name(o.pad_include) + "|Select\n" +
-        ">" + pad_name(o.pad_loop) + " " + pad_name(o.pad_new) + "|Change value\n" +
-        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel\n" +
-        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_toggle) + "|Random look off";
+        (keyboard ? std::string(">Enter|Select\n>\xE2\x86\x90 \xE2\x86\x92|Change value\n>Backspace|Hide this panel\n"
+                                ">Ctrl + Shift + R|Random look off")
+                  : ">" + pad_name(o.pad_include) + "|Select\n" +
+                        ">" + pad_name(o.pad_loop) + " " + pad_name(o.pad_new) + "|Change value\n" +
+                        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel\n" +
+                        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_toggle) + "|Random look off");
     if (overlay_side_panel("Random look", text)) {
         last = state;
         last_q = left_q;
