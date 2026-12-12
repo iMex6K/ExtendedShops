@@ -406,6 +406,8 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && kVirtualStyleKits[i].sub_page == kBodyTattooPage &&
             !g_rules->settings().npc_body_tattoos)
             continue;
+        if (kVirtualStyleKits[i].group == StyleGroup::Brows && !g_rules->settings().npc_brows)
+            continue; // the game has no brows to choose: left out unless wanted
         const uint32_t cat = kit_category(kit);
         // The appearance table's zones of NPC tattoos do not match the shop's (no NPC tattoo has the back's
         // zone), so NPC styles go by kind only.

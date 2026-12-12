@@ -87,6 +87,8 @@ constexpr Switch kSwitches[] = {
     {L"face_tattoos", L"face_tattoo_npcs", &RuleSettings::face_tattoos,
      "1: the gang face tattoos. The game only has them while an NPC outfit that holds them is loaded, so the mod\n"
      ";    asks the game to keep one outfit of nine NPC models loaded (no NPC is created)."},
+    {L"npc_brows", nullptr, &RuleSettings::npc_brows,
+     "1: the barbers also list the 158 NPC brows. 0 (default): left out, the game itself lets no one choose brows."},
     {L"npc_body_tattoos", nullptr, &RuleSettings::npc_body_tattoos,
      "1: the NPC tattoos below the head (arms, chest, back, legs ...) as well. 0: only those of head and neck."},
     {L"other_studio_zones", nullptr, &RuleSettings::other_studio_zones,
