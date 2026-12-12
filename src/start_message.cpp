@@ -3,6 +3,7 @@
 #include "game_image.hpp"
 #include "hud_card.hpp"
 #include "mod_picture.hpp"
+#include "overlay_toast.hpp"
 
 #include <windows.h>
 
@@ -79,6 +80,9 @@ std::atomic<uint64_t> g_hint_closed_at{0};
 
 bool show_shop_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds)
 {
+    // 0.32.18: the mod's own small window over the game when it is there (takes no input, covers nothing).
+    if (overlay_show(title, body, seconds))
+        return true;
     uint64_t show = 0;
     if (host.resolve_native_name(kShowHint, &show) != VISE_OK || !show)
         return false;

@@ -10,8 +10,12 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
+
+// A PNG as rows of red, green, blue, alpha (own size when width/height are 0, else scaled). Any thread.
+bool decode_png(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height);
 
 // The key the logo is known by (a constant of the mod's own, no title picture uses it).
 constexpr uint64_t kModPictureKey = 0xE57D5A00E57D5A02ull; // 0.29.2: new key, so no copy kept under the old one is used
