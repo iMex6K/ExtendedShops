@@ -72,7 +72,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.41";
+constexpr const char* kVersion = "0.32.44";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -214,9 +214,26 @@ void load_random_options(const extshops::RuleSettings& s)
     apply_random_options(s);
 }
 
-void VISE_CALL on_random_look(void*) { extshops::kept_styles_random_look(); }
-void VISE_CALL on_random_loop(void*, int32_t on) { extshops::kept_styles_random_loop(on != 0); }
-void VISE_CALL on_random_mode(void*, int32_t on) { extshops::kept_styles_random_mode(on != 0); }
+void menu_message(const std::string& line);
+// The menu sets a toggle from code too (on_random_state): that echo is no use of the menu and gets no message.
+std::atomic<int> g_menu_echo{0};
+void VISE_CALL on_random_look(void*)
+{
+    extshops::kept_styles_random_look();
+    menu_message("New random look");
+}
+void VISE_CALL on_random_loop(void*, int32_t on)
+{
+    extshops::kept_styles_random_loop(on != 0);
+    if (g_menu_echo.load() == 0)
+        menu_message(on ? "Random look loop: on" : "Random look loop: off");
+}
+void VISE_CALL on_random_mode(void*, int32_t on)
+{
+    extshops::kept_styles_random_mode(on != 0);
+    if (g_menu_echo.load() == 0)
+        menu_message(on ? "Random look: on (your look is saved)" : "Random look: off (your look comes back)");
+}
 // The controller (or the loop toggle) changed the random mode: the menu's toggles are set on the next tick, outside
 // any menu callback.
 std::atomic<int> g_random_menu_state{-1}; // bit 0 mode, bit 1 loop; -1 = nothing to do
@@ -234,19 +251,33 @@ void apply_settings(const extshops::RuleSettings& s)
 }
 
 template <bool extshops::RuleSettings::*Field>
-void VISE_CALL on_toggle(void*, int32_t on)
+void VISE_CALL on_toggle(void* user, int32_t on)
 {
     auto s = g_rules.settings();
     s.*Field = on != 0;
     apply_settings(s);
+    if (user)
+        menu_message(std::string(static_cast<const char*>(user)) + (on ? ": on" : ": off"));
 }
 
 
 bool g_dump_requested = false;
-void VISE_CALL on_dump(void*) { g_dump_requested = true; }
+void VISE_CALL on_dump(void*)
+{
+    g_dump_requested = true;
+    menu_message("Writing style data");
+}
+void VISE_CALL on_fit_test(void*)
+{
+    extshops::fit_test_request(1);
+    menu_message("Grill test started");
+}
+void VISE_CALL on_fit_undo(void*)
+{
+    extshops::fit_test_request(2);
+    menu_message("Grill test undone");
+}
 void VISE_CALL on_worn_styles(void*) { extshops::worn_styles_request(); }
-void VISE_CALL on_fit_test(void*) { extshops::fit_test_request(1); }
-void VISE_CALL on_fit_undo(void*) { extshops::fit_test_request(2); }
 
 // ---- vise-menu page ------------------------------------------------------------------------------------------------
 
@@ -308,18 +339,18 @@ void try_register_menu(double dt)
                               &g_menu_page) != VISE_OK)
         return;
     ext->register_toggle(page, "All styles in shops", "Barbers, salons and tattoo studios offer every style",
-                         s.enabled, &on_toggle<&S::enabled>, nullptr, next_handle());
+                         s.enabled, &on_toggle<&S::enabled>, const_cast<char*>("All styles in shops"), next_handle());
     ext->register_toggle(page, "Also locked styles", "Magazine, chapter, edition and pack styles can be bought",
-                         s.unlock_locked_styles, &on_toggle<&S::unlock_locked_styles>, nullptr, next_handle());
+                         s.unlock_locked_styles, &on_toggle<&S::unlock_locked_styles>, const_cast<char*>("Also locked styles"), next_handle());
     ext->register_toggle(page, "NPC styles", "NPC hair, tattoos, beards, make-up ... as extra shop items", s.npc_styles,
-                         &on_toggle<&S::npc_styles>, nullptr, next_handle());
+                         &on_toggle<&S::npc_styles>, const_cast<char*>("NPC styles"), next_handle());
     ext->register_toggle(page, "Other character's styles", "Jason's styles for Lucia and the other way round",
-                         s.cross_character, &on_toggle<&S::cross_character>, nullptr, next_handle());
+                         s.cross_character, &on_toggle<&S::cross_character>, const_cast<char*>("Other character's styles"), next_handle());
     ext->register_toggle(page, "NPC styles cost money", "Off: every NPC style is free. The game's own styles keep their prices",
-                         s.prices, &on_toggle<&S::prices>, nullptr, next_handle());
+                         s.prices, &on_toggle<&S::prices>, const_cast<char*>("NPC styles cost money"), next_handle());
     ext->register_toggle(page, "Every shop sells everything",
                          "Off: like in the game, every shop has its own range of the mod's styles",
-                         s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, nullptr, next_handle());
+                         s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, const_cast<char*>("Every shop sells everything"), next_handle());
     ext->register_toggle(page, "Random look",
                          "On: your look is saved, everything reset, a random look put on (free). Off: your look comes back. "
                          "Controller: hold R3 (right stick click) + D-pad up = on/off; while on: right = new look, left = loop on/off",
@@ -332,7 +363,7 @@ void try_register_menu(double dt)
                          0, &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;
     ext->register_toggle(page, "Random look: beard too", "The random look also gives Jason a beard with a random colour",
-                         s.random_beard, &on_toggle<&S::random_beard>, nullptr, next_handle());
+                         s.random_beard, &on_toggle<&S::random_beard>, const_cast<char*>("Random look: beard too"), next_handle());
     ext->register_action(page, "Show worn styles (debug)",
                          "Lists every style you wear (name, number, kind, game or NPC style) and saves it to "
                          "ExtendedShops_worn_styles.txt for bug reports",
@@ -373,6 +404,12 @@ double g_since_tables = 0.0;
 int g_outfit_keep_seconds = 90;
 int g_outfits_max = 60;
 std::string g_start_title, g_start_text, g_ready_text;
+// 0.32.40: every use of the mod's vise-menu entries gets a word in the small window (Nico). Any thread.
+void menu_message(const std::string& line)
+{
+    extshops::overlay_show(g_start_title, line, 3.0f);
+}
+
 bool g_hot_reloaded = false; // 0.32.33: loaded again into a running game (Nico: say when it is ready again)
 // [Developer] skeleton_probe (0.32.20, default 1 with developer=1): logs the player's skeleton parts (grill/hair fit research)
 bool g_skeleton_probe = true;
@@ -389,10 +426,12 @@ void VISE_CALL on_tick(void*, double dt)
     if (!g_menu_done)
         try_register_menu(dt);
     if (const int st = g_random_menu_state.exchange(-1); st >= 0 && g_menu_ext && g_menu_ext->set_toggle_state) {
+        ++g_menu_echo; // a callback the menu may call for this is no use of the menu
         if (g_random_mode_item < g_menu_items.size() && g_menu_items[g_random_mode_item])
             g_menu_ext->set_toggle_state(g_menu_items[g_random_mode_item], st & 1);
         if (g_random_loop_item < g_menu_items.size() && g_menu_items[g_random_loop_item])
             g_menu_ext->set_toggle_state(g_menu_items[g_random_loop_item], (st >> 1) & 1);
+        --g_menu_echo;
     }
     save_catalog_if_changed(dt);
     const bool npc_styles = s.enabled && s.npc_styles;

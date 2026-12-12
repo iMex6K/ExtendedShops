@@ -523,7 +523,7 @@ void walk_thread(uintptr_t handler, uintptr_t app)
     std::vector<uint64_t> buf(NODE / 8);
     size_t res_nodes = 0;
     std::vector<Blob> hits;
-    for (size_t qi = 0; qi < nodes.size() && hits.size() < 300; ++qi) {
+    for (size_t qi = 0; qi < nodes.size() && hits.size() < 20000; ++qi) {
         const Node nd = nodes[qi];
         const size_t len = std::min<size_t>(NODE, room(nd.at)) & ~size_t(7);
         if (len < 8 || !copy(buf.data(), nd.at, len))
