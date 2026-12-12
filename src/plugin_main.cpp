@@ -448,7 +448,7 @@ void try_register_menu(double dt)
     // -- random look
     ext->register_toggle(page, "Random look",
                          "On: your look is saved and a random look put on (free). Off: your look comes back. "
-                         "Controller: hold R3 + D-pad up = on/off; while on: right = new look, left = loop",
+                         "Controller: hold R3 + D-pad up = on/off; while on: right = new look, left = loop, up/down = what is randomized",
                          0, &on_random_mode, nullptr, next_handle());
     g_random_mode_item = g_menu_items.size() - 1;
     ext->register_action(page, "Random look: new look",
