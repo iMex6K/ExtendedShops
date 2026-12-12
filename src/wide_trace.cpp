@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <utility>
 
 #include "alias_sites.hpp"
@@ -30,6 +31,17 @@ std::atomic<int> g_phase{kOff};
 std::atomic<int> g_lines{0};
 std::atomic<uint64_t> g_start_ms{0};
 std::wstring g_dir;
+// 0.32.109 focus trace (camera research): while armed, every native call from the game image in the 1.5 s after a
+// studio tile's kit properties are read is logged, when that native was not called in the second before (event
+// calls, not per-frame ones). CAMERA natives also when their arguments changed.
+std::atomic<bool> g_focus_armed{false};
+std::atomic<uint64_t> g_focus_until{0};
+std::atomic<uint64_t> g_focus_start{0};
+std::atomic<int> g_focus_lines{0};
+uint64_t g_focus_armed_until = 0;
+std::atomic<uint64_t> g_last_ms[kSites + kAliases] = {};
+std::atomic<uint64_t> g_last_args[kSites + kAliases] = {};
+constexpr int kFocusMostLines = 12000;
 double g_since_check = 0.0, g_left = 0.0, g_watch_seconds = 120.0;
 
 void note(size_t slot, const char* name, const uint64_t* args, int n, bool have_result, uint64_t result)
@@ -63,10 +75,48 @@ void note(size_t slot, const char* name, const uint64_t* args, int n, bool have_
     g_log(line);
 }
 
+void focus_note(size_t slot, const char* name, const uint64_t* args, int n, bool have_result, uint64_t result)
+{
+    const uint64_t now = GetTickCount64();
+    const uint64_t prev = g_last_ms[slot].exchange(now, std::memory_order_relaxed);
+    uint64_t sum = 1469598103934665603ull;
+    for (int i = 0; i < n && i < 6; ++i)
+        sum = (sum ^ args[i]) * 1099511628211ull;
+    const uint64_t prev_args = g_last_args[slot].exchange(sum, std::memory_order_relaxed);
+    if (now >= g_focus_until.load(std::memory_order_relaxed))
+        return;
+    const bool camera = std::strncmp(name, "CAMERA::", 8) == 0;
+    if (!(now - prev > 1000 || (camera && prev_args != sum)))
+        return;
+    if (!g_log || g_focus_lines.fetch_add(1) >= kFocusMostLines)
+        return;
+    char line[420];
+    int len = std::snprintf(line, sizeof line, "focus trace: +%llu ms %s(",
+                            static_cast<unsigned long long>(now - g_focus_start.load()), name);
+    for (int i = 0; i < n && i < 6 && len > 0 && len < static_cast<int>(sizeof line); ++i)
+        len += std::snprintf(line + len, sizeof line - len, "%s%llX", i ? ", " : "",
+                             static_cast<unsigned long long>(args[i]));
+    if (len > 0 && len < static_cast<int>(sizeof line))
+        std::snprintf(line + len, sizeof line - len, have_result ? ") %d args -> %llX" : ") %d args (alias)", n,
+                      static_cast<unsigned long long>(result));
+    g_log(line);
+}
+
 template <size_t I>
 void detour(NativeCallContext* c)
 {
     const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    if (g_focus_armed.load(std::memory_order_relaxed) && from >= g_game_lo && from < g_game_hi) {
+        uint64_t a[6] = {};
+        const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
+        for (int i = 0; i < n && i < 6; ++i)
+            a[i] = c->args[i];
+        g_orig[I](c);
+        focus_note(I, kWideSites[I].name, a, n, true, c && c->result ? c->result[0] : 0);
+        if (g_phase.load(std::memory_order_relaxed) != kOff && g_state[I].load(std::memory_order_relaxed) == 0)
+            note(I, kWideSites[I].name, a, n, true, c && c->result ? c->result[0] : 0);
+        return;
+    }
     if (g_phase.load(std::memory_order_relaxed) == kOff || g_state[I].load(std::memory_order_relaxed) != 0 ||
         from < g_game_lo || from >= g_game_hi) {
         g_orig[I](c);
@@ -112,12 +162,41 @@ int install_wide_trace(uintptr_t base, void (*log)(const std::string&), std::str
     return hooked;
 }
 
-void wide_trace_configure(const std::wstring& dir) { g_dir = dir; }
+void wide_trace_configure(const std::wstring& dir)
+{
+    g_dir = dir;
+}
+
+bool wide_trace_focus_requested(const std::wstring& dir)
+{
+    return GetFileAttributesW((dir + L"camera_trace.request").c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+void wide_trace_arm_focus(const std::wstring& dir)
+{
+    const std::wstring path = dir + L"camera_trace.request";
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES || !g_game_hi)
+        return;
+    DeleteFileW(path.c_str());
+    g_focus_armed_until = GetTickCount64() + 20ull * 60 * 1000;
+    g_focus_lines = 0;
+    g_focus_armed = true;
+    if (g_log)
+        g_log("focus trace: armed for 20 minutes (studio tile focus -> natives of the next 1.5 s)");
+}
 
 bool wide_trace_running() { return g_phase.load(std::memory_order_relaxed) != kOff; }
 
 void wide_trace_alias_call(size_t alias_index, const char* name, const NativeCallContext* c, uintptr_t caller)
 {
+    if (g_focus_armed.load(std::memory_order_relaxed) && alias_index < kAliases && caller >= g_game_lo &&
+        caller < g_game_hi) {
+        uint64_t a[6] = {};
+        const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
+        for (int i = 0; i < n && i < 6; ++i)
+            a[i] = c->args[i];
+        focus_note(kSites + alias_index, name, a, n, false, 0);
+    }
     if (g_phase.load(std::memory_order_relaxed) == kOff || alias_index >= kAliases || caller < g_game_lo ||
         caller >= g_game_hi)
         return;
@@ -128,8 +207,31 @@ void wide_trace_alias_call(size_t alias_index, const char* name, const NativeCal
     note(kSites + alias_index, name, a, n, false, 0);
 }
 
+bool wide_trace_focus_armed() { return g_focus_armed.load(std::memory_order_relaxed); }
+
+void wide_trace_focus(uint32_t key, bool npc_tattoo)
+{
+    if (!g_focus_armed.load(std::memory_order_relaxed))
+        return;
+    const uint64_t now = GetTickCount64();
+    if (now >= g_focus_until.load())
+        g_focus_start = now;
+    g_focus_until = now + 1500;
+    if (g_log && g_focus_lines.fetch_add(1) < kFocusMostLines) {
+        char line[120];
+        std::snprintf(line, sizeof line, "focus trace: +%llu ms kit property 002F77D9 read of %08X%s",
+                      static_cast<unsigned long long>(now - g_focus_start.load()), key, npc_tattoo ? " (NPC tattoo)" : "");
+        g_log(line);
+    }
+}
+
 void wide_trace_tick(double dt)
 {
+    if (g_focus_armed.load() && GetTickCount64() > g_focus_armed_until) {
+        g_focus_armed = false;
+        if (g_log)
+            g_log("focus trace: over (" + std::to_string(g_focus_lines.load()) + " lines)");
+    }
     const int phase = g_phase.load();
     if (phase != kOff) {
         g_left -= dt;
