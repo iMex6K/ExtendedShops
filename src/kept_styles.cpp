@@ -3830,7 +3830,7 @@ bool game_has_focus()
     HWND w = GetForegroundWindow();
     return w && GetWindowThreadProcessId(w, &pid) && pid == GetCurrentProcessId();
 }
-void keyboard_keys()
+void keyboard_keys(WORD pad_now)
 {
     static bool was[8] = {};
     static uint64_t held_since = 0, last_repeat = 0;
@@ -3840,7 +3840,9 @@ void keyboard_keys()
     }
     const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
     const bool ctrl_shift = down(VK_CONTROL) && down(VK_SHIFT);
-    const bool now[8] = {down(VK_UP), down(VK_DOWN), down(VK_LEFT), down(VK_RIGHT), down(VK_RETURN), down(VK_BACK),
+    // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
+    const bool now[8] = {down(VK_UP) && !(pad_now & 0x0001), down(VK_DOWN) && !(pad_now & 0x0002),
+                         down(VK_LEFT) && !(pad_now & 0x0004), down(VK_RIGHT) && !(pad_now & 0x0008), down(VK_RETURN), down(VK_BACK),
                          ctrl_shift && down('R'), false};
     const bool on = g_random_on.load(std::memory_order_relaxed);
     const bool menu = on && g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
@@ -3928,7 +3930,7 @@ void pad_thread_main()
             }
         }
         set_my_mask(want);
-        keyboard_keys();
+        keyboard_keys(now);
     }
     set_my_mask(0);
 }
@@ -3964,12 +3966,17 @@ bool g_in_loading = true; // the last 0.5 s check saw a loading screen (script t
 std::string pad_name(uint16_t b)
 {
     // Arrows for the D-pad (Segoe UI has them), names for the rest.
-    static const std::pair<uint16_t, const char*> names[] = {
+    // 0.32.125: PlayStation names on a PlayStation pad, Xbox names otherwise.
+    static const std::pair<uint16_t, const char*> xbox[] = {
         {0x0001, "\xE2\x86\x91"}, {0x0002, "\xE2\x86\x93"}, {0x0004, "\xE2\x86\x90"}, {0x0008, "\xE2\x86\x92"},
         {0x0010, "Menu"}, {0x0020, "View"}, {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "LB"}, {0x0200, "RB"},
-        {0x1000, "A / \xE2\x9C\x95"}, {0x2000, "B / \xE2\x97\x8B"}, {0x4000, "X / \xE2\x96\xA1"}, {0x8000, "Y / \xE2\x96\xB3"}};
+        {0x1000, "A"}, {0x2000, "B"}, {0x4000, "X"}, {0x8000, "Y"}};
+    static const std::pair<uint16_t, const char*> ps[] = {
+        {0x0001, "\xE2\x86\x91"}, {0x0002, "\xE2\x86\x93"}, {0x0004, "\xE2\x86\x90"}, {0x0008, "\xE2\x86\x92"},
+        {0x0010, "Options"}, {0x0020, "Share"}, {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "L1"}, {0x0200, "R1"},
+        {0x1000, "\xE2\x9C\x95"}, {0x2000, "\xE2\x97\x8B"}, {0x4000, "\xE2\x96\xA1"}, {0x8000, "\xE2\x96\xB3"}};
     std::string out;
-    for (const auto& [bit, n] : names)
+    for (const auto& [bit, n] : (playstation_pad() ? ps : xbox))
         if (b & bit)
             out += (out.empty() ? "" : " + ") + std::string(n);
     return out.empty() ? "-" : out;
@@ -4051,7 +4058,7 @@ void random_panel_tick()
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
     const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
-                            (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) | ((g_random_include_gen.load() << 13) ^ (g_menu_cursor.load() << 20)) | (keyboard ? (1 << 30) : 0)) : 0;
+                            (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) | ((g_random_include_gen.load() << 13) ^ (g_menu_cursor.load() << 20)) | (keyboard ? (1 << 30) : 0) | (playstation_pad() ? (1 << 29) : 0)) : 0;
     // The loop's countdown: a new picture every quarter second while the loop runs.
     const int every_ms = std::max(3, g_random.loop_seconds) * 1000;
     const int left_q = on && g_random_loop.load() ? (g_loop_left_ms.load() + 249) / 250 : -1;

@@ -21,6 +21,7 @@
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "kept_styles.hpp"
+#include "input_device.hpp"
 #include "sound_cue.hpp"
 #include "mod_picture.hpp"
 #include "native_hooks.hpp"
@@ -79,7 +80,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.130";
+constexpr const char* kVersion = "0.32.131";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -224,7 +225,17 @@ void load_random_options(const extshops::RuleSettings& s)
         WritePrivateProfileStringW(L"Random", L"pad_switch", L"a", g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"pad_switch_a_done", L"1", g_ini.c_str());
     }
-    g_random.pad_include = buttons(L"pad_switch", L"a"); // A (cross on a PS5 pad) switches the panel menu's row
+    g_random.pad_include = buttons(L"pad_switch", L"a");
+    {
+        // 0.32.125: pad symbols in the panels: auto | xbox | playstation
+        wchar_t text[16] = {};
+        GetPrivateProfileStringW(L"Random", L"pad_symbols", L"", text, 16, g_ini.c_str());
+        if (!text[0]) {
+            WritePrivateProfileStringW(L"Random", L"pad_symbols", L"auto", g_ini.c_str());
+            wcscpy_s(text, L"auto");
+        }
+        extshops::set_pad_symbols(_wcsicmp(text, L"xbox") == 0 ? 1 : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2 : 0);
+    } // A (cross on a PS5 pad) switches the panel menu's row
     {
         // clean | natural | balanced | glam | bold | inked | punk | wild
         wchar_t text[32] = {};
