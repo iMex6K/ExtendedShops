@@ -159,4 +159,7 @@ uint32_t unworn_game_beard_colour();  // a game beard colour the shop's look doe
 struct AppearanceItem;
 bool describe_style(uint32_t key, AppearanceItem& out);
 
+// 0.32.85: R3 + D-pad right (1) / left (2) pressed since the last call, random mode off (tattoo camera).
+uint32_t take_tattoo_camera_pad();
+
 } // namespace extshops
