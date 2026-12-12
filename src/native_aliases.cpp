@@ -1,4 +1,5 @@
 #include "safe_lock.hpp"
+#include <unordered_set>
 #include "native_aliases.hpp"
 #include "mod_actions.hpp"
 
@@ -44,6 +45,7 @@ constexpr uint32_t kPricedItem = 0x52459A07u, kFreeItem = 0x8FFBF352u;
 constexpr uint32_t kCashPriceKind = 0xC96FEC6Bu, kCashItem = 0x7C407083u;
 
 void (*g_dev_log)(const std::string&) = nullptr;
+void (*g_problem_log)(const std::string&) = nullptr; // always on: styles that need fixing
 
 // The game's own styles with exactly one cash price, by kind: the price range of the original shops. An NPC style
 // costs what one of them costs, always the same one.
@@ -630,7 +632,38 @@ void detour(NativeCallContext* c)
         if (c->arg_count >= 1 && c->args && c->result && !c->result[0]) {
             const uint32_t asked = low(c->args[0]);
             const uint32_t key = asked ? asked : t_kit_asked;
-            if (key && is_virtual_item(key) && !is_reset_item(key)) {
+            // Loop guard: a shop that gets the kits of the stand-in beard colour may find the asked style among
+            // them and ask for that style's kits again, over and over, until the game's script fails (crashes
+            // 2026-12-12 01:43 and 01:49: beard colour D78B3D56 is a part of a game beard colour's outfit). The
+            // third ask for the same style within a second is left as the game answers it, and the style is
+            // recorded so that its sorting can be fixed later.
+            thread_local uint32_t t_loop_key = 0;
+            thread_local int t_loop_count = 0;
+            thread_local uint64_t t_loop_since = 0;
+            bool looping = false;
+            if (key && asked) {
+                const uint64_t now = GetTickCount64();
+                if (key != t_loop_key || now - t_loop_since > 1000) {
+                    t_loop_key = key;
+                    t_loop_count = 0;
+                    t_loop_since = now;
+                }
+                looping = ++t_loop_count > 2;
+                if (t_loop_count == 3 && g_problem_log) {
+                    static SafeMutex told_mutex;
+                    static std::unordered_set<uint32_t> told;
+                    std::lock_guard<SafeMutex> g(told_mutex);
+                    if (told.insert(key).second) {
+                        char line[220];
+                        std::snprintf(line, sizeof line,
+                                      "PROBLEM STYLE %08X: a shop asks for its kits in a loop (it is part of the kits it "
+                                      "is answered with); left as the game answers, please check how it is sorted",
+                                      key);
+                        g_problem_log(line);
+                    }
+                }
+            }
+            if (key && !looping && is_virtual_item(key) && !is_reset_item(key)) {
                 const int worn = npc_style_applied(key);
                 const uint32_t stand_in = worn == 0 && asked ? unworn_game_beard_colour() : 0;
                 if (stand_in)
@@ -861,6 +894,7 @@ void trace_item_natives(uint64_t ms)
     g_trace_until = GetTickCount64() + ms;
 }
 void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
+void set_alias_problem_log(void (*log)(const std::string&)) { g_problem_log = log; }
 uint32_t shown_cash_price(uint32_t item) { return cash_price_of(item); }
 bool npc_style_prices_on() { return g_npc_prices.load(std::memory_order_relaxed); }
 bool npc_style_price_range_on() { return g_price_range.load(std::memory_order_relaxed); }
