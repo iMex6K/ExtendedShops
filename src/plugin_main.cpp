@@ -74,7 +74,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.63";
+constexpr const char* kVersion = "0.32.65";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -209,6 +209,8 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_hide = buttons(L"pad_hide", L"down");
     g_random.pad_back = buttons(L"pad_back", L"left");
     g_random.pad_keep = buttons(L"pad_keep", L"right");
+    g_random.pad_style = buttons(L"pad_style", L"lb");
+    g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
     {
         // natural | balanced | bold | wild
         wchar_t text[32] = {};
@@ -231,6 +233,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.face_distance = static_cast<float>(num_once(L"face_distance_cm", 75, 30, 300)) / 100.0f;
     g_random.face_height = static_cast<float>(num_once(L"face_height_cm", 62, 20, 120)) / 100.0f;
     g_random.face_fov = num_once(L"face_fov", 40, 15, 90);
+    g_random.underwear_auto = num_once(L"underwear_with_random", 0, 0, 1) != 0;
     g_random.panel = num(L"panel", 1, 0, 1) != 0;
     if (GetPrivateProfileIntW(L"Random", L"panel", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
         WritePrivateProfileStringW(L"Random", L"panel", L"1", g_ini.c_str());
@@ -257,6 +260,12 @@ void load_random_options(const extshops::RuleSettings& s)
 void menu_message(const std::string& line, const std::string& key = {});
 // The menu sets a toggle from code too (on_random_state): that echo is no use of the menu and gets no message.
 std::atomic<int> g_menu_echo{0};
+void VISE_CALL on_underwear(void*, int32_t on)
+{
+    extshops::kept_styles_underwear(on != 0);
+    menu_message(on ? "Underwear only: on" : "Underwear only: off, clothes back", "underwear");
+}
+
 void VISE_CALL on_random_style(void*)
 {
     extshops::kept_styles_random_style_next();
@@ -525,6 +534,9 @@ void try_register_menu(double dt)
     ext->register_action(page, "Random look: next style",
                          "Natural (few tattoos and piercings), Balanced, Bold, Wild (many). Start value: [Random] style in the ini",
                          &on_random_style, nullptr, next_handle());
+    ext->register_toggle(page, "Underwear only",
+                         "Takes the clothes off so tattoos can be seen (saved first); off puts them back. Controller while random look is on: R3 + RB",
+                         0, &on_underwear, nullptr, next_handle());
     ext->register_toggle(page, "Random look changes on its own", "A new random look every 5 s until switched off (time: [Random] loop_seconds in the ini)",
                          0, &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;
