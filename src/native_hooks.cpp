@@ -320,6 +320,8 @@ bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
 // over about 400 models, and keeping ~500 outfits loaded ended in a game error once (0.28.0).
 void want_list_outfit(const AppearanceItem& style)
 {
+    if (npc_tiles_always())
+        return; // 0.32.15: the tiles are there without their kits; a tile asks for its outfit when it is bound
     if (style.group == StyleGroup::Tattoos && style.sub_page == kBodyTattooPage &&
         !g_rules->settings().list_outfits_body_tattoos)
         return;
@@ -473,6 +475,32 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
 constexpr uint32_t kHeadNeckNode = 0x3F83FAF0u;
 constexpr uint32_t kHeadSignatureNode = 0x75BFC66Bu;
 std::atomic<uint32_t> g_last_studio_node{0};
+// Whether the studio list asked for last is one of Head & Neck's (the game's tabs, the NPC tab, the other
+// character's tab): the player's hair is tied back there for the previews (kept_styles.cpp, ini tattoo_hair).
+std::atomic<bool> g_head_neck_open{false};
+
+// Script thread, tree lock held. The nodes below the Head & Neck row of the studio, read once per studio (the mod's
+// own tabs are added to the tree before the first list is asked).
+bool is_head_neck_node(uint32_t studio, uint32_t node)
+{
+    if (node == kHeadNeckNode || node == kNpcTattooTabNode + 0)
+        return true;
+    static std::unordered_map<uint32_t, std::vector<uint32_t>> nodes_of;
+    auto it = nodes_of.find(studio);
+    if (it == nodes_of.end() || it->second.size() < 2) {
+        std::vector<TabItem> items;
+        std::vector<uint32_t> nodes;
+        if (!g_game_base || !items_below(g_game_base, studio, kHeadNeckNode, items, nodes))
+            return false;
+        it = nodes_of.insert_or_assign(studio, std::move(nodes)).first;
+    }
+    return std::find(it->second.begin(), it->second.end(), node) != it->second.end();
+}
+void note_studio_node(uint32_t studio, uint32_t node)
+{
+    g_last_studio_node.store(node);
+    g_head_neck_open.store(is_head_neck_node(studio, node), std::memory_order_relaxed);
+}
 
 // NPC face tattoos the game has loaded right now (they come with certain NPCs, so this grows while playing).
 std::vector<uint32_t> loaded_face_tattoos()
@@ -1102,7 +1130,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         // 218 styles in 47 models; with on-demand loading only the ~138 already loaded were shown, 0.32.1).
         // Studios: Head & Neck (~70 models) and Piercings (~26) too; the body zones would want hundreds of models
         // together (0.28.0 crashed with 517), their tiles still come as the kits get loaded.
-        if ((barber && t->group >= 0) || (studio && (head || t->node == kNpcPiercingTabNode)))
+        if (!npc_tiles_always() && ((barber && t->group >= 0) || (studio && (head || t->node == kNpcPiercingTabNode))))
             for (const SetEntry& e : made.list)
                 npc_outfit_wanted(e.item);
         if (g_log) {
@@ -1179,7 +1207,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         }
     }
     if (studio)
-        g_last_studio_node.store(node);
+        note_studio_node(type, node);
     g_list_type.store(type, std::memory_order_relaxed);
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
     span->entries = made.list.empty() ? nullptr : made.list.data();
@@ -1279,9 +1307,10 @@ void answer_set_entries(NativeCallContext* c)
     if (tattoo_studio) {
         set_current_studio(type);
         face_list = node == kHeadSignatureNode && g_last_studio_node.load() == kHeadNeckNode;
-        g_last_studio_node.store(node);
+        note_studio_node(type, node);
     } else if (style_shop) {
         set_current_studio(0);
+        g_head_neck_open.store(false, std::memory_order_relaxed);
     }
     if (style_shop)
         on_style_shop_visit();
@@ -1383,7 +1412,8 @@ void answer_set_entries(NativeCallContext* c)
                     }
             for (uint32_t kit : kVirtualHairKits)
                 if (wanted(kit) && have.insert(kit).second) {
-                    npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
+                    if (!npc_tiles_always())
+                        npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
                     SetEntry e = model;
                     e.item = kit;
                     merged.push_back(e);
@@ -1573,6 +1603,11 @@ bool developer() { return g_log && g_rules && g_rules->settings().developer; }
 
 // Cameras the player can pick from for an NPC tattoo of the studio's row asked for last (tattoo_camera.cpp): one
 // game item per position of that row's tattoos (both studios), at Head & Neck the face cameras first.
+bool studio_head_neck_open()
+{
+    return current_studio() != 0 && g_head_neck_open.load(std::memory_order_relaxed);
+}
+
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
 {
     const uint32_t node = g_last_studio_node.load();
@@ -1595,18 +1630,33 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
             m.emplace(p.key, p.position);
         return m;
     }();
+    // The rows whose cameras (and poses: lying on the back or the belly) fit: the row itself first, then its
+    // neighbours (Nico 2026-12-12: NPC tattoos of "legs front" that sit on the back of the leg).
+    static const std::vector<std::vector<uint32_t>> kRowGroups = {
+        {0x3F83FAF0u, 0x70A61001u, 0x12D4399Au},                                         // head & neck, torso, back
+        {0x70A61001u, 0x12D4399Au, 0x3F83FAF0u, 0x0B11EA18u, 0xD3205979u},               // torso / back
+        {0x0B11EA18u, 0xD3205979u, 0x70A61001u, 0x12D4399Au},                             // arms
+        {0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u, 0x362DF68Bu, 0xB4A6AD3Eu, 0x04E63643u}, // legs
+    };
+    std::vector<uint32_t> rows{row};
+    for (const auto& group : kRowGroups)
+        if (std::find(group.begin(), group.end(), row) != group.end() && (group[0] == row || row != kHeadNeckRow))
+            for (uint32_t r : group)
+                if (std::find(rows.begin(), rows.end(), r) == rows.end())
+                    rows.push_back(r);
     std::unordered_set<uint32_t> positions;
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
-    for (uint32_t type : {studio, studio == kTattooJason ? kTattooLucia : kTattooJason}) {
-        std::vector<TabItem> items;
-        std::vector<uint32_t> nodes;
-        items_below(g_game_base, type, row, items, nodes);
-        for (const TabItem& item : items) {
-            const auto p = of_item.find(item.item);
-            if (p != of_item.end() && positions.insert(p->second).second)
-                out.push_back(item.item);
+    for (uint32_t r : rows)
+        for (uint32_t type : {studio, studio == kTattooJason ? kTattooLucia : kTattooJason}) {
+            std::vector<TabItem> items;
+            std::vector<uint32_t> nodes;
+            items_below(g_game_base, type, r, items, nodes);
+            for (const TabItem& item : items) {
+                const auto p = of_item.find(item.item);
+                if (p != of_item.end() && positions.insert(p->second).second)
+                    out.push_back(item.item);
+            }
         }
-    }
     return out;
 }
 
@@ -1865,6 +1915,26 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
     }
     return e;
 }
+
+// The words of a text label as the game (or the mod, for its own labels) would show them; false: unknown label or the
+// lookup is not hooked. For the worn-styles list (worn_styles.cpp).
+} // namespace
+bool game_text(uint32_t label, std::string& out)
+{
+    out.clear();
+    if (!g_orig_text_lookup || !label)
+        return false;
+    uint64_t selector = 0xFFFFFFFEA5B67FD4ull; // the "any table" id the shop menus pass
+    const TextEntry* e = detour_text_lookup(&selector, label, false, nullptr);
+    if (!e || !e->words)
+        return false;
+    char words[97] = {};
+    SIZE_T got = 0;
+    ReadProcessMemory(GetCurrentProcess(), e->words, words, 96, &got);
+    out = words;
+    return !out.empty();
+}
+namespace {
 
 // ---- the mod's alert (alert_dialog.cpp) ----------------------------------------------------------------------------
 

@@ -1,5 +1,8 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
+#include "notify.hpp"
+#include "overlay_toast.hpp"
+#include "shop_item_kinds.hpp"
 #include "npc_outfits.hpp"
 #include "item_tables.hpp"
 #include "alert_dialog.hpp"
@@ -25,11 +28,17 @@
 #include <cstdio>
 #include <iterator>
 #include <map>
+#include <optional>
+#include <random>
+#include <thread>
+#include <intrin.h>
 #include <mutex>
 #include <vector>
 
 namespace extshops {
 bool shop_menu_open();
+bool tied_hair_blocks_store(EntityHandle ped, uint32_t model);
+EntityHandle shop_ped();
 namespace {
 
 constexpr uint64_t kPurchaseWindowMs = 120000; // a purchase belongs to the preview at most this long before it
@@ -65,6 +74,8 @@ std::atomic<bool> g_dressing{false}; // our own collection calls are running (th
 
 SafeMutex g_mutex;
 std::map<uint32_t, std::vector<uint32_t>> g_kept; // ped model -> bought NPC style kits, oldest first
+// Kept styles the random look gave (not bought, so no inventory holds them): per_save never leaves them out.
+std::map<uint32_t, std::vector<uint32_t>> g_free; // guarded by g_mutex like g_kept
 // ped model -> styles a remove tile took off the character although the inventory holds them (the game never gives
 // a style up, and dresses the player from the inventory): the mod takes them off the look whenever they are back
 // on it. Buying one again takes it off this list. Guarded by g_mutex.
@@ -136,19 +147,35 @@ uint64_t slot_of(uint32_t kit)
     return (2ull << 40) | (uint64_t(a.group) << 8) | a.sub_page;
 }
 
+// While a random look is on, the file keeps the look before it (0.32.22): what the random look gave never reaches
+// the file, so neither a game start nor a save loaded later brings it back.
+bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<uint32_t>& off);
+
+std::unordered_set<uint32_t> g_rolled; // every NPC style a random look gave this session (never put back)
+std::map<uint32_t, std::vector<uint32_t>> g_dropped_free; // "free" kits dropped at load: taken off the ped at a restore
+
 void save_locked()
 {
     std::string text = "; ExtendedShops: NPC styles bought per character (ped model, then style kit). Written by the mod.\n"
                        "; Delete the file (or use \"Forget kept NPC styles\" in the menu) to start over.\n";
     char line[40];
-    for (const auto& [model, kits] : g_kept)
+    std::map<uint32_t, std::vector<uint32_t>> kept_out = g_kept, off_out = g_off;
+    for (const auto* m : {&g_kept, &g_off})
+        for (const auto& [model, kits] : *m) {
+            std::vector<uint32_t> k, o;
+            if (backup_lists_of(model, k, o)) {
+                kept_out[model] = k;
+                off_out[model] = o;
+            }
+        }
+    for (const auto& [model, kits] : kept_out)
         for (uint32_t k : kits) {
             std::snprintf(line, sizeof line, "%08X %08X\n", model, k);
             text += line;
         }
-    if (!g_off.empty())
+    if (!off_out.empty())
         text += "; \"off\": styles a remove tile took off the character (bought again = worn again).\n";
-    for (const auto& [model, kits] : g_off)
+    for (const auto& [model, kits] : off_out)
         for (uint32_t k : kits) {
             std::snprintf(line, sizeof line, "off %08X %08X\n", model, k);
             text += line;
@@ -168,12 +195,19 @@ void load_locked()
 {
     g_kept.clear();
     g_off.clear();
+    g_free.clear();
     FILE* f = _wfopen(g_file.c_str(), L"r");
     if (!f)
         return;
     char line[128];
     while (std::fgets(line, sizeof line, f)) {
         unsigned model = 0, kit = 0;
+        if (std::sscanf(line, "free %x %x", &model, &kit) == 2 && model && kit) {
+            auto& kits = g_free[model];
+            if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
+                kits.push_back(kit);
+            continue;
+        }
         if (std::sscanf(line, "off %x %x", &model, &kit) == 2 && model && kit) {
             auto& kits = g_off[model];
             if (kits.size() < 4 * kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
@@ -187,6 +221,23 @@ void load_locked()
         }
     }
     std::fclose(f);
+    // "free" lines (0.32.13 to 0.32.19): styles a random look gave. They are no purchase: dropped (0.32.22).
+    size_t dropped = 0;
+    for (const auto& [model, kits] : g_free)
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t kit : kits)
+                if (const auto at = std::find(it->second.begin(), it->second.end(), kit); at != it->second.end()) {
+                    it->second.erase(at);
+                    g_dropped_free[model].push_back(kit);
+                    g_rolled.insert(kit);
+                    ++dropped;
+                }
+    if (!g_free.empty()) {
+        g_free.clear();
+        g_dirty = true;
+        if (g_log)
+            g_log("kept NPC styles: " + std::to_string(dropped) + " styles of an earlier random look dropped");
+    }
 }
 
 // The NPC make-up / NPC nails bought last: the tick marks it worn in the inventory and the others of its kind not
@@ -255,6 +306,9 @@ void note_bought(uint32_t model, uint32_t kit)
     if (kits.size() != before || npc) {
         g_dirty = true;
         log("bought %s style %08X for model %08X: %zu NPC styles kept", npc ? "NPC" : "real", kit, model, kits.size());
+        if (npc)
+            notify(Notice::Action, "bought", "NPC style bought: it stays on after loading (" + std::to_string(kits.size()) +
+                                                 " kept for this character)");
     }
     if (kits.empty())
         g_kept.erase(model);
@@ -400,6 +454,15 @@ EntityHandle g_last_ped{};
 double g_since_watch = 0.0;
 double g_since_save = 0.0;
 std::atomic<bool> g_redress_asked{false};
+std::atomic<bool> g_random_asked{false}; // the menu's random look
+std::atomic<bool> g_random_loop{false};  // ... again every loop_seconds until switched off
+RandomLookOptions g_random;
+// 0.32.17: random mode (menu toggle "Random look"): the look before it is kept in a backup and comes back when the
+// mode is switched off. The backup is in RandomLookBackup.txt too, so a game start or hot reload brings it back.
+std::atomic<bool> g_random_on{false};
+std::atomic<int> g_random_what{0}; // RandomWhat
+std::atomic<bool> g_restore_asked{false};
+void (*g_random_state_changed)(bool on, bool loop) = nullptr; // the menu's toggles follow the controller
 int g_retries_left = 0;  // more tries after a dressing that could not take every kept style
 double g_retry_at = 0.0; // seconds until that try, 0 = none
 double g_refresh_at = 0.0; // seconds until the look is loaded again, 0 = none
@@ -417,6 +480,9 @@ bool g_look_check_off = false;
 
 // Styles the next dressing takes out of the look (the shops' "remove the mod's styles" tile). Script thread only.
 std::vector<uint32_t> g_take_off;
+// Kits the next dressing puts into the look besides the kept styles (the player's own hair back after the tied-back
+// hair of the studio's Head & Neck reached the player). Script thread only.
+std::vector<uint32_t> g_put_on_extra;
 std::atomic<uint32_t> g_remove_asked{0}; // the tile bought (mod_actions.hpp), 0 = none
 std::atomic<uint32_t> g_inventory{0}; // the inventory id of the last purchase check
 
@@ -437,6 +503,10 @@ std::vector<uint32_t> g_test_styles; // developer self-test: put on like kept st
 // save's and is left out ([Developer] per_save=1). What the inventory says about each style is logged whenever it
 // changes (`tell`). Everything that asks "which kept styles should the ped wear" goes through here, the look check
 // too: it took a left-out style for one "taken off" and raised a false "another mod" alarm (2026-12-11 20:31).
+// A grill of the studio's list was shown in this shop visit (set by the previews), and the first dressing of the
+// player after the menu closed is to check whether a kept NPC grill was taken off there.
+std::atomic<bool> g_grill_previewed{false};
+std::atomic<bool> g_grill_check_due{false};
 SafeMutex g_not_held_mutex;
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_not_held; // per model: kept styles this save does not hold
 
@@ -448,14 +518,34 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     static std::string last;
     std::string line;
     std::vector<uint32_t> held;
+    std::vector<uint32_t> free;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_free.find(model); it != g_free.end())
+            free = it->second;
+    }
+    // Right after a shop menu in which grills were shown closed, the inventory tells what the player chose there: the
+    // studio takes an owned grill off by unequipping it, and the ped loses it. The worn mark follows the ped, so it
+    // reads "worn" again as soon as the mod puts the grill back on: this is the only moment it can be read (log of
+    // 2026-12-12 10:32:08: grill F7B9C418 "1" after the studio, "1w" after the dressing; the 20 s rule of 0.32.9
+    // never fired). [Developer] unworn_grillz=0 off.
+    const bool grill_check = tell && g_options.unworn_grillz && model == g_player_model.load(std::memory_order_relaxed) &&
+                             g_grill_check_due.exchange(false);
+    std::vector<uint32_t> grill_off;
     for (uint32_t kit : kits) {
         const uint32_t n = inventory_item_count(inv, kit);
+        if (AppearanceItem a{}; grill_check && n && describe(kit, a) && a.group == StyleGroup::Grills &&
+                                !inventory_item_worn(inv, kit)) {
+            grill_off.push_back(kit);
+            continue;
+        }
+        const bool is_free = std::find(free.begin(), free.end(), kit) != free.end();
         if (tell) {
             char part[40];
-            std::snprintf(part, sizeof part, " %08X:%u%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "");
+            std::snprintf(part, sizeof part, " %08X:%u%s%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "", is_free ? "f" : "");
             line += part;
         }
-        if (n)
+        if (n || is_free)
             held.push_back(kit);
     }
     if (tell && line != last) {
@@ -470,6 +560,20 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
         for (uint32_t kit : kits)
             if (std::find(held.begin(), held.end(), kit) == held.end())
                 gone.push_back(kit);
+    }
+    if (!grill_off.empty()) {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end()) {
+            std::erase_if(it->second, [&](uint32_t k) { return std::find(grill_off.begin(), grill_off.end(), k) != grill_off.end(); });
+            if (it->second.empty())
+                g_kept.erase(it);
+        }
+        g_dirty = true;
+    }
+    for (uint32_t kit : grill_off) {
+        std::erase(kits, kit);
+        log("kept NPC grill %08X: not worn in the inventory after the studio (the player took it off): taken off the "
+            "kept list, not put on again", kit);
     }
     if (g_options.per_save)
         kits = held;
@@ -518,6 +622,8 @@ void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
 
 void store_players_look(EntityHandle ped, uint32_t model)
 {
+    if (tied_hair_blocks_store(ped, model))
+        return;
     uint32_t who = 0, outfit = 0;
     const uint32_t stored = stored_outfit_of_player(&who, &outfit);
     if (model != g_store_model || !stored) {
@@ -557,8 +663,15 @@ void step(const char* fmt, A... a)
     log("dev: dressing step: %s", text);
 }
 
+// 0.32.18: why the dressing that is running was started, for the player's message when it is done (nullptr: no
+// message), and how many kept styles it puts on.
+const char* g_dress_why = nullptr;
+size_t g_dress_put_on = 0;
+
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
 {
+    const char* why = g_dress_why; // only for this dressing, and only once it really runs
+    g_dress_why = nullptr;
     std::vector<uint32_t> kits;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -576,6 +689,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         return;
     const std::vector<uint32_t> take_off = std::move(g_take_off);
     g_take_off.clear();
+    const std::vector<uint32_t> put_extra = std::move(g_put_on_extra);
+    g_put_on_extra.clear();
     size_t taken_off = 0;
     g_dressing = true;
     const uint32_t coll = request_outfit_collection();
@@ -594,6 +709,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
         step("ped copied");
         for (uint32_t kit : take_off)
             taken_off += remove_collection_item(coll, kit) ? 1 : 0;
+        for (uint32_t kit : put_extra)
+            insert_kit(coll, kit);
         for (uint32_t kit : kits) {
             step("style %08X", kit);
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
@@ -631,6 +748,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
     g_state = Dress::Loading;
     log("%s: %zu kept NPC styles put on for model %08X (%zu already on)", refresh ? "look loaded again" : "dressing again",
         put_on, model, worn);
+    g_dress_put_on = put_on;
+    g_dress_why = why;
 }
 
 std::vector<uint32_t> g_seen_on; // kept styles the ped was seen wearing in this session (they can go on)
@@ -802,7 +921,7 @@ void run_kit_probe(const vise::Host& host, EntityHandle ped)
         }
         saved = 0;
         log("kit probe: all samples shown, the look from before %s", taken ? "is loaded again" : "could NOT be loaded");
-        show_hint(host, "ExtendedShops", "Kit test finished", 5.0f);
+        show_message(host, "ExtendedShops", "Kit test finished", 5.0f);
         phase = 2;
         return;
     }
@@ -844,7 +963,7 @@ void run_kit_probe(const vise::Host& host, EntityHandle ped)
         taken ? "handed to the game" : "NOT taken");
     char body[96];
     std::snprintf(body, sizeof body, "%zu/%zu  %08X  %s", next, kCount, s.kit, s.group);
-    show_hint(host, "Kit test", body, static_cast<float>(kKitProbeHold - 1.0));
+    show_message(host, "Kit test", body, static_cast<float>(kKitProbeHold - 1.0));
 }
 
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
@@ -859,6 +978,58 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
     };
     if (g_options.self_test == 13) {
         run_kit_probe(host, ped);
+        return;
+    }
+    if (g_options.self_test == 14) {
+        // The random look without the menu: 15 s after the mod started, again at 55 s; each time the ped is read 6 s
+        // later and every pick is checked on the player.
+        static uint64_t started = 0;
+        static int phase = 0;
+        static std::vector<uint32_t> before;
+        const uint64_t now = GetTickCount64();
+        if (!started)
+            started = now;
+        const uint64_t t = (now - started) / 1000;
+        if ((phase == 0 && t >= 15) || (phase == 2 && t >= 55)) {
+            ++phase;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(model); it != g_kept.end())
+                    before = it->second;
+            }
+            log("self-test 14: t=%llu s: random look asked", static_cast<unsigned long long>(t));
+            g_random_asked = true;
+        } else if ((phase == 1 && t >= 21) || (phase == 3 && t >= 61)) {
+            ++phase;
+            std::vector<uint32_t> kept;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(model); it != g_kept.end())
+                    kept = it->second;
+            }
+            std::string line;
+            size_t on = 0, all = 0;
+            for (uint32_t kit : kept) {
+                if (std::find(before.begin(), before.end(), kit) != before.end())
+                    continue;
+                ++all;
+                const bool is_on = style_on_ped(ped, kit);
+                on += is_on ? 1 : 0;
+                char word[32];
+                std::snprintf(word, sizeof word, " %08X:%s", kit, is_on ? "on" : "NOT ON");
+                line += word;
+            }
+            std::vector<uint32_t> worn, parts;
+            ped_worn_kits(ped, worn, parts);
+            size_t old_on = 0;
+            for (uint32_t kit : before)
+                if (std::find(kept.begin(), kept.end(), kit) == kept.end() && style_on_ped(ped, kit))
+                    ++old_on;
+            log("self-test 14: t=%llu s: %zu of %zu new kept NPC styles on the player:%s; %zu replaced kept styles still "
+                "on; the ped wears %zu kits", static_cast<unsigned long long>(t), on, all, line.c_str(), old_on, worn.size());
+            if (phase == 4)
+                log("self-test 14: done");
+        }
         return;
     }
     if (g_options.self_test == 4) {
@@ -1246,6 +1417,17 @@ void poll_dressing(double dt)
         const bool ok = apply_outfit_request(g_dress_ped, g_request);
         g_dressing = false;
         log("kept NPC styles %s", ok ? "put back on" : "could not be put on");
+        if (g_dress_why && !ok)
+            notify(Notice::Problem, "dress-failed", "Your bought NPC styles could not be put back on");
+        else if (g_dress_why && g_dress_put_on) {
+            const std::string n = std::to_string(g_dress_put_on);
+            const std::string why = g_dress_why;
+            notify(Notice::Action, why.c_str(),
+                   why == "after-load"  ? n + " bought NPC styles put back on after loading"
+                   : why == "companion" ? "The other character's NPC styles were put on (" + n + ")"
+                                        : n + " NPC styles were taken off by the game and put back on");
+        }
+        g_dress_why = nullptr;
         g_just_dressed = ok;
         g_verify_at = ok ? GetTickCount64() + 400 : 0;
         g_since_look_check = 0.0;
@@ -1254,11 +1436,16 @@ void poll_dressing(double dt)
     }
     if (g_waited > kLoadGiveUpSeconds) {
         log("kept NPC styles: the look did not load in time");
+        if (g_dress_why)
+            notify(Notice::Problem, "dress-failed", "Your bought NPC styles did not load in time, trying again later");
+        g_dress_why = nullptr;
         finish_dressing();
     }
 }
 
 } // namespace
+
+void load_backup_file();
 
 void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log_fn)(const std::string&))
 {
@@ -1267,6 +1454,7 @@ void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file,
     g_file = file;
     g_log = log_fn;
     load_locked();
+    load_backup_file();
     size_t n = 0;
     for (const auto& [model, kits] : g_kept)
         n += kits.size();
@@ -1383,12 +1571,304 @@ struct FilledCollection {
     std::vector<uint32_t> put_in;  // kept styles the mod put in that were not there
     std::vector<uint32_t> taken;   // kits of the game's the mod took out for them
     std::vector<uint32_t> npc_one_of_a_kind; // NPC make-up / nails the shop put into this preview
+    bool tied_hair = false;                  // the tied-back hair of Head & Neck is in this preview
+    std::vector<uint32_t> hair_taken;        // the hair kits it replaced (back in when the player leaves Head & Neck)
 };
 SafeMutex g_filled_mutex;
 std::unordered_map<uint32_t, FilledCollection> g_filled;
 
+// ---- the hair tied back in the tattoo studios' Head & Neck (ini tattoo_hair) ----------------------------------
+// Head and neck tattoos were hidden under long hair (Nico 2026-12-12): while a list of Head & Neck is open, every
+// preview the studio fills gets a short hairstyle (Lucia a sleek bun, Jason a buzz cut; ini tattoo_hair_lucia /
+// tattoo_hair_jason) in place of the hair the look holds, and the hair comes back with the first preview outside
+// Head & Neck. Only the studio's preview collection is changed: the studio shows its menu on a ped of its own, which
+// is gone when the player stands up, so nothing reaches the player's look, the inventory or the save. Should the
+// short hair show on the player all the same (a purchase that puts the preview on the player), the tick takes it
+// off again and puts the player's own hair back; the stored outfit is not written while the player wears it.
+constexpr uint64_t kTiedVisitMs = 60000; // the tied hair counts as "in use" this long after its last preview
+SafeMutex g_tied_mutex;
+std::unordered_set<uint32_t> g_hair_kit_set; // every kit of a hairstyle (the game's items and the NPC ones)
+bool g_hair_kit_set_made = false;
+std::vector<uint32_t> g_real_hair;           // the hair kits the player wore when the visit began
+uint32_t g_real_hair_model = 0;
+std::atomic<uint64_t> g_tied_ms{0};          // when the tied hair last went into a preview
+
+// Script thread: kits_of_item reads the game's outfit records (cached there).
+bool is_hair_kit(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_tied_mutex);
+    if (!g_hair_kit_set_made && outfit_calls_ready()) {
+        g_hair_kit_set_made = true;
+        for (const AppearanceItem& a : kAppearanceItems)
+            if (a.group == StyleGroup::Hair && a.sub_page == 0) {
+                g_hair_kit_set.insert(a.hash);
+                for (uint32_t k : kits_of_item(a.hash))
+                    g_hair_kit_set.insert(k);
+            }
+        for (uint32_t h : kVirtualHairKits)
+            g_hair_kit_set.insert(h);
+        log("tied-back hair for Head & Neck: %zu hair kits known", g_hair_kit_set.size());
+    }
+    return g_hair_kit_set.count(kit) != 0;
+}
+
+uint32_t tied_hair_item(uint32_t model)
+{
+    if (!g_options.tattoo_hair)
+        return 0;
+    return model == 0x3F959856u ? g_options.tattoo_hair_lucia : model == 0x1545B75Du ? g_options.tattoo_hair_jason : 0;
+}
+
+std::vector<uint32_t> tied_hair_kits(uint32_t model)
+{
+    const uint32_t item = tied_hair_item(model);
+    if (!item)
+        return {};
+    std::vector<uint32_t> kits = kits_of_item(item);
+    if (kits.empty())
+        kits.push_back(item);
+    return kits;
+}
+
+bool tied_hair_in_use()
+{
+    const uint64_t at = g_tied_ms.load(std::memory_order_relaxed);
+    return at && GetTickCount64() - at < kTiedVisitMs;
+}
+
+// The kits of the tied hair the ped wears that are not the player's own hair.
+std::vector<uint32_t> tied_hair_worn(EntityHandle ped, uint32_t model)
+{
+    std::vector<uint32_t> out, on, parts;
+    if (!ped.valid() || !ped_worn_kits(ped, on, parts))
+        return out;
+    std::vector<uint32_t> real;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_real_hair_model == model)
+            real = g_real_hair;
+    }
+    for (uint32_t k : tied_hair_kits(model))
+        if (wears(on, parts, k) && std::find(real.begin(), real.end(), k) == real.end())
+            out.push_back(k);
+    return out;
+}
+
+
+// The stored outfit (wheel portrait, part of the save) is not written while the player wears the tied hair.
+bool tied_hair_blocks_store(EntityHandle ped, uint32_t model)
+{
+    if (!tied_hair_item(model) || !g_tied_ms.load(std::memory_order_relaxed))
+        return false;
+    if (tied_hair_worn(ped, model).empty())
+        return false;
+    log("stored outfit: not written, the player wears the tied-back hair of Head & Neck (own hair goes back on first)");
+    g_store_due = GetTickCount64() + 5000; // again once the own hair is back
+    return true;
+}
+
+// Tick, every half second: the tied hair belongs on the studio's preview only. Should it be on the player (outside
+// Head & Neck, or the studio previews on the player itself and the menu is closed), it comes off and the player's
+// own hair goes back on.
+void tied_hair_tick(EntityHandle ped, uint32_t model)
+{
+    // Once per model and session: whether the short hairstyle can go on at all (its kits loaded), and the hair worn.
+    if (static std::unordered_set<uint32_t> told; tied_hair_item(model) && outfit_calls_ready() && told.insert(model).second) {
+        std::string kits, hair;
+        for (uint32_t k : tied_hair_kits(model)) {
+            char w[24];
+            std::snprintf(w, sizeof w, " %08X%s", k, kit_in_store_now(k) ? "" : "(not loaded)");
+            kits += w;
+        }
+        std::vector<uint32_t> on, parts;
+        if (ped_worn_kits(ped, on, parts))
+            for (uint32_t k : on)
+                if (is_hair_kit(k)) {
+                    char w[12];
+                    std::snprintf(w, sizeof w, " %08X", k);
+                    hair += w;
+                }
+        log("tied-back hair for Head & Neck of model %08X: item %08X, kits%s; the player's hair kits now:%s", model,
+            tied_hair_item(model), kits.c_str(), hair.empty() ? " none read" : hair.c_str());
+    }
+    if (!g_tied_ms.load(std::memory_order_relaxed) || !tied_hair_item(model) || g_state != Dress::Idle)
+        return;
+    static uint64_t checked = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - checked < 500)
+        return;
+    checked = now;
+    const EntityHandle other = shop_ped();
+    const bool own_preview_ped = other.valid() && !(other == ped);
+    if (!own_preview_ped && studio_head_neck_open() && shop_menu_open())
+        return; // the studio previews on the player: the tied hair is meant to be there now
+    const std::vector<uint32_t> worn = tied_hair_worn(ped, model);
+    if (worn.empty()) {
+        if (!tied_hair_in_use() && !shop_menu_open())
+            g_tied_ms = 0; // visit over, nothing left on the player
+        return;
+    }
+    std::vector<uint32_t> real;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_real_hair_model == model)
+            real = g_real_hair;
+    }
+    static int tries = 0;
+    static uint64_t first_try = 0;
+    if (!first_try || now - first_try > 120000) {
+        first_try = now;
+        tries = 0;
+    }
+    if (++tries > 4) {
+        if (tries == 5)
+            log("tied-back hair still on the player after 4 tries: left as it is (a game restart or the barber helps)");
+        return;
+    }
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k : worn)
+        remove_kit_from_ped(ped, k);
+    g_dressing = was;
+    g_take_off.insert(g_take_off.end(), worn.begin(), worn.end());
+    g_put_on_extra = real;
+    log("tied-back hair of Head & Neck was on the player (%zu kits): taken off, %zu kits of the own hair put back on",
+        worn.size(), real.size());
+    start_dressing(ped, model, true);
+}
+
+void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model)
+{
+    if (!filled.tied_hair)
+        return;
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k : tied_hair_kits(model))
+        if (std::find(filled.hair_taken.begin(), filled.hair_taken.end(), k) == filled.hair_taken.end())
+            remove_collection_item(coll, k);
+    size_t back = 0;
+    for (uint32_t k : filled.hair_taken)
+        back += insert_kit(coll, k) ? 1 : 0;
+    g_dressing = was;
+    log("tied-back hair out of preview %08X again (left Head & Neck): %zu of %zu hair kits back in", coll, back,
+        filled.hair_taken.size());
+    filled.tied_hair = false;
+    filled.hair_taken.clear();
+}
+
+// After the studio (and the kept styles) filled a preview: the tied hair in while Head & Neck is open, out after.
+void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
+{
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    if (!studio_head_neck_open() || !tied_hair_item(model)) {
+        untie_hair(coll, filled, model);
+        return;
+    }
+    const std::vector<uint32_t> tied = tied_hair_kits(model);
+    const bool was = g_dressing.exchange(true);
+    if (!filled.tied_hair) {
+        const uint64_t now = GetTickCount64();
+        const uint64_t last = g_tied_ms.load(std::memory_order_relaxed);
+        if (!last || now - last >= kTiedVisitMs) {
+            // A new visit: the player's own hair, to tell it from the tied hair later.
+            std::vector<uint32_t> on, parts, real;
+            const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+            if (ped_worn_kits(player, on, parts)) {
+                for (uint32_t k : on)
+                    if (is_hair_kit(k))
+                        real.push_back(k);
+                for (uint32_t k : parts)
+                    if (is_hair_kit(k) && std::find(real.begin(), real.end(), k) == real.end())
+                        real.push_back(k);
+            }
+            std::lock_guard<SafeMutex> g(g_tied_mutex);
+            g_real_hair = real;
+            g_real_hair_model = model;
+        }
+        // Every hair kit the look holds comes out (game hairstyles name outfits of several kits, NPC ones are kits).
+        is_hair_kit(0); // makes the list once
+        std::vector<uint32_t> all;
+        {
+            std::lock_guard<SafeMutex> g(g_tied_mutex);
+            all.assign(g_hair_kit_set.begin(), g_hair_kit_set.end());
+        }
+        // The removal answers true for kits the look does not hold too (seen 2026-12-12: hundreds "taken"), so only
+        // the hair the preview ped, the player or the kept list really wear counts as taken (back in later).
+        std::vector<uint32_t> worn_hair;
+        {
+            std::lock_guard<SafeMutex> g(g_tied_mutex);
+            worn_hair = g_real_hair;
+        }
+        {
+            std::vector<uint32_t> on, parts;
+            if (const EntityHandle other = shop_ped(); other.valid() && ped_worn_kits(other, on, parts)) {
+                on.insert(on.end(), parts.begin(), parts.end());
+                for (uint32_t k : on)
+                    if (is_hair_kit(k))
+                        worn_hair.push_back(k);
+            }
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_kept.find(model); it != g_kept.end())
+                worn_hair.insert(worn_hair.end(), it->second.begin(), it->second.end());
+        }
+        std::vector<uint32_t> taken;
+        for (uint32_t k : all)
+            if (std::find(tied.begin(), tied.end(), k) == tied.end() && remove_collection_item(coll, k) &&
+                std::find(worn_hair.begin(), worn_hair.end(), k) != worn_hair.end() &&
+                std::find(taken.begin(), taken.end(), k) == taken.end())
+                taken.push_back(k);
+        size_t in = 0;
+        for (uint32_t k : tied)
+            in += insert_kit(coll, k) ? 1 : 0;
+        if (!in && !taken.empty()) {
+            // The short hair is not loaded: the look keeps its own hair.
+            for (uint32_t k : taken)
+                insert_kit(coll, k);
+            static int lines = 0;
+            if (lines < 10 && ++lines)
+                log("tied-back hair %08X could not go into preview %08X (kits %zu, not loaded?): the hair stays",
+                    tied_hair_item(model), coll, tied.size());
+            g_dressing = was;
+            return;
+        }
+        filled.tied_hair = true;
+        filled.hair_taken = std::move(taken);
+        std::string words;
+        for (uint32_t k : filled.hair_taken) {
+            char w[12];
+            std::snprintf(w, sizeof w, " %08X", k);
+            words += w;
+        }
+        log("Head & Neck: tied-back hair %08X (%zu of %zu kits) in preview %08X, hair kits taken out:%s",
+            tied_hair_item(model), in, tied.size(), coll, words.empty() ? " none" : words.c_str());
+    } else {
+        // The kept styles went in again above (a kept NPC hairstyle among them): out again, the short hair stays.
+        std::vector<uint32_t> kept;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_kept.find(model); it != g_kept.end())
+                kept = it->second;
+        }
+        for (uint32_t k : kept)
+            if (is_hair_kit(k) && std::find(tied.begin(), tied.end(), k) == tied.end() && remove_collection_item(coll, k) &&
+                std::find(filled.hair_taken.begin(), filled.hair_taken.end(), k) == filled.hair_taken.end())
+                filled.hair_taken.push_back(k);
+        for (uint32_t k : tied)
+            insert_kit(coll, k);
+    }
+    g_tied_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    g_dressing = was;
+}
+
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
+    if (AppearanceItem g{}; kit && describe(kit, g) && g.group == StyleGroup::Grills) {
+        g_grill_previewed = true;
+    } else if (kit && !is_virtual_item(kit)) {
+        const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), kit,
+                                         [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
+        if (k != std::end(kShopItemKinds) && k->item == kit && k->kind == PriceKind::Grillz)
+            g_grill_previewed = true;
+    }
     if (kit && is_virtual_item(kit) && !is_reset_item(kit))
         npc_outfit_wanted(kit);
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
@@ -1418,6 +1898,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             "kept styles taken out again, %zu of its kits put back", coll, filled.put_in.size(), filled.taken.size());
         filled.put_in.clear();
         filled.taken.clear();
+        untie_hair(coll, filled, g_player_model.load(std::memory_order_relaxed));
     }
     if (filled.whole_look)
         return;
@@ -1441,44 +1922,47 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             log("shop preview %08X: NPC %s %08X shown, %zu shown before taken out of the preview", coll,
                 shown.group == StyleGroup::Makeup ? "make-up" : "nails", kit, out);
     }
-    std::vector<uint32_t> kits;
-    {
-        std::lock_guard<SafeMutex> g(g_mutex);
-        if (!g_options.redress_after_load)
-            return;
-        const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed));
-        if (it != g_kept.end())
-            kits = it->second;
-    }
-    filter_by_last_check(g_player_model.load(std::memory_order_relaxed), kits);
-    if (kits.empty())
-        return;
-    const uint64_t previewed = slot_of(kit);
-    const uint32_t category = previewed ? 0 : kit_category(kit); // a style the lists do not know
-    g_dressing = true;
-    for (uint32_t kept : kits) {
-        if (kept == kit)
-            continue;
-        const bool replaced = previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category;
-        const bool was_on = remove_collection_item(coll, kept);
-        const bool ours = std::find(filled.put_in.begin(), filled.put_in.end(), kept) != filled.put_in.end();
-        if (replaced) {
-            if (was_on && !ours)
-                filled.taken.push_back(kept);
-            continue;
+    [&] {
+        std::vector<uint32_t> kits;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (!g_options.redress_after_load)
+                return;
+            const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed));
+            if (it != g_kept.end())
+                kits = it->second;
         }
-        if (!was_on)
-            remove_slot_rivals(coll, kept, &filled.taken);
-        if (insert_kit(coll, kept) && !was_on && !ours)
-            filled.put_in.push_back(kept);
-    }
-    g_dressing = false;
-    // Once per collection: what the mod added to it (to tell a preview from a look that is not the player's).
-    static std::unordered_set<uint32_t> told;
-    if (!filled.put_in.empty() && told.size() < 400 && told.insert(coll).second)
-        log("collection %08X the game fills in a style shop (first seen with item %08X): %zu kept styles of model %08X "
-            "added, %zu kits taken out for them", coll, kit, filled.put_in.size(),
-            g_player_model.load(std::memory_order_relaxed), filled.taken.size());
+        filter_by_last_check(g_player_model.load(std::memory_order_relaxed), kits);
+        if (kits.empty())
+            return;
+        const uint64_t previewed = slot_of(kit);
+        const uint32_t category = previewed ? 0 : kit_category(kit); // a style the lists do not know
+        g_dressing = true;
+        for (uint32_t kept : kits) {
+            if (kept == kit)
+                continue;
+            const bool replaced = previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category;
+            const bool was_on = remove_collection_item(coll, kept);
+            const bool ours = std::find(filled.put_in.begin(), filled.put_in.end(), kept) != filled.put_in.end();
+            if (replaced) {
+                if (was_on && !ours)
+                    filled.taken.push_back(kept);
+                continue;
+            }
+            if (!was_on)
+                remove_slot_rivals(coll, kept, &filled.taken);
+            if (insert_kit(coll, kept) && !was_on && !ours)
+                filled.put_in.push_back(kept);
+        }
+        g_dressing = false;
+        // Once per collection: what the mod added to it (to tell a preview from a look that is not the player's).
+        static std::unordered_set<uint32_t> told;
+        if (!filled.put_in.empty() && told.size() < 400 && told.insert(coll).second)
+            log("collection %08X the game fills in a style shop (first seen with item %08X): %zu kept styles of model %08X "
+                "added, %zu kits taken out for them", coll, kit, filled.put_in.size(),
+                g_player_model.load(std::memory_order_relaxed), filled.taken.size());
+    }();
+    tie_hair_in_preview(coll, filled);
 }
 
 uint32_t last_previewed_kit() { return g_last_kit.load(std::memory_order_relaxed); }
@@ -1582,6 +2066,8 @@ void watch_shop_ped()
         g_shop_ped_gone_ms = now;
         g_bought_makeup = 0;
         g_bought_nails = 0;
+        if (g_grill_previewed.exchange(false))
+            g_grill_check_due = true;
         log("the shop's own ped is gone (seen %llu ms ago): the shop's menu is closed, the look check need not wait",
             static_cast<unsigned long long>(now - alive));
     }
@@ -1645,6 +2131,8 @@ bool note_look_fight(uint32_t kit)
     const uint64_t now = GetTickCount64();
     if (now - g_script_dress_ms.load(std::memory_order_relaxed) < 10000)
         return false; // the game dressed the player just now: its doing, not a fight
+    if (tied_hair_in_use())
+        return false; // the studio's Head & Neck had the hair tied back lately: not another mod
     if (std::find(g_seen_on.begin(), g_seen_on.end(), kit) == g_seen_on.end())
         return false; // never seen on the player: it may simply not go on
     if (!g_went_on)
@@ -1709,6 +2197,7 @@ void check_removals()
         if (since > 120.0) {
             log("the mod's styles removed in a shop: item %08X: STILL WORN after %.0f s and %d requests, given up",
                 it->item, since, it->asks);
+            notify(Notice::Problem, "remove-failed", "A style could not be removed. Try again or reload the save.");
             it = g_removal_check.erase(it);
             continue;
         }
@@ -1829,7 +2318,7 @@ void watch_removal(EntityHandle ped)
     have_last = true;
 }
 
-void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile)
+void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false)
 {
     const ResetAction* action = reset_action_of_item(tile);
     if (!action)
@@ -2069,15 +2558,726 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     }
     g_dressing = false;
     g_removed_styles = g_take_off;
-    trace_item_natives(45000);
+    if (!quiet)
+        trace_item_natives(45000);
     log("the mod's styles removed in a shop: %zu styles taken off the player", g_take_off.size());
     g_take_off.clear();
+    if (quiet)
+        return;
     if (!g_options.removed_text.empty() &&
-        !(g_options.removed_alert && show_alert(find_game_image(), g_options.removed_text, g_log)) &&
+        !(g_options.removed_alert && !overlay_ready() && show_alert(find_game_image(), g_options.removed_text, g_log)) &&
         !show_shop_hint(host, g_options.mod_name, g_options.removed_text, 6.0f))
         show_message(host, g_options.mod_name, g_options.removed_text, 7.0f, g_log);
     else if (!g_options.removed_text.empty() && !g_options.removed_alert)
         log("the mod's styles removed in a shop: message shown in the hint box");
+}
+
+// ---- the random look ------------------------------------------------------------------------------------------
+
+constexpr uint32_t kJasonModel = 0x1545B75Du, kLuciaModel = 0x3F959856u;
+
+uint32_t inventory_of_model(uint32_t model)
+{
+    return model == kJasonModel ? 0xC0000003u : model == kLuciaModel ? 0xC0000002u : 0;
+}
+
+struct RandomPools {
+    std::vector<uint32_t> npc, game;
+};
+
+// 0.32.15: NPC styles whose outfit is not loaded can be rolled too (their model is asked for as for any kept style);
+// the ped is dressed again once all of them are in the kit store, at most kRandomWaitMs after the roll.
+constexpr uint64_t kRandomWaitMs = 10000;
+SafeMutex g_random_wait_mutex;
+std::vector<uint32_t> g_random_wait_kits;
+uint64_t g_random_wait_since = 0;
+
+bool random_style_usable(uint32_t kit)
+{
+    return kit_in_store_now(kit) || (npc_tiles_always() && npc_kit_has_model(kit));
+}
+
+// From the dressing tick: asks for a new dressing once the rolled styles have come.
+void check_random_wait()
+{
+    std::lock_guard<SafeMutex> g(g_random_wait_mutex);
+    if (g_random_wait_kits.empty())
+        return;
+    size_t missing = 0;
+    for (uint32_t kit : g_random_wait_kits)
+        missing += kit_in_store_now(kit) ? 0 : 1;
+    const uint64_t waited = GetTickCount64() - g_random_wait_since;
+    if (missing && waited < kRandomWaitMs)
+        return;
+    log("random look: %zu of %zu rolled NPC styles came after %llu ms, dressed again", g_random_wait_kits.size() - missing,
+        g_random_wait_kits.size(), static_cast<unsigned long long>(waited));
+    g_random_wait_kits.clear();
+    g_redress_asked = true;
+}
+
+// ---- random mode: backup of the look before it, put back when the mode is switched off --------------------------
+
+constexpr uint32_t kRandomGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
+                                   group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Tattoos) |
+                                   group_bit(StyleGroup::Piercings) | group_bit(StyleGroup::Nails) |
+                                   group_bit(StyleGroup::Grills);
+// What the random look strips before a roll (0.32.36): everything but hair, beard and brows.
+constexpr uint32_t kStripGroups = group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Tattoos) |
+                                  group_bit(StyleGroup::Piercings) | group_bit(StyleGroup::Nails) |
+                                  group_bit(StyleGroup::Grills);
+
+// The style a worn kit belongs to: an NPC style is its own item; a game item through its kits (map built once the
+// game's tables answer).
+bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group)
+{
+    AppearanceItem a;
+    if (is_virtual_item(kit) && describe(kit, a)) {
+        item = kit;
+        group = a.group;
+        return true;
+    }
+    static std::unordered_map<uint32_t, std::pair<uint32_t, StyleGroup>> map;
+    static size_t built_kits = 0;
+    if (map.empty() || built_kits < 50) {
+        map.clear();
+        built_kits = 0;
+        for (const AppearanceItem& g : kAppearanceItems) {
+            map[g.hash] = {g.hash, g.group};
+            for (uint32_t k : kits_of_item(g.hash))
+                if (k != g.hash) {
+                    map[k] = {g.hash, g.group};
+                    ++built_kits;
+                }
+        }
+    }
+    const auto it = map.find(kit);
+    if (it == map.end())
+        return false;
+    item = it->second.first;
+    group = it->second.second;
+    return true;
+}
+
+// Style kits (NPC and game) the ped wears now, of `groups`.
+std::vector<uint32_t> worn_style_kits(EntityHandle ped, uint32_t groups)
+{
+    std::vector<uint32_t> kits, parts, out;
+    if (!ped_worn_kits(ped, kits, parts))
+        return out;
+    for (uint32_t k : kits) {
+        uint32_t item = 0;
+        StyleGroup g{};
+        if (style_of_kit(k, item, g) && (groups & group_bit(g)))
+            out.push_back(k);
+    }
+    return out;
+}
+
+// Items of `groups` the inventory marks worn (the game's own and NPC styles).
+std::vector<uint32_t> inventory_worn_styles(uint32_t inventory, uint32_t groups)
+{
+    std::vector<uint32_t> out;
+    if (!inventory || !inventory_calls_ready())
+        return out;
+    const auto look = [&](uint32_t k) {
+        if (inventory_item_count(inventory, k) > 0 && inventory_item_worn(inventory, k))
+            out.push_back(k);
+    };
+    for (const AppearanceItem& a : kAppearanceItems)
+        if (groups & group_bit(a.group))
+            look(a.hash);
+    if (groups & group_bit(StyleGroup::Hair))
+        for (uint32_t k : kVirtualHairKits)
+            look(k);
+    for (const AppearanceItem& a : kVirtualStyleKits)
+        if (groups & group_bit(a.group))
+            look(a.hash);
+    return out;
+}
+
+struct LookBackup {
+    uint32_t model = 0;
+    std::vector<uint32_t> kept, free, off; // the mod's lists of that character
+    std::vector<uint32_t> own_worn;        // the game's own styles of kRandomGroups the inventory wore
+    bool own_known = true;                 // a file without an "own" line leaves the game's own styles alone
+    // 0.32.30: NPC styles the ped wore (also those the inventory wore but no kept list holds) and NPC styles the
+    // inventory marked worn: the random look's reset takes the latter off through the inventory.
+    std::vector<uint32_t> ped_npc, inv_npc;
+};
+SafeMutex g_backup_mutex;
+std::optional<LookBackup> g_backup;
+bool g_backup_from_file = false; // read at start: put back once the player is in game
+
+std::wstring backup_file()
+{
+    const size_t slash = g_file.find_last_of(L"\\/");
+    return (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"RandomLookBackup.txt";
+}
+
+void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& list)
+{
+    std::fprintf(f, "%s", name);
+    for (uint32_t k : list)
+        std::fprintf(f, " %08X", k);
+    std::fprintf(f, "\n");
+}
+
+void save_backup_file(const LookBackup& b)
+{
+    std::FILE* f = _wfopen(backup_file().c_str(), L"w");
+    if (!f)
+        return;
+    std::fprintf(f, "# ExtendedShops: the look before the random look (put back when it is switched off)\n");
+    std::fprintf(f, "model %08X\n", b.model);
+    write_list(f, "kept", b.kept);
+    write_list(f, "free", b.free);
+    write_list(f, "off", b.off);
+    write_list(f, "own", b.own_worn);
+    write_list(f, "ped", b.ped_npc);
+    write_list(f, "invnpc", b.inv_npc);
+    std::fclose(f);
+}
+
+void load_backup_file()
+{
+    std::FILE* f = _wfopen(backup_file().c_str(), L"r");
+    if (!f)
+        return;
+    LookBackup b;
+    b.own_known = false;
+    char line[8192];
+    while (std::fgets(line, sizeof line, f)) {
+        char name[16] = {};
+        int used = 0;
+        if (std::sscanf(line, "%15s%n", name, &used) != 1 || name[0] == '#')
+            continue;
+        std::vector<uint32_t> list;
+        const char* p = line + used;
+        unsigned v = 0;
+        int n = 0;
+        while (std::sscanf(p, " %x%n", &v, &n) == 1) {
+            list.push_back(v);
+            p += n;
+        }
+        const std::string key = name;
+        if (key == "model" && !list.empty())
+            b.model = list[0];
+        else if (key == "kept")
+            b.kept = list;
+        else if (key == "free")
+            b.free = list;
+        else if (key == "off")
+            b.off = list;
+        else if (key == "ped")
+            b.ped_npc = list;
+        else if (key == "invnpc")
+            b.inv_npc = list;
+        else if (key == "own") {
+            b.own_worn = list;
+            b.own_known = true;
+        }
+    }
+    std::fclose(f);
+    if (!b.model)
+        return;
+    std::lock_guard<SafeMutex> g(g_backup_mutex);
+    g_backup = std::move(b);
+    g_backup_from_file = true;
+    g_restore_asked = true;
+    log("random look: a backup of the look before it was found (model %08X), it is put back once in game", g_backup->model);
+}
+
+std::vector<uint32_t> list_of(const std::map<uint32_t, std::vector<uint32_t>>& m, uint32_t model)
+{
+    const auto it = m.find(model);
+    return it == m.end() ? std::vector<uint32_t>{} : it->second;
+}
+
+void set_list(std::map<uint32_t, std::vector<uint32_t>>& m, uint32_t model, const std::vector<uint32_t>& list)
+{
+    if (list.empty())
+        m.erase(model);
+    else
+        m[model] = list;
+}
+
+// Once per random mode, before its first roll.
+void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_backup_mutex);
+        if (g_backup)
+            return;
+    }
+    LookBackup b;
+    b.model = model;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        b.kept = list_of(g_kept, model);
+        b.free = list_of(g_free, model);
+        b.off = list_of(g_off, model);
+    }
+    if (inventory && inventory_calls_ready())
+        for (const AppearanceItem& a : kAppearanceItems)
+            if ((kRandomGroups & group_bit(a.group)) && inventory_item_count(inventory, a.hash) > 0 &&
+                inventory_item_worn(inventory, a.hash))
+                b.own_worn.push_back(a.hash);
+    // 0.32.36: every style kit the ped wears (game and NPC) and every NPC style item the inventory wears.
+    for (uint32_t k : worn_style_kits(ped, kRandomGroups))
+        if (!g_rolled.count(k))
+            b.ped_npc.push_back(k);
+    for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
+        if (is_virtual_item(k) && !g_rolled.count(k))
+            b.inv_npc.push_back(k);
+    save_backup_file(b);
+    log("random look: backup of the look of model %08X: %zu kept NPC styles, %zu free, %zu off, %zu own styles worn, "
+        "%zu NPC styles on the ped, %zu worn in the inventory",
+        model, b.kept.size(), b.free.size(), b.off.size(), b.own_worn.size(), b.ped_npc.size(), b.inv_npc.size());
+    std::lock_guard<SafeMutex> g(g_backup_mutex);
+    g_backup = std::move(b);
+}
+
+// Takes the styles of `groups` off: kept NPC styles leave the list, the game's own worn ones are taken off through
+// the inventory. `keep`: styles that stay (the new roll).
+void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, uint32_t groups, const std::vector<uint32_t>& keep)
+{
+    if (!groups)
+        return;
+    const auto kept_back = [&](uint32_t k) { return std::find(keep.begin(), keep.end(), k) != keep.end(); };
+    std::vector<uint32_t> off;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        for (auto* m : {&g_kept, &g_free}) {
+            const auto it = m->find(model);
+            if (it == m->end())
+                continue;
+            std::vector<uint32_t> stay;
+            for (uint32_t kit : it->second)
+                (style_is_of(kit, groups) && !kept_back(kit) ? off : stay).push_back(kit);
+            it->second = std::move(stay);
+        }
+        g_dirty = true;
+    }
+    // The inventory: every worn item of the groups (the game dresses the player from it, so it would come back).
+    size_t inv = 0;
+    for (uint32_t item : inventory_worn_styles(inventory, groups))
+        if (!kept_back(item) && take_off_inventory_item(inventory, item) == TakeOff::Asked)
+            ++inv;
+    // The ped: every style kit of the groups it wears, whatever put it there.
+    size_t ped_kits = 0;
+    g_dressing = true;
+    for (uint32_t kit : off)
+        take_style_off_ped(ped, kit);
+    for (uint32_t kit : worn_style_kits(ped, groups)) {
+        uint32_t item = 0;
+        StyleGroup grp{};
+        if (style_of_kit(kit, item, grp) && kept_back(item))
+            continue;
+        remove_kit_from_ped(ped, kit);
+        if (std::find(g_take_off.begin(), g_take_off.end(), kit) == g_take_off.end())
+            g_take_off.push_back(kit); // also out of the copy the next dressing makes
+        ++ped_kits;
+    }
+    g_dressing = false;
+    log("random look: reset (groups %X): %zu kept NPC styles, %zu worn inventory items, %zu kits on the ped taken off",
+        groups, off.size(), inv, ped_kits);
+}
+
+// Random mode off: the look of the backup again.
+bool restore_look(EntityHandle ped, uint32_t model)
+{
+    LookBackup b;
+    {
+        std::lock_guard<SafeMutex> g(g_backup_mutex);
+        if (!g_backup) {
+            log("random look: switched off, no backup to put back");
+            return true;
+        }
+        if (g_backup->model != model) {
+            static uint32_t told = 0;
+            if (told == model)
+                return false;
+            told = model;
+            log("random look: the backup is of model %08X, the player is %08X: kept until that character is played",
+                g_backup->model, model);
+            return false;
+        }
+        b = *g_backup;
+        if (g_backup_from_file) {
+            // After a game start or a reload: not before the game has settled and reads the inventory.
+            static uint64_t first = 0;
+            if (!first)
+                first = GetTickCount64();
+            if (GetTickCount64() - first < 15000 || g_state != Dress::Idle)
+                return false;
+        }
+    }
+    uint32_t inventory = inventory_of_model(model);
+    if (!inventory)
+        inventory = g_inventory.load(std::memory_order_relaxed);
+    if (b.own_known && !b.own_worn.empty() && !(inventory && inventory_calls_ready()))
+        return false;
+    {
+        std::lock_guard<SafeMutex> g(g_random_wait_mutex);
+        g_random_wait_kits.clear();
+    }
+    // The mod's lists as they were; NPC styles the random look added come off the ped.
+    std::vector<uint32_t> now;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        now = list_of(g_kept, model);
+        const std::vector<uint32_t> f = list_of(g_free, model);
+        now.insert(now.end(), f.begin(), f.end());
+        const std::vector<uint32_t> d = list_of(g_dropped_free, model);
+        now.insert(now.end(), d.begin(), d.end());
+        g_dropped_free.erase(model);
+        // Styles bought while the random look was on (the inventory holds them, no roll gave them) stay kept.
+        if (inventory && inventory_calls_ready())
+            for (uint32_t k : list_of(g_kept, model))
+                if (!g_rolled.count(k) && std::find(b.kept.begin(), b.kept.end(), k) == b.kept.end() &&
+                    inventory_item_count(inventory, k) > 0)
+                    b.kept.push_back(k);
+        set_list(g_kept, model, b.kept);
+        set_list(g_free, model, b.free);
+        set_list(g_off, model, b.off);
+        g_dirty = true;
+    }
+    const auto in = [](const std::vector<uint32_t>& v, uint32_t k) { return std::find(v.begin(), v.end(), k) != v.end(); };
+    g_dressing = true;
+    size_t npc_off = 0;
+    for (uint32_t kit : now)
+        if (!in(b.kept, kit) && !in(b.free, kit)) {
+            take_style_off_ped(ped, kit);
+            ++npc_off;
+        }
+    g_dressing = false;
+    // The game's own styles: off what the roll put on, on again what was worn.
+    size_t own_off = 0, own_on = 0;
+    if (b.own_known && inventory && inventory_calls_ready()) {
+        for (const AppearanceItem& a : kAppearanceItems)
+            if ((kRandomGroups & group_bit(a.group)) && !in(b.own_worn, a.hash) &&
+                inventory_item_count(inventory, a.hash) > 0 && inventory_item_worn(inventory, a.hash) &&
+                take_off_inventory_item(inventory, a.hash) == TakeOff::Asked)
+                ++own_off;
+        for (uint32_t item : b.own_worn)
+            if (inventory_item_count(inventory, item) > 0 && !inventory_item_worn(inventory, item) &&
+                put_on_inventory_item(inventory, item))
+                ++own_on;
+    }
+    // NPC style items: the inventory wears what it wore before, and nothing a roll gave (the game books a style the
+    // mod dresses into the inventory, and dresses the player from there: the rolled hair stayed, 0.32.33).
+    size_t inv_on = 0, inv_off = 0, extra = 0, ped_off = 0;
+    if (inventory && inventory_calls_ready()) {
+        for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
+            if (is_virtual_item(k) && (g_rolled.count(k) || (!in(b.inv_npc, k) && !in(b.kept, k))) &&
+                take_off_inventory_item(inventory, k) == TakeOff::Asked)
+                ++inv_off;
+        for (uint32_t k : b.inv_npc)
+            if (!g_rolled.count(k) && inventory_item_count(inventory, k) > 0 && !inventory_item_worn(inventory, k) &&
+                put_on_inventory_item(inventory, k))
+                ++inv_on;
+    }
+    // The ped: style kits it did not wear before come off, the ones it wore come back.
+    g_dressing = true;
+    for (uint32_t k : worn_style_kits(ped, kRandomGroups))
+        if (!in(b.ped_npc, k) && !in(b.kept, k) && (b.own_known || g_rolled.count(k) || is_virtual_item(k))) {
+            remove_kit_from_ped(ped, k);
+            if (!in(g_take_off, k))
+                g_take_off.push_back(k);
+            ++ped_off;
+        }
+    g_dressing = false;
+    {
+        std::vector<uint32_t> on, parts;
+        ped_worn_kits(ped, on, parts);
+        for (uint32_t k : b.ped_npc)
+            if (!g_rolled.count(k) && !in(b.kept, k) && !wears(on, parts, k) && !in(g_put_on_extra, k)) {
+                g_put_on_extra.push_back(k);
+                ++extra;
+            }
+    }
+    log("random look: put back: inventory %zu NPC styles worn again, %zu rolled ones taken off; ped %zu kits off, "
+        "%zu kits on again", inv_on, inv_off, ped_off, extra);
+    // Kept NPC styles whose outfit is not loaded: asked for, the ped is dressed again when they come.
+    {
+        std::lock_guard<SafeMutex> g(g_random_wait_mutex);
+        for (const auto* list : {&b.kept, &b.free})
+            for (uint32_t kit : *list)
+                if (is_virtual_item(kit) && !kit_in_store_now(kit)) {
+                    npc_outfit_wanted(kit);
+                    g_random_wait_kits.push_back(kit);
+                }
+        g_random_wait_since = GetTickCount64();
+    }
+    start_dressing(ped, model, true);
+    {
+        std::lock_guard<SafeMutex> g(g_backup_mutex);
+        g_backup.reset();
+        g_backup_from_file = false;
+    }
+    DeleteFileW(backup_file().c_str());
+    log("random look: look before it put back on model %08X: %zu rolled NPC styles off, %zu own styles off, %zu own "
+        "styles on again, %zu kept NPC styles",
+        model, npc_off, own_off, own_on, b.kept.size() + b.free.size());
+    return true;
+}
+
+namespace { // declared beside save_locked
+bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<uint32_t>& off)
+{
+    std::lock_guard<SafeMutex> g(g_backup_mutex);
+    if (!g_backup || g_backup->model != model)
+        return false;
+    kept = g_backup->kept;
+    off = g_backup->off;
+    return true;
+}
+} // namespace
+
+// A loading screen while a random look is on (a save loaded, a mission start): the mod's lists go back to the look
+// before it at once, and random mode ends; the game dresses the player from the save it loads.
+void random_look_end_at_loading()
+{
+    LookBackup b;
+    {
+        std::lock_guard<SafeMutex> g(g_backup_mutex);
+        if (!g_backup || g_backup_from_file)
+            return;
+        b = *g_backup;
+        g_backup.reset();
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        set_list(g_kept, b.model, b.kept);
+        set_list(g_free, b.model, b.free);
+        set_list(g_off, b.model, b.off);
+        g_dirty = true;
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_random_wait_mutex);
+        g_random_wait_kits.clear();
+    }
+    DeleteFileW(backup_file().c_str());
+    g_random_on = false;
+    g_random_loop = false;
+    g_random_asked = false;
+    g_restore_asked = false;
+    if (g_random_state_changed)
+        g_random_state_changed(false, false);
+    log("random look: loading screen, random look ended and the kept lists of model %08X put back as before it", b.model);
+}
+
+void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
+{
+    const uint64_t started = GetTickCount64();
+    uint32_t inventory = inventory_of_model(model);
+    if (!inventory)
+        inventory = g_inventory.load(std::memory_order_relaxed);
+    const bool can_own = inventory && inventory_calls_ready();
+    if (g_random_on.load(std::memory_order_relaxed))
+        take_look_backup(ped, model, inventory);
+    // The pools: NPC styles the game has loaded now (others cannot go on), the game's own styles this character owns.
+    RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings, makeup;
+    for (uint32_t kit : kVirtualHairKits)
+        if (random_style_usable(kit))
+            hair.npc.push_back(kit);
+    for (const AppearanceItem& a : kVirtualStyleKits) {
+        if (is_reset_item(a.hash))
+            continue;
+        RandomPools* p = a.group == StyleGroup::Hair && a.sub_page == 1         ? &hair_colour
+                         : a.group == StyleGroup::FacialHair && a.sub_page == 3 ? &beard
+                         : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
+                         : a.group == StyleGroup::Tattoos                       ? &tattoos
+                         : a.group == StyleGroup::Piercings                     ? &piercings
+                         : a.group == StyleGroup::Makeup                        ? &makeup
+                                                                                : nullptr;
+        if (p && random_style_usable(a.hash))
+            p->npc.push_back(a.hash);
+    }
+    if (can_own)
+        for (const AppearanceItem& a : kAppearanceItems) {
+            RandomPools* p = a.group == StyleGroup::Hair && a.sub_page == 0         ? &hair
+                             : a.group == StyleGroup::Hair && a.sub_page == 1       ? &hair_colour
+                             : a.group == StyleGroup::FacialHair && a.sub_page == 3 ? &beard
+                             : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
+                             : a.group == StyleGroup::Tattoos                       ? &tattoos
+                             : a.group == StyleGroup::Piercings                     ? &piercings
+                             : a.group == StyleGroup::Makeup                        ? &makeup
+                                                                                    : nullptr;
+            if (p && inventory_item_count(inventory, a.hash) > 0)
+                p->game.push_back(a.hash);
+        }
+    std::mt19937 rng(static_cast<uint32_t>(__rdtsc() ^ (started * 2654435761ull)));
+    const auto roll = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    // Every style has a weight: a game style 100, an NPC style npc_weight (150 = one and a half times as likely).
+    // Per style, not per kind: a character owning one tattoo got it in nearly every roll with a 35 % kind chance.
+    const auto pick = [&](const RandomPools& p) -> uint32_t {
+        const uint64_t w = static_cast<uint64_t>(std::max(1, g_random.npc_weight));
+        const uint64_t npc_total = p.npc.size() * w, total = npc_total + p.game.size() * 100;
+        if (!total)
+            return 0;
+        const uint64_t r = std::uniform_int_distribution<uint64_t>(0, total - 1)(rng);
+        return r < npc_total ? p.npc[r / w] : p.game[(r - npc_total) / 100];
+    };
+    std::vector<uint32_t> picks;
+    const auto add = [&](uint32_t key) {
+        if (key)
+            picks.push_back(key);
+    };
+    // 0.32.45: what this roll changes (controller D-pad up/down while random mode is on).
+    const RandomWhat what = static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
+    const bool all = what == RandomWhat::All;
+    const bool do_hair = all || what == RandomWhat::Hair, do_makeup = all || what == RandomWhat::Makeup;
+    const bool do_tattoos = all || what == RandomWhat::Tattoos, do_piercings = all || what == RandomWhat::Piercings;
+    if (do_hair) {
+        add(pick(hair));
+        add(pick(hair_colour));
+    }
+    // One make-up (the game lets a character wear one at a time), with makeup_chance percent (always when only
+    // make-up is rolled).
+    const bool makeup_rolled = do_makeup && (!all || roll(1, 100) <= g_random.makeup_chance);
+    if (makeup_rolled)
+        add(pick(makeup));
+    const bool beard_wanted = model != kLuciaModel && (all ? g_random.beard : what == RandomWhat::Beard);
+    if (beard_wanted) {
+        add(pick(beard));
+        add(pick(beard_colour));
+    }
+    // Tattoos and piercings: one per body position (kit category), so none hides another.
+    const auto several = [&](const RandomPools& p, int max, int least) {
+        const int want = roll(std::min(least, std::max(0, max)), std::max(0, max));
+        std::vector<uint32_t> places;
+        int got = 0;
+        for (int tries = 0; got < want && tries < want * 25; ++tries) {
+            const uint32_t key = pick(p);
+            if (!key || std::find(picks.begin(), picks.end(), key) != picks.end())
+                continue;
+            const uint32_t place = kit_category(key);
+            if (place && std::find(places.begin(), places.end(), place) != places.end())
+                continue;
+            if (place)
+                places.push_back(place);
+            picks.push_back(key);
+            ++got;
+        }
+        return std::make_pair(want, got);
+    };
+    // What was worn before comes off first: the mod's styles of those kinds, and with replace_all the game's own too.
+    if (g_random.replace_all) {
+        if (!g_inventory.load(std::memory_order_relaxed) && inventory)
+            g_inventory.store(inventory, std::memory_order_relaxed);
+        if (do_tattoos)
+            remove_styles(host, ped, model, kResetActions[1].all_item, true);
+        if (do_piercings)
+            remove_styles(host, ped, model, kResetActions[2].all_item, true);
+    } else {
+        std::vector<uint32_t> old;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_kept.find(model); it != g_kept.end()) {
+                std::vector<uint32_t> stay;
+                for (uint32_t kit : it->second)
+                    (style_is_of(kit, (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) |
+                                          (do_piercings ? group_bit(StyleGroup::Piercings) : 0u)) ? old : stay).push_back(kit);
+                it->second = std::move(stay);
+                g_dirty = true;
+            }
+        }
+        g_dressing = true;
+        for (uint32_t kit : old)
+            take_style_off_ped(ped, kit);
+        g_dressing = false;
+    }
+    // Only tattoos (or only piercings): at least one.
+    const auto [tattoos_wanted, tattoos_got] =
+        do_tattoos ? several(tattoos, g_random.tattoos_max, all ? 0 : 1) : std::make_pair(0, 0);
+    const auto [piercings_wanted, piercings_got] =
+        do_piercings ? several(piercings, g_random.piercings_max, all ? 0 : 1) : std::make_pair(0, 0);
+    uint32_t rolled_groups = (do_hair ? group_bit(StyleGroup::Hair) : 0u) | (do_makeup ? group_bit(StyleGroup::Makeup) : 0u) |
+                             (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) |
+                             (do_piercings ? group_bit(StyleGroup::Piercings) : 0u) |
+                             (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u);
+    if (all)
+        rolled_groups |= kStripGroups;
+    // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.
+    // NPC styles an earlier roll gave that the inventory still wears (the game booked them when they were dressed).
+    if (inventory && inventory_calls_ready())
+        for (uint32_t k : inventory_worn_styles(inventory, rolled_groups))
+            if (is_virtual_item(k) && g_rolled.count(k) && std::find(picks.begin(), picks.end(), k) == picks.end())
+                take_off_inventory_item(inventory, k);
+    if (g_random.replace_all)
+        reset_style_groups(ped, model, inventory, rolled_groups & ~group_bit(StyleGroup::Hair), picks);
+
+    // Kept NPC styles a pick replaces come off the ped (dressing only puts kits on).
+    std::vector<uint32_t> kept_before;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kept_before = it->second;
+    }
+    std::string line;
+    size_t npc = 0, own = 0, own_asked = 0;
+    for (uint32_t key : picks)
+        if (is_virtual_item(key))
+            g_rolled.insert(key);
+    for (uint32_t key : picks) {
+        note_bought(model, key); // kept when an NPC style; drops kept styles of its slot either way
+        if (is_virtual_item(key)) {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            auto& free = g_free[model];
+            if (std::find(free.begin(), free.end(), key) == free.end())
+                free.push_back(key);
+            if (free.size() > kMaxKeptPerCharacter)
+                free.erase(free.begin());
+        }
+        char word[24];
+        const bool is_npc = is_virtual_item(key);
+        std::snprintf(word, sizeof word, " %s%08X", is_npc ? "+" : "", key);
+        line += word;
+        if (is_npc) {
+            ++npc;
+            continue;
+        }
+        ++own;
+        int64_t answer = -1;
+        if (inventory_item_worn(inventory, key) || put_on_inventory_item(inventory, key, &answer))
+            ++own_asked;
+    }
+    std::vector<uint32_t> dropped;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        const auto it = g_kept.find(model);
+        for (uint32_t kit : kept_before)
+            if (it == g_kept.end() || std::find(it->second.begin(), it->second.end(), kit) == it->second.end())
+                dropped.push_back(kit);
+        g_dirty = true;
+    }
+    g_dressing = true;
+    for (uint32_t kit : dropped)
+        take_style_off_ped(ped, kit);
+    g_dressing = false;
+    {
+        std::lock_guard<SafeMutex> g(g_random_wait_mutex);
+        g_random_wait_kits.clear();
+        for (uint32_t key : picks)
+            if (is_virtual_item(key) && !kit_in_store_now(key)) {
+                npc_outfit_wanted(key);
+                g_random_wait_kits.push_back(key);
+            }
+        g_random_wait_since = GetTickCount64();
+        if (!g_random_wait_kits.empty())
+            log("random look: %zu rolled NPC styles are not loaded yet, their outfits are asked for", g_random_wait_kits.size());
+    }
+    start_dressing(ped, model, true);
+    log("random look for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
+        "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d wanted, piercings %d of %d; "
+        "%zu NPC styles kept, %zu own styles (%zu put on through inventory %08X), %zu older kept styles taken off; %llu ms",
+        model, line.c_str(), hair.npc.size(), hair.game.size(), hair_colour.npc.size(), hair_colour.game.size(),
+        beard.npc.size(), beard.game.size(), beard_wanted ? "on" : "off", beard_colour.npc.size(), beard_colour.game.size(),
+        tattoos.npc.size(), tattoos.game.size(), piercings.npc.size(), piercings.game.size(), makeup.npc.size(),
+        makeup.game.size(), makeup_rolled ? "rolled" : "not rolled", tattoos_got, tattoos_wanted,
+        piercings_got, piercings_wanted, npc, own, own_asked, inventory, dropped.size(),
+        static_cast<unsigned long long>(GetTickCount64() - started));
 }
 
 void on_inventory_seen(uint32_t inventory) { g_inventory.store(inventory, std::memory_order_relaxed); }
@@ -2344,9 +3544,186 @@ uint32_t g_companion_model = 0;
 uint64_t g_companion_due = 0;
 int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
 
+// ---- random mode on the controller (0.32.30) --------------------------------------------------------------------
+// A thread reads the pad every 4 ms through VISE's proxy (raw state, before any mask) and hides the combo's buttons
+// from the game with the proxy's suppress mask, so the game never sees them: while pad_hold (R3) is held, R3 and the
+// D-pad; while random mode is on, pad_new and pad_loop (D-pad right / left). pad_hold + pad_toggle (D-pad up)
+// switches random mode on or off (the loop stays as it is: off unless switched on with pad_loop).
+
+using RawStateFn = DWORD(WINAPI*)(DWORD, void*);
+using SetMaskFn = void(WINAPI*)(uint16_t);
+using GetMaskFn = uint32_t(__cdecl*)(void);
+struct PadState {
+    DWORD packet;
+    WORD buttons;
+    BYTE rest[10];
+};
+RawStateFn g_raw_state = nullptr;
+SetMaskFn g_set_mask = nullptr;
+GetMaskFn g_get_mask = nullptr;
+std::thread g_pad_thread;
+std::atomic<bool> g_pad_stop{false};
+std::atomic<uint32_t> g_pad_events{0}; // 1 toggle, 2 new look, 4 loop
+uint16_t g_my_mask = 0;
+
+void set_my_mask(uint16_t want)
+{
+    if (!g_set_mask || want == g_my_mask)
+        return;
+    const uint16_t now = g_get_mask ? static_cast<uint16_t>(g_get_mask()) : g_my_mask;
+    g_set_mask(static_cast<uint16_t>((now & ~g_my_mask) | want)); // another mod's bits stay
+    g_my_mask = want;
+}
+
+void pad_thread_main()
+{
+    WORD last = 0;
+    while (!g_pad_stop.load(std::memory_order_relaxed)) {
+        Sleep(4);
+        const RandomLookOptions o = g_random;
+        PadState st{};
+        const WORD now = o.pad_hold && g_raw_state && g_raw_state(0, &st) == 0 ? st.buttons : 0;
+        const WORD pressed = static_cast<WORD>(now & ~last);
+        last = now;
+        uint16_t want = 0;
+        if (o.pad_hold && (now & o.pad_hold) == o.pad_hold) {
+            want = static_cast<uint16_t>(o.pad_hold | 0x000F);
+            if (pressed & o.pad_toggle)
+                g_pad_events.fetch_or(1);
+        } else if (g_random_on.load(std::memory_order_relaxed)) {
+            want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev);
+            if (pressed & o.pad_new)
+                g_pad_events.fetch_or(2);
+            else if (pressed & o.pad_loop)
+                g_pad_events.fetch_or(4);
+            else if (pressed & o.pad_next)
+                g_pad_events.fetch_or(8);
+            else if (pressed & o.pad_prev)
+                g_pad_events.fetch_or(16);
+        }
+        set_my_mask(want);
+    }
+    set_my_mask(0);
+}
+
+void pad_thread_start()
+{
+    if (g_pad_thread.joinable())
+        return;
+    if (HMODULE proxy = GetModuleHandleW(L"xinput1_4.dll")) {
+        g_raw_state = reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_raw_state")));
+        g_set_mask = reinterpret_cast<SetMaskFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_set_suppress_mask")));
+        g_get_mask = reinterpret_cast<GetMaskFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_suppress_mask")));
+        if (!g_raw_state)
+            g_raw_state = reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "XInputGetState")));
+    }
+    log("random look controller: raw pad %s, button mask %s", g_raw_state ? "yes" : "NO", g_set_mask ? "yes" : "no (the game sees the buttons)");
+    if (!g_raw_state)
+        return;
+    g_pad_stop = false;
+    g_pad_thread = std::thread(pad_thread_main);
+}
+
+void random_message(const vise::Host& host, const std::string& line)
+{
+    if (g_random.pad_messages)
+        show_message(host, g_options.mod_name, line, 3.0f, nullptr);
+}
+
+void set_random_loop(bool on, bool from_pad);
+
+// The panel while random mode is on: what is randomized, the loop, the buttons.
+void random_panel_tick()
+{
+    static int last = -1;
+    const bool on = g_random_on.load() && g_random.panel;
+    const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0)) : 0;
+    if (state == last)
+        return;
+    static uint64_t tried = 0;
+    if (!on) {
+        if (overlay_side_panel("", ""))
+            last = state;
+        return;
+    }
+    if (GetTickCount64() - tried < 500)
+        return;
+    tried = GetTickCount64();
+    const auto name = [](uint16_t b) -> std::string {
+        static const std::pair<uint16_t, const char*> names[] = {
+            {0x0001, "Up"}, {0x0002, "Down"}, {0x0004, "Left"}, {0x0008, "Right"}, {0x0010, "Menu"}, {0x0020, "View"},
+            {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "LB"}, {0x0200, "RB"}, {0x1000, "A"}, {0x2000, "B"},
+            {0x4000, "X"}, {0x8000, "Y"}};
+        std::string out;
+        for (const auto& [bit, n] : names)
+            if (b & bit)
+                out += (out.empty() ? "" : "+") + std::string(n);
+        return out.empty() ? "-" : out;
+    };
+    const RandomLookOptions& o = g_random;
+    const std::string text =
+        std::string("Randomizes: ") + random_what_name(static_cast<RandomWhat>(g_random_what.load())) +
+        "\nLoop: " + (g_random_loop.load() ? "on, every " + std::to_string(std::max(3, o.loop_seconds)) + " s" : std::string("off")) +
+        "\n\n" + name(o.pad_new) + ": new look\n" + name(o.pad_next) + " / " + name(o.pad_prev) + ": what to randomize\n" +
+        name(o.pad_loop) + ": loop on/off\n" + name(o.pad_hold) + " + " + name(o.pad_toggle) + ": random look off";
+    if (overlay_side_panel("Random look", text))
+        last = state;
+}
+
+void random_pad_tick(const vise::Host& host)
+{
+    pad_thread_start();
+    random_panel_tick();
+    const uint32_t ev = g_pad_events.exchange(0);
+    if (!ev || shop_menu_open())
+        return;
+    if (ev & 1) {
+        const bool on = !g_random_on.load(std::memory_order_relaxed);
+        log("random look switched %s on the controller", on ? "on" : "off");
+        kept_styles_random_mode(on);
+        random_message(host, on ? "Random look on: D-pad right = new look, left = loop on/off"
+                                : "Random look off: your look is back");
+        return;
+    }
+    if (!g_random_on.load(std::memory_order_relaxed))
+        return;
+    if (ev & (8 | 16)) {
+        const int n = static_cast<int>(RandomWhat::Count);
+        int w = g_random_what.load();
+        for (int i = 0; i < n; ++i) {
+            w = (w + ((ev & 8) ? 1 : n - 1)) % n;
+            // No beard for Lucia.
+            if (!(w == static_cast<int>(RandomWhat::Beard) && g_player_model.load() == kLuciaModel))
+                break;
+        }
+        g_random_what = w;
+        log("random look: now randomizes %s", random_what_name(static_cast<RandomWhat>(w)));
+    } else if (ev & 2) {
+        g_random_asked = true;
+        log("random look: new look asked on the controller");
+        random_message(host, std::string("New random look (") + random_what_name(static_cast<RandomWhat>(g_random_what.load())) + ")");
+    } else if (ev & 4) {
+        const bool on = !g_random_loop.load(std::memory_order_relaxed);
+        set_random_loop(on, true);
+        random_message(host, on ? "Random look loop on (every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s)"
+                                : "Random look loop stopped");
+    }
+}
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
+    random_pad_tick(host);
+    if (g_random_loop.load(std::memory_order_relaxed)) {
+        // Not while a shop menu is open or a look is still loading; the first roll comes right after switching on.
+        static double since = 1e9;
+        since += dt;
+        if (since >= std::max(3, g_random.loop_seconds) && g_state == Dress::Idle && !shop_menu_open() &&
+            !g_random_asked.load(std::memory_order_relaxed)) {
+            since = 0.0;
+            g_random_asked = true;
+        }
+    }
     {
         // Research while the price range is on: every call the game makes about one NPC hairstyle (the first tile
         // of the barbers' NPC tab), from the moment a shop builds its lists.
@@ -2390,6 +3767,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
     // game has dressed the player from the inventory and things have been quiet for a few seconds.
     const EntityHandle ped = [&] { SlowPart t("player ped"); return player_ped(host); }();
     const bool loading = [&] { SlowPart t("loading screen"); return loading_screen_active(host); }();
+    {
+        static bool was_loading = false;
+        if (loading && !was_loading)
+            random_look_end_at_loading();
+        was_loading = loading;
+    }
     const uint32_t model = [&] { SlowPart t("model"); return ped.valid() ? entity_model(host, ped) : 0; }();
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
@@ -2444,7 +3827,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_dressed = false;
         if (const uint32_t tile = ped.valid() && !loading ? g_remove_asked.exchange(0) : 0)
             remove_styles(host, ped, model, tile);
-        else if (g_redress_asked.exchange(false) && ped.valid() && !loading)
+        else if (ped.valid() && !loading && g_restore_asked.load() && restore_look(ped, model))
+            g_restore_asked = false;
+        else if (ped.valid() && !loading && g_random_asked.exchange(false))
+            apply_random_look(host, ped, model);
+        else if ((check_random_wait(), g_redress_asked.exchange(false)) && ped.valid() && !loading)
             start_dressing(ped, model, true);
         return;
     }
@@ -2529,63 +3916,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
             }
             log("tidy: NPC make-ups and nails of inventory %08X: %d worn kept, %d older ones used up, %d could not be", inv,
                 worn, used, failed);
+            if (failed)
+                notify(Notice::Problem, "tidy-failed",
+                       std::to_string(failed) + " old NPC make-ups/nails could not be cleared from the inventory");
             return;
-        }
-    }
-    // A kept NPC grill the inventory still holds but no longer marks as worn was taken off by the player (the
-    // studio's Grillz list): it leaves the kept list and the ped, or the look check and the shop previews put it
-    // back on for ever (Nico 2026-12-12 04:13: grill owned, not equipped, still shown). The worn mark can drop for a
-    // few seconds while the game re-dresses, so it must read "not worn" on every check for 20 s, outside shops.
-    // [Developer] unworn_grillz=0 off.
-    if ((g_start_refresh == 2 || !g_options.start_refresh) && g_options.unworn_grillz && g_state == Dress::Idle) {
-        static std::unordered_map<uint32_t, int> unworn_checks; // kit -> checks in a row that read held, not worn
-        const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
-        if (shop_menu_open() || !inv) {
-            unworn_checks.clear();
-        } else {
-            std::vector<uint32_t> grillz;
-            {
-                std::lock_guard<SafeMutex> g(g_mutex);
-                if (const auto it = g_kept.find(model); it != g_kept.end())
-                    for (uint32_t kit : it->second)
-                        if (AppearanceItem a{}; describe(kit, a) && a.group == StyleGroup::Grills)
-                            grillz.push_back(kit);
-            }
-            std::erase_if(unworn_checks, [&](const auto& e) {
-                return std::find(grillz.begin(), grillz.end(), e.first) == grillz.end();
-            });
-            std::vector<uint32_t> taken;
-            for (uint32_t kit : grillz) {
-                if (!inventory_item_count(inv, kit) || inventory_item_worn(inv, kit)) {
-                    unworn_checks.erase(kit);
-                    continue;
-                }
-                if (++unworn_checks[kit] >= 40) // the tick runs every 0.5 s
-                    taken.push_back(kit);
-            }
-            if (!taken.empty()) {
-                {
-                    std::lock_guard<SafeMutex> g(g_mutex);
-                    if (const auto it = g_kept.find(model); it != g_kept.end()) {
-                        std::erase_if(it->second, [&](uint32_t k) {
-                            return std::find(taken.begin(), taken.end(), k) != taken.end();
-                        });
-                        if (it->second.empty())
-                            g_kept.erase(it);
-                    }
-                    g_dirty = true;
-                }
-                g_dressing = true;
-                for (uint32_t kit : taken) {
-                    take_style_off_ped(ped, kit);
-                    unworn_checks.erase(kit);
-                    std::erase(g_seen_on, kit);
-                    log("kept NPC grill %08X: the inventory holds it but has not marked it worn for 20 s (taken off in "
-                        "the studio): taken off the kept list and off the player", kit);
-                }
-                g_dressing = false;
-                return;
-            }
         }
     }
     // The game's start loads a save before the NPC outfits are in memory: the kept styles are in the ped's kit list,
@@ -2640,6 +3974,15 @@ void kept_styles_tick(const vise::Host& host, double dt)
         remove_styles(host, ped, model, tile);
         return;
     }
+    if (g_restore_asked.load() && restore_look(ped, model)) {
+        g_restore_asked = false;
+        return;
+    }
+    if (g_random_asked.exchange(false)) {
+        apply_random_look(host, ped, model);
+        return;
+    }
+    check_random_wait();
     if (g_redress_asked.exchange(false)) {
         start_dressing(ped, model, true);
         return;
@@ -2654,6 +3997,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_dressed = false;
     }
     watch_shop_ped();
+    tied_hair_tick(ped, model);
     // A ped the scripts dress that is not the player's own model is not a shop's copy of the player (the other
     // character standing by, a companion): its look is not the mod's.
     if (const EntityHandle other = shop_ped(); other.valid() && model) {
@@ -2763,6 +4107,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
                         asked ? ++gone : ++kept_owned;
                     }
                 log("NPC make-up or nails, pass 1: %d older ones of the kind used up, %d could not be", gone, kept_owned);
+                if (kept_owned)
+                    notify(Notice::Problem, "tidy-failed", "The old make-up/nails could not be cleared from the inventory");
             }
             for (const AppearanceItem& other : kVirtualStyleKits)
                 if (other.group == a.group && other.hash != mark && inventory_item_worn(inv, other.hash)) {
@@ -2810,6 +4156,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_companion_due = --g_companion_tries > 0 ? GetTickCount64() + 20000 : 0;
         if (entity_model(host, g_companion) == g_companion_model) {
             log("the other character's ped (model %08X): their own kept NPC styles are put on", g_companion_model);
+            g_dress_why = "companion";
             start_dressing(g_companion, g_companion_model, true);
             return;
         }
@@ -2823,6 +4170,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_state = Dress::Idle;
         const bool after_load = g_after_load;
         g_after_load = false;
+        g_dress_why = after_load ? "after-load" : nullptr;
         start_dressing(ped, model, after_load);
         if (after_load)
             g_refresh_at = kSecondRefreshSeconds;
@@ -2922,12 +4270,78 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     }
     log("kept NPC style %08X is no longer on the player", missing);
+    g_dress_why = "taken-off";
     start_dressing(ped, model);
 }
 
 bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, out); }
 
 void kept_styles_redress_now() { g_redress_asked = true; }
+void kept_styles_set_random(const RandomLookOptions& o) { g_random = o; }
+
+const char* random_what_name(RandomWhat w)
+{
+    switch (w) {
+    case RandomWhat::All: return "everything";
+    case RandomWhat::Hair: return "hair";
+    case RandomWhat::Tattoos: return "tattoos";
+    case RandomWhat::Piercings: return "piercings";
+    case RandomWhat::Makeup: return "make-up";
+    case RandomWhat::Beard: return "beard";
+    default: return "?";
+    }
+}
+void kept_styles_random_look()
+{
+    if (!g_random_on.load())
+        kept_styles_random_mode(true); // rolls too
+    else
+        g_random_asked = true;
+}
+
+void set_random_loop(bool on, bool from_pad)
+{
+    if (on == g_random_loop.load() && (!on || g_random_on.load()))
+        return; // also the menu's own echo of a state set from here
+    if (on && !g_random_on.load()) {
+        g_random_on = true;
+        g_restore_asked = false;
+    }
+    g_random_loop = on;
+    log("random look loop %s (every %d s)%s", on ? "on" : "off", std::max(3, g_random.loop_seconds),
+        from_pad ? " on the controller" : "");
+    if (g_random_state_changed)
+        g_random_state_changed(g_random_on.load(), on);
+}
+
+void kept_styles_random_loop(bool on) { set_random_loop(on, false); }
+
+void kept_styles_random_mode(bool on)
+{
+    if (on == g_random_on.load())
+        return;
+    g_random_on = on;
+    if (on) {
+        g_restore_asked = false;
+        g_random_asked = true; // the backup is taken right before this roll
+    } else {
+        g_random_loop = false;
+        g_random_asked = false;
+        g_restore_asked = true;
+    }
+    log("random look %s", on ? "on: the look is backed up, then a random one" : "off: the look before it is put back");
+    if (g_random_state_changed)
+        g_random_state_changed(on, g_random_loop.load());
+}
+
+void kept_styles_on_random_state(void (*fn)(bool on, bool loop)) { g_random_state_changed = fn; }
+
+void kept_styles_shutdown()
+{
+    g_pad_stop = true;
+    if (g_pad_thread.joinable())
+        g_pad_thread.join();
+}
 
 std::vector<uint32_t> kept_style_kits()
 {
@@ -2943,6 +4357,7 @@ void kept_styles_forget()
     std::lock_guard<SafeMutex> g(g_mutex);
     g_kept.clear();
     g_off.clear();
+    g_free.clear();
     g_dirty = true;
     g_look_check_off = false;
     g_look_strikes = 0;

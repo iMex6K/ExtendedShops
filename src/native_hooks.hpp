@@ -30,6 +30,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
 void remove_hooks();
 // Game items whose camera an NPC tattoo of the studio's current row can borrow (tattoo_camera.cpp).
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio);
+// Whether a tattoo studio's Head & Neck list (any of its tabs) was the list asked for last.
+bool studio_head_neck_open();
 
 // The PNG shown on tiles of NPC styles (see mod_picture.hpp). Call before install_hooks.
 void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);
@@ -71,5 +73,8 @@ void set_pin_logo_slots(bool on);
 // the logo's key is unknown to the game's asset list and the mod answers the tile's picture reference, loaded test and
 // size query for it itself.
 void set_logo_own_entry(bool on);
+
+// The words of a text label (the game's or the mod's own), false when unknown. Script thread.
+bool game_text(uint32_t label, std::string& out);
 
 } // namespace extshops

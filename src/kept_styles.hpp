@@ -40,8 +40,50 @@ struct KeptStylesOptions {
     bool makeup_replace = true;
     bool start_refresh = true;               // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
     bool tidy_old_styles = true;             // [Developer] tidy_old_styles: once per session, owned but unworn NPC make-ups and nails are used up
-    bool unworn_grillz = true;               // [Developer] unworn_grillz: a kept NPC grill the inventory holds but does not wear leaves the list
+    bool unworn_grillz = true;               // [Developer] unworn_grillz: a kept NPC grill not worn right after the studio leaves the list
+    // ini tattoo_hair: in a tattoo studio's Head & Neck the previews show a short hairstyle (tattoo_hair_lucia,
+    // tattoo_hair_jason: the game's hairstyle item), so that face and neck can be seen. Never on the player's look.
+    bool tattoo_hair = true;
+    uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
+    uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
 };
+
+// The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
+// piercings, optionally a beard with a random colour. Picks from every NPC style the game has loaded and from the
+// game's own styles the character owns (those are put on through the inventory, so the game keeps them); each NPC style
+// weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
+// What a roll changes (0.32.45): everything, or one kind only.
+enum class RandomWhat { All, Hair, Tattoos, Piercings, Makeup, Beard, Count };
+const char* random_what_name(RandomWhat w);
+
+struct RandomLookOptions {
+    bool beard = false;         // also a beard and a beard colour (Jason only)
+    int tattoos_max = 8;        // 0..tattoos_max tattoos
+    int piercings_max = 4;      // 0..piercings_max piercings
+    int loop_seconds = 10;      // the loop's interval
+    int makeup_chance = 80;     // percent: one make-up
+    int npc_weight = 150;       // an NPC style's weight against a game style's 100
+    bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
+    // 0.32.30, controller: hold pad_hold + press pad_toggle = random mode on/off; while on, plain pad_new = a new
+    // look, pad_loop = loop on/off. The mod hides these buttons from the game (VISE proxy suppress mask).
+    uint16_t pad_hold = 0x0080;   // R3 (right stick click)
+    uint16_t pad_toggle = 0x0001; // D-pad up
+    uint16_t pad_new = 0x0008;    // D-pad right
+    uint16_t pad_loop = 0x0004;   // D-pad left
+    uint16_t pad_next = 0x0001;   // D-pad up: next kind to randomize (while on)
+    uint16_t pad_prev = 0x0002;   // D-pad down: previous kind
+    bool pad_messages = true;
+    bool panel = true;          // a panel with the settings and buttons while random mode is on   // a card with the logo for each
+};
+void kept_styles_set_random(const RandomLookOptions& o);
+void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen
+void kept_styles_random_loop(bool on); // a new random look every loop_seconds while on (not kept over a game start; turns random mode on)
+// Random mode (0.32.17): on = the look is backed up (also to RandomLookBackup.txt), everything reset, a random look
+// put on; off = the backed-up look again. A backup left from an earlier session is put back once in game.
+void kept_styles_random_mode(bool on);
+// Called when the controller changes the mode or the loop (the menu's toggles follow).
+void kept_styles_on_random_state(void (*fn)(bool on, bool loop));
+void kept_styles_shutdown(); // stops the controller thread
 
 // Reads the kept styles from `file` (KeptStyles.txt).
 void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log)(const std::string&));
@@ -61,6 +103,7 @@ void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
 bool other_mod_changes_look();
+bool shop_menu_open(); // a style shop's menu is open (its own ped is there)
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
 uint32_t last_previewed_kit();
