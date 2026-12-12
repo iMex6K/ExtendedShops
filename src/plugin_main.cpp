@@ -39,6 +39,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cwchar>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,8 @@ bool g_companion_look = true; // [Developer] companion_look=0
 bool g_start_refresh = true; // [Developer] start_refresh=0
 bool g_tidy_old_styles = true; // [Developer] tidy_old_styles=0
 bool g_unworn_grillz = true; // [Developer] unworn_grillz=0
+bool g_tattoo_hair = true; // [ExtendedShops] tattoo_hair=0
+uint32_t g_tattoo_hair_jason = 0x1DB87671u, g_tattoo_hair_lucia = 0xFE4ADA00u; // tattoo_hair_jason / _lucia (hex)
 bool g_applied_fix = true; // [Developer] applied_fix=0
 bool g_wheel_look = true; // [Developer] wheel_look=0
 bool g_makeup_replace = true; // [Developer] makeup_replace=0
@@ -61,11 +64,12 @@ bool g_outfit_repair = false; // [Developer] outfit_repair=1: see kept_styles re
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 {
     return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
-            g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_applied_fix, g_companion_look, g_wheel_look, g_makeup_replace, g_start_refresh, g_tidy_old_styles, g_unworn_grillz};
+            g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_applied_fix, g_companion_look, g_wheel_look, g_makeup_replace, g_start_refresh, g_tidy_old_styles, g_unworn_grillz,
+            g_tattoo_hair, g_tattoo_hair_jason, g_tattoo_hair_lucia};
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.20";
+constexpr const char* kVersion = "0.32.23";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -636,6 +640,17 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_start_refresh = GetPrivateProfileIntW(L"Developer", L"start_refresh", 1, g_ini.c_str()) != 0;
     g_tidy_old_styles = GetPrivateProfileIntW(L"Developer", L"tidy_old_styles", 1, g_ini.c_str()) != 0;
     g_unworn_grillz = GetPrivateProfileIntW(L"Developer", L"unworn_grillz", 1, g_ini.c_str()) != 0;
+    g_tattoo_hair = GetPrivateProfileIntW(L"ExtendedShops", L"tattoo_hair", 1, g_ini.c_str()) != 0;
+    {
+        const auto hex = [&](const wchar_t* key, uint32_t fallback) {
+            wchar_t b[32] = {};
+            GetPrivateProfileStringW(L"ExtendedShops", key, L"", b, 32, g_ini.c_str());
+            const uint32_t v = static_cast<uint32_t>(std::wcstoul(b, nullptr, 16));
+            return v ? v : fallback;
+        };
+        g_tattoo_hair_jason = hex(L"tattoo_hair_jason", 0x1DB87671u);
+        g_tattoo_hair_lucia = hex(L"tattoo_hair_lucia", 0xFE4ADA00u);
+    }
     g_applied_fix = GetPrivateProfileIntW(L"Developer", L"applied_fix", 1, g_ini.c_str()) != 0;
     g_wheel_look = GetPrivateProfileIntW(L"Developer", L"wheel_look", 1, g_ini.c_str()) != 0;
     g_makeup_replace = GetPrivateProfileIntW(L"Developer", L"makeup_replace", 1, g_ini.c_str()) != 0;

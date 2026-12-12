@@ -30,6 +30,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
 void remove_hooks();
 // Game items whose camera an NPC tattoo of the studio's current row can borrow (tattoo_camera.cpp).
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio);
+// Whether a tattoo studio's Head & Neck list (any of its tabs) was the list asked for last.
+bool studio_head_neck_open();
 
 // The PNG shown on tiles of NPC styles (see mod_picture.hpp). Call before install_hooks.
 void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);
