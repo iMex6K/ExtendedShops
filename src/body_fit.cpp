@@ -595,6 +595,29 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         g_rig = rig;
         since = 10.0;
     }
+    // Converted files go on as early as possible (before the models stream in): until the played body is known,
+    // the body of the last session is assumed (last_body.txt beside converted.txt).
+    static int last_rig = -1;
+    if (last_rig < 0) {
+        last_rig = 0;
+        if (FILE* f = fopen((g_dir_utf8 + "last_body.txt").c_str(), "r")) {
+            if (fscanf(f, "%d", &last_rig) != 1 || last_rig < 0 || last_rig > 2)
+                last_rig = 0;
+            fclose(f);
+        }
+    }
+    if (rig && rig != last_rig) {
+        last_rig = rig;
+        if (FILE* f = fopen((g_dir_utf8 + "last_body.txt").c_str(), "w")) {
+            fprintf(f, "%d\n", rig);
+            fclose(f);
+        }
+    }
+    static double since_repl = 2.0;
+    if (!rig && g_base && !g_repl.empty() && (since_repl += dt) >= 2.0) {
+        since_repl = 0.0;
+        repl_tick(g_on ? last_rig : 0);
+    }
     if (!rig || !g_base)
         return reload;
     static double since_clear = 0.0;
