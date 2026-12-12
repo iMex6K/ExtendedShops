@@ -4,6 +4,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -26,13 +27,19 @@ bool readable(uintptr_t p, size_t n)
         return false;
     return p + n <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
 }
+// Copies through ReadProcessMemory: a page the game frees between a check and the copy fails the call, it does not
+// fault the game.
+bool copy(void* dst, uintptr_t src, size_t n)
+{
+    if (src < 0x10000 || src > 0x00007FFFFFFFFFFFull)
+        return false;
+    SIZE_T got = 0;
+    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(src), dst, n, &got) && got == n;
+}
 template <typename T>
 bool rd(uintptr_t p, T& out)
 {
-    if (!readable(p, sizeof(T)))
-        return false;
-    std::memcpy(&out, reinterpret_cast<const void*>(p), sizeof(T));
-    return true;
+    return copy(&out, p, sizeof(T));
 }
 
 uint32_t joaat(const char* s)
@@ -88,9 +95,8 @@ void qrot(const float* q, const float* v, float* o) // rotates v by unit quatern
 std::string hex_bytes(uintptr_t p, size_t n)
 {
     std::vector<uint8_t> b(n);
-    if (!readable(p, n))
+    if (!copy(b.data(), p, n))
         return "(unreadable)";
-    std::memcpy(b.data(), reinterpret_cast<const void*>(p), n);
     std::string out;
     char t[4];
     for (size_t i = 0; i < n; ++i) {
@@ -290,9 +296,8 @@ struct Blob {
 bool parse_blob(uintptr_t at, Blob& o)
 {
     uint8_t b[0x80];
-    if (!fast_readable(at, sizeof b))
+    if (!fast_readable(at, sizeof b) || !copy(b, at, sizeof b))
         return false;
-    std::memcpy(b, reinterpret_cast<const void*>(at), sizeof b);
     uint32_t w0;
     std::memcpy(&w0, b, 4);
     if (w0 != 0x4042)
@@ -311,11 +316,11 @@ bool parse_blob(uintptr_t at, Blob& o)
     o.n = (mn - 0x80) / 8;
     std::memcpy(o.base, b + 0x60, 12);
     std::memcpy(o.step, b + 0x70, 12);
-    if (o.n == 0 || o.n > 400000 || !fast_readable(at + 0x80, size_t(o.n) * 8))
+    std::vector<uint64_t> w(o.n > 400000 ? 0 : o.n);
+    if (o.n == 0 || o.n > 400000 || !copy(w.data(), at + 0x80, size_t(o.n) * 8))
         return false;
     for (int k = 0; k < 3; ++k)
         o.lo[k] = 1e9f, o.hi[k] = -1e9f;
-    const auto* w = reinterpret_cast<const uint64_t*>(at + 0x80);
     for (uint32_t i = 0; i < o.n; ++i) {
         const uint64_t q = w[i];
         const uint32_t qa = static_cast<uint32_t>((((q >> 16) & 0xffff) << 8) | (q & 0xff));
@@ -328,35 +333,88 @@ bool parse_blob(uintptr_t at, Blob& o)
     return true;
 }
 
-// Vertex blobs one or two pointers away from a model.
+// The resource reservation an address lies in (all regions with its allocation base).
+bool reservation_of(uintptr_t at, uintptr_t& lo, uintptr_t& hi)
+{
+    static uintptr_t slo = 0, shi = 0;
+    if (at >= slo && at < shi) {
+        lo = slo, hi = shi;
+        return true;
+    }
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!VirtualQuery(reinterpret_cast<const void*>(at), &mbi, sizeof mbi) || !mbi.AllocationBase)
+        return false;
+    const uintptr_t ab = reinterpret_cast<uintptr_t>(mbi.AllocationBase);
+    uintptr_t a = ab;
+    MEMORY_BASIC_INFORMATION m2{};
+    for (int guard = 0; guard < 400000 && VirtualQuery(reinterpret_cast<const void*>(a), &m2, sizeof m2) == sizeof m2 &&
+                        reinterpret_cast<uintptr_t>(m2.AllocationBase) == ab;
+         ++guard)
+        a = reinterpret_cast<uintptr_t>(m2.BaseAddress) + m2.RegionSize;
+    slo = ab, shi = a, lo = ab, hi = a;
+    return a > ab;
+}
+
+struct Box {
+    float lo[3] = {}, hi[3] = {}; // x side, y (the face looks to -y), z up
+    float w() const { return hi[0] - lo[0]; }
+    float d() const { return hi[1] - lo[1]; }
+    float h() const { return hi[2] - lo[2]; }
+    float cz() const { return (lo[2] + hi[2]) / 2; }
+    float cx() const { return (lo[0] + hi[0]) / 2; }
+};
+bool model_box(uintptr_t model, Box& b)
+{
+    float f[8];
+    if (!copy(f, model + 0x30, sizeof f))
+        return false;
+    for (int k = 0; k < 3; ++k)
+        b.lo[k] = f[k], b.hi[k] = f[4 + k];
+    return std::isfinite(b.lo[0] + b.lo[1] + b.lo[2] + b.hi[0] + b.hi[1] + b.hi[2]) && b.w() >= 0 && b.h() >= 0;
+}
+
+// Vertex blobs of a model: pointers followed inside the resource memory (as Modmee's fm_walk_thread), a blob counts
+// when its decoded bounds are the model's own bounds.
 std::vector<Blob> blobs_of(uintptr_t model)
 {
     std::vector<Blob> out;
-    std::vector<uintptr_t> seen;
-    auto scan = [&](uintptr_t at, int depth, auto& self) -> void {
-        if (!fast_readable(at, 0x200))
-            return;
-        uint64_t q[0x40];
-        std::memcpy(q, reinterpret_cast<const void*>(at), sizeof q);
-        for (uint64_t v : q) {
-            if (v < 0x10000 || (v & 7) || v > 0x00007FFFFFFFFFFFull)
-                continue;
-            bool known = false;
-            for (uintptr_t s : seen)
-                known = known || s == v;
-            if (known || seen.size() > 400)
-                continue;
-            seen.push_back(v);
-            Blob b;
-            if (parse_blob(v, b)) {
-                out.push_back(b);
-                continue;
-            }
-            if (depth < 2)
-                self(v, depth + 1, self);
-        }
+    Box mb;
+    uintptr_t lo = 0, hi = 0;
+    if (!model_box(model, mb) || !reservation_of(model, lo, hi))
+        return out;
+    struct Node {
+        uintptr_t at;
+        int depth;
     };
-    scan(model, 1, scan);
+    std::vector<Node> q{{model, 0}};
+    std::unordered_map<uintptr_t, bool> seen{{model, true}};
+    uint64_t buf[0x80];
+    for (size_t i = 0; i < q.size() && q.size() < 6000 && out.size() < 8; ++i) {
+        size_t len = sizeof buf;
+        while (len >= 0x40 && !copy(buf, q[i].at, len))
+            len /= 2;
+        if (len < 0x40)
+            continue;
+        for (size_t k = 0; k < len / 8; ++k) {
+            const uint64_t v = buf[k];
+            if (v < lo || v >= hi || (v & 7) || !seen.emplace(v, true).second)
+                continue;
+            if ((v & 0xFF) == 0) {
+                uint32_t w0 = 0;
+                Blob bl;
+                if (rd(v, w0) && w0 == 0x4042 && parse_blob(v, bl)) {
+                    bool same = true;
+                    for (int a = 0; a < 3; ++a)
+                        same = same && std::fabs(bl.lo[a] - mb.lo[a]) < 0.01f && std::fabs(bl.hi[a] - mb.hi[a]) < 0.01f;
+                    if (same)
+                        out.push_back(bl);
+                    continue;
+                }
+            }
+            if (q[i].depth < 6)
+                q.push_back({v, q[i].depth + 1});
+        }
+    }
     return out;
 }
 
@@ -389,7 +447,14 @@ void dump_meshes(const std::vector<Piece>& pieces, void (*log)(const std::string
         log("mesh probe: piece " + std::to_string(e) + " entry " + hex_bytes(p.entry, 0x50));
         if (!p.model)
             continue;
-        log("mesh probe:   model " + std::to_string(p.model) + ": " + hex_bytes(p.model, 0x100));
+        Box mb;
+        if (model_box(p.model, mb)) {
+            std::snprintf(line, sizeof line, "mesh probe:   model %p: x %.3f..%.3f y %.3f..%.3f z %.3f..%.3f",
+                          reinterpret_cast<void*>(p.model), mb.lo[0], mb.hi[0], mb.lo[1], mb.hi[1], mb.lo[2], mb.hi[2]);
+            log(line);
+        }
+        if (mb.hi[2] < 1.3f)
+            continue; // only the head's pieces are searched for their vertices
         for (const Blob& b : blobs_of(p.model)) {
             std::snprintf(line, sizeof line,
                           "mesh probe:   blob %p: %u vertices, base %.5f %.5f %.5f step %.6g %.6g %.6g; x %.4f..%.4f y %.4f..%.4f "
@@ -400,6 +465,93 @@ void dump_meshes(const std::vector<Piece>& pieces, void (*log)(const std::string
         }
     }
 }
+
+// ---- fit test (developer menu): an NPC grill moved onto the player's own teeth --------------------------------------
+// The NPC pieces are drawn at the height of the NPC they were made for (their positions are in that NPC's model
+// space). The test takes the grill-sized piece above the player's own mouth piece and moves its vertex blob's base
+// (header +0x60, base of the decoded positions) so it lines up with the mouth piece. Undo puts the base back.
+struct Moved {
+    uintptr_t blob = 0;
+    float base[3] = {};
+};
+std::vector<Moved> g_moved;
+std::atomic<int> g_fit_request{0};
+
+bool write_mem(uintptr_t at, const void* src, size_t n)
+{
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(at), src, n, &done) && done == n;
+}
+
+void fit_undo(void (*log)(const std::string&))
+{
+    int back = 0;
+    for (const Moved& m : g_moved) {
+        uint32_t w0 = 0;
+        if (rd(m.blob, w0) && w0 == 0x4042 && write_mem(m.blob + 0x60, m.base, sizeof m.base))
+            ++back;
+    }
+    log("fit test: " + std::to_string(back) + " of " + std::to_string(g_moved.size()) + " moved blobs put back");
+    g_moved.clear();
+}
+
+void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&))
+{
+    if (!g_moved.empty())
+        fit_undo(log);
+    struct Cand {
+        uintptr_t model;
+        Box b;
+    };
+    std::vector<Cand> c;
+    for (const Piece& p : pieces) {
+        Box b;
+        if (p.model && model_box(p.model, b) && b.w() > 0.045f && b.w() < 0.09f && b.d() > 0.02f && b.d() < 0.09f && b.h() > 0.012f &&
+            b.h() < 0.06f && std::fabs(b.cx()) < 0.01f && b.lo[2] > 1.2f)
+            c.push_back({p.model, b});
+    }
+    char line[400];
+    for (const Cand& k : c) {
+        std::snprintf(line, sizeof line, "fit test: mouth-sized piece %p x %.3f..%.3f y %.3f..%.3f z %.3f..%.3f",
+                      reinterpret_cast<void*>(k.model), k.b.lo[0], k.b.hi[0], k.b.lo[1], k.b.hi[1], k.b.lo[2], k.b.hi[2]);
+        log(line);
+    }
+    if (c.size() < 2) {
+        log("fit test: needs the player's own mouth piece and a grill above it - found " + std::to_string(c.size()));
+        return;
+    }
+    const Cand* mouth = &c[0];
+    const Cand* grill = &c[0];
+    for (const Cand& k : c) {
+        if (k.b.cz() < mouth->b.cz())
+            mouth = &k;
+        if (k.b.cz() > grill->b.cz())
+            grill = &k;
+    }
+    const float dz = mouth->b.cz() - grill->b.cz(), dy = mouth->b.lo[1] - grill->b.lo[1];
+    std::snprintf(line, sizeof line, "fit test: grill %p moves by y %.4f z %.4f onto the mouth piece %p", reinterpret_cast<void*>(grill->model),
+                  dy, dz, reinterpret_cast<void*>(mouth->model));
+    log(line);
+    if (dz > -0.01f) {
+        log("fit test: the grill is not above the mouth - nothing moved");
+        return;
+    }
+    for (const Blob& bl : blobs_of(grill->model)) {
+        Moved m;
+        m.blob = bl.at;
+        std::memcpy(m.base, bl.base, sizeof m.base);
+        float nb[3] = {bl.base[0] + dz, bl.base[1] + dy, bl.base[2]}; // base[0] = z (up), base[1] = y, base[2] = x
+        if (write_mem(bl.at + 0x60, nb, sizeof nb)) {
+            g_moved.push_back(m);
+            std::snprintf(line, sizeof line, "fit test: blob %p (%u vertices) base %.5f %.5f -> %.5f %.5f", reinterpret_cast<void*>(bl.at), bl.n,
+                          bl.base[0], bl.base[1], nb[0], nb[1]);
+            log(line);
+        }
+    }
+    if (g_moved.empty())
+        log("fit test: no vertex blob of the grill found - nothing moved");
+}
+
 std::string g_mesh_seen, g_mesh_logged;
 double g_mesh_stable = 0.0;
 
@@ -409,6 +561,8 @@ bool g_body_done = false;
 
 } // namespace
 
+void fit_test_request(int what) { g_fit_request.store(what); }
+
 void skeleton_probe_tick(uintptr_t image_base, double dt, void (*log)(const std::string&))
 {
     g_since += dt;
@@ -416,8 +570,16 @@ void skeleton_probe_tick(uintptr_t image_base, double dt, void (*log)(const std:
         return;
     const double step = g_since;
     g_since = 0.0;
+    g_reg = Region{}; // regions can change between ticks
     std::vector<Piece> pieces;
-    if (pieces_of(image_base, pieces)) {
+    const bool have_pieces = pieces_of(image_base, pieces);
+    if (const int req = g_fit_request.exchange(0)) {
+        if (req == 1 && have_pieces)
+            fit_apply(pieces, log);
+        else if (req == 2)
+            fit_undo(log);
+    }
+    if (have_pieces) {
         std::string msig;
         for (const Piece& p : pieces)
             msig += std::to_string(p.model) + ",";
