@@ -323,7 +323,8 @@ void body_fit_probe_log(const char* when)
 {
     std::lock_guard<std::mutex> l(g_mx);
     if (g_log && g_probe.to)
-        g_log(std::string("convert probe ") + when + ": converted " + load_state(g_probe.to) + "; original " + load_state(g_probe.from));
+        g_log(std::string("convert probe ") + when + ": converted " + load_state(g_probe.to) + "; original " + load_state(g_probe.from) +
+              "; Lucia's grill " + load_state(0x9B29D574E588E437ull) + "; Jason's grill " + load_state(0x2767914AD41EAA07ull));
 }
 void body_fit_probe_end(uint32_t kit)
 {
