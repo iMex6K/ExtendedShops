@@ -616,7 +616,9 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcTattooTabNode + 8, 0x362DF68Bu, true, false, -1, kAllPages, "tattoos, right leg"},
     {kNpcTattooTabNode + 9, 0xB4A6AD3Eu, true, false, -1, kAllPages, "tattoos, left leg back"},
     {kNpcTattooTabNode + 10, 0x04E63643u, true, false, -1, kAllPages, "tattoos, right leg back"},
-    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, -1, kAllPages, "piercings"},
+    // Piercings: every NPC piercing (235 of 293 have kit category 1B2AE76C, which only story piercings outside the
+    // studio rows have, so by category the tab held 52).
+    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages, "piercings"},
 };
 // shop type << 32 | node: the nodes of the game's whose NPC styles are in a tab of the mod's instead.
 SafeMutex g_kind_rows_mutex;
@@ -1085,7 +1087,9 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         // The menu leaves out tiles whose kit the game has not loaded, so such a tile is never bound and would never
         // ask for its NPC outfit: a barber's kind tab asks for all of its styles' outfits when it is made (make-up:
         // 218 styles in 47 models; with on-demand loading only the ~138 already loaded were shown, 0.32.1).
-        if (barber && t->group >= 0)
+        // Studios: Head & Neck (~70 models) and Piercings (~26) too; the body zones would want hundreds of models
+        // together (0.28.0 crashed with 517), their tiles still come as the kits get loaded.
+        if ((barber && t->group >= 0) || (studio && (head || t->node == kNpcPiercingTabNode)))
             for (const SetEntry& e : made.list)
                 npc_outfit_wanted(e.item);
         if (g_log) {
