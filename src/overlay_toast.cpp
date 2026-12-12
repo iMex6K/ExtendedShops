@@ -603,6 +603,47 @@ void side_build()
                     rows_h = ch;
                 }
                 y += rows_h + u / 2;
+            } else if (k == L'[' && rest.size() >= 2) {
+                // 0.32.102: a menu row "[<sel><type>|label|value": type c = tick on, o = tick off, v = value
+                const bool sel = rest[0] == L'1';
+                const wchar_t type = rest[1];
+                const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
+                const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
+                const std::wstring value = parts.size() > 2 && type == L'v' ? L"\x2039 " + parts[2] + L" \x203A" : std::wstring();
+                const SIZE ls = measure(f_line, label), vs = measure(f_chip, value);
+                const int row = ls.cy + u / 2, box = ls.cy * 7 / 10;
+                const int row_w = std::max<int>({u * 26, static_cast<int>(box + u + ls.cx + u), static_cast<int>(std::max<int>(ls.cx + u * 2, u * 12) + vs.cx + u)});
+                if (draw) {
+                    if (sel)
+                        round_box(x0 - u / 2, y, std::max(row_w, w - pad - u / 2 - x0 + u / 2), row, RGB(70, 40, 62), kAccent);
+                    const int by = y + (row - box) / 2, tx = x0 + box + u;
+                    if (type == L'c' || type == L'o') {
+                        const bool on = type == L'c';
+                        HBRUSH b = CreateSolidBrush(on ? kGreen : kPanel);
+                        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 6), on ? kGreen : kDim);
+                        HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
+                        RoundRect(mem, x0, by, x0 + box, by + box, box / 3, box / 3);
+                        SelectObject(mem, ob);
+                        SelectObject(mem, op);
+                        DeleteObject(b);
+                        DeleteObject(pen);
+                        if (on) {
+                            HPEN tick = CreatePen(PS_SOLID, std::max(2, u / 4), kPanel);
+                            HGDIOBJ ot = SelectObject(mem, tick);
+                            MoveToEx(mem, x0 + box / 4, by + box / 2, nullptr);
+                            LineTo(mem, x0 + box * 2 / 5, by + box * 3 / 4);
+                            LineTo(mem, x0 + box * 3 / 4, by + box / 4);
+                            SelectObject(mem, ot);
+                            DeleteObject(tick);
+                        }
+                        text_at(f_line, on ? kTitle : kDim, tx, y + (row - ls.cy) / 2, label);
+                    } else {
+                        text_at(f_line, kLine, x0, y + (row - ls.cy) / 2, label);
+                        text_at(f_chip, kAccent, x0 + std::max<int>(ls.cx + u * 2, u * 12), y + (row - vs.cy) / 2, value);
+                    }
+                }
+                right = std::max<int>(right, x0 + row_w);
+                y += row + u / 6;
             } else if (k == L'>') {
                 const std::vector<std::wstring> parts = split(rest, L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
