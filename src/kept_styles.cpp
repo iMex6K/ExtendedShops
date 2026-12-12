@@ -3765,7 +3765,7 @@ void pad_thread_main()
         last = now;
         uint16_t want = 0;
         if (o.pad_hold && (now & o.pad_hold) == o.pad_hold) {
-            want = static_cast<uint16_t>(o.pad_hold | 0x000F | (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
+            want = static_cast<uint16_t>(o.pad_hold | 0x000F | (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear | o.pad_include) : 0));
             if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
             else if (o.pad_hide && (pressed & o.pad_hide) && g_random_on.load(std::memory_order_relaxed))
@@ -3778,6 +3778,8 @@ void pad_thread_main()
                 g_pad_events.fetch_or(256);
             else if (o.pad_underwear && (pressed & o.pad_underwear) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(512);
+            else if (o.pad_include && (pressed & o.pad_include) && g_random_on.load(std::memory_order_relaxed))
+                g_pad_events.fetch_or(1024);
             // 0.32.85: with random mode off, R3 + D-pad right / left steps the studio camera of an NPC tattoo
             // (tattoo_camera.cpp; Nico 2026-12-12: same combo as the random look).
             else if (!g_random_on.load(std::memory_order_relaxed) && (pressed & 0x0008))
@@ -3842,6 +3844,27 @@ std::string pad_name(uint16_t b)
             out += (out.empty() ? "" : " + ") + std::string(n);
     return out.empty() ? "-" : out;
 }
+
+// 0.32.98: index of the "Everything" switch of a kind (menu order), -1 for none.
+int random_include_index(RandomWhat w)
+{
+    switch (w) {
+    case RandomWhat::Hair: return 0;
+    case RandomWhat::HairColour: return 1;
+    case RandomWhat::Makeup: return 2;
+    case RandomWhat::Tattoos: return 3;
+    case RandomWhat::Piercings: return 4;
+    case RandomWhat::Grillz: return 5;
+    default: return -1;
+    }
+}
+bool random_include_on(int i)
+{
+    const RandomLookOptions& o = g_random;
+    const bool v[] = {o.inc_hair, o.inc_hair_colour, o.inc_makeup, o.inc_tattoos, o.inc_piercings, o.inc_grillz};
+    return i >= 0 && i < 6 ? v[i] : true;
+}
+std::atomic<int> g_include_change{-1};
 
 const char* random_what_title(RandomWhat w)
 {
@@ -3917,6 +3940,11 @@ void random_panel_tick()
         ">" + pad_name(o.pad_loop) + "|Loop on / off\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_style) + "|Style\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_underwear) + "|Underwear only\n" +
+        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_include) + "|" +
+            (what == RandomWhat::All ? std::string("Kind in / out of Everything")
+             : (what == RandomWhat::Beard || what == RandomWhat::BeardColour ? o.beard : random_include_on(random_include_index(what)))
+                 ? std::string("In Everything: yes")
+                 : std::string("In Everything: NO")) + "\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_back) + "|Look before\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_keep) + "|Keep this look\n" +
         ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel\n" +
@@ -4569,6 +4597,30 @@ void random_pad_tick(const vise::Host& host)
     if (ev & 256) {
         kept_styles_random_style_next();
         random_message(host, std::string("Random look style: ") + kept_styles_random_style_name());
+        return;
+    }
+    if (ev & 1024) {
+        // 0.32.98 (Nico: tags on the controller): the kind shown in the panel in or out of "Everything".
+        const auto what = static_cast<RandomWhat>(g_random_what.load());
+        const int idx = random_include_index(what);
+        if (what == RandomWhat::Beard || what == RandomWhat::BeardColour) {
+            g_random.beard = !g_random.beard;
+            g_random_include_gen.fetch_add(1);
+            play_sound_cue(g_random.beard ? SoundCue::Up : SoundCue::Down);
+            random_message(host, g_random.beard ? "Beard: in Everything" : "Beard: not in Everything");
+            g_include_change = 6 | (g_random.beard ? 256 : 0);
+            return;
+        }
+        if (idx < 0) {
+            play_sound_cue(SoundCue::Tick);
+            random_message(host, "Pick a kind first (D-pad up / down), then this switches it in or out of Everything");
+            return;
+        }
+        const bool on = !random_include_on(idx);
+        kept_styles_set_random_include(idx, on);
+        g_include_change = idx | (on ? 256 : 0);
+        random_message(host, std::string(random_what_title(what)) + (on ? ": in Everything" : ": not in Everything"));
+        log("random look: %s %s Everything (controller)", random_what_title(what), on ? "back in" : "out of");
         return;
     }
     if (ev & 512) {
@@ -5417,6 +5469,8 @@ void kept_styles_set_random_include(int kind, bool on)
     g_random_include_gen.fetch_add(1);
     play_sound_cue(on ? SoundCue::Up : SoundCue::Down);
 }
+
+int kept_styles_take_include_change() { return g_include_change.exchange(-1); }
 
 int kept_styles_loop_seconds() { return std::max(3, g_random.loop_seconds); }
 void kept_styles_set_loop_seconds(int seconds)
