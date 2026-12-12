@@ -1,6 +1,7 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
 #include "notify.hpp"
+#include "overlay_toast.hpp"
 #include "shop_item_kinds.hpp"
 #include "npc_outfits.hpp"
 #include "item_tables.hpp"
@@ -916,7 +917,7 @@ void run_kit_probe(const vise::Host& host, EntityHandle ped)
         }
         saved = 0;
         log("kit probe: all samples shown, the look from before %s", taken ? "is loaded again" : "could NOT be loaded");
-        show_hint(host, "ExtendedShops", "Kit test finished", 5.0f);
+        show_message(host, "ExtendedShops", "Kit test finished", 5.0f);
         phase = 2;
         return;
     }
@@ -958,7 +959,7 @@ void run_kit_probe(const vise::Host& host, EntityHandle ped)
         taken ? "handed to the game" : "NOT taken");
     char body[96];
     std::snprintf(body, sizeof body, "%zu/%zu  %08X  %s", next, kCount, s.kit, s.group);
-    show_hint(host, "Kit test", body, static_cast<float>(kKitProbeHold - 1.0));
+    show_message(host, "Kit test", body, static_cast<float>(kKitProbeHold - 1.0));
 }
 
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
@@ -2560,7 +2561,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     if (quiet)
         return;
     if (!g_options.removed_text.empty() &&
-        !(g_options.removed_alert && show_alert(find_game_image(), g_options.removed_text, g_log)) &&
+        !(g_options.removed_alert && !overlay_ready() && show_alert(find_game_image(), g_options.removed_text, g_log)) &&
         !show_shop_hint(host, g_options.mod_name, g_options.removed_text, 6.0f))
         show_message(host, g_options.mod_name, g_options.removed_text, 7.0f, g_log);
     else if (!g_options.removed_text.empty() && !g_options.removed_alert)
