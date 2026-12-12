@@ -13,6 +13,7 @@
 #include "game_image.hpp"
 #include "hook_times.hpp"
 #include "item_tables.hpp"
+#include "tattoo_camera.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "kept_styles.hpp"
@@ -46,6 +47,7 @@ bool g_menu_look_fix = true; // [Developer] menu_look_fix=0 switches it off
 bool g_companion_look = true; // [Developer] companion_look=0
 bool g_start_refresh = true; // [Developer] start_refresh=0
 bool g_tidy_old_styles = true; // [Developer] tidy_old_styles=0
+bool g_unworn_grillz = true; // [Developer] unworn_grillz=0
 bool g_applied_fix = true; // [Developer] applied_fix=0
 bool g_wheel_look = true; // [Developer] wheel_look=0
 bool g_makeup_replace = true; // [Developer] makeup_replace=0
@@ -55,11 +57,11 @@ bool g_outfit_repair = false; // [Developer] outfit_repair=1: see kept_styles re
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 {
     return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
-            g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_applied_fix, g_companion_look, g_wheel_look, g_makeup_replace, g_start_refresh, g_tidy_old_styles};
+            g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_applied_fix, g_companion_look, g_wheel_look, g_makeup_replace, g_start_refresh, g_tidy_old_styles, g_unworn_grillz};
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.29.18";
+constexpr const char* kVersion = "0.32.10";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -276,10 +278,26 @@ void VISE_CALL on_tick(void*, double dt)
     const bool npc_styles = s.enabled && s.npc_styles;
     extshops::tick_step("NPC outfits");
     extshops::npc_outfits_tick(g_image_base, dt, {npc_styles && s.npc_outfits, npc_styles && s.face_tattoos, npc_styles && s.preload_npc_outfits}, &log_line);
+    // NPC piercings get a metal once their kits are in the store (they come and go with NPC outfits).
+    if (npc_styles && s.piercing_metal) {
+        static double since = 0.0;
+        since += dt;
+        if (since >= 2.0) {
+            since = 0.0;
+            extshops::tick_step("piercing metal");
+            size_t in_store = 0;
+            const size_t changed = extshops::give_npc_piercings_material(g_image_base, 0x2CD39019u, &in_store);
+            if (changed)
+                log_line("NPC piercings: " + std::to_string(changed) + " got silver as their metal (" +
+                         std::to_string(in_store) + " NPC piercings in the kit store)");
+        }
+    }
     extshops::tick_step("kept styles");
     extshops::kept_styles_tick(vise::Host(g_host), dt);
     extshops::tick_step("shop hint");
     extshops::shop_hint_tick(vise::Host(g_host));
+    if (npc_styles)
+        extshops::tattoo_camera_tick(vise::Host(g_host));
     // The logo is in the game's picture store two seconds after the player is in the game: the start message's
     // card shows it, and the first shop menu need not wait for it.
     if (s.enabled && s.logo) {
@@ -477,7 +495,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
-                                   extshops::load_text(g_ini, L"npc_tab", L"NPCs"));
+                                   extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair);
+    extshops::item_texts_add(extshops::kNpcHairVariantTabNode, extshops::load_text(g_ini, L"variants_tab", L"Variants"));
     for (uint32_t tab : {extshops::kBeardColorOwnTabNode, extshops::kGrillzOwnTabNode})
         extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", L"Standard"));
     g_saved_hair_template = extshops::load_hair_template(g_ini);
@@ -491,12 +510,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_companion_look = GetPrivateProfileIntW(L"Developer", L"companion_look", 1, g_ini.c_str()) != 0;
     g_start_refresh = GetPrivateProfileIntW(L"Developer", L"start_refresh", 1, g_ini.c_str()) != 0;
     g_tidy_old_styles = GetPrivateProfileIntW(L"Developer", L"tidy_old_styles", 1, g_ini.c_str()) != 0;
+    g_unworn_grillz = GetPrivateProfileIntW(L"Developer", L"unworn_grillz", 1, g_ini.c_str()) != 0;
     g_applied_fix = GetPrivateProfileIntW(L"Developer", L"applied_fix", 1, g_ini.c_str()) != 0;
     g_wheel_look = GetPrivateProfileIntW(L"Developer", L"wheel_look", 1, g_ini.c_str()) != 0;
     g_makeup_replace = GetPrivateProfileIntW(L"Developer", L"makeup_replace", 1, g_ini.c_str()) != 0;
     extshops::set_use_up_enabled(GetPrivateProfileIntW(L"Developer", L"use_up_old", 1, g_ini.c_str()) != 0);
     extshops::set_logo_fallback(GetPrivateProfileIntW(L"Developer", L"logo_fallback", 1, g_ini.c_str()) != 0);
     extshops::set_pin_logo_slots(GetPrivateProfileIntW(L"Developer", L"pin_logo_slots", 1, g_ini.c_str()) != 0);
+    extshops::set_logo_own_entry(GetPrivateProfileIntW(L"Developer", L"logo_own_entry", 1, g_ini.c_str()) != 0);
     extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
     g_per_save = GetPrivateProfileIntW(L"Developer", L"per_save", 0, g_ini.c_str()) != 0;
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
@@ -538,7 +559,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         host_log(VISE_LOG_ERROR, "game image 1.0.2.1 not found - plugin disabled");
         return VISE_ERR_UNAVAILABLE;
     }
+    extshops::tattoo_camera_load(g_dir + L"TattooCameras.txt", &log_line);
     extshops::set_logo_file(g_dir + L"logo.png", s.mod_symbol ? g_dir + L"symbol.png" : std::wstring());
+    extshops::mod_picture_swap_red_blue(GetPrivateProfileIntW(L"Developer", L"logo_swap_red_blue", 1, g_ini.c_str()) != 0);
     extshops::mod_picture_fill(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 75, g_ini.c_str())));
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
     log_line(r.details);

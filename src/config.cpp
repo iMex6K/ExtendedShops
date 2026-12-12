@@ -55,6 +55,14 @@ constexpr Switch kSwitches[] = {
     {L"npc_tab", nullptr, &RuleSettings::npc_tab,
      "1: the barbers get a tab of their own for the NPC hairstyles (its title: [Texts] npc_tab); 0: they are in\n"
      ";    the Special tab."},
+    {L"hair_variants_tab", nullptr, &RuleSettings::hair_variants_tab,
+     "1: NPC hairstyles that use the 3D model of a hairstyle the game sells (variants) are in a tab of their own\n"
+     ";    behind the NPC tab (its title: [Texts] variants_tab); the NPC tab keeps the hairstyles only the mod\n"
+     ";    brings. 0: all NPC hairstyles in the NPC tab. Needs npc_tab and a game restart."},
+    {L"compare_hair", nullptr, &RuleSettings::compare_hair,
+     "1 (for sorting out duplicates): the NPC hairstyle tabs are sorted by 3D model, so hairstyles with the same\n"
+     ";    model stand together, and every NPC tile is named with its group (NPC Hairstyle 12 \xc2\xb7 G4). List:\n"
+     ";    docs/styles/hair_duplicates.md. Needs a game restart."},
     {L"npc_kind_tabs", nullptr, &RuleSettings::npc_kind_tabs,
      "1: NPC hair colours and NPC make-up (barbers), NPC tattoos of each body zone and NPC piercings (tattoo\n"
      ";    studios) are in a tab of their own beside the game's tabs; 0: they are mixed into the game's tabs."},
@@ -62,6 +70,9 @@ constexpr Switch kSwitches[] = {
      "1: Facial Hair Color (barbers) and Grillz (tattoo studios), lists without tabs in the game, get two tabs:\n"
      ";    their own items (title: [Texts] own_tab) and the NPC styles; 0: the lists stay as the game has them,\n"
      ";    with the NPC styles mixed in. Needs npc_kind_tabs."},
+    {L"piercing_metal", nullptr, &RuleSettings::piercing_metal,
+     "1: NPC piercings, which come without a metal of their own (the studio shows them black), are silver like\n"
+     ";    most piercings the studios sell; 0: as the game has them."},
     {L"remove_all_tiles", nullptr, &RuleSettings::remove_all_tiles,
      "1: the studios' entries Remove Mod Tattoos and Remove Mod Piercings hold a second tile that takes every\n"
      ";    tattoo / every piercing off, the game's own included (they stay owned)."},
@@ -76,6 +87,12 @@ constexpr Switch kSwitches[] = {
     {L"face_tattoos", L"face_tattoo_npcs", &RuleSettings::face_tattoos,
      "1: the gang face tattoos. The game only has them while an NPC outfit that holds them is loaded, so the mod\n"
      ";    asks the game to keep one outfit of nine NPC models loaded (no NPC is created)."},
+    {L"list_outfits_body_tattoos", nullptr, &RuleSettings::list_outfits_body_tattoos,
+     "1 (in test): NPC body tattoos shown in a studio list also load the NPC outfit that brings them, so all of them\n"
+     ";    appear (the menu hides styles the game has not loaded). Off by default: they are spread over about 400\n"
+     ";    NPC models, and keeping ~500 outfits loaded ended in a game error once (0.28.0)."},
+    {L"npc_brows", nullptr, &RuleSettings::npc_brows,
+     "1: the barbers also list the 158 NPC brows. 0 (default): left out, the game itself lets no one choose brows."},
     {L"npc_body_tattoos", nullptr, &RuleSettings::npc_body_tattoos,
      "1: the NPC tattoos below the head (arms, chest, back, legs ...) as well. 0: only those of head and neck."},
     {L"other_studio_zones", nullptr, &RuleSettings::other_studio_zones,

@@ -40,8 +40,35 @@ Kits that NPCs wear and that are no shop item. The mod gives each a shop entry o
 | Grillz | Tattoo parlours | 6 | 1 |
 | Hair Colour | Barbers | 184 | 184 |
 | Hairstyle | Barbers | 298 | 1 |
+
+The hairstyle row above is the list before 0.29.7. Since 0.29.7 the mod has **741 NPC hairstyles** (443 more that the game keeps in its kit store by itself, `store_styles.txt`); see [Hairstyles: variants and unique](#hairstyles-variants-and-unique).
 | Make-up | Barbers | 218 | 169 |
 | Moustache | Barbers | 1 | 0 |
 | Nails | Nail salon | 190 | 9 |
 | Piercing | Tattoo parlours | 255 | 30 |
 | Tattoo | Tattoo parlours | 75 | 56 |
+
+## Hairstyles: variants and unique
+
+Compared by 3D model (the hair part's drawable in the kit data, `tools/gen_hair_duplicates.py`, full list in
+[`hair_duplicates.md`](hair_duplicates.md)). The game's own hairstyles are not counted.
+
+| | NPC hairstyles | Barber tab |
+|---|---:|---|
+| **Variants**: same 3D model as a hairstyle the game sells (other colour, texture or pattern) | **251** | Variants |
+| **Unique**: no hairstyle of the game has their model | **490** | NPCs |
+| &nbsp;&nbsp;share a model only with other NPC hairstyles | 424 | |
+| &nbsp;&nbsp;model of their own | 42 | |
+| &nbsp;&nbsp;not comparable (in no extracted game file) | 24 | |
+| **All NPC hairstyles** | **741** | |
+
+Of the 443 store hairstyles of 0.29.7, 185 are variants of a game hairstyle; 128 share a model with an older NPC
+hairstyle, 106 only with other store hairstyles, 24 could not be compared.
+
+## All NPC styles: original or variant
+
+Every NPC style against the game's styles, by kit data: [`style_check.md`](style_check.md) (per kit:
+`style_check.csv`, `tools/gen_style_check.py`). In short: 4,768 NPC styles (4,610 in the shops: the 158 NPC brows are left out since 0.32.1, `npc_brows=0`, the game lets no one choose brows); 383 use the model of a game style
+(variants: 251 hairstyles, 74 nails, 52 piercings, 6 grillz), 849 have look data no game style has, and 3,536
+(tattoos, make-up, hair and beard colours, brows; without brows 3,398) can not be compared from the kit data because their texture is not
+named there.

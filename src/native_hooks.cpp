@@ -9,6 +9,7 @@
 #include "item_tables.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
+#include "tattoo_poses.hpp"
 
 #include "catalog_seed.hpp"
 #include "game_calls.hpp"
@@ -17,6 +18,8 @@
 #include "mod_picture.hpp"
 #include "wheel_trace.hpp"
 #include "native_aliases.hpp"
+#include "npc_outfits.hpp"
+#include "hair_duplicates.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
@@ -40,6 +43,7 @@ namespace extshops {
 
 void set_logo_fallback(bool on);
 void set_pin_logo_slots(bool on);
+void set_logo_own_entry(bool on);
 bool g_wheel_trace = false; // [Developer] wheel_trace=1: research trace of the character natives
 void set_wheel_trace(bool on) { g_wheel_trace = on; }
 
@@ -310,9 +314,56 @@ bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
     return false;
 }
 
+// The menu leaves out tiles whose kit the game has not loaded, so such a tile is never bound and never asked for its
+// NPC outfit (0.32.1: 138 of 218 NPC make-ups shown, 123 of 233 head tattoos): every NPC style put into a list asks
+// for the outfit that brings its kit. NPC body tattoos only with ini list_outfits_body_tattoos=1: they are spread
+// over about 400 models, and keeping ~500 outfits loaded ended in a game error once (0.28.0).
+void want_list_outfit(const AppearanceItem& style)
+{
+    if (style.group == StyleGroup::Tattoos && style.sub_page == kBodyTattooPage &&
+        !g_rules->settings().list_outfits_body_tattoos)
+        return;
+    npc_outfit_wanted(style.hash);
+}
+
 // Adds the NPC styles of the categories this node's items have; returns how many. Kit categories stream in late,
 // so where they are not known yet (for the list's items or the NPC style), the Z-ROX group and page decide, and
 // `incomplete` tells the caller to put the list together again next time.
+// The camera and pose of a tattoo come from a position value of its kit; NPC tattoos have none and borrow a game
+// tattoo's. Of the game tattoos of the same kind (kit category) in the list (or the other studio's of that row), the
+// one with the position most tattoos of that kind have (tools/gen_tattoo_poses.py), else `fallback`.
+uint32_t usual_pose_item(uint32_t category, const std::vector<SetEntry>& merged, size_t own,
+                         const std::vector<SetEntry>* more_models, uint32_t fallback)
+{
+    static const std::unordered_map<uint32_t, uint32_t> usual = [] {
+        std::unordered_map<uint32_t, uint32_t> m;
+        for (const TattooPosition& p : kTattooCategoryPositions)
+            m.emplace(p.key, p.position);
+        return m;
+    }();
+    static const std::unordered_map<uint32_t, uint32_t> of_item = [] {
+        std::unordered_map<uint32_t, uint32_t> m;
+        for (const TattooPosition& p : kTattooItemPositions)
+            m.emplace(p.key, p.position);
+        return m;
+    }();
+    const auto u = usual.find(category);
+    if (u == usual.end())
+        return fallback;
+    auto fits = [&](uint32_t item) {
+        const auto p = of_item.find(item);
+        return p != of_item.end() && p->second == u->second && kit_category(item) == category;
+    };
+    for (size_t i = 0; i < own && i < merged.size(); ++i)
+        if (fits(merged[i].item))
+            return merged[i].item;
+    if (more_models)
+        for (const SetEntry& e : *more_models)
+            if (fits(e.item))
+                return e.item;
+    return fallback;
+}
+
 size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have, size_t own, uint32_t node,
                       uint32_t studio, bool& incomplete, int whole_group = -1, uint64_t whole_pages = ~0ull,
                       const std::vector<SetEntry>* more_models = nullptr)
@@ -368,6 +419,8 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && kVirtualStyleKits[i].sub_page == kBodyTattooPage &&
             !g_rules->settings().npc_body_tattoos)
             continue;
+        if (kVirtualStyleKits[i].group == StyleGroup::Brows && !g_rules->settings().npc_brows)
+            continue; // the game has no brows to choose: left out unless wanted
         const uint32_t cat = kit_category(kit);
         // The appearance table's zones of NPC tattoos do not match the shop's (no NPC tattoo has the back's
         // zone), so NPC styles go by kind only.
@@ -394,12 +447,18 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         if (!model || !have.insert(kit).second)
             continue;
         set_style_template(i, model->item);
+        want_list_outfit(kVirtualStyleKits[i]);
         // Camera and pose of the list's own item of that kind (a nose piercing's for a nose piercing). NPC tattoos
         // of Head & Neck take the face camera (at Jason's his right eyebrow piercing: the whole face from the
         // front, Nico's pick; the row's own items show the neck from the side).
-        if (studio)
-            set_pose_stand_in(studio, kit, node == kHeadNeckRow && kVirtualStyleKits[i].group == StyleGroup::Tattoos
-                                               ? face_pose_item(studio) : model->item);
+        if (studio) {
+            uint32_t pose = model->item;
+            if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && node == kHeadNeckRow)
+                pose = face_pose_item(studio);
+            else if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && cat)
+                pose = usual_pose_item(cat, merged, own, more_models, pose);
+            set_pose_stand_in(studio, kit, pose);
+        }
         SetEntry e = *model;
         e.item = kit;
         merged.push_back(e);
@@ -420,8 +479,8 @@ std::vector<uint32_t> loaded_face_tattoos()
 {
     std::vector<uint32_t> out;
     for (const AppearanceItem& v : kVirtualStyleKits)
-        if (v.group == StyleGroup::Tattoos && v.sub_page == 20)
-            out.push_back(v.hash);
+        if (v.group == StyleGroup::Tattoos && v.sub_page == 20 && !is_reset_item(v.hash))
+            out.push_back(v.hash); // the remove tiles share the page, they belong in the mod's own menu entry only
     return out;
 }
 
@@ -464,6 +523,12 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
 // The barbers' tab of the mod's own for the NPC hairstyles. The tab is one more node in the game's shop tree, added
 // before the first menu asks for its tabs (on the script thread, which reads the tree).
 std::atomic<bool> g_npc_tab{false};
+std::atomic<bool> g_variant_tab{false}; // the NPC hairstyle variants have a tab of their own
+
+bool is_hair_variant(uint32_t kit)
+{
+    return std::binary_search(std::begin(kHairVariantKits), std::end(kHairVariantKits), kit);
+}
 
 void add_npc_tab()
 {
@@ -491,6 +556,20 @@ void add_npc_tab()
         return; // the shop catalog is not loaded yet
     tried = true;
     g_npc_tab.store(added);
+    if (!added || !s.hair_variants_tab)
+        return;
+    bool variants = true;
+    for (uint32_t type : {kBarberJason, kBarberLucia}) {
+        const TabResult r = add_tab_after(g_game_base, type, kNpcTabNode, kNpcHairVariantTabNode);
+        variants = variants && r != TabResult::NotFound && r != TabResult::NotReady;
+        if (g_log) {
+            char line[120];
+            std::snprintf(line, sizeof line, "NPC hair variants tab of barber %08X: %s", type,
+                          r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already");
+            g_log(line);
+        }
+    }
+    g_variant_tab.store(variants);
 }
 
 // The nail salon's tab of the mod's own for the NPC nails, behind the salon's three.
@@ -550,7 +629,9 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcTattooTabNode + 8, 0x362DF68Bu, true, false, -1, kAllPages, "tattoos, right leg"},
     {kNpcTattooTabNode + 9, 0xB4A6AD3Eu, true, false, -1, kAllPages, "tattoos, left leg back"},
     {kNpcTattooTabNode + 10, 0x04E63643u, true, false, -1, kAllPages, "tattoos, right leg back"},
-    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, -1, kAllPages, "piercings"},
+    // Piercings: every NPC piercing (235 of 293 have kit category 1B2AE76C, which only story piercings outside the
+    // studio rows have, so by category the tab held 52).
+    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages, "piercings"},
 };
 // shop type << 32 | node: the nodes of the game's whose NPC styles are in a tab of the mod's instead.
 SafeMutex g_kind_rows_mutex;
@@ -862,16 +943,23 @@ void log_subsets(const NativeCallContext* c)
 // turns: without this, a tab being moved by one call was read half-moved by the other, and a barber showed no menu.
 std::recursive_mutex g_tree_mutex;
 
-void detour_subsets(NativeCallContext* c)
+// The mod's nodes in the shop trees and what it keeps about them (the other character's tabs, the rows with an NPC
+// tab). Each step runs until it is done once per load of the mod.
+void prepare_shop_trees()
 {
-    const HookTimer timer(Timed::ItemLists);
-    std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
-    // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     add_npc_tab();
     add_missing_tabs();
     add_npc_kind_tabs();
     add_npc_nails_tab(); // before the entry that stands behind it
     add_reset_entry();
+}
+
+void detour_subsets(NativeCallContext* c)
+{
+    const HookTimer timer(Timed::ItemLists);
+    std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
+    // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
+    prepare_shop_trees();
     load_logo_now();
     g_orig_subsets(c);
     if (g_rules->settings().developer)
@@ -1009,11 +1097,28 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         made.complete = own != 0 && !incomplete;
         g_retired_lists.push_back(std::move(made.list)); // the game may still read the span it was given
         made.list.assign(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end());
+        // The menu leaves out tiles whose kit the game has not loaded, so such a tile is never bound and would never
+        // ask for its NPC outfit: a barber's kind tab asks for all of its styles' outfits when it is made (make-up:
+        // 218 styles in 47 models; with on-demand loading only the ~138 already loaded were shown, 0.32.1).
+        // Studios: Head & Neck (~70 models) and Piercings (~26) too; the body zones would want hundreds of models
+        // together (0.28.0 crashed with 517), their tiles still come as the kits get loaded.
+        if ((barber && t->group >= 0) || (studio && (head || t->node == kNpcPiercingTabNode)))
+            for (const SetEntry& e : made.list)
+                npc_outfit_wanted(e.item);
         if (g_log) {
             char line[180];
             std::snprintf(line, sizeof line, "NPC tab for %s of shop %08X: %zu NPC styles (the row's own tabs: %zu items)%s",
                           t->name, type, added, own, made.complete ? "" : ", kit data still missing");
             g_log(line);
+            for (size_t at = 0; at < made.list.size(); at += 40) {
+                std::string kits = std::string("NPC tab list (") + t->name + "):";
+                for (size_t i = at; i < made.list.size() && i < at + 40; ++i) {
+                    char k[12];
+                    std::snprintf(k, sizeof k, " %08X", made.list[i].item);
+                    kits += k;
+                }
+                g_log(kits.c_str());
+            }
         }
         // Which NPC tattoos are in no zone's tab of this studio: once every zone tab of it was made (log).
         if (studio && g_log) {
@@ -1088,6 +1193,11 @@ void answer_set_entries(NativeCallContext* c)
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     if (c->arg_count < 2 || !c->result)
         return g_orig_set_entries(c);
+    // A shop menu that was open while the mod was loaded again asks for no tabs any more: without this its tab for
+    // the other character's styles stayed empty and nameless, and the NPC styles of rows with an NPC tab were mixed
+    // into the game's tabs (2026-12-12, hot reload in the studio).
+    if (std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), arg_u32(c, 0)) != std::end(kStyleShopTypes))
+        prepare_shop_trees();
     const uint32_t type = arg_u32(c, 0);
     const uint32_t node = arg_u32(c, 1);
     // The mod's own tab has no items in the game's tree: the barber's Special tab is asked instead, whose first
@@ -1100,7 +1210,9 @@ void answer_set_entries(NativeCallContext* c)
     }
     if (answer_npc_kind_tab(c, type, node))
         return;
-    const bool npc_tab = node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia);
+    // The mod's own hairstyle tabs: NPCs (hairstyles only the mod brings) and Variants (the game's models).
+    const bool variant_tab = node == kNpcHairVariantTabNode && (type == kBarberJason || type == kBarberLucia);
+    const bool npc_tab = (node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia)) || variant_tab;
     if (npc_tab) {
         const uint64_t asked = c->args[1];
         c->args[1] = kHairstyleSpecialNode;
@@ -1256,8 +1368,22 @@ void answer_set_entries(NativeCallContext* c)
         size_t hair_count = 0;
         if (npc_hair) {
             const SetEntry model = span->entries[0];
+            // With the Variants tab, it takes the NPC hairstyles that share a game hairstyle's model and the NPC tab
+            // the others; the game's own hairstyles are in neither.
+            const bool split = g_variant_tab.load() && node != kHairstyleSpecialNode;
+            auto wanted = [&](uint32_t kit) { return !split || is_hair_variant(kit) == variant_tab; };
+            // compare_hair: hairstyles of one 3D model together (group order), the rest after them.
+            if (g_rules->settings().compare_hair)
+                for (const HairDuplicate& h : kHairDuplicates)
+                    if (!h.shop_item && is_virtual_hair(h.kit) && wanted(h.kit) && have.insert(h.kit).second) {
+                        SetEntry e = model;
+                        e.item = h.kit;
+                        merged.push_back(e);
+                        ++hair_count;
+                    }
             for (uint32_t kit : kVirtualHairKits)
-                if (have.insert(kit).second) {
+                if (wanted(kit) && have.insert(kit).second) {
+                    npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
                     SetEntry e = model;
                     e.item = kit;
                     merged.push_back(e);
@@ -1445,6 +1571,45 @@ bool developer() { return g_log && g_rules && g_rules->settings().developer; }
 
 } // namespace
 
+// Cameras the player can pick from for an NPC tattoo of the studio's row asked for last (tattoo_camera.cpp): one
+// game item per position of that row's tattoos (both studios), at Head & Neck the face cameras first.
+std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
+{
+    const uint32_t node = g_last_studio_node.load();
+    uint32_t row = 0;
+    for (const NpcKindTab& k : kNpcKindTabs)
+        if (k.studio && k.node == node && k.row != 0x9AB9D8BEu)
+            row = k.row;
+    std::vector<uint32_t> out;
+    if (!row || !g_game_base || (studio != kTattooJason && studio != kTattooLucia))
+        return out;
+    if (row == kHeadNeckRow) {
+        // Right brow bar (the default at Jason's), left and right beauty mark studs (left / right cheek), Medusa
+        // stud, nose stud, then the four head positions (Wings, Double Dollars, L Script, Wasted).
+        for (uint32_t face : {0x1CFB2342u, 0xC92FF404u, 0x1A6C4856u, 0x81A63180u, 0x2BED3F5Au})
+            out.push_back(face);
+    }
+    static const std::unordered_map<uint32_t, uint32_t> of_item = [] {
+        std::unordered_map<uint32_t, uint32_t> m;
+        for (const TattooPosition& p : kTattooItemPositions)
+            m.emplace(p.key, p.position);
+        return m;
+    }();
+    std::unordered_set<uint32_t> positions;
+    std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
+    for (uint32_t type : {studio, studio == kTattooJason ? kTattooLucia : kTattooJason}) {
+        std::vector<TabItem> items;
+        std::vector<uint32_t> nodes;
+        items_below(g_game_base, type, row, items, nodes);
+        for (const TabItem& item : items) {
+            const auto p = of_item.find(item.item);
+            if (p != of_item.end() && positions.insert(p->second).second)
+                out.push_back(item.item);
+        }
+    }
+    return out;
+}
+
 void developer_log_again()
 {
     std::lock_guard<SafeMutex> g(g_seen_mutex);
@@ -1582,7 +1747,8 @@ const void* detour_item_lookup(const void* db, uint32_t key)
     return record;
 }
 
-// Developer only: the item definitions lookup (object B; database, key -> entry + 8 or null).
+// The item definitions lookup (object B; database, key -> entry + 8 or null). A saved game's inventory is read
+// through it: an NPC style missing there before the tables are extended is dropped from the inventory.
 constexpr uint32_t kItemDefLookupRva = 0x00B1ED80u;
 constexpr uint8_t kItemDefLookupCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x89, 0xD6, 0x48, 0x89, 0xCF};
 ItemLookupFn g_orig_item_def_lookup = nullptr;
@@ -1591,6 +1757,12 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
 {
     const HookTimer timer(Timed::ItemLookup);
     const void* entry = g_orig_item_def_lookup(db, key);
+    if (!entry && db && is_virtual_item(key) && extend_tables_on_lookup(g_game_base, key)) {
+        entry = g_orig_item_def_lookup(db, key);
+        if (developer())
+            log_once("definition lookup of NPC style (after extending)", key,
+                     reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry ? "found" : "missing");
+    }
     if (developer() && is_virtual_item(key))
         log_once("definition lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
                  entry ? "found" : "missing");
@@ -1793,6 +1965,16 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
                 g_log(line);
             }
             log_stand_in_entry();
+            const std::vector<uint32_t> fresh = take_new_tile_styles();
+            for (size_t at = 0; at < fresh.size(); at += 40) {
+                std::string tiles = "tiles: NPC styles shown for the first time:";
+                for (size_t i = at; i < fresh.size() && i < at + 40; ++i) {
+                    char k[12];
+                    std::snprintf(k, sizeof k, " %08X", fresh[i]);
+                    tiles += k;
+                }
+                g_log(tiles);
+            }
         }
     }
     const uint64_t result = g_orig_bind_value(binding, source, flags, a4, a5, a6);
@@ -1921,6 +2103,85 @@ void pin_lent_slot(const void* entry)
     g_log(text);
 }
 
+// 0.30.0: the logo no longer borrows an entry of the game's asset list. Every crash with the logo on (2026-12-11
+// 15:19 and 18:12, 2026-12-12 00:02 and 02:42, logo=0 never) stopped in the same place: the game's per-frame texture
+// residency update (0x1B2B30) counts the entries of one of its lists (0x4F9A3D0) and then takes that many off the
+// list's head (0x3E43980), and the list was empty (play.log: mov eax,[rcx+4] with rcx 0 at 0x3E439B4). The entries
+// of those lists stand for asset entries; hundreds of logo tiles worked on the entry lent to them (the stand-in's),
+// beside the game's own tiles of that picture. Holding the lent slot (0.29.1) did not help: on 02:42 the hold was in
+// place, the slot never changed and the logo's texture count was balanced.
+// So the logo's key stays unknown to the asset list (the game's own pictures are never touched for it), and the three
+// places of a tile's picture that asked the list for it are answered by the mod for that key alone:
+//  - the picture reference (0x1969970): its state becomes "found" (1) without a request of the game's,
+//  - the "is it loaded" test of a tile's picture holder (0x13B8A20): yes (the caller makes state 4, shown, of it),
+//  - the size query (0x15BE960): the logo texture's size.
+// The picture lookup (0x4037A10) already answers the logo's own texture from the mod's dictionary.
+// [Developer] logo_own_entry=0: the old way (the stand-in's entry lent to the logo).
+bool g_logo_own_entry = true;
+std::atomic<unsigned> g_own_answers[3] = {};
+
+void note_own_answer(int which)
+{
+    static const char* const kWhat[] = {"picture reference set to found", "loaded test answered yes",
+                                        "size query answered with the logo's size"};
+    if (g_own_answers[which].fetch_add(1) < 2 && g_log)
+        g_log(std::string("logo (own entry): ") + kWhat[which]);
+}
+
+constexpr uint32_t kPictureRefRva = 0x01969970u;
+constexpr uint8_t kPictureRefCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0x48, 0x8B, 0x49, 0x18};
+using PictureRefFn = void (*)(void* reference);
+PictureRefFn g_orig_picture_ref = nullptr;
+
+void detour_picture_ref(void* reference)
+{
+    auto* const r = static_cast<uint8_t*>(reference);
+    if (g_logo_own_entry && r && mod_picture_key() && *reinterpret_cast<const uint64_t*>(r + 0x18) == kModPictureKey) {
+        // What the game does for a picture it found (0x19699B0 with state 1): new state, then the reference's
+        // second virtual function hears of the change.
+        *reinterpret_cast<uint32_t*>(r + 0x10) = 1;
+        auto* const* vtable = *reinterpret_cast<void* const* const*>(r);
+        reinterpret_cast<void (*)(void*, uint32_t)>(vtable[1])(reference, 1);
+        note_own_answer(0);
+        return;
+    }
+    g_orig_picture_ref(reference);
+}
+
+constexpr uint32_t kHolderLoadedRva = 0x013B8A20u;
+constexpr uint8_t kHolderLoadedCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                         0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30};
+using HolderLoadedFn = bool (*)(void* holder);
+HolderLoadedFn g_orig_holder_loaded = nullptr;
+
+bool detour_holder_loaded(void* holder)
+{
+    if (g_logo_own_entry && holder && mod_picture_key() &&
+        *reinterpret_cast<const uint64_t*>(static_cast<uint8_t*>(holder) + 8) == kModPictureKey) {
+        note_own_answer(1);
+        return true;
+    }
+    return g_orig_holder_loaded(holder);
+}
+
+constexpr uint32_t kPictureSizeRva = 0x015BE960u;
+constexpr uint8_t kPictureSizeCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0xC7, 0x01, 0x00, 0x00, 0x00, 0x00};
+using PictureSizeFn = void (*)(float* size, uint64_t key);
+PictureSizeFn g_orig_picture_size = nullptr;
+
+void detour_picture_size(float* size, uint64_t key)
+{
+    if (g_logo_own_entry && size && key == kModPictureKey && mod_picture_key()) {
+        uint32_t w = 0, h = 0;
+        mod_picture_size(w, h);
+        size[0] = static_cast<float>(w ? w : 256);
+        size[1] = static_cast<float>(h ? h : 256);
+        note_own_answer(2);
+        return;
+    }
+    g_orig_picture_size(size, key);
+}
+
 void* detour_asset_entry(uint64_t key)
 {
     const HookTimer timer(Timed::Pictures);
@@ -1947,8 +2208,10 @@ void* detour_asset_entry(uint64_t key)
         }
         return entry;
     }
-    void* entry = g_orig_asset_entry(kStandInPictureKey);
     g_logo_asset_asks.fetch_add(1, std::memory_order_relaxed);
+    if (g_logo_own_entry)
+        return nullptr; // 0.30.0: the logo has no entry in the game's asset list, see logo_own_answers below
+    void* entry = g_orig_asset_entry(kStandInPictureKey);
     static std::atomic<int> lines{0};
     if (developer() && lines.fetch_add(1) < 3)
         g_log(entry ? "dev: logo asked for in the asset list, stand-in entry given" :
@@ -2051,6 +2314,7 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 
 void set_logo_fallback(bool on) { g_logo_fallback = on; }
 void set_pin_logo_slots(bool on) { g_pin_slots = on; }
+void set_logo_own_entry(bool on) { g_logo_own_entry = on; }
 
 void logo_research_tick() { log_stand_in_entry(); }
 
@@ -2211,6 +2475,18 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
                       &g_orig_asset_entry, "picture asset list", r.details) &&
             hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode, &detour_asset_lookup,
                       &g_orig_asset_lookup, "picture lookup", r.details);
+        // 0.30.0: the logo's own answers; without all three the logo falls back to the lent entry.
+        if (logo && g_logo_own_entry) {
+            g_logo_own_entry =
+                hook_code(image_base, kPictureRefRva, kPictureRefCode, sizeof kPictureRefCode, &detour_picture_ref,
+                          &g_orig_picture_ref, "picture reference (logo)", r.details) &&
+                hook_code(image_base, kHolderLoadedRva, kHolderLoadedCode, sizeof kHolderLoadedCode,
+                          &detour_holder_loaded, &g_orig_holder_loaded, "picture holder loaded test (logo)", r.details) &&
+                hook_code(image_base, kPictureSizeRva, kPictureSizeCode, sizeof kPictureSizeCode, &detour_picture_size,
+                          &g_orig_picture_size, "picture size (logo)", r.details);
+            r.details += g_logo_own_entry ? "logo: own answers, no entry of the game's asset list is lent to it\n"
+                                          : "logo: own answers incomplete, the stand-in's entry is lent as before\n";
+        }
         if (!logo)
             g_logo_file.clear();
     }
@@ -2222,12 +2498,10 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
                                  r.details);
         ++r.wanted;
     }
-    if (rules.settings().developer) {
-        r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
-                                 &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup (developer)",
-                                 r.details);
-        ++r.wanted;
-    }
+    // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.
+    r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
+                             &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup", r.details);
+    ++r.wanted;
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wheel_trace && g_log)

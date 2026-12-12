@@ -348,6 +348,20 @@ std::string tile_picture_counts()
     return line;
 }
 
+namespace {
+SafeMutex g_tile_styles_mutex;
+std::unordered_map<uint32_t, bool> g_tile_styles; // NPC styles the menu bound a tile for
+std::vector<uint32_t> g_new_tile_styles;
+} // namespace
+
+std::vector<uint32_t> take_new_tile_styles()
+{
+    std::lock_guard<SafeMutex> g(g_tile_styles_mutex);
+    std::vector<uint32_t> out;
+    out.swap(g_new_tile_styles);
+    return out;
+}
+
 int mark_tile_picture(void* value, size_t size, uint64_t picture)
 {
     constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;
@@ -366,6 +380,11 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
     if (!is_virtual_item(key))
         return 0;
     const bool tile = is_reset_item(key);
+    if (!tile) {
+        std::lock_guard<SafeMutex> g(g_tile_styles_mutex);
+        if (g_tile_styles.emplace(key, true).second)
+            g_new_tile_styles.push_back(key);
+    }
     if (!tile)
         npc_outfit_wanted(key); // the menu shows this style's tile: its kit will be needed for the preview
     if (!picture)

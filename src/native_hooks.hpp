@@ -28,6 +28,8 @@ struct HookReport {
 // Installs the detours. `rules` must outlive them; `log` writes a line to the mod's log.
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&));
 void remove_hooks();
+// Game items whose camera an NPC tattoo of the studio's current row can borrow (tattoo_camera.cpp).
+std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio);
 
 // The PNG shown on tiles of NPC styles (see mod_picture.hpp). Call before install_hooks.
 void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);
@@ -65,5 +67,9 @@ void set_wheel_trace(bool on);
 void set_logo_fallback(bool on);
 // [Developer] pin_logo_slots=0: the mod takes no hold of its own on the game's picture slots lent to the logo.
 void set_pin_logo_slots(bool on);
+// [Developer] logo_own_entry=0: the logo borrows the stand-in picture's asset entry again (before 0.30.0). Default 1:
+// the logo's key is unknown to the game's asset list and the mod answers the tile's picture reference, loaded test and
+// size query for it itself.
+void set_logo_own_entry(bool on);
 
 } // namespace extshops

@@ -44,12 +44,27 @@ void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item)
 
 void set_current_studio(uint32_t studio) { g_current_studio.store(studio, std::memory_order_relaxed); }
 
+std::unordered_map<uint64_t, uint32_t> g_chosen_poses; // guarded by g_pose_mutex
+
+void set_chosen_pose(uint32_t studio, uint32_t item, uint32_t pose_item)
+{
+    std::lock_guard<SafeMutex> g(g_pose_mutex);
+    if (pose_item)
+        g_chosen_poses[(uint64_t(studio) << 32) | item] = pose_item;
+    else
+        g_chosen_poses.erase((uint64_t(studio) << 32) | item);
+}
+
+uint32_t current_studio() { return g_current_studio.load(std::memory_order_relaxed); }
+
 uint32_t pose_stand_in(uint32_t item)
 {
     const uint32_t studio = g_current_studio.load(std::memory_order_relaxed);
     if (!studio)
         return 0;
     std::lock_guard<SafeMutex> g(g_pose_mutex);
+    if (const auto chosen = g_chosen_poses.find((uint64_t(studio) << 32) | item); chosen != g_chosen_poses.end())
+        return chosen->second;
     const auto it = g_pose_stand_ins.find((uint64_t(studio) << 32) | item);
     return it == g_pose_stand_ins.end() ? 0 : it->second;
 }
