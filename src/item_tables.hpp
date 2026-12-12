@@ -19,6 +19,9 @@ void stop_item_tables();
 // From the VISE tick: works out the final templates (by kit category, once kit data has streamed in) and extends
 // tables the start thread could not do yet. Cheap once done.
 void item_tables_tick(uintptr_t image_base);
+// From the item definition lookup when an NPC style is missing: extends the tables at once if the start thread has
+// not done it yet (a saved game read early). True when the lookup is worth asking again.
+bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key);
 // Developer aid: write every kit of the game's kit store here once the templates are worked out.
 void set_kit_dump_path(const std::wstring& path);
 

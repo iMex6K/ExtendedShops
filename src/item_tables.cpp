@@ -610,6 +610,44 @@ DWORD WINAPI early_extension_thread(void* param)
 
 } // namespace
 
+// A saved game can be read before the start thread got to the tables (Vodka 2026-12-12 03:26: the save's NPC
+// styles were looked up 1 s before the extension, the hairstyle and the nails were dropped from the inventory).
+// Called from the item definition lookup when an NPC style is missing: extends the tables right there, on the
+// thread that reads the save, so the lookup can be asked again.
+bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key)
+{
+    if (!image_base || g_tables[2].verified < 0)
+        return false;
+    std::lock_guard<SafeMutex> lock(g_extend_mutex);
+    if (g_tables[2].db)
+        return false; // done already: the key is not one the tables can hold
+    static ULONGLONG last_try = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (last_try && now - last_try < 200)
+        return false;
+    last_try = now;
+    const DbTable& t = kDbTables[2];
+    if (std::memcmp(reinterpret_cast<const void*>(image_base + t.check_rva), t.check, sizeof t.check) != 0)
+        return false;
+    auto* db = *reinterpret_cast<uint8_t**>(image_base + t.global_rva);
+    if (!db || !readable(db, t.count_off + 2) || *reinterpret_cast<const uint16_t*>(db + t.count_off) <= 1000)
+        return false;
+    size_t total = 0;
+    work_out_style_templates(image_base, total, false);
+    if (total == 0)
+        return false;
+    if (g_log) {
+        char line[200];
+        std::snprintf(line, sizeof line,
+                      "start: the game asked for NPC style %08X before the item tables were extended (a saved game "
+                      "being read?): extended now, templates by group %zu",
+                      static_cast<unsigned>(key), total);
+        g_log(line);
+    }
+    extend_tables(image_base);
+    return g_tables[2].db != nullptr;
+}
+
 void start_item_tables(uintptr_t image_base, void (*log)(const std::string&))
 {
     g_log = log;

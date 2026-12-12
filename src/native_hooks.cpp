@@ -1594,7 +1594,8 @@ const void* detour_item_lookup(const void* db, uint32_t key)
     return record;
 }
 
-// Developer only: the item definitions lookup (object B; database, key -> entry + 8 or null).
+// The item definitions lookup (object B; database, key -> entry + 8 or null). A saved game's inventory is read
+// through it: an NPC style missing there before the tables are extended is dropped from the inventory.
 constexpr uint32_t kItemDefLookupRva = 0x00B1ED80u;
 constexpr uint8_t kItemDefLookupCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x89, 0xD6, 0x48, 0x89, 0xCF};
 ItemLookupFn g_orig_item_def_lookup = nullptr;
@@ -1603,6 +1604,12 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
 {
     const HookTimer timer(Timed::ItemLookup);
     const void* entry = g_orig_item_def_lookup(db, key);
+    if (!entry && db && is_virtual_item(key) && extend_tables_on_lookup(g_game_base, key)) {
+        entry = g_orig_item_def_lookup(db, key);
+        if (developer())
+            log_once("definition lookup of NPC style (after extending)", key,
+                     reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry ? "found" : "missing");
+    }
     if (developer() && is_virtual_item(key))
         log_once("definition lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
                  entry ? "found" : "missing");
@@ -2328,12 +2335,10 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
                                  r.details);
         ++r.wanted;
     }
-    if (rules.settings().developer) {
-        r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
-                                 &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup (developer)",
-                                 r.details);
-        ++r.wanted;
-    }
+    // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.
+    r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
+                             &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup", r.details);
+    ++r.wanted;
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wheel_trace && g_log)
