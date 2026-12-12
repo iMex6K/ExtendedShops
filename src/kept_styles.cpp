@@ -742,7 +742,7 @@ void face_camera(const vise::Host& host, EntityHandle ped)
 
 void run_kit_probe(const vise::Host& host, EntityHandle ped)
 {
-    constexpr double kKitProbeHold = 15.0, kReadAfter = 8.0;
+    constexpr double kKitProbeHold = 6.0, kReadAfter = 3.0;
     constexpr size_t kCount = std::size(kKitProbeSamples);
     static int phase = 0; // 0 waiting, 1 samples, 2 look restored, 3 done
     static size_t next = 0;
