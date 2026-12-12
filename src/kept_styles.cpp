@@ -3899,11 +3899,14 @@ void pad_thread_main()
         } else if (!g_random_on.load(std::memory_order_relaxed) && g_camera_keys.load(std::memory_order_relaxed)) {
             // 0.32.120 (Nico 2026-12-12 14:50): on an NPC tattoo tile in the studio D-pad up / down step the camera
             // (tattoo_camera.cpp); the game does not get them there.
-            want = 0x0003;
+            // 0.32.133: X (PlayStation square) = back to the game's camera.
+            want = 0x4003;
             if (pressed & 0x0001)
                 g_camera_pad.fetch_or(1);
             else if (pressed & 0x0002)
                 g_camera_pad.fetch_or(2);
+            else if (pressed & 0x4000)
+                g_camera_pad.fetch_or(4);
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             // 0.32.102: X switches the panel menu's row while the panel is shown (the game does not get it then).
             const bool menu = g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
