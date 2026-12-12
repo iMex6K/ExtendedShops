@@ -538,7 +538,7 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcBeardTabNode, 0x509DE9C8u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5, "beards"},
     {kNpcBeardColorTabNode, 0x3F76EDD7u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 4 | 1ull << 6,
      "beard colours", kBeardColorOwnTabNode},
-    {kNpcGrillzTabNode, 0x0AC93C74u, true, false, static_cast<int>(StyleGroup::Grills), kAllPages, "grillz", kGrillzOwnTabNode},
+    // Grillz: no tabs (Nico 2026-12-12: with them the studio menu did not open Grillz); NPC grillz are in its list.
     {kNpcTattooTabNode + 0, 0x3F83FAF0u, true, false, -1, kAllPages, "tattoos, head and neck"},
     {kNpcTattooTabNode + 1, 0x70A61001u, true, false, -1, kAllPages, "tattoos, torso"},
     {kNpcTattooTabNode + 2, 0x12D4399Au, true, false, -1, kAllPages, "tattoos, back"},
@@ -564,6 +564,8 @@ void add_npc_kind_tabs()
     const RuleSettings& s = g_rules->settings();
     const bool wanted = s.enabled && s.npc_styles && s.npc_tab && s.npc_kind_tabs;
     std::unordered_set<uint64_t> covered;
+    for (uint32_t type : {kTattooJason, kTattooLucia})
+        join_list(g_game_base, type, 0x0AC93C74u, kGrillzOwnTabNode); // split by an earlier build in this session
     for (const NpcKindTab& t : kNpcKindTabs) {
         for (uint32_t type : {t.studio ? kTattooJason : kBarberJason, t.studio ? kTattooLucia : kBarberLucia}) {
             if (!wanted || (t.own_tab && !s.npc_list_tabs)) {

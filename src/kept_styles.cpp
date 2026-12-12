@@ -1375,6 +1375,7 @@ struct FilledCollection {
     bool whole_look = false;
     std::vector<uint32_t> put_in;  // kept styles the mod put in that were not there
     std::vector<uint32_t> taken;   // kits of the game's the mod took out for them
+    std::vector<uint32_t> npc_one_of_a_kind; // NPC make-up / nails the shop put into this preview
 };
 SafeMutex g_filled_mutex;
 std::unordered_map<uint32_t, FilledCollection> g_filled;
@@ -1413,6 +1414,26 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     }
     if (filled.whole_look)
         return;
+    // Scrolling through NPC make-up (or nails): the game takes the style shown before out of its preview by kit
+    // category, but NPC make-ups have categories of their own, so they piled up on the preview ped (Nico
+    // 2026-12-12). Only one of a kind is worn: the one shown before goes out. Switch: [Developer] makeup_replace.
+    if (AppearanceItem shown{}; g_options.makeup_replace && is_virtual_item(kit) && !is_reset_item(kit) &&
+                                describe(kit, shown) &&
+                                (shown.group == StyleGroup::Makeup || shown.group == StyleGroup::Nails)) {
+        g_dressing = true;
+        size_t out = 0;
+        for (uint32_t before : filled.npc_one_of_a_kind) {
+            AppearanceItem b{};
+            if (before != kit && describe(before, b) && b.group == shown.group && remove_collection_item(coll, before))
+                ++out;
+        }
+        g_dressing = false;
+        filled.npc_one_of_a_kind.assign(1, kit);
+        static std::atomic<int> lines{0};
+        if (out && lines.fetch_add(1) < 20)
+            log("shop preview %08X: NPC %s %08X shown, %zu shown before taken out of the preview", coll,
+                shown.group == StyleGroup::Makeup ? "make-up" : "nails", kit, out);
+    }
     std::vector<uint32_t> kits;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
