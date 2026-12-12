@@ -123,6 +123,36 @@ bool model_known(uint64_t hash)
     reinterpret_cast<Find>(fn)(module, &idx, &key);
     return idx != 0x3FFFFF;
 }
+
+// Streaming state of a model (0.32.107 probe): slot in the zdd module, global index, loaded bit.
+// MakeStrIndex 0x4D9EDB0 (base, &out, local), IsLoaded 0x4E51F40 (strIndex); module +0x08 = base index.
+std::string load_state(uint64_t hash)
+{
+    using GetModule = void* (*)(uint32_t);
+    struct Key { uint32_t kind, pad; uint64_t hash; };
+    using Find = void (*)(void*, uint32_t*, const Key*);
+    using MakeIdx = uint32_t* (*)(uint32_t, uint32_t*, uint32_t);
+    using IsLoaded = uint8_t (*)(uint32_t);
+    char out[160];
+    void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(4);
+    uintptr_t vt = 0, fn = 0;
+    uint32_t base = 0;
+    if (!module || !rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0x10, fn) || !fn ||
+        !rd(reinterpret_cast<uintptr_t>(module) + 8, base))
+        return "no module";
+    uint32_t idx = 0x3FFFFF;
+    const Key key{4, 0, hash};
+    reinterpret_cast<Find>(fn)(module, &idx, &key);
+    if (idx == 0x3FFFFF) {
+        snprintf(out, sizeof out, "%016llX no slot", (unsigned long long)hash);
+        return out;
+    }
+    uint32_t str = 0xFFFFFFFF;
+    reinterpret_cast<MakeIdx>(g_base + 0x4D9EDB0)(base, &str, idx);
+    const bool loaded = reinterpret_cast<IsLoaded>(g_base + 0x4E51F40)(str) != 0;
+    snprintf(out, sizeof out, "%016llX slot %u str %u %s", (unsigned long long)hash, idx, str, loaded ? "LOADED" : "not loaded");
+    return out;
+}
 const RigPair* pair_for(uint64_t model, int rig)
 {
     for (const RigPair& p : g_converted)
@@ -238,6 +268,75 @@ bool body_fit_style_missing(uint32_t kit)
     if (hit)
         g_done.clear(); // the next tick fits the kit again, without the converted model
     return hit;
+}
+
+
+// ---- converted model probe (0.32.107): the mod puts a kit with a converted model on by itself and logs whether it
+// streamed in; started by plugins\ExtendedShops\convert_probe.request ("<orig> <converted> <rig> <kit>" in hex).
+namespace { RigPair g_probe{}; bool g_probe_added = false; }
+uint32_t body_fit_probe_begin(const std::wstring& dir)
+{
+    const std::wstring file = dir + L"convert_probe.request";
+    FILE* f = _wfopen(file.c_str(), L"r");
+    if (!f)
+        return 0;
+    char line[256] = {};
+    fgets(line, sizeof line, f);
+    fclose(f);
+    DeleteFileW(file.c_str());
+    unsigned long long a = 0, b = 0;
+    unsigned rig = 0, kit = 0;
+    if (sscanf(line, "%llx %llx %u %x", &a, &b, &rig, &kit) != 4 || !kit || (rig != 1 && rig != 2)) {
+        if (g_log) g_log("convert probe: request file not understood");
+        return 0;
+    }
+    std::lock_guard<std::mutex> l(g_mx);
+    g_probe = RigPair{a, b, uint8_t(rig)};
+    g_probe_added = true;
+    for (const RigPair& p : g_converted)
+        if (p.from == a && p.to == b && p.rig == rig)
+            g_probe_added = false;
+    if (g_probe_added)
+        g_converted.insert(g_converted.begin(), g_probe);
+    g_bad_converted.erase(b);
+    build_index();
+    // drop an earlier fit of this kit so it is fitted with the converted model now
+    for (auto it = g_patches.begin(); it != g_patches.end();) {
+        if (it->kit == kit) {
+            uint64_t now[4];
+            if (copy(now, it->at, sizeof now) && !std::memcmp(now, it->mine, sizeof now))
+                write_mem(it->at, it->old, sizeof it->old);
+            it = g_patches.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    g_done.insert(kit);
+    const int n = g_rig ? fit_kit(kit, g_rig) : 0;
+    if (g_log) {
+        g_log("convert probe: kit " + [&] { char t[16]; snprintf(t, sizeof t, "%08X", kit); return std::string(t); }() +
+              ", " + std::to_string(n) + " parts pointed at the converted model; converted " + load_state(b) + "; original " + load_state(a));
+    }
+    return n > 0 ? kit : 0;
+}
+void body_fit_probe_log(const char* when)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (g_log && g_probe.to)
+        g_log(std::string("convert probe ") + when + ": converted " + load_state(g_probe.to) + "; original " + load_state(g_probe.from));
+}
+void body_fit_probe_end(uint32_t kit)
+{
+    body_fit_style_missing(kit); // parts back, converted model blocked for the session, kit fitted the normal way
+    std::lock_guard<std::mutex> l(g_mx);
+    if (g_probe_added)
+        g_converted.erase(std::remove_if(g_converted.begin(), g_converted.end(),
+                                         [](const RigPair& p) { return p.from == g_probe.from && p.to == g_probe.to; }),
+                          g_converted.end());
+    g_bad_converted.erase(g_probe.to);
+    g_probe = RigPair{};
+    g_probe_added = false;
+    g_done.clear();
 }
 
 void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&))
