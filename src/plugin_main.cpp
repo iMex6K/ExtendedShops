@@ -272,6 +272,21 @@ void VISE_CALL on_underwear(void*, int32_t on)
     menu_message(on ? "Underwear only: on" : "Underwear only: off, clothes back", "underwear");
 }
 
+void VISE_CALL on_loop_speed(void*)
+{
+    static const int steps[] = {3, 5, 10, 20, 30};
+    const int now = extshops::kept_styles_loop_seconds();
+    int next = steps[0];
+    for (int v : steps)
+        if (v > now) {
+            next = v;
+            break;
+        }
+    extshops::kept_styles_set_loop_seconds(next);
+    WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(next).c_str(), g_ini.c_str());
+    menu_message("Random look loop: every " + std::to_string(next) + " s", "loop-speed");
+}
+
 void VISE_CALL on_random_style(void*)
 {
     extshops::kept_styles_random_style_next();
@@ -543,6 +558,9 @@ void try_register_menu(double dt)
     ext->register_toggle(page, "Underwear only",
                          "Takes the clothes off so tattoos can be seen (saved first); off puts them back. Controller while random look is on: R3 + RB",
                          0, &on_underwear, nullptr, next_handle());
+    ext->register_action(page, "Random look: loop speed",
+                         "How often the loop puts on a new look: 3, 5, 10, 20 or 30 s, one step each press (saved in the ini)",
+                         &on_loop_speed, nullptr, next_handle());
     ext->register_toggle(page, "Random look changes on its own", "A new random look every 3 s until switched off (time: [Random] loop_seconds in the ini)",
                          0, &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;

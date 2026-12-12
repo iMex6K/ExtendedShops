@@ -98,6 +98,8 @@ void kept_styles_random_mode(bool on);
 void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
+int kept_styles_loop_seconds();
+void kept_styles_set_loop_seconds(int seconds); // from the menu (0.32.65)
 void kept_styles_random_style_next(); // Natural -> Balanced -> Bold -> Wild -> Natural
 const char* kept_styles_random_style_name();
 // Called when the controller changes the mode or the loop (the menu's toggles follow).

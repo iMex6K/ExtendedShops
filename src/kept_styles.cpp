@@ -3092,6 +3092,8 @@ struct RolledLook {
     bool beard;
     std::vector<uint32_t> picks;
 };
+double g_loop_since = 1e9;             // script thread: seconds since the loop's last look
+std::atomic<int> g_loop_left_ms{0};    // 0.32.65: the panel's countdown
 std::vector<RolledLook> g_history;      // script thread
 size_t g_history_pos = 0;               // the look on now (index into g_history)
 std::optional<RolledLook> g_forced;     // the next roll puts this on instead of rolling
@@ -3757,8 +3759,6 @@ constexpr wchar_t kUnderwearMark[] = L"EXTSHOPS_UNDERWEAR_COLL";
 std::atomic<int> g_underwear_want{-1}; // -1 nothing asked, 0 off, 1 on
 bool g_underwear_on = false;            // script thread
 uint32_t g_underwear_coll = 0;
-double g_loop_since = 1e9;             // script thread: seconds since the loop's last look
-std::atomic<int> g_loop_left_ms{0};    // 0.32.65: the panel's countdown
 std::atomic<bool> g_panel_hidden{false}; // R3 + down; shown again each time random mode goes on
 
 std::string pad_name(uint16_t b)
@@ -4879,6 +4879,14 @@ void kept_styles_random_style_next()
 }
 
 const char* kept_styles_random_style_name() { return random_style_title(g_random_style.load()); }
+
+int kept_styles_loop_seconds() { return std::max(3, g_random.loop_seconds); }
+void kept_styles_set_loop_seconds(int seconds)
+{
+    g_random.loop_seconds = std::clamp(seconds, 3, 3600);
+    play_sound_cue(SoundCue::Tick);
+    log("random look: loop every %d s", g_random.loop_seconds);
+}
 
 void kept_styles_shutdown()
 {
