@@ -1,0 +1,22 @@
+// ExtendedShops - a small message of the mod's own over the game's window (0.32.18).
+//
+// The game hides its message cards while a shop's menu is open, and its hint box there takes the accept key. This
+// is a small see-through window of the mod's own, laid over the top right of the game's window for a few seconds:
+// the mod's logo, its name and one line, in the dark look of the game's cards. It takes no input (clicks go
+// through) and never takes the focus. Same idea as HereWeGoAgain's message window.
+#pragma once
+
+#include <string>
+
+namespace extshops {
+
+// `logo_file`: the mod's logo.png (may be missing: no picture then). `corner`: 0 top right, 1 top left,
+// 2 bottom right, 3 bottom left.
+void overlay_start(const std::wstring& logo_file, int corner);
+void overlay_stop();
+// Any thread; false when the window is not there.
+// Whether the window is there (shown messages then cover nothing and take no keys).
+bool overlay_ready();
+bool overlay_show(const std::string& title, const std::string& line, float seconds);
+
+} // namespace extshops

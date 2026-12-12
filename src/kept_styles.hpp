@@ -45,7 +45,7 @@ struct KeptStylesOptions {
     // tattoo_hair_jason: the game's hairstyle item), so that face and neck can be seen. Never on the player's look.
     bool tattoo_hair = true;
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
-    uint32_t tattoo_hair_lucia = 0xFE4ADA00u; // High Top Ponytail & Baby Hair
+    uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
@@ -95,6 +95,7 @@ void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
 bool other_mod_changes_look();
+bool shop_menu_open(); // a style shop's menu is open (its own ped is there)
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
 uint32_t last_previewed_kit();

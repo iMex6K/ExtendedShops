@@ -1,5 +1,6 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
+#include "notify.hpp"
 #include "shop_item_kinds.hpp"
 #include "npc_outfits.hpp"
 #include "item_tables.hpp"
@@ -284,6 +285,9 @@ void note_bought(uint32_t model, uint32_t kit)
     if (kits.size() != before || npc) {
         g_dirty = true;
         log("bought %s style %08X for model %08X: %zu NPC styles kept", npc ? "NPC" : "real", kit, model, kits.size());
+        if (npc)
+            notify(Notice::Action, "bought", "NPC style bought: it stays on after loading (" + std::to_string(kits.size()) +
+                                                 " kept for this character)");
     }
     if (kits.empty())
         g_kept.erase(model);
@@ -637,8 +641,15 @@ void step(const char* fmt, A... a)
     log("dev: dressing step: %s", text);
 }
 
+// 0.32.18: why the dressing that is running was started, for the player's message when it is done (nullptr: no
+// message), and how many kept styles it puts on.
+const char* g_dress_why = nullptr;
+size_t g_dress_put_on = 0;
+
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
 {
+    const char* why = g_dress_why; // only for this dressing, and only once it really runs
+    g_dress_why = nullptr;
     std::vector<uint32_t> kits;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -715,6 +726,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
     g_state = Dress::Loading;
     log("%s: %zu kept NPC styles put on for model %08X (%zu already on)", refresh ? "look loaded again" : "dressing again",
         put_on, model, worn);
+    g_dress_put_on = put_on;
+    g_dress_why = why;
 }
 
 std::vector<uint32_t> g_seen_on; // kept styles the ped was seen wearing in this session (they can go on)
@@ -1382,6 +1395,17 @@ void poll_dressing(double dt)
         const bool ok = apply_outfit_request(g_dress_ped, g_request);
         g_dressing = false;
         log("kept NPC styles %s", ok ? "put back on" : "could not be put on");
+        if (g_dress_why && !ok)
+            notify(Notice::Problem, "dress-failed", "Your bought NPC styles could not be put back on");
+        else if (g_dress_why && g_dress_put_on) {
+            const std::string n = std::to_string(g_dress_put_on);
+            const std::string why = g_dress_why;
+            notify(Notice::Action, why.c_str(),
+                   why == "after-load"  ? n + " bought NPC styles put back on after loading"
+                   : why == "companion" ? "The other character's NPC styles were put on (" + n + ")"
+                                        : n + " NPC styles were taken off by the game and put back on");
+        }
+        g_dress_why = nullptr;
         g_just_dressed = ok;
         g_verify_at = ok ? GetTickCount64() + 400 : 0;
         g_since_look_check = 0.0;
@@ -1390,6 +1414,9 @@ void poll_dressing(double dt)
     }
     if (g_waited > kLoadGiveUpSeconds) {
         log("kept NPC styles: the look did not load in time");
+        if (g_dress_why)
+            notify(Notice::Problem, "dress-failed", "Your bought NPC styles did not load in time, trying again later");
+        g_dress_why = nullptr;
         finish_dressing();
     }
 }
@@ -1530,7 +1557,7 @@ std::unordered_map<uint32_t, FilledCollection> g_filled;
 
 // ---- the hair tied back in the tattoo studios' Head & Neck (ini tattoo_hair) ----------------------------------
 // Head and neck tattoos were hidden under long hair (Nico 2026-12-12): while a list of Head & Neck is open, every
-// preview the studio fills gets a short hairstyle (Lucia a high ponytail, Jason a buzz cut; ini tattoo_hair_lucia /
+// preview the studio fills gets a short hairstyle (Lucia a sleek bun, Jason a buzz cut; ini tattoo_hair_lucia /
 // tattoo_hair_jason) in place of the hair the look holds, and the hair comes back with the first preview outside
 // Head & Neck. Only the studio's preview collection is changed: the studio shows its menu on a ped of its own, which
 // is gone when the player stands up, so nothing reaches the player's look, the inventory or the save. Should the
@@ -2127,6 +2154,7 @@ void check_removals()
         if (since > 120.0) {
             log("the mod's styles removed in a shop: item %08X: STILL WORN after %.0f s and %d requests, given up",
                 it->item, since, it->asks);
+            notify(Notice::Problem, "remove-failed", "A style could not be removed. Try again or reload the save.");
             it = g_removal_check.erase(it);
             continue;
         }
@@ -3503,6 +3531,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
             }
             log("tidy: NPC make-ups and nails of inventory %08X: %d worn kept, %d older ones used up, %d could not be", inv,
                 worn, used, failed);
+            if (failed)
+                notify(Notice::Problem, "tidy-failed",
+                       std::to_string(failed) + " old NPC make-ups/nails could not be cleared from the inventory");
             return;
         }
     }
@@ -3691,6 +3722,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
                         asked ? ++gone : ++kept_owned;
                     }
                 log("NPC make-up or nails, pass 1: %d older ones of the kind used up, %d could not be", gone, kept_owned);
+                if (kept_owned)
+                    notify(Notice::Problem, "tidy-failed", "The old make-up/nails could not be cleared from the inventory");
             }
             for (const AppearanceItem& other : kVirtualStyleKits)
                 if (other.group == a.group && other.hash != mark && inventory_item_worn(inv, other.hash)) {
@@ -3738,6 +3771,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_companion_due = --g_companion_tries > 0 ? GetTickCount64() + 20000 : 0;
         if (entity_model(host, g_companion) == g_companion_model) {
             log("the other character's ped (model %08X): their own kept NPC styles are put on", g_companion_model);
+            g_dress_why = "companion";
             start_dressing(g_companion, g_companion_model, true);
             return;
         }
@@ -3751,6 +3785,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_state = Dress::Idle;
         const bool after_load = g_after_load;
         g_after_load = false;
+        g_dress_why = after_load ? "after-load" : nullptr;
         start_dressing(ped, model, after_load);
         if (after_load)
             g_refresh_at = kSecondRefreshSeconds;
@@ -3850,6 +3885,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     }
     log("kept NPC style %08X is no longer on the player", missing);
+    g_dress_why = "taken-off";
     start_dressing(ped, model);
 }
 
