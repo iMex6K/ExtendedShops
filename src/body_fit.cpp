@@ -112,7 +112,7 @@ bool model_known(uint64_t hash)
     using GetModule = void* (*)(uint32_t);
     struct Key { uint32_t kind, pad; uint64_t hash; };
     using Find = void (*)(void*, uint32_t*, const Key*);
-    void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(type); // 4 = zdd, 88 = SecMotionStore (hair strands)
+    void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(4);
     if (!module)
         return false;
     uintptr_t vt = 0, fn = 0;
@@ -180,7 +180,7 @@ uint32_t str_of(uint64_t hash, uint32_t type = 4)
     struct Key { uint32_t kind, pad; uint64_t hash; };
     using Find = void (*)(void*, uint32_t*, const Key*);
     using MakeIdx = uint32_t* (*)(uint32_t, uint32_t*, uint32_t);
-    void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(4);
+    void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(type); // 4 = zdd, 88 = SecMotionStore (hair strands)
     uintptr_t vt = 0, fn = 0;
     uint32_t base = 0;
     if (!module || !rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0x10, fn) || !rd(reinterpret_cast<uintptr_t>(module) + 8, base))
