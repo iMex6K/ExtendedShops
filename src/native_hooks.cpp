@@ -1598,18 +1598,33 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
             m.emplace(p.key, p.position);
         return m;
     }();
+    // The rows whose cameras (and poses: lying on the back or the belly) fit: the row itself first, then its
+    // neighbours (Nico 2026-12-12: NPC tattoos of "legs front" that sit on the back of the leg).
+    static const std::vector<std::vector<uint32_t>> kRowGroups = {
+        {0x3F83FAF0u, 0x70A61001u, 0x12D4399Au},                                         // head & neck, torso, back
+        {0x70A61001u, 0x12D4399Au, 0x3F83FAF0u, 0x0B11EA18u, 0xD3205979u},               // torso / back
+        {0x0B11EA18u, 0xD3205979u, 0x70A61001u, 0x12D4399Au},                             // arms
+        {0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u, 0x362DF68Bu, 0xB4A6AD3Eu, 0x04E63643u}, // legs
+    };
+    std::vector<uint32_t> rows{row};
+    for (const auto& group : kRowGroups)
+        if (std::find(group.begin(), group.end(), row) != group.end() && (group[0] == row || row != kHeadNeckRow))
+            for (uint32_t r : group)
+                if (std::find(rows.begin(), rows.end(), r) == rows.end())
+                    rows.push_back(r);
     std::unordered_set<uint32_t> positions;
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
-    for (uint32_t type : {studio, studio == kTattooJason ? kTattooLucia : kTattooJason}) {
-        std::vector<TabItem> items;
-        std::vector<uint32_t> nodes;
-        items_below(g_game_base, type, row, items, nodes);
-        for (const TabItem& item : items) {
-            const auto p = of_item.find(item.item);
-            if (p != of_item.end() && positions.insert(p->second).second)
-                out.push_back(item.item);
+    for (uint32_t r : rows)
+        for (uint32_t type : {studio, studio == kTattooJason ? kTattooLucia : kTattooJason}) {
+            std::vector<TabItem> items;
+            std::vector<uint32_t> nodes;
+            items_below(g_game_base, type, r, items, nodes);
+            for (const TabItem& item : items) {
+                const auto p = of_item.find(item.item);
+                if (p != of_item.end() && positions.insert(p->second).second)
+                    out.push_back(item.item);
+            }
         }
-    }
     return out;
 }
 
