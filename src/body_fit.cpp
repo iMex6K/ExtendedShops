@@ -403,7 +403,7 @@ uint32_t body_fit_probe_begin(const std::wstring& dir)
         g_log("convert probe: kit " + [&] { char t[16]; snprintf(t, sizeof t, "%08X", kit); return std::string(t); }() +
               ", " + std::to_string(n) + " parts pointed at the converted model; converted " + load_state(b) + "; original " + load_state(a));
     }
-    return n > 0 ? kit : 0;
+    return kit; // n == 0 when the probe keeps the original model (identity line)
 }
 void body_fit_probe_log(const char* when)
 {
