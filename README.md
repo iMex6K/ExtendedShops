@@ -231,9 +231,13 @@ studio (**Remove All Tattoos**, **Remove All Piercings**); they stay yours.
 
 ## Settings
 
-In game: <kbd>F4</kbd> → *Extensions & Custom Menus* → *ExtendedShops*. The page has the main switches (among them **NPC styles cost money**,
-**Varied NPC prices** and **Every shop sells everything**) and two actions:
-**Load the player's look again** (puts kept NPC styles back on now) and **Forget kept NPC styles** (empties the list).
+In game: <kbd>F4</kbd> → *Extensions & Custom Menus*. ExtendedShops has two pages there:
+
+- **ExtendedShops**: the shop switches (**All styles in shops**, **Include locked styles**, **NPC styles in shops**,
+  **Other character's styles**, **Prices for NPC styles**, **Same styles in every shop**) and the random look
+  (**Random look**, **Random look: new look**, **Random look: loop**, **Random look: with beard**).
+- **ExtendedShops - Debug & Developer**: **Worn styles panel** (lists everything you wear, for bug reports). With
+  `developer=1` in the ini it also has the developer tools (**Dev: ...**).
 
 Everything else is in `bin\plugins\ExtendedShops\ExtendedShops.ini`. Changes in the ini are read at the next game
 start.
