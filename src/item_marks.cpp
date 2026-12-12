@@ -353,7 +353,7 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
     constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;
     const size_t after_key = size == 8 ? kPictureAfterKey : size == 1 ? kSwitchAfterKey : 0;
     const auto at = reinterpret_cast<uintptr_t>(value);
-    if (!after_key || !picture || at < 0x10000 || ((at - after_key) & 3))
+    if (!after_key || at < 0x10000 || ((at - after_key) & 3))
         return 0;
     auto* model = reinterpret_cast<uint8_t*>(at - after_key); // at the item's key
     if (!writable_pages(reinterpret_cast<uintptr_t>(model), after_key + size))
@@ -368,6 +368,8 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
     const bool tile = is_reset_item(key);
     if (!tile)
         npc_outfit_wanted(key); // the menu shows this style's tile: its kit will be needed for the preview
+    if (!picture)
+        return 0; // logo off: only the kit is asked for (without it NPC make-up showed no preview and no tick)
     ++g_tiles_seen;
     if (second != 0)
         ++g_tiles_other_shape;

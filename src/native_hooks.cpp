@@ -1761,7 +1761,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             in_game_code(vtable[kSizeSlot])) {
             using Getter = uintptr_t (*)(void*);
             const uintptr_t size = reinterpret_cast<Getter>(vtable[kSizeSlot])(source);
-            if ((size == 8 || size == 1) && mod_picture_key()) {
+            if (size == 8 || size == 1) { // also with the logo off: the tile's style is asked for (kit loading)
                 const int tile = mark_tile_picture(
                     reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)), size, mod_picture_key());
                 static std::atomic<int> lines{0};
