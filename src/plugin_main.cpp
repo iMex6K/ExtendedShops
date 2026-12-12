@@ -74,7 +74,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.67";
+constexpr const char* kVersion = "0.32.69";
 constexpr const char* kAuthor = "iMex6K";
 
 HMODULE g_module = nullptr;
@@ -240,6 +240,23 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.face_height = static_cast<float>(num_once(L"face_height_cm", 62, 20, 120)) / 100.0f;
     g_random.face_fov = num_once(L"face_fov", 40, 15, 90);
     g_random.underwear_auto = num_once(L"underwear_with_random", 0, 0, 1) != 0;
+    {
+        // kit types the underwear switch takes off, comma separated (the log names each worn kit's type)
+        wchar_t text[96] = {};
+        GetPrivateProfileStringW(L"Random", L"underwear_types", L"", text, 96, g_ini.c_str());
+        if (!text[0]) {
+            WritePrivateProfileStringW(L"Random", L"underwear_types", L"1,3,5,6,7,8,9,11", g_ini.c_str());
+            wcscpy_s(text, L"1,3,5,6,7,8,9,11");
+        }
+        uint32_t bits = 0;
+        wchar_t* ctx = nullptr;
+        for (wchar_t* t = wcstok_s(text, L", ", &ctx); t; t = wcstok_s(nullptr, L", ", &ctx)) {
+            const int v = _wtoi(t);
+            if (v >= 0 && v < 32)
+                bits |= 1u << v;
+        }
+        g_random.underwear_types = bits;
+    }
     g_random.inc_hair = num_once(L"everything_hair", 1, 0, 1) != 0;
     g_random.inc_hair_colour = num_once(L"everything_hair_colour", 1, 0, 1) != 0;
     g_random.inc_makeup = num_once(L"everything_makeup", 1, 0, 1) != 0;
