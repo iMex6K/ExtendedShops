@@ -2618,7 +2618,81 @@ void check_random_wait()
 
 constexpr uint32_t kRandomGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
                                    group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Tattoos) |
-                                   group_bit(StyleGroup::Piercings);
+                                   group_bit(StyleGroup::Piercings) | group_bit(StyleGroup::Nails) |
+                                   group_bit(StyleGroup::Grills);
+// What the random look strips before a roll (0.32.36): everything but hair, beard and brows.
+constexpr uint32_t kStripGroups = group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Tattoos) |
+                                  group_bit(StyleGroup::Piercings) | group_bit(StyleGroup::Nails) |
+                                  group_bit(StyleGroup::Grills);
+
+// The style a worn kit belongs to: an NPC style is its own item; a game item through its kits (map built once the
+// game's tables answer).
+bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group)
+{
+    AppearanceItem a;
+    if (is_virtual_item(kit) && describe(kit, a)) {
+        item = kit;
+        group = a.group;
+        return true;
+    }
+    static std::unordered_map<uint32_t, std::pair<uint32_t, StyleGroup>> map;
+    static size_t built_kits = 0;
+    if (map.empty() || built_kits < 50) {
+        map.clear();
+        built_kits = 0;
+        for (const AppearanceItem& g : kAppearanceItems) {
+            map[g.hash] = {g.hash, g.group};
+            for (uint32_t k : kits_of_item(g.hash))
+                if (k != g.hash) {
+                    map[k] = {g.hash, g.group};
+                    ++built_kits;
+                }
+        }
+    }
+    const auto it = map.find(kit);
+    if (it == map.end())
+        return false;
+    item = it->second.first;
+    group = it->second.second;
+    return true;
+}
+
+// Style kits (NPC and game) the ped wears now, of `groups`.
+std::vector<uint32_t> worn_style_kits(EntityHandle ped, uint32_t groups)
+{
+    std::vector<uint32_t> kits, parts, out;
+    if (!ped_worn_kits(ped, kits, parts))
+        return out;
+    for (uint32_t k : kits) {
+        uint32_t item = 0;
+        StyleGroup g{};
+        if (style_of_kit(k, item, g) && (groups & group_bit(g)))
+            out.push_back(k);
+    }
+    return out;
+}
+
+// Items of `groups` the inventory marks worn (the game's own and NPC styles).
+std::vector<uint32_t> inventory_worn_styles(uint32_t inventory, uint32_t groups)
+{
+    std::vector<uint32_t> out;
+    if (!inventory || !inventory_calls_ready())
+        return out;
+    const auto look = [&](uint32_t k) {
+        if (inventory_item_count(inventory, k) > 0 && inventory_item_worn(inventory, k))
+            out.push_back(k);
+    };
+    for (const AppearanceItem& a : kAppearanceItems)
+        if (groups & group_bit(a.group))
+            look(a.hash);
+    if (groups & group_bit(StyleGroup::Hair))
+        for (uint32_t k : kVirtualHairKits)
+            look(k);
+    for (const AppearanceItem& a : kVirtualStyleKits)
+        if (groups & group_bit(a.group))
+            look(a.hash);
+    return out;
+}
 
 struct LookBackup {
     uint32_t model = 0;
@@ -2747,24 +2821,13 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
             if ((kRandomGroups & group_bit(a.group)) && inventory_item_count(inventory, a.hash) > 0 &&
                 inventory_item_worn(inventory, a.hash))
                 b.own_worn.push_back(a.hash);
-    {
-        std::vector<uint32_t> kits, parts;
-        if (ped_worn_kits(ped, kits, parts))
-            for (uint32_t k : kits)
-                if (is_virtual_item(k) && !g_rolled.count(k))
-                    b.ped_npc.push_back(k);
-    }
-    if (inventory && inventory_calls_ready()) {
-        const auto look = [&](uint32_t k) {
-            if (!g_rolled.count(k) && inventory_item_count(inventory, k) > 0 && inventory_item_worn(inventory, k))
-                b.inv_npc.push_back(k);
-        };
-        for (uint32_t k : kVirtualHairKits)
-            look(k);
-        for (const AppearanceItem& a : kVirtualStyleKits)
-            if (kRandomGroups & group_bit(a.group))
-                look(a.hash);
-    }
+    // 0.32.36: every style kit the ped wears (game and NPC) and every NPC style item the inventory wears.
+    for (uint32_t k : worn_style_kits(ped, kRandomGroups))
+        if (!g_rolled.count(k))
+            b.ped_npc.push_back(k);
+    for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
+        if (is_virtual_item(k) && !g_rolled.count(k))
+            b.inv_npc.push_back(k);
     save_backup_file(b);
     log("random look: backup of the look of model %08X: %zu kept NPC styles, %zu free, %zu off, %zu own styles worn, "
         "%zu NPC styles on the ped, %zu worn in the inventory",
@@ -2794,17 +2857,29 @@ void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, ui
         }
         g_dirty = true;
     }
+    // The inventory: every worn item of the groups (the game dresses the player from it, so it would come back).
+    size_t inv = 0;
+    for (uint32_t item : inventory_worn_styles(inventory, groups))
+        if (!kept_back(item) && take_off_inventory_item(inventory, item) == TakeOff::Asked)
+            ++inv;
+    // The ped: every style kit of the groups it wears, whatever put it there.
+    size_t ped_kits = 0;
     g_dressing = true;
     for (uint32_t kit : off)
         take_style_off_ped(ped, kit);
+    for (uint32_t kit : worn_style_kits(ped, groups)) {
+        uint32_t item = 0;
+        StyleGroup grp{};
+        if (style_of_kit(kit, item, grp) && kept_back(item))
+            continue;
+        remove_kit_from_ped(ped, kit);
+        if (std::find(g_take_off.begin(), g_take_off.end(), kit) == g_take_off.end())
+            g_take_off.push_back(kit); // also out of the copy the next dressing makes
+        ++ped_kits;
+    }
     g_dressing = false;
-    size_t own = 0;
-    if (inventory && inventory_calls_ready())
-        for (const AppearanceItem& a : kAppearanceItems)
-            if ((groups & group_bit(a.group)) && !kept_back(a.hash) && inventory_item_count(inventory, a.hash) > 0 &&
-                inventory_item_worn(inventory, a.hash) && take_off_inventory_item(inventory, a.hash) == TakeOff::Asked)
-                ++own;
-    log("random look: reset: %zu NPC styles and %zu own styles taken off (groups %X)", off.size(), own, groups);
+    log("random look: reset (groups %X): %zu kept NPC styles, %zu worn inventory items, %zu kits on the ped taken off",
+        groups, off.size(), inv, ped_kits);
 }
 
 // Random mode off: the look of the backup again.
@@ -2888,24 +2963,40 @@ bool restore_look(EntityHandle ped, uint32_t model)
                 put_on_inventory_item(inventory, item))
                 ++own_on;
     }
-    // NPC styles the inventory wore (the reset took them off there) and NPC styles the ped wore without a kept list.
-    size_t inv_on = 0, extra = 0;
-    if (inventory && inventory_calls_ready())
+    // NPC style items: the inventory wears what it wore before, and nothing a roll gave (the game books a style the
+    // mod dresses into the inventory, and dresses the player from there: the rolled hair stayed, 0.32.33).
+    size_t inv_on = 0, inv_off = 0, extra = 0, ped_off = 0;
+    if (inventory && inventory_calls_ready()) {
+        for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
+            if (is_virtual_item(k) && (g_rolled.count(k) || (!in(b.inv_npc, k) && !in(b.kept, k))) &&
+                take_off_inventory_item(inventory, k) == TakeOff::Asked)
+                ++inv_off;
         for (uint32_t k : b.inv_npc)
             if (!g_rolled.count(k) && inventory_item_count(inventory, k) > 0 && !inventory_item_worn(inventory, k) &&
                 put_on_inventory_item(inventory, k))
                 ++inv_on;
+    }
+    // The ped: style kits it did not wear before come off, the ones it wore come back.
+    g_dressing = true;
+    for (uint32_t k : worn_style_kits(ped, kRandomGroups))
+        if (!in(b.ped_npc, k) && !in(b.kept, k) && (b.own_known || g_rolled.count(k) || is_virtual_item(k))) {
+            remove_kit_from_ped(ped, k);
+            if (!in(g_take_off, k))
+                g_take_off.push_back(k);
+            ++ped_off;
+        }
+    g_dressing = false;
     {
         std::vector<uint32_t> on, parts;
         ped_worn_kits(ped, on, parts);
         for (uint32_t k : b.ped_npc)
-            if (!g_rolled.count(k) && !in(b.kept, k) && !wears(on, parts, k) &&
-                std::find(g_put_on_extra.begin(), g_put_on_extra.end(), k) == g_put_on_extra.end()) {
+            if (!g_rolled.count(k) && !in(b.kept, k) && !wears(on, parts, k) && !in(g_put_on_extra, k)) {
                 g_put_on_extra.push_back(k);
                 ++extra;
             }
     }
-    log("random look: put back: %zu NPC styles worn again in the inventory, %zu more NPC styles onto the ped", inv_on, extra);
+    log("random look: put back: inventory %zu NPC styles worn again, %zu rolled ones taken off; ped %zu kits off, "
+        "%zu kits on again", inv_on, inv_off, ped_off, extra);
     // Kept NPC styles whose outfit is not loaded: asked for, the ped is dressed again when they come.
     {
         std::lock_guard<SafeMutex> g(g_random_wait_mutex);
@@ -3088,9 +3179,14 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const auto [tattoos_wanted, tattoos_got] = several(tattoos, g_random.tattoos_max);
     const auto [piercings_wanted, piercings_got] = several(piercings, g_random.piercings_max);
     // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.
+    // NPC styles an earlier roll gave that the inventory still wears (the game booked them when they were dressed).
+    if (inventory && inventory_calls_ready())
+        for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
+            if (is_virtual_item(k) && g_rolled.count(k) && std::find(picks.begin(), picks.end(), k) == picks.end())
+                take_off_inventory_item(inventory, k);
     if (g_random.replace_all)
         reset_style_groups(ped, model, inventory,
-                           group_bit(StyleGroup::Makeup) | (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u), picks);
+                           kStripGroups | (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u), picks);
 
     // Kept NPC styles a pick replaces come off the ped (dressing only puts kits on).
     std::vector<uint32_t> kept_before;
