@@ -99,8 +99,10 @@ constexpr Switch kSwitches[] = {
      "1: an NPC tattoo whose kind only the other character's studio sells (Fire, Barbed Wire, Anchor ...) still\n"
      ";    goes into the body zone tab where that studio has it. 0: only by the kinds of this studio's own tattoos."},
     {L"preload_npc_outfits", nullptr, &RuleSettings::preload_npc_outfits,
-     "0: an NPC outfit is loaded when one of its styles is shown in a shop or worn. 1: all of them (about 500)\n"
-     ";    right after the game start, as before 0.29; the game stopped with an error in the one session that tried it."},
+     "1 (default since 0.32.12): all NPC outfits (about 500) are loaded within a few seconds after the game start.\n"
+     ";    The shop menu keeps each tab's list as it was when first opened in a session and leaves out styles whose\n"
+     ";    kit was not loaded then, so with 0 (load an outfit when one of its styles is shown or worn) many NPC\n"
+     ";    styles stay hidden for the whole session. 0.28.0 stopped with an error once with everything loaded."},
     {L"start_message", nullptr, &RuleSettings::start_message,
      "1: a few seconds after the game has loaded, the game's hint box says that the mod is loaded (its text:\n"
      ";    [Texts] start_message)."},

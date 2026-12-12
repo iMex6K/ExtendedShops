@@ -57,6 +57,10 @@ constexpr double kCheckSeconds = 2.0;
 constexpr double kAskAgainSeconds = 30.0; // the store lost a model's kits (or never got them): ask again, this far apart
 constexpr int kMostAsksPerModel = 5;      // then its kits are taken as not loadable this session
 constexpr size_t kMostAsksPerCheck = 64;  // spreads the loading over a few seconds
+// Loading all ahead (preload_npc_outfits): 200 asks a second, so all ~517 models are asked for within ~3 s (Nico
+// 0.32.12: everything loaded in about 5 s; the menu keeps a tab's list as it was when first opened in a session).
+constexpr size_t kMostAsksPerPreloadCheck = 200;
+constexpr double kPreloadCheckSeconds = 1.0;
 
 bool code_matches(uintptr_t base, uint32_t rva, const uint8_t* code, size_t size)
 {
@@ -211,7 +215,10 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     }
     static uint32_t wanted_seen = 0;
     const uint32_t wanted_now = g_wanted_count.load(std::memory_order_relaxed);
-    if (since_check < kCheckSeconds && !(wanted_now != wanted_seen && since_check >= 0.2))
+    const bool preloading = wishes.all && wishes.preload && !g_loaded.load(std::memory_order_relaxed);
+    const double check_every = preloading ? kPreloadCheckSeconds : kCheckSeconds;
+    const size_t most_asks = preloading ? kMostAsksPerPreloadCheck : kMostAsksPerCheck;
+    if (since_check < check_every && !(wanted_now != wanted_seen && since_check >= 0.2))
         return;
     wanted_seen = wanted_now;
     since_check = 0.0;
@@ -239,7 +246,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             ++given_up;
             continue;
         }
-        if (asked >= kMostAsksPerCheck || (asks[i] && clock - asked_at[i] < kAskAgainSeconds))
+        if (asked >= most_asks || (asks[i] && clock - asked_at[i] < kAskAgainSeconds))
             continue;
         if (request_outfit(base, m.model)) {
             asked_at[i] = clock;
