@@ -223,11 +223,37 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
         log("tattoo camera: " + std::to_string(n) + " picked cameras of NPC tattoos read from TattooCameras.txt");
 }
 
+// 0.32.93 (Nico): while an NPC tattoo tile is focused in a studio, the small window names the camera keys. Shown
+// when such a tile gets the focus, at most every 45 s.
+void controls_hint_tick(const vise::Host& host)
+{
+    static uint32_t last_kit = 0;
+    static uint64_t last_shown = 0;
+    uint64_t at = 0;
+    const uint32_t kit = last_camera_tattoo(&at);
+    const uint64_t now = GetTickCount64();
+    if (!kit || now - at > 1500 || !current_studio()) {
+        if (now - at > 1500)
+            last_kit = 0;
+        return;
+    }
+    if (kit == last_kit)
+        return;
+    last_kit = kit;
+    if (last_shown && now - last_shown < 45000)
+        return;
+    if (tattoo_camera_candidates(current_studio()).empty())
+        return;
+    last_shown = now;
+    show_shop_hint(host, g_title, "Change the camera: R3 + \xE2\x86\x90 / \xE2\x86\x92 (controller), Page Up / Page Down (keyboard)", 5.0f);
+}
+
 void tattoo_camera_tick(const vise::Host& host)
 {
     refresh_tick();
     if (g_r.stage)
         return; // no new pick while the menu is moved
+    controls_hint_tick(host);
     // Keyboard: Page Up = next, Page Down = previous. Controller (0.32.85, Nico: like the random look): hold R3 +
     // D-pad right = next, left = previous; the pad thread in kept_styles.cpp hides the combo from the game.
     const int keys[2] = {VK_PRIOR, VK_NEXT};
