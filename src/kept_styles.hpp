@@ -48,6 +48,7 @@ void kept_styles_set_options(const KeptStylesOptions& o);
 
 // Observers on the game's natives (native_aliases.cpp).
 void on_preview_kit(uint32_t kit); // a shop put a kit into a preview collection
+uint32_t last_previewed_kit(uint64_t* at_ms); // the kit a shop put into a preview last, and when
 void on_preview_collection(uint32_t collection, uint32_t kit); // after the game put the previewed kit in
 void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
 void on_purchase_applied(bool ok);        // _INVENTORY_APPLY_ITEM_COLLECTION ran

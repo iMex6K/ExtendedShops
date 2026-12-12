@@ -27,6 +27,10 @@ bool style_group_of(uint32_t key, StyleGroup& group);
 void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item);
 void set_current_studio(uint32_t studio);
 uint32_t pose_stand_in(uint32_t item);
+uint32_t current_studio();
+// A camera the player picked for one NPC tattoo in one studio (tattoo_camera.cpp); it wins over the stand-in the
+// lists set. 0 takes the pick back.
+void set_chosen_pose(uint32_t studio, uint32_t item, uint32_t pose_item);
 
 // True for a style of the other character that the shop asked for last shows only because of the mod
 // (native_hooks.cpp notes them while it merges the lists).
