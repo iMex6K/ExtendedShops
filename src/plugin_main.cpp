@@ -17,6 +17,7 @@
 #include "skeleton_probe.hpp"
 #include "game_dump.hpp"
 #include "body_fit.hpp"
+#include "convert.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "kept_styles.hpp"
@@ -490,6 +491,7 @@ void VISE_CALL on_fit_undo(void*)
     extshops::fit_test_request(2);
     menu_message("Grill test undone");
 }
+
 void VISE_CALL on_body_fit(void*, int32_t on)
 {
     g_body_fit = on != 0;
@@ -560,6 +562,9 @@ vise_menu_ext_handle_t g_menu_page = 0;
 vise_menu_ext_handle_t g_menu_tags_page = 0; // 0.32.102: random look tags
 size_t g_tag_items[32];
 vise_menu_ext_handle_t g_menu_debug_page = 0; // 0.32.54: debug & developer tools
+vise_menu_ext_handle_t g_menu_convert_page = 0; // 0.32.13x: fit styles to the body (converter)
+std::vector<vise_menu_ext_handle_t> g_convert_items;
+uint64_t g_convert_items_bytes = ~0ull; // sizes the convert page shows (rebuilt when the measure is done)
 std::vector<vise_menu_ext_handle_t> g_menu_items;
 size_t g_random_mode_item = SIZE_MAX, g_random_loop_item = SIZE_MAX;
 size_t g_include_items[6] = {SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX}; // 0.32.98
@@ -570,6 +575,56 @@ vise_menu_ext_handle_t* next_handle()
     return &g_menu_items.back();
 }
 
+// ---- Fit styles to the body: converter page (0.32.13x, Nico: choose kinds with count and size, background, progress)
+void VISE_CALL on_convert_kind(void* user, int32_t on) { extshops::convert_set_kind(static_cast<int>(reinterpret_cast<intptr_t>(user)), on != 0); }
+void VISE_CALL on_convert_start(void*) { extshops::convert_start(); }
+void VISE_CALL on_convert_delete(void*) { extshops::convert_delete(); }
+std::string convert_size_text(uint64_t b)
+{
+    char t[32];
+    if (!b)
+        return "size is being measured";
+    if (b >= 1024ull * 1024 * 1024)
+        snprintf(t, sizeof t, "about %.1f GB", b / (1024.0 * 1024 * 1024));
+    else
+        snprintf(t, sizeof t, "about %.0f MB", b / (1024.0 * 1024) + 0.5);
+    return t;
+}
+void register_convert_items()
+{
+    if (!g_menu_ext || !g_menu_convert_page)
+        return;
+    for (vise_menu_ext_handle_t item : g_convert_items)
+        if (item)
+            g_menu_ext->unregister_item(item);
+    g_convert_items.clear();
+    const char* cp = "extendedshops_convert";
+    static std::string labels[extshops::kConvKinds];
+    const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz"};
+    uint64_t sum = 0;
+    for (int k = 0; k < extshops::kConvKinds; ++k) {
+        sum += extshops::convert_bytes(k);
+        labels[k] = std::string("Fit ") + names[k] + ": " + std::to_string(extshops::convert_count(k)) + " models, " +
+                    convert_size_text(extshops::convert_bytes(k));
+        g_convert_items.push_back(0);
+        g_menu_ext->register_toggle(cp, labels[k].c_str(),
+                                    "On: Start converts these too. The disk size is what the converted copies need in plugins\\ExtendedShops\\converted",
+                                    extshops::convert_kind_wanted(k) ? 1 : 0, &on_convert_kind,
+                                    reinterpret_cast<void*>(static_cast<intptr_t>(k)), &g_convert_items.back());
+    }
+    g_convert_items_bytes = sum;
+    g_convert_items.push_back(0);
+    g_menu_ext->register_action(cp, "Start fitting the chosen styles",
+                                "Converts the chosen NPC styles made for the other body from your own game files, in the "
+                                "background at low priority (progress in the small window). Run it again after a game update",
+                                &on_convert_start, nullptr, &g_convert_items.back());
+    g_convert_items.push_back(0);
+    g_menu_ext->register_action(cp, "Switch the fitted styles off",
+                                "The game's own models are used again (the converted files are replaced by the next Start)",
+                                &on_convert_delete, nullptr, &g_convert_items.back());
+}
+
+
 // The loader can unload this copy while the game runs: vise-menu must not keep callbacks into it.
 void unregister_menu()
 {
@@ -578,6 +633,13 @@ void unregister_menu()
     for (vise_menu_ext_handle_t item : g_menu_items)
         if (item)
             g_menu_ext->unregister_item(item);
+    for (vise_menu_ext_handle_t item : g_convert_items)
+        if (item)
+            g_menu_ext->unregister_item(item);
+    g_convert_items.clear();
+    if (g_menu_convert_page)
+        g_menu_ext->unregister_submenu(g_menu_convert_page);
+    g_menu_convert_page = 0;
     if (g_menu_debug_page)
         g_menu_ext->unregister_submenu(g_menu_debug_page);
     if (g_menu_tags_page)
@@ -632,6 +694,13 @@ void try_register_menu(double dt)
     if (ext->register_submenu(tags, tags_title.c_str(), "What \"Everything\" of the random look rolls: the shops' categories",
                               &g_menu_tags_page) != VISE_OK)
         g_menu_tags_page = 0;
+    {
+        const std::string convert_title = std::string("ExtendedShops ") + kVersion + " - Fit styles to the body";
+        if (ext->register_submenu("extendedshops_convert", convert_title.c_str(),
+                                  "NPC hair, piercings and grillz made for the other body, fitted to Jason or Lucia from your own game files",
+                                  &g_menu_convert_page) != VISE_OK)
+            g_menu_convert_page = 0;
+    }
     if (ext->register_submenu(debug, debug_title.c_str(),
                               "Test and debug tools for bug reports. Not needed for normal play",
                               &g_menu_debug_page) != VISE_OK)
@@ -705,6 +774,7 @@ void try_register_menu(double dt)
                          "the game has one: every grill, some piercings and hairstyles",
                          g_body_fit != 0, &on_body_fit, nullptr, next_handle());
 
+    register_convert_items();
     // -- debug & developer (own page; falls back to the main page if vise-menu refused the second page)
     const char* dbg = g_menu_debug_page ? debug : page;
     ext->register_action(dbg, "Mod info and settings",
@@ -860,6 +930,14 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::wide_trace_tick(dt);
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::game_dump_tick(dt);
+    extshops::convert_tick(dt);
+    {
+        uint64_t sum = 0;
+        for (int k = 0; k < extshops::kConvKinds; ++k)
+            sum += extshops::convert_bytes(k);
+        if (g_menu_convert_page && sum != g_convert_items_bytes)
+            register_convert_items(); // the measured sizes arrived
+    }
     extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
@@ -1187,6 +1265,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
         extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
         extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
+        extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_line);
     }
     if (!g_image_base) {
         host_log(VISE_LOG_ERROR, "game image 1.0.2.1 not found - plugin disabled");
@@ -1261,6 +1340,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::update_check_stop();
     extshops::tick_watch_stop();
     extshops::kept_styles_shutdown();
+    extshops::convert_shutdown();
     extshops::body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)
     extshops::overlay_stop();
     if (vise_handle_valid(g_tick))
