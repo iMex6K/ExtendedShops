@@ -14,10 +14,10 @@ namespace extshops {
 
 enum class Notice { Problem = 1, Action = 2 };
 
-void notify_configure(int level, const std::string& title, int memory_warning_mb, void (*log)(const std::string&));
+void notify_configure(int level, const std::string& title, void (*log)(const std::string&));
 // Any thread. `key` groups repeats of one message.
 void notify(Notice kind, const char* key, const std::string& text);
-// Script thread, every tick: shows what is waiting once the player is in the game; watches the game's memory.
+// Script thread, every tick: shows what is waiting once the player is in the game.
 // `in_shop`: a shop's menu is open (actions wait until it is closed, problems go to the hint box).
 void notify_tick(const vise::Host& host, double dt, bool in_shop);
 

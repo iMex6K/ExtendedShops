@@ -728,11 +728,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         // defaults when missing, so they can be found.
         if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", -1, g_ini.c_str())) == -1)
             WritePrivateProfileStringW(L"ExtendedShops", L"notifications", L"2", g_ini.c_str());
-        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"memory_warning_mb", -1, g_ini.c_str())) == -1)
-            WritePrivateProfileStringW(L"ExtendedShops", L"memory_warning_mb", L"13500", g_ini.c_str());
         const int level = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str()));
-        const int memory_mb = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"memory_warning_mb", 13500, g_ini.c_str()));
-        extshops::notify_configure(s.enabled ? level : 0, g_start_title, memory_mb, &log_line);
+        extshops::notify_configure(s.enabled ? level : 0, g_start_title, &log_line);
         // Inside shop menus the game shows no message cards: the mod's own small window instead (overlay_toast.cpp).
         // shop_notices: 1 own window (default), 0 the game's hint box. notice_corner: 0 top right, 1 top left,
         // 2 bottom right, 3 bottom left.
