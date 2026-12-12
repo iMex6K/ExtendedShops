@@ -637,6 +637,11 @@ void side_build()
                             DeleteObject(tick);
                         }
                         text_at(f_line, on ? kTitle : kDim, tx, y + (row - ls.cy) / 2, label);
+                    } else if (type == L'b') {
+                        // a button row: a pill with the label
+                        const SIZE bs = measure(f_key, label);
+                        round_box(x0, y + u / 8, bs.cx + u * 2, row - u / 4, sel ? kAccent : kKeyBg, sel ? kAccent : kChipLine);
+                        text_at(f_key, kTitle, x0 + u, y + (row - bs.cy) / 2, label);
                     } else {
                         text_at(f_line, kLine, x0, y + (row - ls.cy) / 2, label);
                         text_at(f_chip, kAccent, x0 + std::max<int>(ls.cx + u * 2, u * 12), y + (row - vs.cy) / 2, value);

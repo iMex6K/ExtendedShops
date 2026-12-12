@@ -78,7 +78,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.112";
+constexpr const char* kVersion = "0.32.114";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -774,6 +774,8 @@ void VISE_CALL on_tick(void*, double dt)
             g_menu_ext->set_toggle_state(g_menu_items[g_random_loop_item], (st >> 1) & 1);
         --g_menu_echo;
     }
+    if (const int sec = extshops::kept_styles_take_loop_change(); sec > 0)
+        WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
     if (const int ch = extshops::kept_styles_take_tag_change(); ch >= 0) {
         // 0.32.102: a tag switched in the panel menu: ini and menu follow
         const int tag = ch & 255;
