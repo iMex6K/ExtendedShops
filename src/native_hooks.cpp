@@ -1110,6 +1110,15 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
             std::snprintf(line, sizeof line, "NPC tab for %s of shop %08X: %zu NPC styles (the row's own tabs: %zu items)%s",
                           t->name, type, added, own, made.complete ? "" : ", kit data still missing");
             g_log(line);
+            for (size_t at = 0; at < made.list.size(); at += 40) {
+                std::string kits = std::string("NPC tab list (") + t->name + "):";
+                for (size_t i = at; i < made.list.size() && i < at + 40; ++i) {
+                    char k[12];
+                    std::snprintf(k, sizeof k, " %08X", made.list[i].item);
+                    kits += k;
+                }
+                g_log(kits.c_str());
+            }
         }
         // Which NPC tattoos are in no zone's tab of this studio: once every zone tab of it was made (log).
         if (studio && g_log) {
@@ -1956,6 +1965,16 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
                 g_log(line);
             }
             log_stand_in_entry();
+            const std::vector<uint32_t> fresh = take_new_tile_styles();
+            for (size_t at = 0; at < fresh.size(); at += 40) {
+                std::string tiles = "tiles: NPC styles shown for the first time:";
+                for (size_t i = at; i < fresh.size() && i < at + 40; ++i) {
+                    char k[12];
+                    std::snprintf(k, sizeof k, " %08X", fresh[i]);
+                    tiles += k;
+                }
+                g_log(tiles);
+            }
         }
     }
     const uint64_t result = g_orig_bind_value(binding, source, flags, a4, a5, a6);

@@ -14,6 +14,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include <string>
 
 namespace extshops {
@@ -39,6 +40,8 @@ void badge_bound(void* cell);
 // picture key or the switch of an NPC style's tile without a picture, the tile gets `picture`.
 // Returns, for a remove tile: 1 logo set, 2 logo set in place of a game picture, 3 not set; else 0.
 int mark_tile_picture(void* value, size_t size, uint64_t picture);
+// NPC styles whose tile the menu bound for the first time since the last call (log: which list styles are shown).
+std::vector<uint32_t> take_new_tile_styles();
 std::string tile_picture_counts(); // log line: how the tiles of the mod's styles were found when bound
 
 } // namespace extshops
