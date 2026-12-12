@@ -68,13 +68,47 @@ bool keyboard_or_mouse_active()
     return false;
 }
 
+// 0.32.126: a Sony pad (vendor 054C: DualShock 4, DualSense, Edge) among the HID devices. The game reads it through
+// XInput (Steam / DS4Windows), so XInput cannot tell; the raw device list can. Checked every 3 s.
+std::atomic<bool> g_playstation{false};
+
+void check_pad_kind()
+{
+    static ULONGLONG at = 0;
+    if (at && GetTickCount64() - at < 3000)
+        return;
+    at = GetTickCount64();
+    UINT n = 0;
+    if (GetRawInputDeviceList(nullptr, &n, sizeof(RAWINPUTDEVICELIST)) != 0 || !n || n > 512)
+        return;
+    RAWINPUTDEVICELIST list[512];
+    n = GetRawInputDeviceList(list, &n, sizeof(RAWINPUTDEVICELIST));
+    if (n == static_cast<UINT>(-1))
+        return;
+    bool sony = false;
+    for (UINT i = 0; i < n && !sony; ++i) {
+        if (list[i].dwType != RIM_TYPEHID)
+            continue;
+        RID_DEVICE_INFO info{};
+        info.cbSize = sizeof info;
+        UINT size = sizeof info;
+        if (GetRawInputDeviceInfoW(list[i].hDevice, RIDI_DEVICEINFO, &info, &size) == static_cast<UINT>(-1))
+            continue;
+        // usage page 1, usage 4 joystick / 5 gamepad
+        sony = info.hid.dwVendorId == 0x054C && info.hid.usUsagePage == 1 && (info.hid.usUsage == 4 || info.hid.usUsage == 5);
+    }
+    g_playstation = sony;
+}
+
 } // namespace
 
 void input_device_tick()
 {
     static unsigned n = 0;
-    if (pad_active())
+    if (pad_active()) {
         g_device = 1;
+        check_pad_kind();
+    }
     else if ((++n & 1) == 0 && GetForegroundWindow() && keyboard_or_mouse_active())
         g_device = 0;
 }
@@ -82,6 +116,16 @@ void input_device_tick()
 InputDevice last_input_device()
 {
     return g_device.load(std::memory_order_relaxed) ? InputDevice::Controller : InputDevice::Keyboard;
+}
+
+PadKind last_pad_kind()
+{
+    return g_playstation.load(std::memory_order_relaxed) ? PadKind::PlayStation : PadKind::Xbox;
+}
+
+const char* pad_confirm_key()
+{
+    return last_pad_kind() == PadKind::PlayStation ? "\xE2\x9C\x95" : "A"; // cross / A
 }
 
 } // namespace extshops
