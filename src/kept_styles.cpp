@@ -13,6 +13,7 @@
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
+#include "kit_probe_samples.hpp"
 
 #include <vise.hpp>
 #include <windows.h>
@@ -27,6 +28,7 @@
 #include <vector>
 
 namespace extshops {
+bool shop_menu_open();
 namespace {
 
 constexpr uint64_t kPurchaseWindowMs = 120000; // a purchase belongs to the preview at most this long before it
@@ -407,6 +409,7 @@ double g_start_wait = 0.0;
 bool g_after_load = false; // the settling follows a loading screen or a new player ped
 std::vector<uint32_t> g_not_streamed; // kept styles the last dressing could not insert (the check skips them)
 double g_since_look_check = 0.0;
+bool g_kit_probe_running = false; // self-test 13 dresses the player: the look check waits
 bool g_just_dressed = false; // the next look check follows our own dressing
 int g_look_strikes = 0;
 bool g_look_check_off = false;
@@ -714,6 +717,135 @@ bool style_on_ped(EntityHandle ped, uint32_t style)
     return is_on;
 }
 
+// Self-test 13 (kit probe): kits of the game's kit store that are neither shop items nor known to the mod are put
+// on the player one by one (kKitProbeSamples), each for kKitProbeHold seconds, with the player turned towards the
+// camera and a hint naming the sample, so that a screenshot shows what each one is. Each sample replaces what the
+// player wears of the same kit category. The log says whether the kit was in the store, went into the look and is
+// on the ped. At the end the look from before is loaded again. Nothing is noted or booked.
+void face_camera(const vise::Host& host, EntityHandle ped)
+{
+    static uint64_t rot = 0, heading = 0;
+    if (!rot && (host.resolve_native_name("CAMERA::GET_GAMEPLAY_CAM_ROT", &rot) != VISE_OK || !rot))
+        return;
+    if (!heading && (host.resolve_native_name("ENTITY::SET_ENTITY_HEADING", &heading) != VISE_OK || !heading))
+        return;
+    vise::NativeCall r;
+    r.push_i32(2);
+    if (host.invoke_native(rot, r) != VISE_OK)
+        return;
+    const float yaw = r.return_vec3().z; // radians in this game
+    vise::NativeCall h;
+    h.push_handle(vise::NativeHandle{ped.lo, ped.hi});
+    h.push_f32(yaw + 3.14159265f);
+    host.invoke_native(heading, h);
+}
+
+void run_kit_probe(const vise::Host& host, EntityHandle ped)
+{
+    constexpr double kKitProbeHold = 15.0, kReadAfter = 8.0;
+    constexpr size_t kCount = std::size(kKitProbeSamples);
+    static int phase = 0; // 0 waiting, 1 samples, 2 look restored, 3 done
+    static size_t next = 0;
+    static double wait = 0.0;
+    static uint32_t saved = 0, last_kit = 0;
+    static bool read_back = true;
+    if (phase == 3 || g_state != Dress::Idle || ms_since_last_preview() < kShopQuietMs || shop_menu_open())
+        return;
+    wait += 0.5;
+    if (phase == 0) {
+        if (wait < 20.0)
+            return;
+        saved = request_outfit_collection();
+        if (!saved || !copy_ped_to_collection(ped, saved)) {
+            log("kit probe: the look could not be saved, not run");
+            phase = 3;
+            return;
+        }
+        g_kit_probe_running = true;
+        log("kit probe: %zu samples, %.0f s each; the player's look was saved", kCount, kKitProbeHold);
+        phase = 1;
+        wait = kKitProbeHold;
+        return;
+    }
+    if (phase == 2) {
+        if (wait >= 20.0) {
+            g_kit_probe_running = false;
+            phase = 3;
+            log("kit probe: done");
+        }
+        return;
+    }
+    if (!read_back && wait >= kReadAfter) {
+        read_back = true;
+        std::vector<uint32_t> on, parts;
+        const bool ok = ped_worn_kits(ped, on, parts);
+        const KitProbeSample& s = kKitProbeSamples[next - 1];
+        log("kit probe %zu/%zu: %08X (%s) on the player: %s (ped kit store knows it: %d; ped %s, %zu kits, %zu parts)",
+            next, kCount, s.kit, s.group, ok && wears(on, parts, s.kit) ? "YES" : "no", kit_known_for_ped(ped, s.kit),
+            ok ? "read" : "NOT readable", on.size(), parts.size());
+    }
+    if (wait < kKitProbeHold)
+        return;
+    wait = 0.0;
+    if (next >= kCount) {
+        g_dressing = true;
+        const bool taken = load_outfit_collection(saved);
+        g_dressing = false;
+        if (taken) {
+            g_coll = saved;
+            g_dress_ped = ped;
+            g_waited = 0.0;
+            g_state = Dress::Loading;
+        } else {
+            release_outfit_collection(saved);
+        }
+        saved = 0;
+        log("kit probe: all samples shown, the look from before %s", taken ? "is loaded again" : "could NOT be loaded");
+        show_hint(host, "ExtendedShops", "Kit test finished", 5.0f);
+        phase = 2;
+        return;
+    }
+    const KitProbeSample& s = kKitProbeSamples[next++];
+    read_back = false;
+    face_camera(host, ped);
+    const bool in_store = kit_in_store_now(s.kit);
+    const uint32_t category = kit_category(s.kit);
+    int rivals = 0, removed = 0;
+    bool inserted = false, taken = false;
+    const uint32_t coll = request_outfit_collection();
+    if (coll && copy_ped_to_collection(ped, coll)) {
+        if (last_kit)
+            remove_collection_item(coll, last_kit);
+        std::vector<uint32_t> on, parts;
+        if (category && ped_worn_kits(ped, on, parts))
+            for (uint32_t kit : on)
+                if (kit != s.kit && kit_category(kit) == category) {
+                    ++rivals;
+                    removed += remove_collection_item(coll, kit) ? 1 : 0;
+                }
+        inserted = insert_kit(coll, s.kit);
+        g_dressing = true;
+        taken = load_outfit_collection(coll);
+        g_dressing = false;
+    }
+    if (taken) {
+        g_coll = coll;
+        g_dress_ped = ped;
+        g_waited = 0.0;
+        g_state = Dress::Loading;
+    } else if (coll) {
+        release_outfit_collection(coll);
+    }
+    last_kit = s.kit;
+    log("kit probe %zu/%zu: %08X (%s): in the kit store %s, category %08X, %d worn kits of that category (%d taken out), "
+        "put into the look %s, look %s",
+        next, kCount, s.kit, s.group, in_store ? "yes" : "NO", category, rivals, removed, inserted ? "yes" : "NO",
+        taken ? "handed to the game" : "NOT taken");
+    char body[96];
+    std::snprintf(body, sizeof body, "%zu/%zu  %08X  %s", next, kCount, s.kit, s.group);
+    show_hint(host, "Kit test", body, static_cast<float>(kKitProbeHold - 1.0));
+}
+
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
     struct TestStyle {
@@ -724,6 +856,10 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         {0x00F9E728u, "NPC nails"},        {0x5A5DFD5Bu, "NPC hairstyle"}, {0x01D2E4C8u, "NPC tattoo"},
         {0x8B570C29u, "Jason's beard item"}, {0x8FFBF352u, "salon nails item"},
     };
+    if (g_options.self_test == 13) {
+        run_kit_probe(host, ped);
+        return;
+    }
     if (g_options.self_test == 4) {
         // Which part of the mod's styles two shops at different places sell, asked twice each.
         static bool done = false;
@@ -2659,7 +2795,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         }
         g_dressing = false;
     }
-    if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || !g_options.redress_after_load ||
+    if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || g_kit_probe_running || !g_options.redress_after_load ||
         g_since_look_check < kLookCheckSeconds || shop_menu_open() || remove_tile_shown())
         return;
     g_since_look_check = 0.0;
