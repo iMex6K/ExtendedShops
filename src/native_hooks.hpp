@@ -74,4 +74,7 @@ void set_pin_logo_slots(bool on);
 // size query for it itself.
 void set_logo_own_entry(bool on);
 
+// The words of a text label (the game's or the mod's own), false when unknown. Script thread.
+bool game_text(uint32_t label, std::string& out);
+
 } // namespace extshops

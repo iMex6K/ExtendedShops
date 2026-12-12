@@ -1916,6 +1916,26 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
     return e;
 }
 
+// The words of a text label as the game (or the mod, for its own labels) would show them; false: unknown label or the
+// lookup is not hooked. For the worn-styles list (worn_styles.cpp).
+} // namespace
+bool game_text(uint32_t label, std::string& out)
+{
+    out.clear();
+    if (!g_orig_text_lookup || !label)
+        return false;
+    uint64_t selector = 0xFFFFFFFEA5B67FD4ull; // the "any table" id the shop menus pass
+    const TextEntry* e = detour_text_lookup(&selector, label, false, nullptr);
+    if (!e || !e->words)
+        return false;
+    char words[97] = {};
+    SIZE_T got = 0;
+    ReadProcessMemory(GetCurrentProcess(), e->words, words, 96, &got);
+    out = words;
+    return !out.empty();
+}
+namespace {
+
 // ---- the mod's alert (alert_dialog.cpp) ----------------------------------------------------------------------------
 
 // The game's handler of an alert's button events (manager, event). The mod's alert closes on any button.
