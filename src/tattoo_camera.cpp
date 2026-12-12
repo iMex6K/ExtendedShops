@@ -254,11 +254,24 @@ void panel_tick()
     const uint32_t any = last_kit_property_read(&any_at);
     const uint32_t studio = current_studio();
     bool want = studio && kit && !random_look_on();
-    if (want && any != kit && any_at > at) {
+    // 0.32.105 (Nico 14:02: the panel only flashed): the studio reads other kits' properties right after a tile
+    // gets the focus, so "another kit read" hid the panel at once. In the mod's NPC tattoo tabs every tile is an NPC
+    // tattoo: the panel stays there. In the game's lists (face tattoos in Signature) another kit read hides it
+    // only when it is no NPC tattoo and no NPC tattoo was read for 2 s.
+    static uint32_t hid_by = 0;
+    if (want && !studio_npc_tattoo_tab_open() && any != kit && any_at > at && !is_virtual_tattoo(any)) {
         if (!other_since)
             other_since = now;
-        if (now - other_since > 400 && !is_virtual_tattoo(any))
+        if (now - other_since > 2000 && now - at > 2000) {
             want = false;
+            if (g_panel_shown && hid_by != any && g_log) {
+                char line[120];
+                std::snprintf(line, sizeof line, "tattoo camera: panel hidden, the studio read kit %08X (list %08X)", any,
+                              last_studio_node());
+                g_log(line);
+            }
+            hid_by = any;
+        }
     } else {
         other_since = 0;
     }
