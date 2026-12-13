@@ -75,6 +75,31 @@ def cards(im, shots, left):
         if os.path.exists(f"{SHOTS}/{name}.jpg"):
             im.paste(cover(name, fx, fy, zoom, cw, ch), (left + i * (cw + gap), 60 * SS), mask)
 
+def figures(im, figs, left, pictured):
+    """Cut-out people (docs/images/cutouts/<name>.png, made by tools/cut_readme_figures.py) lined up over a colour glow.
+    A figure = [name, height, centre x, top y] in banner pixels; later ones stand in front."""
+    w, h = im.size
+    glow = Image.new("RGB", (w, h), GROUND)
+    d = ImageDraw.Draw(glow)
+    d.ellipse([880 * SS, 40 * SS, 1420 * SS, 580 * SS], fill=ACCENT)
+    d.ellipse([1150 * SS, -60 * SS, 1600 * SS, 400 * SS], fill=(124, 58, 237))
+    im.paste(Image.blend(im, glow.filter(ImageFilter.GaussianBlur(150 * SS)), 0.4 if pictured else 0.75))
+    for name, fh, cx, top in figs:
+        path = f"docs/images/cutouts/{name}.png"
+        if not os.path.exists(path):
+            continue
+        f = Image.open(path).convert("RGBA")
+        f = f.resize((round(f.size[0] * fh * SS / f.size[1]), fh * SS), Image.LANCZOS)
+        im.paste(f, (cx * SS - f.size[0] // 2, top * SS), f)
+    fade = 110 * SS  # the feet end in the ground
+    mask = Image.new("L", (1, h), 0)
+    mask.putdata([0] * (h - fade) + [round(230 * (y / fade) ** 1.5) for y in range(fade)])
+    im.paste(Image.new("RGB", (w, h), GROUND), (0, 0), mask.resize((w, h)))
+    edge = Image.new("L", (w, 1), 0)  # and the ground stays calm under the logo and the text
+    full = 170 if pictured else 255
+    edge.putdata([full if x < left - 105 * SS else max(0, round(full * (1 - (x - (left - 105 * SS)) / ((260 if pictured else 55) * SS)))) for x in range(w)])
+    im.paste(Image.new("RGB", (w, h), GROUND), (0, 0), edge.resize((w, h)))
+
 def section(b, title, name):
     """A chapter banner: the logo and the title on the left, one shot on the right that fades into the ground."""
     W, H = 1600, 180
@@ -123,7 +148,9 @@ def make(b):
     left = (600 if main else 620) * SS
     if b.get("ground"):
         ground_picture(im, *b["ground"])
-    if b.get("cards"):
+    if b.get("figures"):
+        figures(im, b["figures"], left, bool(b.get("ground")))
+    elif b.get("cards"):
         cards(im, b["cards"], left)
     else:
         slices(im, b["shots"], left, (90 if main else 58) * SS)
