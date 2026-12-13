@@ -7,7 +7,7 @@ and the in-game menu: graphite ground, one pink accent, in-game shots as slanted
 Swap a picture: put the shot into docs/images/shots, change its name (and face position) in the json, run this again.
 Needs Pillow; the text uses Inter (SIL OFL) when installed, else DejaVu Sans."""
 import json, os
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SS = 2  # drawn at 2x, scaled down for smooth slanted edges
 GROUND, TEXT, TEXT2, MUTED, ACCENT = (15, 15, 16), (237, 237, 237), (161, 161, 166), (133, 133, 139), (219, 39, 119)
@@ -46,6 +46,34 @@ def slices(im, shots, left, slant):
     for i in range(n):
         x = left + i * sw
         d.line([(x + slant / 2, 0), (x - slant / 2, h)], fill=GROUND, width=3 * SS)
+
+def cover(name, fx, fy, zoom, cw, ch):
+    """The shot cut to cw x ch around the face; zoom = share of the shot's height shown."""
+    pic = Image.open(f"{SHOTS}/{name}.jpg").convert("RGB")
+    sh = pic.size[1] * zoom
+    sw = sh * cw / ch
+    if sw > pic.size[0]:
+        sw, sh = pic.size[0], pic.size[0] * ch / cw
+    x0 = min(max(pic.size[0] * fx - sw / 2, 0), pic.size[0] - sw)
+    y0 = min(max(pic.size[1] * fy - sh / 2, 0), pic.size[1] - sh)
+    return pic.crop((round(x0), round(y0), round(x0 + sw), round(y0 + sh))).resize((cw, ch), Image.LANCZOS)
+
+def ground_picture(im, name, light):
+    """A blurred, darkened shot behind everything; light = how much of it shows (0..1)."""
+    pic = cover(name, 0.5, 0.5, 1.0, *im.size).filter(ImageFilter.GaussianBlur(5 * SS))
+    im.paste(Image.blend(Image.new("RGB", im.size, GROUND), pic, light))
+
+def cards(im, shots, left):
+    """The shots as upright cards with round corners and air between them, from x = left to the right edge."""
+    w, h = im.size
+    n, gap, pad = len(shots), 20 * SS, 48 * SS
+    cw = (w - left - pad - gap * (n - 1)) // n
+    ch = h - 2 * 60 * SS
+    mask = Image.new("L", (cw, ch), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, cw - 1, ch - 1], 14 * SS, fill=255)
+    for i, (name, fx, fy, zoom) in enumerate(shots):
+        if os.path.exists(f"{SHOTS}/{name}.jpg"):
+            im.paste(cover(name, fx, fy, zoom, cw, ch), (left + i * (cw + gap), 60 * SS), mask)
 
 def section(b, title, name):
     """A chapter banner: the logo and the title on the left, one shot on the right that fades into the ground."""
@@ -93,7 +121,12 @@ def make(b):
     w, h = W * SS, H * SS
     im = Image.new("RGB", (w, h), GROUND)
     left = (600 if main else 620) * SS
-    slices(im, b["shots"], left, (90 if main else 58) * SS)
+    if b.get("ground"):
+        ground_picture(im, *b["ground"])
+    if b.get("cards"):
+        cards(im, b["cards"], left)
+    else:
+        slices(im, b["shots"], left, (90 if main else 58) * SS)
     d = ImageDraw.Draw(im)
     pad = 64 * SS
     if main:
