@@ -75,7 +75,7 @@ def cards(im, shots, left):
         if os.path.exists(f"{SHOTS}/{name}.jpg"):
             im.paste(cover(name, fx, fy, zoom, cw, ch), (left + i * (cw + gap), 60 * SS), mask)
 
-def figures(im, figs, left, pictured):
+def figures(im, figs, left, pictured, centred=False):
     """Cut-out people (docs/images/cutouts/<name>.png, made by tools/cut_readme_figures.py) lined up over a colour glow.
     A figure = [name, height, centre x, top y] in banner pixels; later ones stand in front."""
     w, h = im.size
@@ -97,7 +97,11 @@ def figures(im, figs, left, pictured):
     im.paste(Image.new("RGB", (w, h), GROUND), (0, 0), mask.resize((w, h)))
     edge = Image.new("L", (w, 1), 0)  # and the ground stays calm under the logo and the text
     full = 170 if pictured else 255
-    edge.putdata([full if x < left - 105 * SS else max(0, round(full * (1 - (x - (left - 105 * SS)) / ((260 if pictured else 55) * SS)))) for x in range(w)])
+    if centred:  # a dark band down the middle
+        half, soft = 150 * SS, 190 * SS
+        edge.putdata([round(full * min(1.0, max(0.0, 1 - (abs(x - w / 2) - half) / soft))) for x in range(w)])
+    else:
+        edge.putdata([full if x < left - 105 * SS else max(0, round(full * (1 - (x - (left - 105 * SS)) / ((260 if pictured else 55) * SS)))) for x in range(w)])
     im.paste(Image.new("RGB", (w, h), GROUND), (0, 0), edge.resize((w, h)))
 
 def section(b, title, name):
@@ -149,14 +153,34 @@ def make(b):
     if b.get("ground"):
         ground_picture(im, *b["ground"])
     if b.get("figures"):
-        figures(im, b["figures"], left, bool(b.get("ground")))
+        figures(im, b["figures"], left, bool(b.get("ground")), bool(b.get("centred")))
     elif b.get("cards"):
         cards(im, b["cards"], left)
     else:
         slices(im, b["shots"], left, (90 if main else 58) * SS)
     d = ImageDraw.Draw(im)
     pad = 64 * SS
-    if main:
+    if main and b.get("centred"):  # the logo and the text in the middle, the figures around them
+        logo = Image.open("docs/images/banner_src/logo.png").convert("RGBA")
+        logo = logo.crop(logo.getbbox())
+        lh = 290 * SS
+        logo = logo.resize((round(logo.size[0] * lh / logo.size[1]), lh), Image.LANCZOS)
+        im.paste(logo, ((w - logo.size[0]) // 2, 44 * SS), logo)
+        y = 44 * SS + lh + 30 * SS
+        f1, f2 = font("Medium", 34), font("Regular", 19)
+        d.text((w / 2, y), b["title"], font=f1, fill=TEXT, anchor="ma")
+        y += 52 * SS
+        words, line, lines = b["text"].split(), "", []
+        for word in words:
+            if d.textlength(line + " " + word, font=f2) > 380 * SS and line:
+                lines.append(line)
+                line = word
+            else:
+                line = (line + " " + word).strip()
+        for line in lines + [line]:
+            d.text((w / 2, y), line, font=f2, fill=TEXT2, anchor="ma")
+            y += 28 * SS
+    elif main:
         logo = Image.open("docs/images/banner_src/logo.png").convert("RGBA")
         logo = logo.crop(logo.getbbox())
         lh = 300 * SS
