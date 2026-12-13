@@ -58,9 +58,9 @@ def cover(name, fx, fy, zoom, cw, ch):
     y0 = min(max(pic.size[1] * fy - sh / 2, 0), pic.size[1] - sh)
     return pic.crop((round(x0), round(y0), round(x0 + sw), round(y0 + sh))).resize((cw, ch), Image.LANCZOS)
 
-def ground_picture(im, name, light):
+def ground_picture(im, name, light, blur=5):
     """A blurred, darkened shot behind everything; light = how much of it shows (0..1)."""
-    pic = cover(name, 0.5, 0.5, 1.0, *im.size).filter(ImageFilter.GaussianBlur(5 * SS))
+    pic = cover(name, 0.5, 0.5, 1.0, *im.size).filter(ImageFilter.GaussianBlur(blur * SS))
     im.paste(Image.blend(Image.new("RGB", im.size, GROUND), pic, light))
 
 def cards(im, shots, left):
