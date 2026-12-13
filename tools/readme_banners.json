@@ -7,13 +7,13 @@
       "title": "Every style in every shop",
       "text": "Jason's and Lucia's styles for both, plus the looks NPCs wear.",
       "shots": [
-        ["out-green-afro", 0.45, 0.3, 0.62],
-        ["out-white-braids", 0.45, 0.25, 0.62],
-        ["out-blue-dreads", 0.47, 0.37, 0.62],
-        ["out-red-hair", 0.49, 0.4, 0.62],
-        ["out-pink-jason", 0.51, 0.4, 0.62],
-        ["out-braids-jason", 0.44, 0.27, 0.62],
-        ["out-grey-jason", 0.44, 0.38, 0.62]
+        ["new-jason-ink", 0.54, 0.33, 0.7],
+        ["new-lucia-fringe", 0.46, 0.38, 0.7],
+        ["new-jason-braids", 0.48, 0.33, 0.7],
+        ["new-lucia-mullet", 0.44, 0.34, 0.7],
+        ["new-jason-teal", 0.43, 0.34, 0.7],
+        ["new-lucia-dreads", 0.46, 0.4, 0.7],
+        ["new-jason-orange", 0.485, 0.34, 0.7]
       ]
     },
     {
