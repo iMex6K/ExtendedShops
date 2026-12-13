@@ -8,11 +8,11 @@
       "text": "Jason's and Lucia's styles for both, plus the looks NPCs wear.",
       "shots": [
         ["ban-lucia-braids", 0.52, 0.5, 1.0],
-        ["new-jason-teal", 0.43, 0.34, 0.7],
-        ["ban-nails", 0.3, 0.33, 0.64],
+        ["colour-teal", 0.56, 0.45, 0.8],
+        ["ban-lucia-piercings", 0.51, 0.47, 1.0],
         ["ban-jason-bluebeard", 0.625, 0.5, 1.0],
-        ["new-lucia-mullet", 0.44, 0.34, 0.7],
-        ["ban-grillz", 0.5, 0.57, 0.8]
+        ["tattoo-face-afro", 0.5, 0.38, 0.8],
+        ["makeup-2", 0.625, 0.45, 1.0]
       ]
     },
     {
