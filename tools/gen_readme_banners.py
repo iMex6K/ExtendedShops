@@ -75,26 +75,32 @@ def cards(im, shots, left):
         if os.path.exists(f"{SHOTS}/{name}.jpg"):
             im.paste(cover(name, fx, fy, zoom, cw, ch), (left + i * (cw + gap), 60 * SS), mask)
 
-def figures(im, figs, left, pictured, centred=False):
-    """Cut-out people (docs/images/cutouts/<name>.png, made by tools/cut_readme_figures.py) lined up over a colour glow.
-    A figure = [name, height, centre x, top y] in banner pixels; later ones stand in front."""
+def stand(im, figs):
+    """Pastes the cut-out figures; then their feet end in the ground."""
     w, h = im.size
-    glow = Image.new("RGB", (w, h), GROUND)
-    d = ImageDraw.Draw(glow)
-    d.ellipse([880 * SS, 40 * SS, 1420 * SS, 580 * SS], fill=ACCENT)
-    d.ellipse([1150 * SS, -60 * SS, 1600 * SS, 400 * SS], fill=(124, 58, 237))
-    im.paste(Image.blend(im, glow.filter(ImageFilter.GaussianBlur(150 * SS)), 0.4 if pictured else 0.75))
-    for name, fh, cx, top in figs:
+    for name, fh, cx, top in [f[:4] for f in figs]:
         path = f"docs/images/cutouts/{name}.png"
         if not os.path.exists(path):
             continue
         f = Image.open(path).convert("RGBA")
         f = f.resize((round(f.size[0] * fh * SS / f.size[1]), fh * SS), Image.LANCZOS)
         im.paste(f, (cx * SS - f.size[0] // 2, top * SS), f)
-    fade = 110 * SS  # the feet end in the ground
+    fade = 110 * SS
     mask = Image.new("L", (1, h), 0)
     mask.putdata([0] * (h - fade) + [round(230 * (y / fade) ** 1.5) for y in range(fade)])
     im.paste(Image.new("RGB", (w, h), GROUND), (0, 0), mask.resize((w, h)))
+
+def figures(im, figs, left, pictured, centred=False):
+    """Cut-out people (docs/images/cutouts/<name>.png, made by tools/cut_readme_figures.py) lined up over a colour glow.
+    A figure = [name, height, centre x, top y] in banner pixels; later ones stand in front. A fifth value 1 puts
+    the figure in front of the logo too (make() draws those after the logo)."""
+    w, h = im.size
+    glow = Image.new("RGB", (w, h), GROUND)
+    d = ImageDraw.Draw(glow)
+    d.ellipse([880 * SS, 40 * SS, 1420 * SS, 580 * SS], fill=ACCENT)
+    d.ellipse([1150 * SS, -60 * SS, 1600 * SS, 400 * SS], fill=(124, 58, 237))
+    im.paste(Image.blend(im, glow.filter(ImageFilter.GaussianBlur(150 * SS)), 0.4 if pictured else 0.75))
+    stand(im, [f for f in figs if len(f) < 5 or not f[4]])
     edge = Image.new("L", (w, 1), 0)  # and the ground stays calm under the logo and the text
     full = 170 if pictured else 255
     if centred:  # a dark band down the middle
@@ -163,23 +169,24 @@ def make(b):
     if main and b.get("centred"):  # the logo and the text in the middle, the figures around them
         logo = Image.open("docs/images/banner_src/logo.png").convert("RGBA")
         logo = logo.crop(logo.getbbox())
-        lh = 290 * SS
+        lh = 370 * SS
         logo = logo.resize((round(logo.size[0] * lh / logo.size[1]), lh), Image.LANCZOS)
-        im.paste(logo, ((w - logo.size[0]) // 2, 44 * SS), logo)
-        y = 44 * SS + lh + 30 * SS
-        f1, f2 = font("Medium", 34), font("Regular", 19)
+        im.paste(logo, ((w - logo.size[0]) // 2, 22 * SS), logo)
+        stand(im, [f for f in b.get("figures", []) if len(f) > 4 and f[4]])  # these reach over the logo
+        y = 22 * SS + lh + 22 * SS
+        f1, f2 = font("Medium", 30), font("Regular", 18)
         d.text((w / 2, y), b["title"], font=f1, fill=TEXT, anchor="ma")
-        y += 52 * SS
+        y += 46 * SS
         words, line, lines = b["text"].split(), "", []
         for word in words:
-            if d.textlength(line + " " + word, font=f2) > 380 * SS and line:
+            if d.textlength(line + " " + word, font=f2) > 350 * SS and line:
                 lines.append(line)
                 line = word
             else:
                 line = (line + " " + word).strip()
         for line in lines + [line]:
             d.text((w / 2, y), line, font=f2, fill=TEXT2, anchor="ma")
-            y += 28 * SS
+            y += 26 * SS
     elif main:
         logo = Image.open("docs/images/banner_src/logo.png").convert("RGBA")
         logo = logo.crop(logo.getbbox())
