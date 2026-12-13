@@ -8,9 +8,9 @@
       "text": "Jason's and Lucia's styles for both, plus the looks NPCs wear.",
       "ground": ["bg-skyline", 0.22],
       "cards": [
-        ["colour-lucia-grey", 0.54, 0.5, 1.0],
+        ["new-lucia-gold", 0.5, 0.5, 1.0],
         ["new-jason-orange", 0.5, 0.42, 0.46],
-        ["new-lucia-mullet", 0.44, 0.42, 0.5],
+        ["new-lucia-salon", 0.54, 0.42, 0.85],
         ["hair-blue-dreads", 0.56, 0.42, 0.9]
       ]
     },
