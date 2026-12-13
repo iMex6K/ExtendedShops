@@ -9,12 +9,12 @@
       "centred": true,
       "figures": [
         ["jason-grey", 480, 95, 75],
-        ["lucia-black", 570, 355, 30],
+        ["jason-ink", 490, 395, 62],
         ["jason-dreads", 480, 1290, 70],
         ["lucia-camo", 540, 1520, 55],
         ["lucia-dreads", 520, 235, 115],
-        ["lucia-gold", 540, 522, 110, 1],
         ["lucia-red", 520, 1400, 125],
+        ["lucia-black", 560, 507, 90, 1],
         ["jason-orange", 480, 1166, 85, 1]
       ],
       "ground": ["bg-palms", 0.6, 3],
