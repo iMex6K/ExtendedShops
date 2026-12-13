@@ -8,13 +8,13 @@
       "text": "Jason's and Lucia's styles for both, plus the looks NPCs wear.",
       "centred": true,
       "figures": [
-        ["jason-grey", 480, 95, 75],
-        ["jason-waves", 490, 395, 55],
+        ["jason-grey", 480, 80, 75],
+        ["jason-waves", 500, 468, 30],
         ["jason-dreads", 480, 1290, 70],
         ["lucia-camo", 540, 1520, 55],
-        ["lucia-dreads", 520, 235, 115],
+        ["lucia-dreads", 520, 218, 120],
         ["lucia-red", 520, 1400, 125],
-        ["lucia-black", 560, 507, 90, 1],
+        ["lucia-black", 560, 522, 95, 1],
         ["jason-orange", 480, 1166, 85, 1]
       ],
       "ground": ["bg-palms", 0.6, 3],
