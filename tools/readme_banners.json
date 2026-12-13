@@ -9,9 +9,9 @@
       "shots": [
         ["ban-lucia-braids", 0.52, 0.5, 1.0],
         ["colour-teal", 0.56, 0.45, 0.8],
-        ["ban-lucia-piercings", 0.51, 0.47, 1.0],
-        ["ban-jason-bluebeard", 0.625, 0.5, 1.0],
-        ["tattoo-face-afro", 0.5, 0.38, 0.8],
+        ["colour-lucia-grey", 0.54, 0.5, 0.9],
+        ["colour-pink-braids", 0.59, 0.5, 1.0],
+        ["new-jason-orange", 0.5, 0.45, 0.5],
         ["makeup-2", 0.625, 0.45, 1.0]
       ]
     },
