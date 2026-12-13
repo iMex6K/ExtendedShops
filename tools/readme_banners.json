@@ -101,98 +101,98 @@
       "kind": "section",
       "title": "In numbers",
       "title_de": "In Zahlen",
-      "shot": ["out-green-afro", 0.45, 0.3]
+      "shot": ["sec-teal-braids", 0.43, 0.37]
     },
     {
       "file": "choice",
       "kind": "section",
       "title": "Your choice",
       "title_de": "Deine Wahl",
-      "shot": ["out-red-hair", 0.49, 0.38]
+      "shot": ["sec-lucia-dreads", 0.49, 0.36]
     },
     {
       "file": "screenshots",
       "kind": "section",
       "title": "Screenshots",
       "title_de": "Screenshots",
-      "shot": ["out-white-braids", 0.45, 0.24]
+      "shot": ["sec-lucia-curls", 0.51, 0.36]
     },
     {
       "file": "features",
       "kind": "section",
       "title": "Features",
       "title_de": "Funktionen",
-      "shot": ["out-blue-dreads", 0.47, 0.36]
+      "shot": ["sec-jason-orange", 0.5, 0.33]
     },
     {
       "file": "installation",
       "kind": "section",
       "title": "Installation",
       "title_de": "Installation",
-      "shot": ["out-grey-jason", 0.44, 0.36]
+      "shot": ["sec-jason-grey", 0.43, 0.3]
     },
     {
       "file": "in-game",
       "kind": "section",
       "title": "Using it in game",
       "title_de": "Im Spiel",
-      "shot": ["shop-door-lucia", 0.48, 0.4]
+      "shot": ["sec-jason-pink", 0.49, 0.37]
     },
     {
       "file": "settings",
       "kind": "section",
       "title": "Settings",
       "title_de": "Einstellungen",
-      "shot": ["out-pink-jason", 0.51, 0.38]
+      "shot": ["sec-lucia-black", 0.49, 0.42]
     },
     {
       "file": "other-mods",
       "kind": "section",
       "title": "Other mods",
       "title_de": "Andere Mods",
-      "shot": ["out-braids-jason", 0.44, 0.26]
+      "shot": ["sec-jason-dreads", 0.44, 0.4]
     },
     {
       "file": "known-issues",
       "kind": "section",
       "title": "Known issues",
       "title_de": "Bekannte Probleme",
-      "shot": ["out-hoodie-jason", 0.52, 0.42]
+      "shot": ["sec-jason-curls", 0.41, 0.37]
     },
     {
       "file": "bug",
       "kind": "section",
       "title": "Found a bug?",
       "title_de": "Fehler gefunden?",
-      "shot": ["out-red-hair", 0.49, 0.38]
+      "shot": ["sec-jason-waves", 0.52, 0.33]
     },
     {
       "file": "all-styles",
       "kind": "section",
       "title": "All styles at a glance",
       "title_de": "Alle Styles im Überblick",
-      "shot": ["out-green-afro", 0.45, 0.3]
+      "shot": ["sec-orange-dreads", 0.47, 0.35]
     },
     {
       "file": "modders",
       "kind": "section",
       "title": "For modders",
       "title_de": "Für Modder",
-      "shot": ["out-grey-jason", 0.44, 0.36]
+      "shot": ["sec-jason-hoodie", 0.52, 0.38]
     },
     {
       "file": "copyright",
       "kind": "section",
       "title": "Copyright and notes",
       "title_de": "Urheberrecht und Hinweise",
-      "shot": ["out-white-braids", 0.45, 0.24]
+      "shot": ["sec-lucia-camo", 0.45, 0.35]
     },
     {
       "file": "credits",
       "kind": "section",
       "title": "Credits and license",
       "title_de": "Credits und Lizenz",
-      "shot": ["out-blue-dreads", 0.47, 0.36]
+      "shot": ["sec-lucia-orange", 0.5, 0.35]
     }
   ]
 }
