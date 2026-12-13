@@ -7,11 +7,14 @@
       "title": "Every style in every shop",
       "text": "Jason's and Lucia's styles for both, plus the looks NPCs wear.",
       "figures": [
-        ["jason-dreads", 540, 1500, 80],
-        ["jason-teal", 600, 735, 70],
-        ["lucia-camo", 600, 1330, 75],
-        ["lucia-pink", 540, 930, 95],
-        ["jason-orange", 580, 1130, 30]
+        ["jason-grey", 480, 670, 75],
+        ["lucia-black", 570, 935, 40],
+        ["jason-dreads", 470, 1215, 85],
+        ["lucia-camo", 540, 1420, 55],
+        ["lucia-dreads", 520, 805, 115],
+        ["lucia-pink", 410, 1075, 150],
+        ["lucia-red", 520, 1325, 125],
+        ["jason-orange", 470, 1515, 95]
       ],
       "ground": ["bg-palms", 0.6, 3],
       "cards": [
