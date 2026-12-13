@@ -71,8 +71,16 @@ def cards(im, shots, left):
     ch = h - 2 * 60 * SS
     mask = Image.new("L", (cw, ch), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, cw - 1, ch - 1], 14 * SS, fill=255)
-    for i, (name, fx, fy, zoom) in enumerate(shots):
-        if os.path.exists(f"{SHOTS}/{name}.jpg"):
+    for i, shot in enumerate(shots):
+        name, fx, fy, zoom = shot[:4]
+        if not os.path.exists(f"{SHOTS}/{name}.jpg"):
+            continue
+        if len(shot) >= 8:  # a card with its own place: x, y, width, height in banner pixels
+            x, y, bw, bh = [v * SS for v in shot[4:8]]
+            m = Image.new("L", (bw, bh), 0)
+            ImageDraw.Draw(m).rounded_rectangle([0, 0, bw - 1, bh - 1], 14 * SS, fill=255)
+            im.paste(cover(name, fx, fy, zoom, bw, bh), (x, y), m)
+        else:
             im.paste(cover(name, fx, fy, zoom, cw, ch), (left + i * (cw + gap), 60 * SS), mask)
 
 def stand(im, figs):
@@ -159,7 +167,10 @@ def make(b):
     if b.get("ground"):
         ground_picture(im, *b["ground"])
     if b.get("figures"):
-        figures(im, b["figures"], left, bool(b.get("ground")), bool(b.get("centred")))
+        figures(im, [], left, bool(b.get("ground")), bool(b.get("centred")))  # the glow and the calm middle
+        if b.get("cards"):
+            cards(im, b["cards"], left)
+        stand(im, [f for f in b["figures"] if len(f) < 5 or not f[4]])
     elif b.get("cards"):
         cards(im, b["cards"], left)
     else:
