@@ -29,7 +29,7 @@
 
 <a name="funktionen"></a>
 <p align="center">
-  <img src="docs/images/readme/features.de.jpg" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln" width="100%">
+  <img src="docs/images/readme/features.de.jpg?v=2" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln" width="100%">
 </p>
 
 <p align="center">
