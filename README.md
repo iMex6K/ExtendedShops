@@ -373,7 +373,7 @@ the same shop has others.
 ### Removing the mod's styles again
 
 <p align="center">
-  <img src="docs/screenshots/menu-help.jpg" alt="The Help page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
+  <img src="docs/screenshots/menu-help.jpg?v=2" alt="The Help page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
   <sub>The Help page of the mod's menu takes the mod's styles off without a shop</sub>
 </p>
 

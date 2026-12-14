@@ -379,7 +379,7 @@ Filiale hat andere.
 ### Mod-Styles wieder entfernen
 
 <p align="center">
-  <img src="docs/screenshots/menu-help.jpg" alt="Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
+  <img src="docs/screenshots/menu-help.jpg?v=2" alt="Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
   <sub>Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab</sub>
 </p>
 
