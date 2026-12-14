@@ -32,7 +32,7 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=3" alt="Every style in every shop · Jason and Lucia · 5,000+ NPC styles · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
+  <img src="docs/images/readme/features.jpg?v=4" alt="Every style in every shop · Jason and Lucia · 5,000+ NPC styles · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
 </p>
 
 <p align="center">
