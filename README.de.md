@@ -1,4 +1,5 @@
 <a name="top"></a>
+
 <p align="center">
   <img src="docs/images/readme/banner.jpg?v=1" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
@@ -28,6 +29,7 @@
 </b></p>
 
 <a name="funktionen"></a>
+
 <p align="center">
   <img src="docs/images/readme/features.de.jpg?v=2" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln" width="100%">
 </p>
@@ -38,6 +40,7 @@
 </p>
 
 <a name="installieren"></a>
+
 <img src="docs/images/readme/section-installation.de.jpg" alt="Installation" width="100%">
 
 1. **Herunterladen:** `ExtendedShops-Setup-<version>.exe` von der [Releases-Seite](https://github.com/iMex6K/ExtendedShops/releases).
@@ -66,6 +69,7 @@
 </details>
 
 <a name="deine-wahl"></a>
+
 <img src="docs/images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
 
 Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im Pause-Menü → **ExtendedShops**.
@@ -80,6 +84,7 @@ Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im P
 Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen).
 
 <a name="bekannte-probleme"></a>
+
 <img src="docs/images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
 
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
@@ -93,6 +98,7 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
 
 <a name="fehler-gefunden"></a>
+
 <img src="docs/images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
 
 Im Menü des Mods schreibt **About → Report a problem** die Datei `ExtendedShops_report.txt` (es wird nichts gesendet).

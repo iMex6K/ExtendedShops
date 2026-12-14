@@ -1,4 +1,5 @@
 <a name="top"></a>
+
 <p align="center">
   <img src="docs/images/readme/banner.jpg?v=1" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
@@ -28,6 +29,7 @@
 </b></p>
 
 <a name="features"></a>
+
 <p align="center">
   <img src="docs/images/readme/features.jpg?v=2" alt="Every style in every shop · Jason and Lucia · 5,000+ NPC styles · Fitted to your body · Random look · Your rules" width="100%">
 </p>
@@ -38,6 +40,7 @@
 </p>
 
 <a name="install"></a>
+
 <img src="docs/images/readme/section-installation.jpg" alt="Installation" width="100%">
 
 1. **Download** `ExtendedShops-Setup-<version>.exe` from the [Releases page](https://github.com/iMex6K/ExtendedShops/releases).
@@ -66,6 +69,7 @@ or newer. On other game builds the mod does nothing.
 </details>
 
 <a name="your-choice"></a>
+
 <img src="docs/images/readme/section-choice.jpg" alt="Your choice" width="100%">
 
 On the first start you pick how you want to play. Change it any time in the pause menu → **ExtendedShops**.
@@ -80,6 +84,7 @@ On the first start you pick how you want to play. Change it any time in the paus
 Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Settings).
 
 <a name="known-issues"></a>
+
 <img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
 
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
@@ -90,6 +95,7 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
 
 <a name="found-a-bug"></a>
+
 <img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
 In the mod's menu, **About → Report a problem** writes `ExtendedShops_report.txt` (nothing is sent).
