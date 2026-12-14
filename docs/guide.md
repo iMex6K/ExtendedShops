@@ -34,6 +34,10 @@ how it works inside. For the short version, see the [README](../README.md).
 > **Download:** [**latest release**](https://github.com/iMex6K/ExtendedShops/releases/latest). Take `ExtendedShops-Setup-<version>.exe` (recommended, installs
 > everything for you). The `ExtendedShops-<version>.zip` is only for installing by hand.
 
+> [!WARNING]
+> **Back up your saves first.** I recommend copying your save games somewhere safe before you install the mod. It
+> should not harm them, but you never know.
+
 ### Requirements
 
 | | |
