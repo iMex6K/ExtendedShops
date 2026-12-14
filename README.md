@@ -58,7 +58,7 @@ finds your runner, installs VISE if you want and comes with an uninstaller. Test
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/menu.jpg" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
+  <img src="docs/screenshots/menu.jpg?v=2" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
   <sub>The mod's menu, opened from the game's pause menu: four presets and a page for every setting</sub>
 </p>
 
@@ -408,7 +408,7 @@ In game: open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or n
 | **Help** | Take off all styles of the mod, or one kind, without a shop |
 | **About** | Version, report file for bug reports, worn styles panel, the first-start setup again, reset to the recommended settings |
 
-<img src="docs/screenshots/menu.jpg" alt="The mod's menu" width="100%">
+<img src="docs/screenshots/menu.jpg?v=2" alt="The mod's menu" width="100%">
 
 Every row shows an explanation and its recommended value, and the bottom row shows the keys for the device you use:
 

@@ -58,7 +58,7 @@ und Vodka mit VISE 0.5.0, GTA VI Build 1.0.2.1.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/menu.jpg" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
+  <img src="docs/screenshots/menu.jpg?v=2" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
   <sub>Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels: vier Voreinstellungen und eine Seite für jede Einstellung</sub>
 </p>
 
@@ -414,7 +414,7 @@ Im Spiel: Pause-Menü öffnen und **ExtendedShops** wählen (braucht VISE 0.5.0 
 | **Help** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
 | **About** | Version, Berichtsdatei für Fehlerberichte, Panel mit getragenen Styles, Einrichtung erneut zeigen, alles auf die empfohlenen Werte zurücksetzen |
 
-<img src="docs/screenshots/menu.jpg" alt="Das Menü des Mods" width="100%">
+<img src="docs/screenshots/menu.jpg?v=2" alt="Das Menü des Mods" width="100%">
 
 Jede Zeile zeigt eine Erklärung und ihren empfohlenen Wert, und die unterste Zeile zeigt die Tasten für das Gerät,
 das du benutzt:
