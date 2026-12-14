@@ -265,7 +265,7 @@ Move with the D-pad or the arrow keys, change a value with left / right, confirm
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/pause-menu.jpg" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
-    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg" alt="The NPC style conversion page"><br><sub>The NPC style conversion page</sub></td>
+    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg?v=2" alt="The NPC style conversion page"><br><sub>The NPC style conversion page</sub></td>
   </tr>
 </table>
 
@@ -401,8 +401,8 @@ In game: open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or n
 | Page | What it holds |
 |---|---|
 | **Start** | The four presets: Immersive, Complete, Lite, Custom |
-| **Shops** | What the barbers, tattoo studios and nail salons sell: locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop |
-| **Random look** | Opens the random look panel; sound volume |
+| **Settings** | What the barbers, tattoo studios and nail salons sell: locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop |
+| **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, the keys inside its panel, reporting a wrong style in a shop |
 | **NPC style conversion** | Which kinds are fitted to your body, start and progress, how to report a wrong style |
 | **Messages** | How many messages the mod shows and where, button symbols, update check |
 | **Help** | Take off all styles of the mod, or one kind, without a shop |

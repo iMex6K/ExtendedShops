@@ -268,7 +268,7 @@ Bewegen mit Steuerkreuz oder Pfeiltasten, Wert ändern mit links / rechts, best�
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/pause-menu.jpg" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
-    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg" alt="Die Seite NPC style conversion"><br><sub>Die Seite NPC style conversion</sub></td>
+    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg?v=2" alt="Die Seite NPC style conversion"><br><sub>Die Seite NPC style conversion</sub></td>
   </tr>
 </table>
 
@@ -407,8 +407,8 @@ Im Spiel: Pause-Menü öffnen und **ExtendedShops** wählen (braucht VISE 0.5.0 
 | Seite | Was dort steht |
 |---|---|
 | **Start** | Die vier Voreinstellungen: Immersive, Complete, Lite, Custom |
-| **Shops** | Was Friseure, Tattoostudios und Nagelstudios verkaufen: gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment |
-| **Random look** | Öffnet das Zufalls-Look-Panel; Lautstärke |
+| **Settings** | Was Friseure, Tattoostudios und Nagelstudios verkaufen: gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment |
+| **Controls** | Die Tasten und Controller-Knöpfe des Mods: die Kombination, die den Zufalls-Look öffnet, die Tasten in seinem Panel, falschen Style im Shop melden |
 | **NPC style conversion** | Welche Arten an deinen Körper angepasst werden, Start und Fortschritt, falschen Style melden |
 | **Messages** | Wie viele Meldungen der Mod zeigt und wo, Tastensymbole, Update-Prüfung |
 | **Help** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
