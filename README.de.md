@@ -22,6 +22,7 @@
 <p align="center"><b>
   <a href="#installieren">Installieren</a> ·
   <a href="#funktionen">Funktionen</a> ·
+  <a href="#screenshots">Bilder</a> ·
   <a href="#bekannte-probleme">Bekannte Probleme</a> ·
   <a href="#fehler-gefunden">Fehler melden</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki/Startseite">Wiki</a> ·
@@ -31,7 +32,7 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.de.jpg?v=2" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln" width="100%">
+  <img src="docs/images/readme/features.de.jpg?v=3" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
 </p>
 
 <p align="center">
@@ -82,6 +83,29 @@ Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im P
 | **Custom** | Führt dich durch jede Einstellung |
 
 Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen).
+
+<a name="screenshots"></a>
+
+<img src="docs/images/readme/section-screenshots.de.jpg" alt="Screenshots" width="100%">
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason"><br><sub>Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason</sub></td>
+    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen</sub></td>
+    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="Ein NPC-Gesichtstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Gesichtstattoo mit dem Kamera-Panel</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
+    <td width="50%"><img src="docs/screenshots/nails.jpg" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
+    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="NPC-Grillz"><br><sub>NPC-Grillz</sub></td>
+  </tr>
+</table>
 
 <a name="bekannte-probleme"></a>
 
