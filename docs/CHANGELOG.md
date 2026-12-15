@@ -69,6 +69,7 @@ Restart needed: yes
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
+- A bought game beard that is made of an NPC style's kit (Yeard) stays on; it was taken off right after the purchase.
 - The mod's install check no longer reports the mod file as misplaced after a hot reload.
 
 - Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used

@@ -516,6 +516,22 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
 // purchase every other NPC style of the bought kind leaves the ped, the shop's ped, the stored outfit and the list.
 std::atomic<uint32_t> g_clean_in{0};
 
+namespace {
+
+// The bought item itself or a kit it puts on: some of the game's beards (Yeard = 2BAEF245) are made of a kit that is
+// an NPC style as well, which was taken off as "another style of the kind" right after the purchase.
+class BoughtStyle
+{
+public:
+    explicit BoughtStyle(uint32_t item) : kits_(kits_of_item(item)) { kits_.push_back(item); }
+    bool has(uint32_t kit) const { return std::find(kits_.begin(), kits_.end(), kit) != kits_.end(); }
+
+private:
+    std::vector<uint32_t> kits_;
+};
+
+} // namespace
+
 void clean_kind_leftovers(EntityHandle ped, uint32_t model)
 {
     const uint32_t in = g_clean_in.exchange(0, std::memory_order_relaxed);
@@ -523,11 +539,12 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     int sub = -1;
     if (!in || !ped.valid() || !bought_kind(in, groups, sub) || !outfit_calls_ready())
         return;
+    const BoughtStyle bought(in);
     std::vector<uint32_t> on, parts, off;
     const EntityHandle other = shop_ped();
     if (ped_worn_kits(ped, on, parts))
         for (uint32_t kit : on)
-            if (kit != in && style_of_kind(kit, groups, sub))
+            if (!bought.has(kit) && style_of_kind(kit, groups, sub))
                 off.push_back(kit);
     // 0.32.236 (log 08:36:29: the shop's own ped still wore 09423A3B, the player did not, and the next dressing
     // brought it back): the shop's ped is looked at as well.
@@ -535,7 +552,8 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     parts.clear();
     if (other.valid() && !(other == ped) && ped_worn_kits(other, on, parts))
         for (uint32_t kit : on)
-            if (kit != in && style_of_kind(kit, groups, sub) && std::find(off.begin(), off.end(), kit) == off.end())
+            if (!bought.has(kit) && style_of_kind(kit, groups, sub) &&
+                std::find(off.begin(), off.end(), kit) == off.end())
                 off.push_back(kit);
     const bool was = g_dressing.exchange(true);
     for (uint32_t kit : off) {
@@ -550,7 +568,7 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_kept.find(model); it != g_kept.end()) {
             const size_t before = it->second.size();
-            std::erase_if(it->second, [&](uint32_t k) { return k != in && style_of_kind(k, groups, sub); });
+            std::erase_if(it->second, [&](uint32_t k) { return !bought.has(k) && style_of_kind(k, groups, sub); });
             kept_out = before - it->second.size();
             if (kept_out)
                 g_dirty = true;
@@ -558,7 +576,7 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     }
     if (stored)
         for (const AppearanceItem& k : kVirtualStyleKits)
-            if (k.hash != in && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub))
+            if (!bought.has(k.hash) && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub))
                 remove_collection_item(stored, k.hash);
     g_dressing = was;
     std::string words;
@@ -597,10 +615,12 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
     bought_kind(in, groups, sub);
     if (!groups)
         return 0;
+    const BoughtStyle bought(in);
     g_dressing = true;
     size_t n = 0;
     for (const AppearanceItem& k : kVirtualStyleKits)
-        if (k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub)) {
+        if (!bought.has(k.hash) && !is_reset_item(k.hash) && (groups & group_bit(k.group)) &&
+            (sub < 0 || k.sub_page == sub)) {
             remove_collection_item(coll, k.hash);
             ++n;
         }
@@ -866,9 +886,12 @@ void on_purchase_applied(bool ok)
     }
     const uint32_t model = purchase_model();
     log("purchase applied: the game put in item %08X (%s)", item, is_virtual_item(item) ? "NPC style" : "game item");
+    const std::vector<uint32_t> bought_kits = kits_of_item(item);
     {
         std::lock_guard<SafeMutex> g(g_removed_mutex);
         g_removed_in_shop.erase(item);
+        for (uint32_t kit : bought_kits)
+            g_removed_in_shop.erase(kit);
     }
     g_after_in.store(item, std::memory_order_relaxed);
     g_after_out.store(GetTickCount64() - g_record_out_ms.load(std::memory_order_relaxed) < 3000

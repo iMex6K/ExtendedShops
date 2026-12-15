@@ -275,13 +275,14 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
 {
     const uint64_t slot = slot_of(kit);
     const bool npc = is_virtual_item(kit);
+    std::vector<uint32_t> worn_again = kits_of_item(kit); // a game beard may be made of an NPC style's kit
+    worn_again.push_back(kit);
     std::lock_guard<SafeMutex> g(g_mutex);
     if (const auto off = g_off.find(model); off != g_off.end()) {
-        const auto at = std::find(off->second.begin(), off->second.end(), kit);
-        if (at != off->second.end()) {
-            off->second.erase(at); // bought again: worn again
-            g_dirty = true;
-        }
+        if (std::erase_if(off->second, [&](uint32_t k) {
+                return std::find(worn_again.begin(), worn_again.end(), k) != worn_again.end();
+            }))
+            g_dirty = true; // bought again: worn again
     }
     auto& kits = g_kept[model];
     const size_t before = kits.size();
