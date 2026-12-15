@@ -10,6 +10,8 @@
 #include "shop/virtual_items.hpp"
 #include "generated/virtual_styles.hpp"
 
+#include "game/state_file.hpp"
+
 #include <windows.h>
 #include <psapi.h>
 
@@ -62,9 +64,16 @@ using RequestLoadFn = Request* (*)(Request* out, const Request* request, uint8_t
 
 constexpr double kCheckSeconds = 2.0;
 constexpr double kAskAgainSeconds =
-    30.0;                                // the store lost a model's kits (or never got them): ask again, this far apart
-constexpr int kMostAsksPerModel = 5;     // then its kits are taken as not loadable this session
-constexpr size_t kMostAsksPerCheck = 64; // spreads the loading over a few seconds
+    30.0;                            // the store lost a model's kits (or never got them): ask again, this far apart
+constexpr int kMostAsksPerModel = 5; // then its kits are taken as not loadable this session
+// 1.0.34: in play a few outfits are asked for at a time, a quarter second apart, the previewed tile's first. The game
+// loads an outfit's models in the frame it is asked, and the 13-15 outfits asked for at once when an NPC tab opened
+// were felt as a hitch (audit 2026-12-14, item 4; the shop-tab-load line measures it).
+constexpr size_t kMostAsksPerCheck = 3;
+constexpr double kNextAsksSeconds = 0.25;
+// The kit store line (log_styles_in_the_kit_store) asks the game about every NPC style (~4000 calls): only when the
+// mod's outfits changed, else this often.
+constexpr double kStoreLineSeconds = 30.0;
 // Loading all ahead (preload_npc_outfits): 200 asks a second, so all ~517 models are asked for within ~3 s (Nico
 // Everything loaded in about 5 s; the menu keeps a tab's list as it was when first opened in a session).
 constexpr size_t kMostAsksPerPreloadCheck = 200;
@@ -139,6 +148,25 @@ std::atomic<uint64_t> g_let_go_until[std::size(kNpcKitModels)]; // Given back un
 // keeps the file fitted for the other character's head
 std::atomic<uint64_t> g_let_go_all_until{0};
 std::atomic<bool> g_round_now{false};
+// Script thread writes, any thread reads: the mod holds a request for the model's outfit.
+std::atomic<uint8_t> g_holding[std::size(kNpcKitModels)];
+// The style of the model is the one a shop previews: its outfit is asked for before the others.
+std::atomic<uint8_t> g_first[std::size(kNpcKitModels)];
+std::wstring g_dir; // the mod's folder (held_outfits.txt)
+
+void hold_request(size_t i, const Request& taken)
+{
+    g_held[i].push_back(taken);
+    g_holding[i].store(1, std::memory_order_relaxed);
+}
+
+size_t held_models()
+{
+    size_t n = 0;
+    for (const auto& h : g_held)
+        n += h.empty() ? 0 : 1;
+    return n;
+}
 bool let_go(size_t i, uint64_t now) { return now < g_let_go_until[i].load(std::memory_order_relaxed); }
 
 // Which model brings a kit (each style is listed with one model), SIZE_MAX for none.
@@ -195,6 +223,15 @@ void npc_outfit_wanted(uint32_t kit)
     g_last_wanted_kit.store(kit, std::memory_order_relaxed);
     if (!g_wanted[i].exchange(1, std::memory_order_relaxed))
         g_wanted_count.fetch_add(1, std::memory_order_relaxed);
+}
+
+void npc_outfit_wanted_first(uint32_t kit)
+{
+    npc_outfit_wanted(kit);
+    const size_t i = model_of_kit(kit);
+    if (i == SIZE_MAX || g_holding[i].load(std::memory_order_relaxed) || g_first[i].exchange(1))
+        return;
+    g_round_now.store(true, std::memory_order_relaxed); // the next tick asks for it, not the next round
 }
 
 void npc_outfit_let_go(uint32_t kit, uint32_t ms)
@@ -273,7 +310,7 @@ void ask_for_kept_styles_first(uintptr_t base, double dt, double clock, uint64_t
                     Request taken{};
                     fast_asked_at[mi] = clock;
                     if (request_outfit(base, kNpcKitModels[mi].model, &taken)) {
-                        g_held[mi].push_back(taken);
+                        hold_request(mi, taken);
                         if (log && !told_held[mi]) {
                             told_held[mi] = true;
                             char text[200];
@@ -288,29 +325,26 @@ void ask_for_kept_styles_first(uintptr_t base, double dt, double clock, uint64_t
                 continue;
             }
             ++missing;
-            for (size_t i = 0; i < kModels && asked_now < 8; ++i) {
-                const NpcKitModel& m = kNpcKitModels[i];
-                bool holds = false;
-                for (size_t k = 0; k < m.kit_count && !holds; ++k)
-                    holds = kNpcModelKits[m.first_kit + k] == kit;
-                if (!holds || (fast_asked_at[i] != 0.0 && clock - fast_asked_at[i] < 2.0) || g_held[i].size() >= 8)
-                    continue;
-                Request taken{};
-                if (request_outfit(base, m.model, &taken)) {
-                    g_held[i].push_back(taken);
-                    fast_asked_at[i] = clock;
-                    ++asked_now;
-                    if (log && !fast_told[i]) {
-                        fast_told[i] = true;
-                        char text[160];
-                        std::snprintf(
-                            text, sizeof text,
-                            "NPC outfits: kept style %08X is not in the kit store, its model %s is asked for first",
-                            kit, m.name ? m.name : "?");
-                        log(text);
-                    }
+            // 1.0.34 (audit item 9): the model from the index, not a walk over all ~600 models per missing style. A
+            // model holds at most 2 requests (it held up to 8): one more ask after a load that lost its kits.
+            if (mi == SIZE_MAX || asked_now >= 8 || (fast_asked_at[mi] != 0.0 && clock - fast_asked_at[mi] < 2.0) ||
+                g_held[mi].size() >= 2)
+                continue;
+            const NpcKitModel& m = kNpcKitModels[mi];
+            Request taken{};
+            if (request_outfit(base, m.model, &taken)) {
+                hold_request(mi, taken);
+                fast_asked_at[mi] = clock;
+                ++asked_now;
+                if (log && !fast_told[mi]) {
+                    fast_told[mi] = true;
+                    char text[160];
+                    std::snprintf(
+                        text, sizeof text,
+                        "NPC outfits: kept style %08X is not in the kit store, its model %s is asked for first", kit,
+                        m.name ? m.name : "?");
+                    log(text);
                 }
-                break;
             }
         }
         if (log && (missing == 0) != all_there) {
@@ -355,6 +389,7 @@ void give_back_outfits_no_longer_needed(const NpcOutfitWishes& wishes, uint64_t 
             for (const Request& r : g_held[i])
                 requests_given += release_request(r) ? 1 : 0;
             g_held[i].clear();
+            g_holding[i].store(0, std::memory_order_relaxed);
             ++models_given;
             asks[i] = 0;
             asked_at[i] = 0.0;
@@ -385,9 +420,15 @@ void tell_whether_every_outfit_is_loaded(const NpcOutfitWishes& wishes, uint64_t
 }
 
 // All NPC styles the mod knows, also those no kit file names: a line whenever the number in the store changes
-// (they come with NPCs the game loads and may leave with them).
-void log_styles_in_the_kit_store(const NpcOutfitWishes& wishes, void (*log)(const std::string&))
+// (they come with NPCs the game loads and may leave with them). Counted when the mod's outfits changed and every
+// kStoreLineSeconds; the styles that came, left or are missing are named with developer=1 only.
+void log_styles_in_the_kit_store(const NpcOutfitWishes& wishes, bool outfits_changed, double clock,
+                                 void (*log)(const std::string&))
 {
+    static double counted_at = -kStoreLineSeconds;
+    if (!outfits_changed && clock - counted_at < kStoreLineSeconds)
+        return;
+    counted_at = clock;
     if (log && wishes.all) {
         static size_t last_total = SIZE_MAX;
         static std::vector<uint8_t> was;
@@ -406,6 +447,10 @@ void log_styles_in_the_kit_store(const NpcOutfitWishes& wishes, void (*log)(cons
             ++styles;
             const uint8_t there = kit_in_store_now(key_of(i)) ? 1 : 0;
             total += there;
+            if (!wishes.developer || (!first && there == was[i])) {
+                was[i] = there;
+                continue;
+            }
             std::snprintf(word, sizeof word, " %08X", key_of(i));
             if (first && !there)
                 missing += word;
@@ -513,7 +558,60 @@ void finish_tab_load_when_loaded(TabLoad& load, const NpcOutfitWishes& wishes, u
     load.started_ms = 0;
 }
 
+// held_outfits.txt: "pid <process id>", then one "<lo> <hi>" line per request the last copy of the mod held.
+std::wstring held_file() { return g_dir + L"held_outfits.txt"; }
+
+// A hot reload: the copy before this one held outfit requests (audit item 3: up to 60 outfits of ~6.6 MB each stayed
+// loaded beside the ones this copy asks for again). They are given back here, on the game's thread. A file from
+// another game process is only deleted: there the same request may be one the game holds itself.
+void give_back_what_the_last_copy_held(void (*log)(const std::string&))
+{
+    if (g_dir.empty())
+        return;
+    FILE* f = _wfopen(held_file().c_str(), L"r");
+    if (!f)
+        return;
+    unsigned long pid = 0;
+    size_t given = 0, listed = 0;
+    if (std::fscanf(f, "pid %lu", &pid) == 1 && pid == GetCurrentProcessId() && g_release_handler) {
+        unsigned long long lo = 0;
+        unsigned hi = 0;
+        while (std::fscanf(f, "%llx %x", &lo, &hi) == 2) {
+            ++listed;
+            given += release_request(Request{lo, hi}) ? 1 : 0;
+        }
+    }
+    std::fclose(f);
+    DeleteFileW(held_file().c_str());
+    if (log && pid == GetCurrentProcessId())
+        log("NPC outfits: " + std::to_string(given) + " of " + std::to_string(listed) +
+            " outfit requests of the mod's last copy (hot reload) given back to the game");
+}
+
 } // namespace
+
+void npc_outfits_configure(const std::wstring& dir) { g_dir = dir; }
+
+void npc_outfits_shutdown()
+{
+    if (g_dir.empty())
+        return;
+    size_t requests = 0;
+    for (const auto& h : g_held)
+        requests += h.size();
+    if (!requests) {
+        DeleteFileW(held_file().c_str());
+        return;
+    }
+    FILE* f = open_new_version(held_file());
+    if (!f)
+        return;
+    std::fprintf(f, "pid %lu\n", GetCurrentProcessId());
+    for (const auto& h : g_held)
+        for (const Request& r : h)
+            std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(r.lo), r.hi);
+    put_new_version(f, held_file());
+}
 
 void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&))
 {
@@ -539,6 +637,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         else if (log)
             log("NPC outfits: MISC::_RELEASE_OUTFIT_REQUEST does not match this game build: outfits are kept for the "
                 "session");
+        give_back_what_the_last_copy_held(log);
     }
     const uint64_t now_ms = GetTickCount64();
     clock += dt;
@@ -550,18 +649,22 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     const bool preloading = wishes.all && wishes.preload && !g_loaded.load(std::memory_order_relaxed);
     const double check_every = preloading ? kPreloadCheckSeconds : kCheckSeconds;
     const size_t most_asks = preloading ? kMostAsksPerPreloadCheck : kMostAsksPerCheck;
+    static bool more_to_ask = false;
     if (since_check < check_every && !(wanted_now != wanted_seen && since_check >= 0.2) &&
-        !g_round_now.exchange(false, std::memory_order_relaxed))
+        !(more_to_ask && since_check >= kNextAsksSeconds) && !g_round_now.exchange(false, std::memory_order_relaxed))
         return;
     wanted_seen = wanted_now;
     since_check = 0.0;
 
     hold_at_most_the_wished_outfits(wishes, now_ms);
+    const size_t held_before = held_models();
     give_back_outfits_no_longer_needed(wishes, now_ms, asks, asked_at, log);
+    const bool given_back = held_models() != held_before;
 
-    size_t count = 0, all = 0, face = 0, face_all = 0, asked = 0, given_up = 0;
+    size_t count = 0, all = 0, face = 0, face_all = 0, asked = 0, given_up = 0, waiting = 0;
     for (size_t i = 0; i < kModels; ++i) {
         const NpcKitModel& m = kNpcKitModels[i];
+        const bool first = g_first[i].exchange(0, std::memory_order_relaxed) != 0;
         if (!needed(i, wishes, now_ms))
             continue;
         const size_t there = kits_in_store(m);
@@ -582,23 +685,28 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             ++given_up;
             continue;
         }
-        if (asked >= most_asks || (asks[i] && clock - asked_at[i] < kAskAgainSeconds))
+        if (asks[i] && clock - asked_at[i] < kAskAgainSeconds)
             continue;
+        if (asked >= most_asks && !first) {
+            ++waiting; // asked for at the next round, a quarter second on
+            continue;
+        }
         Request taken{};
         if (request_outfit(base, m.model, &taken)) {
-            g_held[i].push_back(taken);
+            hold_request(i, taken);
             asked_at[i] = clock;
             ++asks[i];
             ++asked;
             note_tab_load_request(tab_load, i, now_ms);
         }
     }
+    more_to_ask = waiting != 0;
     tell_whether_every_outfit_is_loaded(wishes, now_ms, asks);
     // A bought style could not be dressed before its kit was there.
     if (face == face_all && last_face != SIZE_MAX && last_face != face)
         kept_styles_redress_now();
     last_face = face;
-    log_styles_in_the_kit_store(wishes, log);
+    log_styles_in_the_kit_store(wishes, asked || given_back || count != last_count, clock, log);
     if (!log || (count == last_count && !asked))
         return;
     last_count = count;
@@ -612,6 +720,8 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     std::string text = line;
     if (asked)
         text += ", asked the game for " + std::to_string(asked) + " more NPC outfits";
+    if (waiting)
+        text += " (" + std::to_string(waiting) + " follow, a few at a time)";
     log(text);
 }
 

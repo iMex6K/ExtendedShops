@@ -139,7 +139,8 @@ void pad_thread_main()
     WORD last = 0;
     uint64_t held_since = 0, last_repeat = 0;
     while (!g_pad_stop.load(std::memory_order_relaxed)) {
-        Sleep(4);
+        // 1.0.34 (audit item 12): 10 ms instead of 4; a button press lasts several times that
+        Sleep(10);
         input_device_press_tick();
         const RandomLookOptions o = g_random;
         PadState st{};
