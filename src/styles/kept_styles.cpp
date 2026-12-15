@@ -669,6 +669,31 @@ bool is_being_booked_back(uint32_t model, uint32_t kit)
            std::find(it->second.first.begin(), it->second.first.end(), kit) != it->second.first.end();
 }
 
+// The list is one per model, so a hairstyle bought in one save takes the place of the one bought before - which an
+// older save still holds and wears. Loading that save, the new one was left out (count 0) and the old one was on no
+// list: Jason stood there bald (log of 2026-12-15 08:01:48, hairstyle EE615BF8 of the save, AD2E03BC on the list).
+// The NPC hairstyle this save's inventory marks worn goes back on the list; the other save's stays there too.
+uint32_t hairstyle_of_this_save(uint32_t model, uint32_t inv)
+{
+    if (!inventory_calls_ready())
+        return 0;
+    for (uint32_t kit : kVirtualHairKits)
+        if (inventory_item_count(inv, kit) && inventory_item_worn(inv, kit)) {
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                std::vector<uint32_t>& list = g_kept[model];
+                if (std::find(list.begin(), list.end(), kit) == list.end())
+                    list.push_back(kit);
+                g_dirty = true;
+            }
+            log("NPC hairstyle %08X is worn in this save's inventory %08X but was not on the kept list of model %08X "
+                "(another save's hairstyle is): kept again",
+                kit, inv, model);
+            return kit;
+        }
+    return 0;
+}
+
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
 {
     {
@@ -717,6 +742,11 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
         if (n || is_free || booked_back)
             held.push_back(kit);
     }
+    // Only when the list does hold a hairstyle and it is another save's; not while one is parked or booked back.
+    if (tell && std::any_of(kits.begin(), kits.end(), is_virtual_hair) &&
+        std::none_of(held.begin(), held.end(), is_virtual_hair))
+        if (const uint32_t own = hairstyle_of_this_save(model, inv))
+            held.push_back(own);
     if (tell && line != last) {
         last = line;
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
@@ -3282,6 +3312,29 @@ void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model
     }
 }
 
+// never_leave_head_bare for the character standing by: no hairstyle on the ped and none of this save's to put on.
+void give_companion_hair_if_bare()
+{
+    std::vector<uint32_t> on, parts, theirs;
+    if (!ped_worn_kits(g_companion, on, parts) || on.empty() || std::any_of(on.begin(), on.end(), is_hair_kit))
+        return;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(g_companion_model); it != g_kept.end())
+            theirs = it->second;
+    }
+    filter_by_save(g_companion_model, theirs, true);
+    if (std::any_of(theirs.begin(), theirs.end(), is_hair_kit))
+        return;
+    const char* where = "";
+    const std::vector<uint32_t> own = own_hair_to_put_back(g_companion_model, &where);
+    if (own.empty())
+        return;
+    log("the other character (model %08X) wears no hairstyle: the own hairstyle goes on (%s, first %08X)",
+        g_companion_model, where, own[0]);
+    g_put_on_extra.insert(g_put_on_extra.end(), own.begin(), own.end());
+}
+
 bool dress_companion_when_due(const vise::Host& host)
 {
     if (g_companion_due && GetTickCount64() >= g_companion_due && g_state == Dress::Idle) {
@@ -3312,6 +3365,7 @@ bool dress_companion_when_due(const vise::Host& host)
                     log("the other character's ped wears (kit:models, %zu kits):%s", on.size(), line.c_str());
                 }
             }
+            give_companion_hair_if_bare();
             g_dress_why = "companion";
             start_dressing(g_companion, g_companion_model, true);
             portrait_refresh_redraw(1); // same kit list as before: the wheel would not draw it again by itself

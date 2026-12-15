@@ -69,6 +69,8 @@ Restart needed: yes
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
+- Loading an older save no longer leaves a character bald when another save bought a different NPC hairstyle: the
+  one this save wears goes back on. The other character is not left without hair either.
 - The mod's install check no longer reports the mod file as misplaced after a hot reload.
 
 - Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
