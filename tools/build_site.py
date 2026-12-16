@@ -66,7 +66,7 @@ def notes_html(markdown):
         if line.startswith("### "):
             out.append("</ul>" * depth)
             depth = 0
-            out.append(f'<h4 class="mt-5 mb-2 text-sm font-bold uppercase tracking-wide text-pink-500">'
+            out.append(f'<h4 class="mt-5 mb-2 text-sm font-semibold text-pink-500">'
                        f"{inline_markdown(line[4:])}</h4>")
             continue
         bullet = re.match(r"^( *)- (.*)", line)
@@ -90,9 +90,9 @@ def release_card(version, date, body, newest, is_open):
     if not high:
         sys.exit(f"build_site: {version} has no Highlights")
     rest = body[high.end():]
-    tag = '<span class="rounded bg-pink-600 px-2 py-0.5 text-xs font-bold text-white">Newest</span>' if newest else ""
+    tag = '<span class="rounded bg-pink-600 px-2 py-0.5 text-xs font-medium text-white">Newest</span>' if newest else ""
     return f"""    <div class="card p-6">
-      <div class="flex flex-wrap items-center gap-3"><h3 class="text-2xl font-bold">{version}</h3>
+      <div class="flex flex-wrap items-center gap-3"><h3 class="text-2xl font-semibold">{version}</h3>
         <span class="text-sm text-zinc-500">{date}</span>{tag}</div>
       <ul class="dot-list mt-4 space-y-2 text-zinc-200">
 {list_items(high.group(1).splitlines())}
