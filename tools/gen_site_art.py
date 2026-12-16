@@ -6,6 +6,7 @@ For every scene in SCENES, from one screenshot in docs/images/shots:
   docs/images/site/<name>-bg.webp      the screenshot without its person (filled in), softened and toned with the
                                        scene's colour stops
   docs/images/site/<name>-figure.webp  the person, cut out with soft hair edges, in its own colours
+  docs/images/site/page-bg.webp        the PAGE_BACKGROUND scene's picture, blurred and in the frame's navy, behind all
   docs/images/site/figures.json        where each person stood (left edge and width, 0..1 of the background's width):
                                        the page stands the cut-out exactly there, over the filled-in place
 Needs: pip install rembg onnxruntime scipy opencv-python-headless (the cut-out model is fetched on first use).
@@ -41,6 +42,9 @@ SCENES = {
     "install": ("feat-jason-braids.jpg", LIME, (0.0, 0.0, 0.92, 1.0)),
     "help": ("site-jason-afro-chair.jpg", SUNSET, (0.12, 0.0, 0.86, 1.0)),
 }
+# the page's own background behind everything: one scene's picture without its person, in the frame's navy
+NIGHT = [(0.0, (16, 17, 24)), (0.45, (31, 32, 41)), (0.8, (52, 46, 74)), (1.0, (78, 62, 104))]
+PAGE_BACKGROUND = "hero"
 WIDTH = 2400  # pictures are scaled to this width first: sharp on wide screens, small enough for the cut-out model
 TONE = 0.6  # how much of the background is the colour stops; the rest stays the screenshot
 
@@ -80,6 +84,17 @@ def toned(picture, stops):
     return Image.fromarray(np.clip(mixed, 0, 255).astype(np.uint8))
 
 
+def page_background(empty):
+    """The scene's picture without its person, blurred and mapped onto the navy NIGHT stops: a quiet place behind the
+    whole page instead of a flat colour."""
+    small = empty.resize((1600, round(empty.size[1] * 1600 / empty.size[0])), Image.LANCZOS)
+    light = np.asarray(ImageOps.grayscale(small.filter(ImageFilter.GaussianBlur(6)))).astype(np.float32) / 255
+    where = [s[0] for s in NIGHT]
+    colours = np.array([s[1] for s in NIGHT], np.float32)
+    mapped = np.stack([np.interp(light, where, colours[:, c]) for c in range(3)], -1)
+    Image.fromarray(mapped.astype(np.uint8)).save(os.path.join(OUT, "page-bg.webp"), quality=80)
+
+
 def make_scene(name, session):
     shot, stops, keep = SCENES[name]
     picture = Image.open(os.path.join(SHOTS, shot)).convert("RGB")
@@ -87,7 +102,10 @@ def make_scene(name, session):
     picture = picture.crop((int(keep[0] * w), int(keep[1] * h), int(keep[2] * w), int(keep[3] * h)))
     picture = picture.resize((WIDTH, round(picture.size[1] * WIDTH / picture.size[0])), Image.LANCZOS)
     alpha = person_mask(picture, session)
-    toned(without_person(picture, alpha), stops).save(os.path.join(OUT, f"{name}-bg.webp"), quality=82)
+    empty = without_person(picture, alpha)
+    toned(empty, stops).save(os.path.join(OUT, f"{name}-bg.webp"), quality=82)
+    if name == PAGE_BACKGROUND:
+        page_background(empty)
     figure = picture.copy()
     figure.putalpha(Image.fromarray(alpha))
     box = figure.getbbox()

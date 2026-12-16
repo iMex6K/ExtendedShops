@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="pb-24">
+<!-- the hero's street, blurred and in the frame's navy, behind the whole page -->
+<div class="page-bg" aria-hidden="true"></div>
 
 <!-- The first view, like a GTA VI loading screen: a toned picture band, the person of the same screenshot in front of it.
      tools/gen_site_art.py makes the pictures; build_site.py puts each person where it stood. -->
@@ -28,14 +30,14 @@
     <!-- the logo sits on the band, between the picture and the person, like the title on a cover -->
     <div class="absolute inset-x-0 top-[24%] z-[3] hidden md:block">
       <div class="column">
-        <h1 class="w-[32%]"><img src="images/site/logo-stack.svg" alt="ExtendedShops" class="w-full h-auto logo-on-band"></h1>
-        <p class="mt-5 ml-[1.5%] inline-block bg-ground px-4 py-2 text-lg font-medium -skew-x-12 border-l-4 border-pink-600"><span class="inline-block skew-x-12">Every style in every shop</span></p>
+        <h1 class="w-[30%] -ml-[2%] -mt-[6%]"><img src="logo/logo.svg" alt="ExtendedShops" class="w-full h-auto logo-on-band"></h1>
+        <p class="-mt-[2%] ml-[1.5%] inline-block bg-ground px-4 py-2 text-lg font-medium -skew-x-12 border-l-4 border-pink-600"><span class="inline-block skew-x-12">Every style in every shop</span></p>
       </div>
     </div>
     <div class="scene-cut"></div>
   </div>
   <div class="column">
-  <div class="md:hidden mt-10"><img src="images/site/logo-stack.svg" alt="ExtendedShops" class="h-20 w-auto"></div>
+  <div class="md:hidden mt-10"><img src="logo/logo.svg" alt="ExtendedShops" class="h-40 w-auto logo-on-band"></div>
   <div class="over-scene grid gap-6 lg:grid-cols-[1fr_22rem] items-start">
     <div class="card p-6 md:p-7">
       <p class="text-lg text-zinc-300 max-w-2xl">Every hairstyle, tattoo, piercing, make-up, nail style and grill of GTA VI, in the
