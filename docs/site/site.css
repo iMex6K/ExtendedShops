@@ -106,6 +106,18 @@
   .plate-left .feature-plate { @apply md:left-0; }
   .feature-wide .feature-plate { @apply relative bottom-auto max-w-none -mt-16 px-4 pb-0 md:mt-0 md:px-0; transform: translateZ(90px); }
   .feature-wide .feature-3d::after { @apply hidden; }
+  /* a chapter of the features: a big slanted number, its title and one line */
+  .chapter { @apply mt-24 mb-10 flex items-end gap-5 border-b border-white/10 pb-5; }
+  .chapter-first { @apply mt-6; }
+  .chapter-no { @apply -skew-x-12 text-7xl md:text-8xl font-semibold leading-none text-pink-600; }
+  .chapter-title { @apply text-2xl md:text-3xl font-semibold text-white; }
+  .chapter-line { @apply mt-1 text-zinc-400; }
+  /* short points under a chapter's pictures */
+  .also { @apply mt-14 grid gap-8 sm:grid-cols-2 lg:grid-cols-3; }
+  /* the screenshots: one row you scroll sideways, like a console store's rail */
+  .rail { @apply -mx-3 flex snap-x snap-mandatory gap-8 overflow-x-auto px-3 pt-8 pb-6 sm:-mx-5 sm:px-5
+    [scrollbar-color:var(--color-pink-600)_transparent] [scrollbar-width:thin]; }
+  .rail > .shot { @apply w-[85%] shrink-0 snap-start md:w-[46%]; }
   /* a screenshot's caption: a dark slanted label on the picture's top edge, like a menu's title strip */
   .shot .feature-3d::after { @apply hidden; }
   .shot-label { @apply relative mt-3 text-sm text-zinc-300 md:absolute md:-top-4 md:left-4 md:mt-0 md:max-w-[85%]
