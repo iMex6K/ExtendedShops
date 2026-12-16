@@ -39,7 +39,7 @@ SCENES = {
     "screenshots": ("site-lucia-door.jpg", DUSK, (0.0, 0.03, 0.95, 1.0)),
     "presets": ("site-jason-dreads.jpg", LIME, (0.0, 0.0, 0.92, 1.0)),
     "install": ("feat-jason-braids.jpg", LIME, (0.0, 0.0, 0.92, 1.0)),
-    "help": ("sec-lucia-dreads.jpg", SUNSET, (0.0, 0.0, 0.92, 1.0)),
+    "help": ("site-jason-afro-chair.jpg", SUNSET, (0.12, 0.0, 0.86, 1.0)),
 }
 WIDTH = 2400  # pictures are scaled to this width first: sharp on wide screens, small enough for the cut-out model
 TONE = 0.6  # how much of the background is the colour stops; the rest stays the screenshot
