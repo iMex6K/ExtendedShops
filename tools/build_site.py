@@ -128,9 +128,10 @@ def known_issues(readme):
 def figure_style(figures, name):
     if name not in figures:
         sys.exit(f"build_site: no figure {name} in docs/images/site/figures.json")
-    # the background is drawn 2 % wider than its band (site.css .layer-bg), so it can follow the mouse without gaps
-    left = -1 + figures[name]["left"] * 102
-    return f"left:{left:.2f}%;width:{figures[name]['width'] * 102:.2f}%"
+    # the background is drawn 8 % wider than its band (site.css .layer-bg), so it can pan and follow the mouse
+    # without gaps; the person stands on the same place of it
+    left = -4 + figures[name]["left"] * 108
+    return f"left:{left:.2f}%;width:{figures[name]['width'] * 108:.2f}%"
 
 
 def copy_pictures(page, out):

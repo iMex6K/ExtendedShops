@@ -16,6 +16,11 @@
   --color-chip: #464757;
 }
 
+/* the slow pan of every scene: picture and person wander left together, then back right (one value for both, so
+   the person never leaves its place on the picture) */
+@property --drift { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@keyframes drift { from { --drift: 3vw; } to { --drift: -3vw; } }
+
 @layer base {
   html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; overflow-x: clip; }
   body { @apply bg-ground text-zinc-100 font-sans antialiased; }
@@ -32,11 +37,13 @@
   /* a loading-screen scene over the whole width: the toned picture band with slanted edges, the person standing in
      front of it and reaching above the band */
   .scene { @apply relative; }
+  @media (prefers-reduced-motion: no-preference) { .scene { animation: drift 70s ease-in-out infinite alternate; } }
   .band { @apply relative overflow-hidden [clip-path:polygon(0_7%,100%_0,100%_93%,0_100%)]; }
-  .layer-bg { @apply absolute -left-[1%] w-[102%] max-w-none h-auto -bottom-6;
+  .layer-bg { @apply absolute -left-[4%] w-[108%] max-w-none h-auto -bottom-6; transform: translateX(var(--drift));
     translate: var(--bg-x, 0) var(--bg-y, 0); transition: translate .25s ease-out; }
   .figure { @apply absolute -bottom-6 z-[5] pointer-events-none [clip-path:inset(-50%_-10%_1.5rem_-10%)];
-    translate: var(--fig-x, 0) var(--fig-y, 0); transition: translate .25s ease-out; }
+    translate: var(--fig-x, 0) var(--fig-y, 0); transition: translate .25s ease-out;
+    transform: translateX(var(--drift)); }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
   /* the logo printed on the picture: a hard navy shadow like the game's posters, no box */
   .logo-on-band { filter: drop-shadow(7px 7px 0 var(--color-ground)) drop-shadow(0 10px 24px rgba(31,32,41,.35)); }
@@ -50,6 +57,20 @@
   .section-title { @apply text-3xl md:text-4xl font-semibold; }
   .lead { @apply mt-2 mb-8 text-zinc-400 text-lg; }
   .card { @apply bg-card ring-1 ring-white/8 rounded-xl overflow-hidden shadow-xl shadow-black/40; }
+  /* a feature: its picture with the text on a plate standing in front of it; tilted, the two move apart in depth */
+  .feature { perspective: 1100px; }
+  .feature-3d { @apply relative; transform-style: preserve-3d;
+    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2,.7,.2,1); }
+  .feature-shot { @apply block w-full aspect-video object-cover shadow-2xl shadow-black/50
+    [clip-path:polygon(0_3%,100%_0,100%_97%,0_100%)]; }
+  .feature-plate { @apply relative -mt-12 w-[86%] bg-ground/95 p-5 border-l-4 border-pink-600 shadow-xl shadow-black/40;
+    transform: translateZ(60px); }
+  .plate-right .feature-plate { @apply ml-auto; }
+  .plate-left .feature-plate { @apply mr-auto; }
+  .feature-wide .feature-plate { @apply w-auto -mt-16 mx-4 md:mx-0; transform: translateZ(90px); }
+  .feature-no { @apply block text-sm font-semibold text-pink-500; }
+  /* a picture that opens full screen on a click */
+  .zoom { @apply cursor-zoom-in; }
   .tab { @apply py-4 text-[15px] font-medium text-zinc-300 border-b-2 border-transparent hover:text-white hover:border-pink-600; }
   .tab.on { @apply text-white border-pink-600; }
   .dot-list li { @apply relative pl-4 before:absolute before:left-0 before:top-[0.6em] before:size-1 before:rounded-full before:bg-zinc-500; }
