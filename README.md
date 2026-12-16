@@ -1,10 +1,10 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="docs/images/readme/banner.jpg?v=1" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
+  <img src="docs/images/readme/banner.jpg?v=2" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
-<h3 align="center">Every hairstyle, tattoo, piercing, make-up, nail style and grill of GTA VI,<br>in the game's own shops, for Jason and Lucia. No trainer menu.</h3>
+<h3 align="center">Every hairstyle, tattoo, piercing, make-up, nail style and grill of GTA VI,<br>in the game's own shops, fitted to Jason and Lucia. No trainer menu.</h3>
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="docs/images/readme/download.png" alt="Download" width="310"></a>
@@ -27,6 +27,7 @@
   <a href="#screenshots">Screenshots</a> ·
   <a href="#known-issues">Known issues</a> ·
   <a href="#found-a-bug">Report a bug</a> ·
+  <a href="https://imex6k.github.io/ExtendedShops/">Website</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki</a> ·
   <a href="docs/README.de.md">Deutsch</a>
 </b></p>
@@ -34,12 +35,12 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=5" alt="Every style in every shop · Jason and Lucia · 5,000+ NPC styles · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
+  <img src="docs/images/readme/features.jpg?v=6" alt="Every style in every shop · Jason and Lucia · 5,000+ NPC styles · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/random-loop.gif" alt="The random look in a loop" width="100%"><br>
-  <sub>The random look: a new look every few seconds</sub>
+  <img src="docs/screenshots/random-panel.jpg" alt="The random look panel" width="100%"><br>
+  <sub>The random look: a new look at the press of a button, with its own panel</sub>
 </p>
 
 <a name="install"></a>
@@ -47,13 +48,13 @@
 <img src="docs/images/readme/section-installation.jpg" alt="Installation" width="100%">
 
 > [!WARNING]
-> **Back up your saves first.** The mod should not harm them, but you never know. The setup of release 1.1.0
-> does it for you: it copies your saves into `%LOCALAPPDATA%\ExtendedShops\Save backups` before it
-> installs. With an older setup or the zip, copy them somewhere safe yourself.
+> **Back up your saves first.** The mod should not harm them, but you never know. The setup does it for you: it
+> copies your saves into `%LOCALAPPDATA%\ExtendedShops\Save backups` before it installs. With the zip, copy them
+> somewhere safe yourself.
 
 1. **Download** `ExtendedShops-Setup-<version>.exe` from the [Releases page](https://github.com/iMex6K/ExtendedShops/releases).
 2. **Run it.** It finds your runner (LarpCity, Vodka or another larp fork), installs [VISE](https://github.com/letilav0/VISE) if you want
-   and adds an uninstaller. From the next release on it also backs up your saves and checks the folder afterwards.
+   and adds an uninstaller. It backs up your saves first and checks the folder afterwards.
 3. **Start the game** and pick a preset. Then walk into any barber, tattoo studio or nail salon.
 
 **Needs:** GTA VI build 1.0.2.1 on a larp-based runner (tested: LarpCity v1.2.6 / CNF, Vodka 0.4.14) and VISE 0.5.0
@@ -72,8 +73,8 @@ or newer. On other game builds the mod does nothing.
 
 - **By hand:** copy the release's `bin` folder into your runner's `bin` folder (the one with `vise.ini`; on Vodka the
   folder with `vodka.exe`). [File list](https://github.com/iMex6K/ExtendedShops/wiki/Installation#install)
-- **Update:** from release 1.1.0 on, the mod tells you at game start when a new release is out: **Start update**
-  downloads it, checks it and installs it. Or run the new setup yourself. Your settings stay. New styles need a game
+- **Update:** the mod tells you at game start when a new release is out: **Start update** downloads it, checks it
+  and installs it. Or run the setup: it offers its newest version itself. Your settings stay. New styles need a game
   restart.
 - **Uninstall:** first, in the mod's menu, **Remove styles → Remove all styles of the mod** for Jason and Lucia and save. Then
   run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Installation#uninstalling)
@@ -103,12 +104,12 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason"><br><sub>The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason</sub></td>
-    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Lucia's hairstyles in Jason's barber, in a tab of their own"><br><sub>Lucia's hairstyles in Jason's barber, in a tab of their own</sub></td>
+    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="NPC hairstyles by length at the barber, tiles with the mod's logo, here NPC Hairstyle 568 on Lucia"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo, here NPC Hairstyle 568 on Lucia</sub></td>
+    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Jason's hairstyles in Lucia's barber, in a tab of their own"><br><sub>Jason's hairstyles in Lucia's barber, in a tab of their own</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/hair-variants.jpg" alt="One tile, several variants: D-pad up / down switches between them"><br><sub>One tile, several variants: D-pad up / down switches between them</sub></td>
-    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="An NPC face tattoo with the camera panel"><br><sub>An NPC face tattoo with the camera panel</sub></td>
+    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="An NPC neck tattoo with the camera panel"><br><sub>An NPC neck tattoo with the camera panel</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
@@ -116,7 +117,7 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
-    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="NPC grillz"><br><sub>NPC grillz</sub></td>
+    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="Grillz in the tattoo studio, with the mod's tiles"><br><sub>Grillz in the tattoo studio, with the mod's tiles</sub></td>
   </tr>
 </table>
 
@@ -127,15 +128,16 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
 - **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
-  can sit too high on Lucia or show as a thin bar in front of her lip. The game keeps one version of each beard for
-  everyone. A fix is planned for a coming update, together with the same-style fix below.
+  could sit too high on Lucia or show as a thin bar in front of her lip. The per-character copies should fix this;
+  it is not confirmed yet.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
-- **Jason and Lucia in the same style:** the game loads each style model once for everyone. When both characters
-  wear the same hairstyle (or beard) and stand side by side, it fits only one of them; on the other it floats or sinks.
-  NPCs that wear it get a different style for that moment. A copy per character is planned.
-- **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
+- **Lucia's styles on Jason:** Lucia's brows on Jason don't come off with **Remove Mod Make-up**, and a grill of
+  Lucia's bought for Jason can stay invisible.
+- **Random look:** the hair length setting is not always followed.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
+- **Tick on make-ups:** you can wear make-ups of several kinds at once, but the game ticks only one make-up. Right
+  after a purchase the tick can still be on a make-up of another kind until you move to another tile.
 
 <a name="found-a-bug"></a>
 
@@ -164,7 +166,7 @@ screenshot if it is about something you see. The mod sends nothing; you need a G
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 
-<sub>Made by iMex6K, built with the help of Claude. [GPL-3.0](LICENSE) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
+<sub>Made by iMex6K, built with the help of Claude. [PolyForm Strict 1.0.0](LICENSE): free to play, source to read; [terms of use](docs/TERMS.md) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
 Single-player mod. No game files included: every style comes from your own copy of the game at runtime. Not
 affiliated with or endorsed by Rockstar Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two
 Interactive.</sub>

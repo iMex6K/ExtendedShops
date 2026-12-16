@@ -55,6 +55,8 @@ say in the pull request what you tried there.
 - Sorting players send in (Sort & check -> Export) becomes the default through `tools/gen_default_category_fixes.py`.
 - A look is offered once: proven copies leave the mod through `tools/gen_identical_styles.py`, groups marked the same
   in the copy check are cut to their first style; code that offers NPC styles skips `is_left_out_copy`.
+- The mod's own windows share one look: colours and shapes come from `ui/ui_look.hpp`, pictures from
+  `tools/gen_gui_art.py`; a window redraws only when something changes.
 - A hot reload keeps the game's data the old copy changed (the shop trees): code that edits it finds the mod's own
   nodes there and never copies them. An open shop menu is redrawn by one tile hop.
 - A kit category's kind comes from the game's items in it as the appearance table files them, not from the shops'
@@ -75,6 +77,13 @@ say in the pull request what you tried there.
 - What the game does while you test (native calls, scenes, shop tile data) is recorded with `developer=1`
   (`src/dev/recorder.hpp`); search it with `tools/logq.py`.
 
+## Licence of contributions
+
+ExtendedShops is under the [PolyForm Strict License 1.0.0](../LICENSE) ([terms of use](../docs/TERMS.md)). By opening
+a pull request you agree that the maintainer may use, change and publish your contribution as part of ExtendedShops
+under its licence, now and in later versions. Please add no code or data under GPL or another licence that would
+make the whole mod take that licence, and nothing copied from a mod whose licence forbids reuse.
+
 ## Pull requests
 
 - One topic per pull request, with what changed and how it was checked.
@@ -92,6 +101,8 @@ say in the pull request what you tried there.
 - The mod's page (`docs/site/`, published by `.github/workflows/pages.yml`) takes its version, highlights and known
   issues from the changelog and the README (which releases it shows: `docs/site/settings.json`); when the README's features, presets or install steps change, change the
   page too.
+- The README's and guide's pictures and the social preview are made by `tools/gen_github_art.py` from
+  `tools/github_art.json` and the page's scenes; change those, not the pictures.
 - Converter changes raise `CONVERTER_BUILD` (and `RULES_*` / `FIXES`, see `tools/esconvert/src/main.rs`) so players'
   styles are converted again.
 - Mods known to clash are listed once, in `tools/installer/conflicts.ini`: the setup reads it, and the mod has it built

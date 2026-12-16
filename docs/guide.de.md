@@ -36,9 +36,9 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 > alles für dich). Die `ExtendedShops-<version>.zip` ist nur für die Installation von Hand.
 
 > [!WARNING]
-> **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup des
-> Releases 1.1.0 macht das vor der Installation für dich, siehe [Installieren](#installieren). Mit
-> einem älteren Setup oder der Zip-Datei kopier deine Spielstände selbst an einen sicheren Ort.
+> **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup macht
+> das vor der Installation für dich, siehe [Installieren](#installieren). Mit der Zip-Datei kopier deine Spielstände
+> selbst an einen sicheren Ort.
 
 ### Voraussetzungen
 
@@ -58,15 +58,13 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 > Dateien, legt einen Uninstaller an und prüft danach den Ordner (VISE, die Dateien der Mod, bekannte störende Mods).
 > Siehe [tools/installer](../tools/installer/README.md). Die Schritte unten sind dasselbe von Hand.
 >
-> Die Sicherung der Spielstände, die Prüfung danach und die breitere Runner-Suche kommt mit Release 1.1.0. Die
-> Spielstände landen in `%LOCALAPPDATA%\ExtendedShops\Save backups` (pro Spielstand-Ordner bleiben die neuesten drei;
+> Die Spielstände landen in `%LOCALAPPDATA%\ExtendedShops\Save backups` (pro Spielstand-Ordner bleiben die neuesten drei;
 > **Save backups** auf der letzten Seite öffnet den Ordner). Findet das Setup keine Spielstände, fragt es beim Klick
 > auf Install nach ihrem Ordner: eintippen oder einfügen, mit **Browse** auswählen (den Ordner `data`, den
 > Nummern-Ordner darin oder `saves` selbst) oder ohne Sicherung installieren. **Set save folder** in der Zeile eines
 > Runners geht jederzeit; das Setup merkt sich den Ordner für die nächste Installation. Runner fehlt?
 > **Runner settings (runners.ini)** auf der Seite Runner folders öffnet deine eigene Runner-Liste im Editor: Runner
-> oder Suchordner eintragen,
-> speichern, dann **Search again**. [So liest sich runners.ini](../tools/installer/README.md#finding-runners-runnersini)
+> oder Suchordner eintragen, speichern, dann **Search again**. [So liest sich runners.ini](../tools/installer/README.md#finding-runners-runnersini)
 
 > [!NOTE]
 > **Virenscanner-Warnungen beim Setup-Programm.** Einzelne Scanner schlagen bei `ExtendedShops-Setup-<version>.exe`
@@ -121,15 +119,22 @@ zeigt, ein neuer Tab kann also ein paar Sekunden zum Füllen brauchen; wirkt ein
 
 ### Aktualisieren
 
-Das neue Setup-Programm starten; es behält deine Einstellungen und fragt nach, bevor es eine ältere Version über eine
-neuere installieren würde. Von Hand: Spiel schließen und den `bin`-Ordner des Releases über die alten Dateien kopieren.
+<p align="center">
+  <img src="screenshots/update-popup.jpg" alt="Das Update-Fenster des Mods beim Spielstart" width="100%"><br>
+  <sub>Das Update-Fenster des Mods beim Spielstart</sub>
+</p>
+
+Das Setup-Programm starten; es behält deine Einstellungen und fragt nach, bevor es eine ältere Version über eine
+neuere installieren würde. Beim Start fragt das Setup GitHub nach einem neueren Setup und bietet an, sich zuerst selbst
+zu aktualisieren (**Update** / **Cancel**; der Download wird gegen die SHA-256 und die Größe geprüft, die GitHub
+angibt). Von Hand: Spiel schließen und den `bin`-Ordner des Releases über die alten Dateien kopieren.
 Mit `enable_plugin_watch = true` in der `vise.ini` geht das auch bei laufendem Spiel; VISE tauscht die Version dann aus.
-Ab Release 1.1.0 übernimmt die neue Kopie den Shop-Besuch der alten: gerade gekauftes Make-up behält
+Die neue Kopie übernimmt den Shop-Besuch der alten: gerade gekauftes Make-up behält
 sein Häkchen und **Remove Makeup**, nicht gekaufte Vorschauen gehen trotzdem wieder ab, und die Styles der anderen Figur
 behalten Namen und Abzeichen. Ein Shop-Menü, das beim Austausch offen ist, zeichnet sich nicht selbst neu; verlass den
 Shop und geh wieder hinein.
 
-**Updates im Spiel** (ab Release 1.1.0): ist ein neueres Release da, fragt ein Fenster des Mods beim Spielstart:
+**Updates im Spiel:** ist ein neueres Release da, fragt ein Fenster des Mods beim Spielstart:
 **Start update**, **Later** (fragt beim nächsten Start wieder) oder **Open changelog** (im Vollbild wie auf GitHub; X / Viereck oder Tab öffnet die Release-Seite). **Start update** lädt das
 Setup aus dem GitHub-Release, prüft es gegen die SHA-256, die GitHub dafür angibt, sichert deine Dateien nach
 `plugins\ExtendedShops\update\backup-<Version>\` und installiert es: sofort per Hot Reload, oder wenn du das Spiel
@@ -177,7 +182,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 `ExtendedShops.ini`. Jeder Schalter steht unter [Einstellungen](#einstellungen).
 
 <p align="center">
-  <img src="screenshots/menu.jpg?v=2" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
+  <img src="screenshots/menu.jpg?v=3" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
   <sub>Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels: vier Voreinstellungen und eine Seite für jede Einstellung</sub>
 </p>
 
@@ -187,12 +192,12 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason"><br><sub>Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 568 an Lucia"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 568 an Lucia</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen</sub></td>
-    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Gesichtstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Gesichtstattoo mit dem Kamera-Panel</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Halstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Halstattoo mit dem Kamera-Panel</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
@@ -200,7 +205,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
-    <td width="50%"><img src="screenshots/grillz.jpg" alt="NPC-Grillz"><br><sub>NPC-Grillz</sub></td>
+    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
   </tr>
 </table>
 
@@ -230,8 +235,8 @@ Kacheln sehen aus wie die des Spiels.
 - **Gekauft wie die Styles des Spiels:** ein Kauf braucht deinen Bestätigen-Druck, die Kachel bekommt den Haken des
   Spiels, und der Style landet im Inventar und im Spielstand. NPC-Styles kosten so viel wie der spieleigene Style, auf
   dem sie aufsetzen (oder nichts, wenn du willst)
-- **Dein Look bleibt:** der Mod zieht gekaufte NPC-Styles nach dem Laden eines Spielstands und nach dem Umziehen durch
-  das Spiel wieder an
+- **Dein Look bleibt:** gekaufte Styles stehen wie die Items des Spiels im Spielstand, und der Mod zieht sie nach dem
+  Laden eines Spielstands und nach einem Figurenwechsel wieder an
 - **Passende Kamera und Optik:** NPC-Styles bekommen Kamera und Pose der Styles ihrer Art. Bei einem NPC-Tattoo kannst
   du mit <kbd>Bild auf</kbd> / <kbd>Bild ab</kbd> (Steuerkreuz hoch / runter) eine andere Kamera wählen, und der Mod
   merkt sich deine Wahl. In den Vorschauen von Kopf & Hals bindet <kbd>T</kbd> (<kbd>L3</kbd>) die Haare zurück, damit
@@ -296,16 +301,24 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 ### Passend für deinen Körper
 
 <p align="center">
-  <img src="screenshots/fit-before-after.jpg" alt="Vor und nach der Umwandlung" width="100%"><br>
-  <sub>Derselbe NPC-Style vor und nach der Umwandlung</sub>
+  <img src="images/shots/feat-same-hair.jpg" alt="Jason und Lucia mit derselben NPC-Frisur" width="100%"><br>
+  <sub>Jason und Lucia mit derselben NPC-Frisur, jeweils an den eigenen Körper angepasst</sub>
 </p>
 
+- **Jeder Körper seine eigene Kopie:** ein Style, der an den anderen Körper angepasst wurde, wird ein eigenes Modell.
+  Jason, Lucia und NPCs können dieselbe Frisur, denselben Bart, dieselben Brauen oder Wimpern zugleich tragen, und
+  jeder zeigt die Fassung für seinen Körper. Nach einem Update mit neuen Kopien läuft die Umwandlung einmal im
+  Hintergrund nach
 - **NPC-Style-Umwandlung:** viele NPC-Styles sind nur für einen Körper gemacht und würden am anderen schweben oder
   falsch sitzen. Der Mod formt sie aus deinen eigenen Spieldateien auf Jasons und Lucias Kopf um, im Hintergrund mit
   niedriger Priorität, und macht nach einem Neustart dort weiter, wo er aufgehört hat
 - **Du wählst, was umgewandelt wird:** Frisuren, Piercings, Grillz sowie Make-up, Brauen, Nägel und Bärte
 - **Falschen Style melden:** ein Style, der noch falsch aussieht, lässt sich im Shop melden (<kbd>R3</kbd> +
   Steuerkreuz runter oder <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>C</kbd>); er wird dann sorgfältiger neu angepasst
+- **Nach einem Absturz:** stürzt das Spiel ab, während es einen umgewandelten Style lädt, schaltet der nächste Start
+  die umgewandelten Styles für diese Mod-Version ab und sagt das im kleinen Fenster. Wieder einschalten im
+  Mod-Fenster unter Conversion, "Use the game's own model for this body first"; die nächste Mod-Version schaltet sie
+  auch wieder ein. Ein Absturz an anderer Stelle lässt sie an, und das Fenster sagt, wo er passiert ist
 
 ### Zufalls-Look
 
@@ -341,7 +354,7 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 ### Mod-Styles wieder entfernen
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg?v=2" alt="Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
+  <img src="screenshots/menu-remove.jpg" alt="Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
   <sub>Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab</sub>
 </p>
 
@@ -353,9 +366,18 @@ Spielstart ab):
 |---|---|---|
 | Friseur / Haarsalon | **Remove Mod Styles**, in der Hauptliste | je Kachel eine Art: **Remove Mod Hairstyles**, **Remove Mod Beards**, **Remove Mod Make-up** (Make-up und Brauen) |
 | Tattoostudio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, neben Grillz | je eine Art; Tattoos und Piercings haben eine zweite Kachel, die **alle** abnimmt, auch die des Spiels |
+
+<p align="center">
+  <img src="screenshots/remove-makeup.jpg" alt="Remove Mod Make-up beim Friseur" width="100%"><br>
+  <sub>Remove Mod Make-up beim Friseur</sub>
+</p>
 | Nagelstudio | **Remove Mod Nails**, ein Tab | Nägel |
 
 Markieren zeigt dich in der Vorschau ohne diese Styles, Kaufen (kostenlos) nimmt sie ab.
+
+Das **Remove Makeup** des Spiels beim Friseur gilt pro Make-up-Tab: Es erscheint in einem Tab (Lipstick, Eyeshadow,
+...) nur, solange du ein Make-up dieses Tabs trägst, und nimmt nur dieses ab. Danach zeigt die Kachel dich ohne es, bis
+du weitergehst.
 
 <details>
 <summary><b>Was genau abgenommen wird</b></summary>
@@ -380,7 +402,7 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 <table>
   <tr>
     <td width="50%"><img src="screenshots/pause-menu.jpg" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="Die Seite Conversion"><br><sub>Die Seite Conversion</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=3" alt="Die Seite Conversion"><br><sub>Die Seite Conversion</sub></td>
   </tr>
 </table>
 
@@ -398,8 +420,6 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 
 Die meisten Seiten haben zwei Spalten: hoch / runter bewegen innerhalb einer Spalte, <kbd>X</kbd> / <kbd>□</kbd> oder
 <kbd>Tab</kbd> wechselt in die andere. Die Spalte, die gerade nicht benutzt wird, ist blasser.
-
-**Status** und **Logs** kommen mit Release 1.1.0.
 
 Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 
@@ -554,7 +574,7 @@ gelöscht wird nichts). **About > Open the mod folder** im Fenster des Mods öff
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung: Kopf, Kern des Mods und jede Warnung und jeder Fehler. **Bitte bei Fehlermeldungen anhängen.** |
 | Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Status), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
 | Ordner `data\` | Was du gemacht hast: `KeptStyles.txt` (gekaufte NPC-Styles pro Figur, zum Wiederanziehen nach dem Laden), `category_fixes.txt` und `copy_check.txt` (deine Sortierung von der Seite Sort & check), `TattooCameras.txt` (die Kameras, die du für NPC-Tattoos gewählt hast), `RandomLookBackup.txt` und `UnderwearBackup.txt` (dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind, damit er auch nach einem Absturz zurückkommt), `UnderwearLook.txt` (die Unterwäsche-Sets für den Zufalls-Look), `install_check_seen.txt` (die störenden Mods, die dir die Installationsprüfung schon gemeldet hat) |
-| Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe`, `convert_models.txt` (die Modelle, die er umwandelt), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `reported_styles.txt` (Styles, die du als falsch gemeldet hast) und der Ordner `converted\` mit den angepassten Kopien |
+| Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe`, `convert_models.txt` (die Modelle, die er umwandelt), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `reported_styles.txt` (Styles, die du als falsch gemeldet hast), `body_fit_running.txt`, `body_fit_paused.txt` und `body_fit_unclear_ends.txt` (die Absturz-Sicherung: umgewandelte Styles in Gebrauch, nach einem Absturz abgeschaltet, Sitzungen ohne erkanntes Ende) und der Ordner `converted\` mit den angepassten Dateien und `copies\` mit den Kopien der Styles für den anderen Körper |
 | Ordner `cache\` | Was der Mod beim Spielen vom Spiel gelernt hat (`catalog.txt` mit Shop-Listen und Artikeln, `hair_kit_models.txt`, ...). Wird neu angelegt, wenn du ihn löschst |
 | Ordner `reports\` | Für dich zum Lesen oder Senden: `ExtendedShops_report_<Zeit>.zip` und `ExtendedShops_worn_styles.txt` von der About-Seite, `exports\ExtendedShops_sorting_<Zeit>.txt` von der Seite Sort & check |
 | Ordner `update\` | Das Update im Spiel: das geladene Setup, sein Installations-Log und `backup-<Version>\` (deine Dateien vor dem Update) |
@@ -569,7 +589,12 @@ gelöscht wird nichts). **About > Open the mod folder** im Fenster des Mods öff
 
 ### Logs
 
-Diese Art zu loggen kommt mit Release 1.1.0; 1.0.31 schreibt alles in `ExtendedShops.log`.
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/menu-status.jpg" alt="Die Seite Status: was jeder Teil des Mods gerade tut"><br><sub>Die Seite Status: was jeder Teil des Mods gerade tut</sub></td>
+    <td width="50%"><img src="screenshots/menu-logs.jpg" alt="Die Seite Logs: die Logdateien und ihr Platz"><br><sub>Die Seite Logs: die Logdateien und ihr Platz</sub></td>
+  </tr>
+</table>
 
 `ExtendedShops.log` enthält den Kopf (Version, Runner, Spiel, Figur, Einstellungen), den Kern und jede Warnung und
 jeden Fehler aller Teile. Jeder Teil schreibt seine eigene Datei in `logs\`: `shop`, `styles`, `random`, `convert`,
@@ -612,16 +637,14 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und die meisten sitzen. Ein paar noch nicht: Haare können schweben oder durchragen, oder Grillz
   sitzen an der falschen Stelle.
-- **Bärte bei Lucia im Barbershop:** trägt ein NPC weiter weg denselben Bart, können Teile davon (Schnurrbart, Kinn)
-  bei Lucia zu hoch sitzen oder als dünner Balken vor ihrer Lippe erscheinen. Das Spiel hält von jedem Bart nur eine
-  Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für den gleichen Style unten.
+- **Bärte bei Lucia im Barbershop:** trägt ein NPC weiter weg denselben Bart, konnten Teile davon (Schnurrbart, Kinn)
+  bei Lucia zu hoch sitzen oder als dünner Balken vor ihrer Lippe erscheinen. Die Kopien pro Figur sollten das
+  beheben; bestätigt ist es noch nicht.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
-- **Jason und Lucia im selben Style:** das Spiel lädt jedes Style-Modell nur einmal für alle. Tragen beide Figuren
-  dieselbe Frisur (oder denselben Bart) und stehen nebeneinander, passt sie nur bei einer; bei der anderen schwebt sie
-  oder sinkt ein. NPCs mit diesem Style bekommen so lange einen anderen. Eine eigene Kopie pro Figur ist geplant.
-- **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
-  ist unterwegs.
+- **Lucias Styles an Jason:** Lucias Brauen an Jason gehen mit **Remove Mod Make-up** nicht ab, und ein Grill von Lucia,
+  den du für Jason kaufst, kann unsichtbar bleiben.
+- **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
 - **Haken bei Make-ups:** du kannst Make-ups mehrerer Kategorien zugleich tragen, aber das Spiel setzt immer nur bei
@@ -647,7 +670,10 @@ wenn du aufhörst.
    dreht sich zum Gesicht deiner Figur und das Feld des Werkzeugs geht auf. Deine Figur trägt einen Style nach dem
    anderen.
 
-<!-- Bild: die Seite Sort & check im Menü des Mods (docs/screenshots/menu-sort-check.jpg) -->
+<p align="center">
+  <img src="screenshots/menu-sort-check.jpg" alt="Die Seite Sort & check im Menü des Mods" width="100%"><br>
+  <sub>Die Seite Sort & check im Menü des Mods</sub>
+</p>
 
 Das Feld zeigt unten immer seine Tasten, für den Controller oder die Tastatur, die du benutzt. Die Texte im Spiel
 sind Englisch; hier stehen sie so, wie du sie siehst.
@@ -742,6 +768,11 @@ Der Mod selbst sendet nichts. Alle Tasten und Einzelheiten beider Werkzeuge: [co
 > Schau vorher in die [Bekannten Probleme](#bekannte-probleme); schwebende Haare oder falsch sitzende Grillz sind
 > bekannt und hängen vom Style ab.
 
+<p align="center">
+  <img src="screenshots/menu-about.jpg" alt="Die Seite About mit Report a problem on GitHub" width="100%"><br>
+  <sub>Die Seite About mit Report a problem on GitHub</sub>
+</p>
+
 [Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods packt **About** →
 **Report a problem on GitHub** `reports\ExtendedShops_report_<Zeit>.zip` in `plugins\ExtendedShops\`: `report.txt` (Version, Runner,
 Einstellungen, getragene Styles, das Ende der `vise.log`) und alle Logs dieser und der letzten Sitzung (`ExtendedShops.log`,
@@ -819,10 +850,12 @@ Artefakt hoch.
 
 <img src="images/readme/section-credits.de.jpg" alt="Credits und Lizenz" width="100%">
 
-Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook, den Z-ROX-Trainer-Daten und
-gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook und gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Lizenziert unter der [GNU General Public License v3.0](../LICENSE) (die Style-Tabellen stammen aus GPL-3.0-Daten).
+Lizenziert unter der [PolyForm Strict License 1.0.0](../LICENSE): kostenlos nutzbar, der Quellcode ist zum Lesen da, darf
+aber ohne schriftliche Erlaubnis des Autors nicht geändert, wiederverwendet oder anderswo hochgeladen werden. Was das
+im Klartext heißt: [Nutzungsbedingungen](TERMS.de.md). Versionen bis einschließlich 1.1.2 erschienen unter der GNU
+General Public License v3.0, die für diese Kopien weiter gilt.
 
 <a name="urheberrecht-und-hinweise"></a>
 

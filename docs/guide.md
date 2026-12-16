@@ -36,9 +36,8 @@ how it works inside. For the short version, see the [README](../README.md).
 > everything for you). The `ExtendedShops-<version>.zip` is only for installing by hand.
 
 > [!WARNING]
-> **Back up your saves first.** The mod should not harm them, but you never know. The setup of release 1.1.0
-> does it for you before it installs, see [Install](#install). With an older setup or the zip, copy
-> your save games somewhere safe yourself.
+> **Back up your saves first.** The mod should not harm them, but you never know. The setup does it for you before
+> it installs, see [Install](#install). With the zip, copy your save games somewhere safe yourself.
 
 ### Requirements
 
@@ -58,7 +57,7 @@ how it works inside. For the short version, see the [README](../README.md).
 > uninstaller and then checks the folder (VISE, the mod's files, other mods known to get in the way). See
 > [tools/installer](../tools/installer/README.md). The steps below are the same thing by hand.
 >
-> The save backup, the check afterwards and the wider runner search comes with release 1.1.0. Saves go to
+> Saves go to
 > `%LOCALAPPDATA%\ExtendedShops\Save backups` (the newest three per save folder stay; **Save backups** on the last page
 > opens the folder). If the setup finds no saves, it asks for their folder when you press Install: type or paste it,
 > or pick it with **Browse** (the `data` folder, the number folder in it or `saves` itself), or install without a
@@ -116,14 +115,20 @@ can take a few seconds to fill; if a list looks short, leave the menu and open i
 
 ### Updating
 
-Run the new setup program; it keeps your settings and asks before it would install an older version over a newer
-one. By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true`
-in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. From
-release 1.1.0 on, the new copy takes over the shop visit of the old one: make-up you just bought keeps its
+<p align="center">
+  <img src="screenshots/update-popup.jpg" alt="The mod's update window at game start" width="100%"><br>
+  <sub>The mod's update window at game start</sub>
+</p>
+
+Run the setup program; it keeps your settings and asks before it would install an older version over a newer
+one. At its start the setup asks GitHub for a newer setup and offers to update itself first (**Update** / **Cancel**;
+the download is checked against GitHub's SHA-256 and size). By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true`
+in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. The
+new copy takes over the shop visit of the old one: make-up you just bought keeps its
 tick and **Remove Makeup**, unbought previews still come off, and the other character's styles keep their names and
 badges. A shop menu that is open during the swap does not redraw by itself; leave the shop and enter it again.
 
-**Updates in game** (from release 1.1.0 on): when a newer release is out, a window of the mod asks at game start:
+**Updates in game:** when a newer release is out, a window of the mod asks at game start:
 **Start update**, **Later** (asks again at the next start) or **Open changelog** (full screen as on GitHub; X / square or Tab opens the release page). **Start update** downloads the
 setup from the GitHub release, checks it against the SHA-256 GitHub lists for it, backs up your files into
 `plugins\ExtendedShops\update\backup-<version>\` and installs it: right away by hot reload, or when you close the
@@ -170,7 +175,7 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 [Settings](#settings).
 
 <p align="center">
-  <img src="screenshots/menu.jpg?v=2" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
+  <img src="screenshots/menu.jpg?v=3" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
   <sub>The mod's menu, opened from the game's pause menu: four presets and a page for every setting</sub>
 </p>
 
@@ -180,12 +185,12 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason"><br><sub>The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Lucia's hairstyles in Jason's barber, in a tab of their own"><br><sub>Lucia's hairstyles in Jason's barber, in a tab of their own</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC hairstyles by length at the barber, tiles with the mod's logo, here NPC Hairstyle 568 on Lucia"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo, here NPC Hairstyle 568 on Lucia</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jason's hairstyles in Lucia's barber, in a tab of their own"><br><sub>Jason's hairstyles in Lucia's barber, in a tab of their own</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/hair-variants.jpg" alt="One tile, several variants: D-pad up / down switches between them"><br><sub>One tile, several variants: D-pad up / down switches between them</sub></td>
-    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="An NPC face tattoo with the camera panel"><br><sub>An NPC face tattoo with the camera panel</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="An NPC neck tattoo with the camera panel"><br><sub>An NPC neck tattoo with the camera panel</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
@@ -193,7 +198,7 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
-    <td width="50%"><img src="screenshots/grillz.jpg" alt="NPC grillz"><br><sub>NPC grillz</sub></td>
+    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz in the tattoo studio, with the mod's tiles"><br><sub>Grillz in the tattoo studio, with the mod's tiles</sub></td>
   </tr>
 </table>
 
@@ -222,8 +227,8 @@ like the game's own.
 - **Bought like the game's own:** a purchase needs your confirm press, the tile gets the game's own tick, and the style
   is booked into the inventory and the save. NPC styles cost what the game's own style they are based on costs (or
   nothing, if you prefer)
-- **Your look stays:** the mod puts bought NPC styles back on after a save is loaded and after the game dresses the
-  player again
+- **Your look stays:** bought styles are kept in the save like the game's own items, and the mod puts them back on after a
+  save is loaded and after a character switch
 - **The right camera and look:** NPC styles get the camera and pose of the game's styles of their kind. For an NPC
   tattoo you can pick another camera with <kbd>Page Up</kbd> / <kbd>Page Down</kbd> (D-pad up / down on a controller),
   and the mod remembers your choice. In the Head & Neck previews <kbd>T</kbd> (<kbd>L3</kbd>) ties the hair back so
@@ -285,16 +290,23 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 ### Fitted to your body
 
 <p align="center">
-  <img src="screenshots/fit-before-after.jpg" alt="Before and after the conversion" width="100%"><br>
-  <sub>The same NPC style before and after the conversion</sub>
+  <img src="images/shots/feat-same-hair.jpg" alt="Jason and Lucia in the same NPC hairstyle" width="100%"><br>
+  <sub>Jason and Lucia in the same NPC hairstyle, each fitted to their own body</sub>
 </p>
 
+- **Each body its own copy:** a style fitted to the other body becomes a model of its own. Jason, Lucia and NPCs can
+  wear the same hairstyle, beard, brows or lashes at the same time, and each shows the version made for their body.
+  After an update that brings new copies the conversion runs once more in the background
 - **NPC style conversion:** many NPC styles are made for one body only and would float or sit in the wrong place on
   the other. The mod reshapes them from your own game files to Jason's and Lucia's heads, in the background at low
   priority, and picks up where it stopped after a restart
 - **You choose what is converted:** hairstyles, piercings, grillz, and make-up, brows, nails and beards
 - **Report a wrong style:** a style that still looks wrong can be reported in the shop (<kbd>R3</kbd> + D-pad down,
   or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>); it is fitted again with more care
+- **After a crash:** if the game crashed while it was loading a converted style, the next start switches converted
+  styles off for this version of the mod and says so in the small window. Switch them on again in the mod window
+  under Conversion, "Use the game's own model for this body first"; the next mod version also switches them on
+  again. A crash anywhere else leaves them on, and the window says where it happened
 
 ### Random look
 
@@ -330,7 +342,7 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 ### Removing the mod's styles again
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg?v=2" alt="The Remove styles page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
+  <img src="screenshots/menu-remove.jpg" alt="The Remove styles page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
   <sub>The Remove styles page of the mod's menu takes the mod's styles off without a shop</sub>
 </p>
 
@@ -342,9 +354,18 @@ the next game start):
 |---|---|---|
 | Barber / hair salon | **Remove Mod Styles**, in the main list | one kind per tile: **Remove Mod Hairstyles**, **Remove Mod Beards**, **Remove Mod Make-up** (make-up and brows) |
 | Tattoo studio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, beside Grillz | one kind each; tattoos and piercings have a second tile that takes off **all** of them, the game's own too |
+
+<p align="center">
+  <img src="screenshots/remove-makeup.jpg" alt="Remove Mod Make-up at the barber" width="100%"><br>
+  <sub>Remove Mod Make-up at the barber</sub>
+</p>
 | Nail salon | **Remove Mod Nails**, a tab | nails |
 
 Highlight the tile to preview yourself without those styles, buy it (free) to take them off.
+
+The game's own **Remove Makeup** at the barber works per make-up tab: it shows in a tab (Lipstick, Eyeshadow, ...)
+only while you wear a make-up of that tab, and it removes only that one. Afterwards the tile shows you without it
+until you move on.
 
 <details>
 <summary><b>What exactly comes off</b></summary>
@@ -368,7 +389,7 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 <table>
   <tr>
     <td width="50%"><img src="screenshots/pause-menu.jpg" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="The Conversion page"><br><sub>The Conversion page</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=3" alt="The Conversion page"><br><sub>The Conversion page</sub></td>
   </tr>
 </table>
 
@@ -386,8 +407,6 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 
 Most pages have two columns: up / down move inside one column, <kbd>X</kbd> / <kbd>□</kbd> or <kbd>Tab</kbd> switches
 to the other one. The column not in use is drawn faded.
-
-**Status** and **Logs** come with release 1.1.0.
 
 The bottom row shows the keys for the device you use:
 
@@ -539,7 +558,7 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
 | folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Status page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Sort & check page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about) |
-| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `convert_models.txt` (the models it converts), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `reported_styles.txt` (styles you reported as looking wrong) and the folder `converted\` with the fitted copies |
+| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `convert_models.txt` (the models it converts), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
 | folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop lists and items, `hair_kit_models.txt`, ...). Made again when deleted |
 | folder `reports\` | Written for you to read or send: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the About page, `exports\ExtendedShops_sorting_<time>.txt` from the Sort & check page |
 | folder `update\` | The in-game update: the downloaded setup, its install log and `backup-<version>\` (your files before the update) |
@@ -554,7 +573,12 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 
 ### Logs
 
-This way of logging comes with release 1.1.0; 1.0.31 writes everything into `ExtendedShops.log`.
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/menu-status.jpg" alt="The Status page: what each part of the mod is doing"><br><sub>The Status page: what each part of the mod is doing</sub></td>
+    <td width="50%"><img src="screenshots/menu-logs.jpg" alt="The Logs page: the log files and the space they use"><br><sub>The Logs page: the log files and the space they use</sub></td>
+  </tr>
+</table>
 
 `ExtendedShops.log` holds the header (version, runner, game, character, settings), the core and every warning and
 error of all parts. Each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
@@ -594,15 +618,16 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
 - **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
-  can sit too high on Lucia or show as a thin bar in front of her lip. The game keeps one version of each beard for
-  everyone. A fix is planned for a coming update, together with the same-style fix below.
+  could sit too high on Lucia or show as a thin bar in front of her lip. The per-character copies should fix this;
+  it is not confirmed yet.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
-- **Jason and Lucia in the same style:** the game loads each style model once for everyone. When both characters
-  wear the same hairstyle (or beard) and stand side by side, it fits only one of them; on the other it floats or sinks.
-  NPCs that wear it get a different style for that moment. A copy per character is planned.
-- **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
+- **Lucia's styles on Jason:** Lucia's brows on Jason don't come off with **Remove Mod Make-up**, and a grill of
+  Lucia's bought for Jason can stay invisible.
+- **Random look:** the hair length setting is not always followed.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
+- **Tick on make-ups:** you can wear make-ups of several kinds at once, but the game ticks only one make-up. Right
+  after a purchase the tick can still be on a make-up of another kind until you move to another tile.
 
 <a name="help-sorting"></a>
 
@@ -620,7 +645,10 @@ player. Nothing is bought, and your own look comes back when you stop.
 3. Pick a tool and press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>. The menu closes, the camera turns to your
    character's face and the tool's panel opens. Every style is put on your character in turn.
 
-<!-- Picture: the Sort & check page of the mod's menu (docs/screenshots/menu-sort-check.jpg) -->
+<p align="center">
+  <img src="screenshots/menu-sort-check.jpg" alt="The Sort & check page of the mod's menu" width="100%"><br>
+  <sub>The Sort & check page of the mod's menu</sub>
+</p>
 
 The panel always lists its buttons at the bottom, for the controller or keyboard you use.
 
@@ -708,6 +736,11 @@ The mod sends nothing by itself. All buttons and details of both tools: [copy-ch
 > [!TIP]
 > Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
 
+<p align="center">
+  <img src="screenshots/menu-about.jpg" alt="The About page with Report a problem on GitHub" width="100%"><br>
+  <sub>The About page with Report a problem on GitHub</sub>
+</p>
+
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **About** →
 **Report a problem on GitHub** packs `reports\ExtendedShops_report_<time>.zip` in `plugins\ExtendedShops\`: `report.txt` (version,
 runner, settings, worn styles, the end of `vise.log`) and every log of this and the last session (`ExtendedShops.log`,
@@ -772,7 +805,7 @@ scripts in `tools/`).
 | `folder_migration.cpp`, `mod_files.cpp` | Where the mod's files live (`data\`, `converter\`, `cache\`, `reports\`, `dev\`) and moving the files of versions before 1.1.0 there at the start |
 | `hot_reload.cpp` | What one copy of the mod hands to the next on a hot reload (the shop visit, labels), its own log `logs\reload.log` |
 | `plugin_menu.cpp`, `plugin_convert_page.cpp`, `plugin_pause_menu.cpp`, `plugin_random_settings.cpp`, `plugin_internal.hpp` | The pages of the mod's menu, the converter page, the pause menu row, the random look's settings; what these units share |
-| `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `ui_font.cpp`, `markdown.cpp`, `notes_view.cpp` | The mod's own menu window, the small message window and side panels, input, their font (Roboto, built in); the changelog full screen, read and laid out like GitHub's release page |
+| `mod_gui.cpp`, `mod_gui_draw.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `ui_font.cpp`, `ui_look.cpp`, `markdown.cpp`, `notes_view.cpp` | The mod's own menu window (window and input; its drawing in `mod_gui_draw`), the small message window and side panels, input, their fonts (Roboto, Anton, Permanent Marker, built in) and their shared look (colours, plates, panels, chips, keys: `ui_look`, pictures from `tools/gen_gui_art.py`); the changelog full screen, read and laid out like GitHub's release page |
 | `config.cpp` | The ini |
 | `style_rules.cpp`, `catalog_file.cpp` | Which lists are style lists and which items they get (no game code) |
 | `native_hooks.cpp` | Hooks on the shop natives, the unlock checks and the item lookup; `install_hooks` puts the hooks of the units below in place |
@@ -784,14 +817,17 @@ scripts in `tools/`).
 | `style_copies.cpp` | Copies left out of the shops: the proven ones (`generated/proven_copies.hpp` from `tools/gen_identical_styles.py`, [styles/proven_copies.md](styles/proven_copies.md)) and the groups marked the same in `data\copy_check.txt`; a kept copy counts as its original |
 | `list_coverage.cpp` | Developer check: which NPC styles the shop lists held this session (`reports\shop_coverage.txt`, [list-coverage.md](list-coverage.md)) |
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |
+| `remove_prompt.cpp` | The barber's Remove Makeup per make-up tab, the plain look on the tile after it, no leftover prompt on other tiles |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
 | `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data and Fix categories |
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
 | `kept_styles_shop_priority.cpp` | In a shop the style you look at comes first: NPCs anywhere that hold its parts get another style for the visit, and their own back after it |
 | `kept_styles_look_loss.cpp` | Writes to the log why bought styles left the character's look and what put them back on (only when something changed) |
-| `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
-| `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
+| `kept_styles_self_test.cpp`, `kept_styles_copies_loop.cpp`, `kept_styles_inventory_test.cpp`, `kept_styles_shots.cpp`, `kept_styles_shots_panel.cpp`, `kept_styles_test_dressing.cpp`, `kept_styles_internal.hpp` | Developer self-tests, the loop test of per-character copies ([copies-loop-test.md](copies-loop-test.md)), the inventory test ([inventory-test.md](inventory-test.md)), the screenshot scenes and their panel ([screenshot-scenes.md](screenshot-scenes.md)) and the dressing they share; what the `kept_styles*` units share |
+| `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `body_fit_crash.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
+| `copies.cpp`, `copies_hooks.cpp` | Per-character copies: a converted style is its own model for the other body, and each body's look wears it |
+| `kit_templates.cpp` | The game's grill templates (NPC Grillz offered by the mod) made wearable kits |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
 | `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp`, `update_test_source.cpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup); a local stand-in for GitHub to test the update (developer=1, [update-test.md](update-test.md)) |
@@ -806,8 +842,11 @@ scripts in `tools/`).
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
 | `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |
 | `hook_target.hpp` | What stands where a hook goes: the game's code, another mod's jump with the game's code behind it (hooked over, both run), or an unknown build (left alone) |
+| `hook_code.hpp` | Puts a hook on a game function once its first bytes are checked |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp`, `character_kit_scan.cpp`, `ui_research.cpp`, `hook_times.cpp` | Developer tools (only with `developer=1`) |
+| `anim_probe.cpp` | Developer research probe (only with `developer=1` and `[Developer] anim_probe=1`): every different facial clip, mood, animation dictionary and scenario the game plays, in `dev\anim_seen.tsv` ([screenshot-scenes.md](screenshot-scenes.md)) |
+| `start_watch.cpp`, `hook_count.cpp` | Developer start watch (only with `developer=1`): every hook and game call of the mod from the game's start to the first loaded save, in `logs\start.log` ([start-watch.md](start-watch.md)) |
 | `recorder.cpp`, `recorder_scene.cpp`, `recorder_data.cpp`, `recorder_filter.cpp`, `recorder_internal.hpp`, `tools/logq.py` | Developer recorder (only with `developer=1`): the game's native calls with their triggers, scenes (<kbd>Ctrl</kbd>+<kbd>F9</kbd>), shop tile data in `dev\`; `logq.py` searches it |
 | `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `added_styles.hpp`, `hair_duplicates.hpp`, `identical_styles.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |
 
@@ -886,10 +925,12 @@ with `developer=1`. Neither is part of this repository; a normal build doesn't n
 
 <img src="images/readme/section-credits.jpg" alt="Credits and license" width="100%">
 
-Made by iMex6K, built with the help of Claude. Thanks to the authors of VISE, MinHook, the Z-ROX trainer data and
-gta6-runtime-hashes. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Made by iMex6K, built with the help of Claude. Thanks to the authors of VISE, MinHook and gta6-runtime-hashes. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Licensed under the [GNU General Public License v3.0](../LICENSE) (the style tables are derived from GPL-3.0 data).
+Licensed under the [PolyForm Strict License 1.0.0](../LICENSE): free to use, the source is there to read, but it may
+not be changed, reused or uploaded elsewhere without the author's written permission. What that means in plain words:
+[Terms of use](TERMS.md). Versions up to and including 1.1.2 were published under the GNU General Public License v3.0,
+which still applies to those copies.
 
 <a name="copyright-and-notes"></a>
 
