@@ -72,13 +72,13 @@
   .figure { transform: translateX(calc(var(--drift) * -.25)); }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
   /* the logo printed on the picture: a hard navy shadow like the game's posters, no box */
-  .logo-on-band { filter: drop-shadow(7px 7px 0 var(--color-ground)) drop-shadow(0 10px 24px rgba(31,32,41,.35)); }
+  .logo-on-band { filter: drop-shadow(0 10px 24px rgba(20,17,43,.45)); }
   /* the hero's title card: a small slanted kicker, the logo, the line in the logo's slanted caps; on wide screens it
      stands on the band with the box and the in-game pictures right under it */
   .over-hero { @apply relative z-[7] mt-6 md:-mt-[35vw]; }
   .hero-logo { @apply mt-[1.2vw] w-[min(30rem,34%)]; }
   .hero-grid { @apply mt-6 grid items-start gap-6 md:mt-[2.2vw] md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] lg:grid-cols-[minmax(0,36rem)_minmax(0,22rem)]; }
-  .kicker { @apply inline-block -skew-x-12 bg-pink-600 px-3 py-1 text-sm font-semibold text-white; box-shadow: 4px 4px 0 var(--color-ground); }
+  .kicker { @apply inline-block -skew-x-12 bg-[#2fd6c9] px-3 py-1 text-sm font-semibold text-[#14112b]; box-shadow: 4px 4px 0 #14112b; }
   .tagline { @apply mt-[1.6vw] -skew-x-12 text-[clamp(1.5rem,2.5vw,3.25rem)] font-semibold uppercase leading-[1.05] text-white;
     text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
   .tagline span { @apply block text-pink-500; }
@@ -94,7 +94,8 @@
   .title-chip { @apply inline-block -skew-x-6; }
   .title-chip .section-title { @apply text-3xl md:text-6xl text-white;
     text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
-  .title-chip::after { content: ""; @apply mt-2 block h-1.5 w-24 bg-pink-600; box-shadow: 4px 4px 0 var(--color-ground); }
+  /* the logo's brush stroke under a section's title */
+  .title-chip::after { content: ""; @apply mt-1 block h-5 w-44 bg-[url(images/site/logo/stroke-pink-medium.svg)] bg-contain bg-no-repeat md:h-7 md:w-64; }
   .lead-on-scene { @apply on-picture mt-4 max-w-lg text-lg font-medium text-white hidden md:block; }
   .section-title { @apply text-3xl md:text-4xl font-semibold; }
   .lead { @apply mt-2 mb-8 text-zinc-300 text-lg; }
@@ -109,7 +110,7 @@
   .note { @apply relative bg-ground/70 backdrop-blur-md border-l-4 border-pink-600 px-5 py-4; }
   /* a link block with no box at all: a hairline on top and a short pink mark */
   .plain { @apply on-picture relative border-t border-white/10 pt-5 text-zinc-100; }
-  .plain::before { content: ""; @apply absolute -top-px left-0 h-0.5 w-12 bg-pink-600; }
+  .plain::before { content: ""; @apply absolute -top-2.5 -left-1 h-4 w-20 bg-[url(images/site/logo/stroke-teal-short.svg)] bg-contain bg-no-repeat; }
   /* a button as a slanted plate */
   .btn { @apply inline-block [clip-path:polygon(.6rem_0,100%_0,calc(100%-.6rem)_100%,0_100%)]; }
   /* a feature: its picture with its text printed on the lower part */
@@ -129,7 +130,9 @@
   /* a chapter of the features: a big slanted number, its title and one line */
   .chapter { @apply mt-24 mb-10 flex items-end gap-5 border-b border-white/10 pb-5; }
   .chapter-first { @apply mt-6; }
-  .chapter-no { @apply -skew-x-12 text-7xl md:text-8xl font-semibold leading-none text-pink-600; }
+  /* the chapter's number on the logo's sunset disc (tools/gen_site_badges.py), like the install steps */
+  .chapter-no { @apply h-20 w-auto shrink-0 md:h-24; }
+  .step-no { @apply h-14 w-auto; }
   .chapter-title { @apply text-2xl md:text-3xl font-semibold text-white; }
   .chapter-line { @apply on-picture mt-1 font-medium text-zinc-100; }
   /* short points under a chapter's pictures */
@@ -196,12 +199,12 @@
   /* folded: only the icons and a smaller mark */
   @media (width >= 48rem) and (width < 120rem) {
     .side:not(:hover, :focus-within) .side-item span { @apply opacity-0; }
-    .side:not(:hover, :focus-within) .side-head { @apply h-9 px-1; }
+    .side:not(:hover, :focus-within) .side-head { @apply h-14; }
   }
   @media (width >= 120rem) {
     .side, .side:hover { @apply w-72 px-5 bg-[#1c1d27]/75; }
   }
-  .side-head { @apply mb-14 block h-14 shrink-0; }
+  .side-head { @apply mb-12 block h-20 shrink-0; }
   .side-head img { @apply h-full w-auto max-w-none; }
   .side-list { @apply relative flex flex-col gap-2; }
   .side-light { @apply pointer-events-none absolute inset-x-0 top-0 opacity-0 transition-[transform,height,opacity] duration-300 ease-out;
@@ -234,7 +237,7 @@
 .intro-logo { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: -4vh; }
 .intro-logo img { width: min(36rem, 80vw); opacity: 0; animation: intro-grow .7s ease-out forwards; }
 .intro-line {
-  margin-top: 1.5rem; height: 2px; width: 10rem; background: var(--color-pink-600);
+  margin-top: .5rem; width: min(22rem, 60vw); height: auto; transform-origin: left;
   transform: scaleX(0); animation: intro-line .5s ease-out .45s forwards;
 }
 .intro-version { opacity: 0; animation: intro-fade .45s ease-out .7s forwards; }
