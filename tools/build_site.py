@@ -90,7 +90,7 @@ def release_card(version, date, body, newest, is_open):
     if not high:
         sys.exit(f"build_site: {version} has no Highlights")
     rest = body[high.end():]
-    tag = '<span class="rounded bg-pink-600 px-2 py-0.5 text-xs font-medium text-white">Newest</span>' if newest else ""
+    tag = '<span class="inline-block -skew-x-12 bg-pink-600 px-2 py-0.5 text-xs font-medium text-white">Newest</span>' if newest else ""
     return f"""    <div class="card p-6">
       <div class="flex flex-wrap items-center gap-3"><h3 class="text-2xl font-semibold">{version}</h3>
         <span class="text-sm text-zinc-500">{date}</span>{tag}</div>

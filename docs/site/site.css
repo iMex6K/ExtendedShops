@@ -74,7 +74,15 @@
   .lead-on-scene { @apply on-picture mt-4 max-w-lg text-lg font-medium text-white hidden md:block; }
   .section-title { @apply text-3xl md:text-4xl font-semibold; }
   .lead { @apply mt-2 mb-8 text-zinc-400 text-lg; }
-  .card { @apply bg-card ring-1 ring-white/8 rounded-xl overflow-hidden shadow-xl shadow-black/40; }
+  /* a panel of the loading screens' HUD: dark glass with cut corners and a pink mark, no rounded box */
+  .card { @apply relative overflow-hidden backdrop-blur-md;
+    background: linear-gradient(160deg, rgba(44, 45, 60, .88), rgba(22, 23, 31, .92));
+    clip-path: polygon(0 0, calc(100% - 1.25rem) 0, 100% 1.25rem, 100% 100%, 1.25rem 100%, 0 calc(100% - 1.25rem)); }
+  .card::before { content: ""; @apply absolute left-0 top-0 z-[3] h-1 w-20 bg-pink-600 -skew-x-[30deg] origin-top-left; }
+  .card-lit { background: linear-gradient(160deg, rgba(219, 39, 119, .35), rgba(22, 23, 31, .92) 55%); }
+  .card-lit::before { @apply w-full; }
+  /* a button as a slanted plate */
+  .btn { @apply inline-block [clip-path:polygon(.6rem_0,100%_0,calc(100%-.6rem)_100%,0_100%)]; }
   /* a feature: its picture with the text on a plate standing in front of it; tilted, the two move apart in depth */
   .feature { perspective: 1100px; }
   .feature-3d { @apply relative; transform-style: preserve-3d;
