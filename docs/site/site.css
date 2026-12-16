@@ -21,7 +21,10 @@
 @property --drift { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @keyframes drift { from { --drift: 3vw; } to { --drift: -3vw; } }
 /* on a phone the scene is small: the picture is drawn much wider there, so the pan has room to be seen */
-@keyframes drift-phone { from { --drift: 13vw; } to { --drift: -13vw; } }
+@keyframes drift-phone { from { --drift: 16vw; } to { --drift: -16vw; } }
+
+/* text printed straight on a picture, like the game's posters: no box, a hard navy shadow and a soft one */
+@utility on-picture { text-shadow: 3px 3px 0 var(--color-ground), 0 2px 18px rgba(16, 17, 24, .75); }
 
 @layer base {
   html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; overflow-x: clip; }
@@ -42,7 +45,8 @@
   /* a loading-screen scene over the whole width: the toned picture band with slanted edges, the person standing in
      front of it and reaching above the band */
   .scene { @apply relative; }
-  .scene { --bgw: 132%; }
+  .scene { --bgw: 170%; }
+  .scene-hero { --bgw: 210%; }
   @media (width >= 48rem) { .scene { --bgw: 108%; } }
   @media (prefers-reduced-motion: no-preference) {
     .scene { animation: drift-phone 40s ease-in-out infinite alternate; }
@@ -55,18 +59,19 @@
   /* --left and --width: where the person stood, 0..1 of the picture's width (build_site.py, figures.json) */
   .figure { @apply absolute -bottom-6 z-[5] pointer-events-none [clip-path:inset(-50%_-10%_1.5rem_-10%)];
     left: calc((100% - var(--bgw)) / 2 + var(--bgw) * var(--left)); width: calc(var(--bgw) * var(--width));
-    translate: var(--fig-x, 0) var(--fig-y, 0); transition: translate .25s ease-out;
-    transform: translateX(var(--drift)); }
+    translate: var(--fig-x, 0) var(--fig-y, 0); transition: translate .25s ease-out; }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
   /* the logo printed on the picture: a hard navy shadow like the game's posters, no box */
   .logo-on-band { filter: drop-shadow(7px 7px 0 var(--color-ground)) drop-shadow(0 10px 24px rgba(31,32,41,.35)); }
   /* the navy edge at the foot of every scene, slanted like the band: the person's screenshot never shows its end */
   .scene-cut { @apply absolute inset-x-0 -bottom-7 z-[6] h-20 md:h-28 bg-ground [clip-path:polygon(0_40%,100%_0,100%_100%,0_100%)]; }
   /* what follows a scene starts over its person's lower half */
-  .over-scene { @apply relative z-[7] mt-10 md:-mt-24; }
-  .title-chip { @apply inline-block bg-ground/92 px-5 py-3 -skew-x-6 shadow-xl shadow-black/30 border-l-4 border-pink-600; }
-  .title-chip > * { @apply skew-x-6; }
-  .lead-on-scene { @apply mt-3 max-w-md bg-ground/85 px-4 py-2 text-zinc-300 hidden md:block; }
+  .over-scene { @apply relative z-[7] mt-6 md:-mt-36; }
+  .title-chip { @apply inline-block -skew-x-6; }
+  .title-chip .section-title { @apply text-4xl md:text-6xl text-white;
+    text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
+  .title-chip::after { content: ""; @apply mt-2 block h-1.5 w-24 bg-pink-600; box-shadow: 4px 4px 0 var(--color-ground); }
+  .lead-on-scene { @apply on-picture mt-4 max-w-lg text-lg font-medium text-white hidden md:block; }
   .section-title { @apply text-3xl md:text-4xl font-semibold; }
   .lead { @apply mt-2 mb-8 text-zinc-400 text-lg; }
   .card { @apply bg-card ring-1 ring-white/8 rounded-xl overflow-hidden shadow-xl shadow-black/40; }
@@ -76,19 +81,17 @@
     transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2,.7,.2,1); }
   .feature-shot { @apply block w-full aspect-video object-cover shadow-2xl shadow-black/50
     [clip-path:polygon(0_3%,100%_0,100%_97%,0_100%)]; }
-  /* the plate is cut like the game's loading-screen captions: slanted sides, a sunset edge, a hard navy shadow */
-  .feature-plate { @apply relative -mt-12 w-[86%] px-7 py-5 text-zinc-100;
-    background: linear-gradient(100deg, rgba(31, 32, 41, .97) 55%, rgba(48, 40, 70, .94));
-    box-shadow: 8px 8px 0 rgba(16, 17, 24, .85);
-    transform: translateZ(60px) skewX(-6deg); }
-  .feature-plate > * { transform: skewX(6deg); }
-  .feature-plate::before { content: ""; @apply absolute inset-y-0 left-0 w-1.5;
-    background: linear-gradient(180deg, #ec4899, #f97316 60%, #fcd34d); }
-  .feature-plate::after { content: ""; @apply absolute right-[6%] top-0 h-1 w-1/3;
-    background: linear-gradient(90deg, transparent, #f472b6, #fb923c); }
-  .plate-right .feature-plate { @apply ml-auto; }
-  .plate-left .feature-plate { @apply mr-auto; }
-  .feature-wide .feature-plate { @apply w-auto -mt-16 mx-4 md:mx-0 px-9 py-8; transform: translateZ(90px) skewX(-6deg); }
+  /* the feature's text printed on the lower part of its picture, a little in front of it, no box */
+  .feature-3d::after { content: ""; @apply pointer-events-none absolute inset-x-0 top-0 aspect-video;
+    background: linear-gradient(180deg, transparent 40%, rgba(16, 17, 24, .55) 70%, rgba(16, 17, 24, .92));
+    clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%); transform: translateZ(1px); }
+  .feature-plate { @apply on-picture absolute bottom-0 z-[2] max-w-[88%] px-6 pb-7 text-zinc-100;
+    transform: translateZ(60px); }
+  .feature-plate p { @apply text-zinc-200; }
+  .plate-right .feature-plate { @apply right-0 text-right; }
+  .plate-left .feature-plate { @apply left-0; }
+  .feature-wide .feature-plate { @apply relative bottom-auto max-w-none -mt-16 px-4 pb-0 md:mt-0 md:px-0; transform: translateZ(90px); }
+  .feature-wide .feature-3d::after { @apply hidden; }
   .feature-no { @apply mb-2 inline-block -skew-x-12 bg-pink-600 px-2.5 py-0.5 text-sm font-semibold text-white; }
   /* a picture that opens full screen on a click */
   .zoom { @apply cursor-zoom-in; }
@@ -96,3 +99,39 @@
   .tab.on { @apply text-white border-pink-600; }
   .dot-list li { @apply relative pl-4 before:absolute before:left-0 before:top-[0.6em] before:size-1 before:rounded-full before:bg-zinc-500; }
 }
+
+/* Loading screen, the Setup's intro: dark, the blurred street comes up, the logo grows in, a pink line, the name. */
+.intro { display: none; }
+.with-intro .intro {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  background: var(--color-ground); transition: opacity .75s ease-out;
+}
+.with-intro body { overflow: hidden; }
+.intro.intro-out { opacity: 0; pointer-events: none; }
+.intro-bg {
+  position: absolute; inset: -40px; opacity: 0; filter: blur(28px) saturate(1.2);
+  background: linear-gradient(rgba(16,17,24,.45), rgba(16,17,24,.75)), url("images/site/hero-bg.webp") center / cover;
+  animation: intro-fade .9s ease-out forwards, intro-zoom 6s ease-out forwards;
+}
+.intro-logo { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: -4vh; }
+.intro-logo img { width: min(17rem, 60vw); opacity: 0; animation: intro-grow .7s ease-out forwards; }
+.intro-line {
+  margin-top: 1.5rem; height: 2px; width: 10rem; background: var(--color-pink-600);
+  transform: scaleX(0); animation: intro-line .5s ease-out .45s forwards;
+}
+.intro-name, .intro-version { opacity: 0; animation: intro-fade .45s ease-out .7s forwards; }
+.intro-name { margin-top: 1rem; font-size: 1.5rem; font-weight: 600; color: #fff; }
+.intro-version { margin-top: .25rem; font-size: .875rem; color: var(--color-zinc-400); }
+.intro-skip {
+  position: absolute; bottom: 2rem; left: 2.5rem; font-size: .875rem; color: var(--color-zinc-400);
+  opacity: 0; animation: intro-fade .45s ease-out 1s forwards;
+}
+.intro-spinner {
+  position: absolute; bottom: 2rem; right: 2.5rem; width: 1.75rem; height: 1.75rem; border-radius: 9999px;
+  border: 3px solid rgba(255,255,255,.18); border-top-color: #fff; animation: intro-spin .9s linear infinite;
+}
+@keyframes intro-fade { to { opacity: 1; } }
+@keyframes intro-zoom { from { transform: scale(1.08); } to { transform: scale(1); } }
+@keyframes intro-grow { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
+@keyframes intro-line { to { transform: scaleX(1); } }
+@keyframes intro-spin { to { transform: rotate(360deg); } }

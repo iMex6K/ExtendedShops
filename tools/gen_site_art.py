@@ -61,15 +61,26 @@ def person_mask(picture, session):
     return alpha
 
 
+SHADE = 0.55  # how dark the filled-in place gets at its middle: it reads as the person's shadow on the picture
+
+
 def without_person(picture, alpha):
-    """Fills the person's place from the surroundings; the cut-out stands over it, so it only has to be plausible."""
-    hole = cv2.dilate((alpha > 20).astype(np.uint8) * 255, np.ones((31, 31), np.uint8))
+    """Fills the person's place from the surroundings and darkens it softly: the picture pans behind the person while
+    the person stands still, so the filled-in place shows beside them and must read as their shadow, not as a smear."""
+    hole = cv2.dilate((alpha > 20).astype(np.uint8) * 255, np.ones((41, 41), np.uint8))
     image = cv2.cvtColor(np.array(picture), cv2.COLOR_RGB2BGR)
     half = cv2.inpaint(cv2.resize(image, None, fx=0.5, fy=0.5), cv2.resize(hole, None, fx=0.5, fy=0.5), 14,
                        cv2.INPAINT_TELEA)
     filled = cv2.resize(half, (image.shape[1], image.shape[0]))
     image[hole > 0] = filled[hole > 0]
-    return Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+    return Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB)), hole
+
+
+def shaded(picture, hole):
+    """Darkens the filled-in place softly, after the toning (which would even it out again)."""
+    shade = cv2.GaussianBlur(cv2.dilate(hole, np.ones((61, 61), np.uint8)).astype(np.float32) / 255, (0, 0), 45)
+    image = np.asarray(picture).astype(np.float32) * (1 - shade[..., None] * (1 - SHADE))
+    return Image.fromarray(np.clip(image, 0, 255).astype(np.uint8))
 
 
 def toned(picture, stops):
@@ -102,8 +113,8 @@ def make_scene(name, session):
     picture = picture.crop((int(keep[0] * w), int(keep[1] * h), int(keep[2] * w), int(keep[3] * h)))
     picture = picture.resize((WIDTH, round(picture.size[1] * WIDTH / picture.size[0])), Image.LANCZOS)
     alpha = person_mask(picture, session)
-    empty = without_person(picture, alpha)
-    toned(empty, stops).save(os.path.join(OUT, f"{name}-bg.webp"), quality=82)
+    empty, hole = without_person(picture, alpha)
+    shaded(toned(empty, stops), hole).save(os.path.join(OUT, f"{name}-bg.webp"), quality=82)
     if name == PAGE_BACKGROUND:
         page_background(empty)
     figure = picture.copy()
