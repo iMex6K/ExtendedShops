@@ -43,7 +43,7 @@
     <div class="band aspect-[1/1] md:aspect-[12/5]">
       <img src="images/site/hero-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:hero}}"><img src="images/site/hero-figure.webp" alt="Lucia with NPC face tattoos"></div>
+    <div class="figure" style="{{FIGURE:hero}}"><img src="images/site/hero-figure.webp" width="695" height="1061" alt="Lucia with NPC face tattoos"></div>
     <div class="scene-cut"></div>
   </div>
   <div class="column">
@@ -120,7 +120,7 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/features-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:features}}"><img src="images/site/features-figure.webp" alt="Jason with orange NPC braids and face tattoos" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:features}}"><img src="images/site/features-figure.webp" width="945" height="1153" alt="Jason with orange NPC braids and face tattoos" loading="lazy"></div>
     <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">What you get</h2></div>
         <p class="lead-on-scene">More to buy, fitted to Jason and Lucia, set up your way</p></div>
@@ -217,11 +217,12 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/screenshots-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:screenshots}}"><img src="images/site/screenshots-figure.webp" alt="Lucia with long NPC curls" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:screenshots}}"><img src="images/site/screenshots-figure.webp" width="613" height="1085" alt="Lucia with long NPC curls" loading="lazy"></div>
     <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">Inside the shops</h2></div>
         <p class="lead-on-scene">The styles sit in the menus you already know</p></div>
     </div>
+    <div class="rail-progress" aria-hidden="true"></div><!-- the rail's timer, along the cut, behind the pictures -->
     <div class="scene-cut"></div>
   </div>
   <div class="column over-scene over-person">
@@ -240,7 +241,6 @@
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/grillz.jpg" alt="" loading="lazy"><figcaption class="shot-label"><p>NPC grillz</p></figcaption></div></figure>
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/random-loop.gif" alt="The random look in a loop" loading="lazy"><figcaption class="shot-label"><p>The random look, a new look every few seconds</p></figcaption></div></figure>
   </div>
-  <div class="rail-progress" aria-hidden="true"><span></span></div>
   </div>
 </div>
 </section>
@@ -251,7 +251,7 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/presets-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:presets}}"><img src="images/site/presets-figure.webp" alt="Lucia with long orange NPC hair" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:presets}}"><img src="images/site/presets-figure.webp" width="962" height="1138" alt="Lucia with long orange NPC hair" loading="lazy"></div>
     <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">Pick how you play</h2></div>
         <p class="lead-on-scene">On the first start you choose a preset. Change it any time in the pause menu under ExtendedShops.</p></div>
@@ -309,7 +309,7 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/install-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:install}}"><img src="images/site/install-figure.webp" alt="Jason with long NPC braids" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:install}}"><img src="images/site/install-figure.webp" width="772" height="1075" alt="Jason with long NPC braids" loading="lazy"></div>
     <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">Install in three steps</h2></div>
         <p class="lead-on-scene">Download, run, play. The setup backs up your saves before it installs.</p></div>
@@ -387,7 +387,7 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/help-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:help}}"><img src="images/site/help-figure.webp" alt="Jason with a green NPC afro and tattoos" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:help}}"><img src="images/site/help-figure.webp" width="1245" height="1476" alt="Jason with a green NPC afro and tattoos" loading="lazy"></div>
     <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">Help</h2></div>
         <p class="lead-on-scene">Something wrong? The mod packs what we need to find it</p></div>
@@ -473,7 +473,7 @@
   // the screenshots: arrows, dragging with the mouse, and a step every few seconds with a bar that fills up to it;
   // a hand on the rail pauses it
   (function () {
-    const rail = document.querySelector(".rail"), bar = document.querySelector(".rail-progress span");
+    const rail = document.querySelector(".rail"), bar = document.querySelector(".rail-progress");
     if (!rail) return;
     const step = () => rail.querySelector(".shot").getBoundingClientRect().width + 32;
     const go = (dir) => {
@@ -491,6 +491,7 @@
       rail.scrollLeft = start - (e.clientX - from); });
     addEventListener("pointerup", () => { if (!dragging) return; dragging = false; rail.classList.remove("dragging");
       const s = step(); rail.scrollTo({ left: Math.round(rail.scrollLeft / s) * s, behavior: "smooth" }); restart(); });
+    rail.addEventListener("dragstart", (e) => e.preventDefault()); // pictures would be dragged out instead
     rail.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const every = 6000;
@@ -498,10 +499,10 @@
     function restart() {
       clearTimeout(timer);
       if (still) return;
-      bar.style.transition = "none"; bar.style.width = "0";
+      bar.style.transition = "none"; bar.style.setProperty("--rail-p", "0%");
       if (paused) return;
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        bar.style.transition = `width ${every}ms linear`; bar.style.width = "100%"; }));
+        bar.style.transition = `--rail-p ${every}ms linear`; bar.style.setProperty("--rail-p", "100%"); }));
       timer = setTimeout(() => { go(1); restart(); }, every);
     }
     const box = rail.closest(".rail-box");
@@ -559,6 +560,19 @@
     const show = (yes) => { side.classList.toggle("side-shown", yes); open.setAttribute("aria-expanded", String(yes)); };
     open.addEventListener("click", () => show(!side.classList.contains("side-shown")));
     items.forEach((i) => i.addEventListener("click", () => show(false)));
+    // a jump to a section stops about three lines above its person's head (or above its title where it has none)
+    document.addEventListener("click", (e) => {
+      const link = e.target.closest('a[href^="#"]');
+      if (!link || link.hash.length < 2) return;
+      const section = document.querySelector(link.hash);
+      if (!section) return;
+      e.preventDefault();
+      const person = section.querySelector(".figure img"); // its width and height are set, so its top is right before it loads
+      const top = (person || section).getBoundingClientRect().top;
+      const room = 3 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      scrollTo({ top: Math.max(0, scrollY + top - room), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      history.replaceState(null, "", link.hash);
+    });
   })();
 </script>
 </body>

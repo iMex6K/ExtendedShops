@@ -20,6 +20,8 @@
 /* the slow pan of every scene: picture and person wander left together, then back right (one value for both, so
    the person never leaves its place on the picture) */
 @property --drift { syntax: "<length>"; inherits: true; initial-value: 0px; }
+/* how far the screenshots' next step is, drawn along the slanted lower edge of their scene */
+@property --rail-p { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
 @keyframes drift { from { --drift: 3vw; } to { --drift: -3vw; } }
 /* on a phone the scene is small: the picture is drawn much wider there, so the pan has room to be seen */
 @keyframes drift-phone { from { --drift: 16vw; } to { --drift: -16vw; } }
@@ -31,6 +33,8 @@
   html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; overflow-x: clip; }
   body { @apply bg-ground text-zinc-100 font-sans antialiased; }
   a { @apply text-pink-400 hover:text-pink-300; }
+  /* everything that reacts to the pointer shows the hand (Tailwind 4 leaves buttons on the arrow) */
+  button, summary, [role="button"], label[for] { @apply cursor-pointer; }
   code { @apply bg-raised rounded px-1.5 py-0.5 text-[0.9em] text-zinc-200; }
 }
 
@@ -64,6 +68,8 @@
   .figure { @apply absolute -bottom-6 z-[5] pointer-events-none [clip-path:inset(-50%_-10%_1.5rem_-10%)];
     left: calc((100% - var(--bgw)) / 2 + var(--bgw) * (var(--left) + var(--shift, 0) + var(--width) * (1 - var(--scale)) / 2));
     width: calc(var(--bgw) * var(--width) * var(--scale)); }
+  /* the person drifts the other way, much slower, so it seems to stand in front of the picture */
+  .figure { transform: translateX(calc(var(--drift) * -.25)); }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
   /* the logo printed on the picture: a hard navy shadow like the game's posters, no box */
   .logo-on-band { filter: drop-shadow(7px 7px 0 var(--color-ground)) drop-shadow(0 10px 24px rgba(31,32,41,.35)); }
@@ -132,7 +138,9 @@
   .rail { @apply -mx-3 flex snap-x snap-mandatory gap-8 overflow-x-auto px-3 pt-8 pb-6 sm:-mx-5 sm:px-5
     [scrollbar-color:var(--color-pink-600)_transparent] [scrollbar-width:thin]; }
   .rail > .shot { @apply w-[85%] shrink-0 snap-start md:w-[46%]; }
+  .rail { @apply cursor-grab; }
   .rail.dragging { @apply cursor-grabbing snap-none select-none; }
+  .rail.dragging .zoom { @apply cursor-grabbing; }
   .rail-box { @apply relative; }
   /* the rail's arrows stand on the edges of the column, beside the pictures */
   .rail-arrow { @apply absolute top-[calc(50%-1.25rem)] z-[8] grid size-12 place-items-center -skew-x-12 bg-ground/85 text-white
@@ -141,8 +149,9 @@
   /* on the column's edge, left of the pictures and clear of the side menu */
   .rail-prev { @apply left-0 md:-left-7; }
   .rail-next { @apply right-0 md:-right-7; }
-  .rail-progress { @apply mx-auto mt-2 h-1 w-48 bg-white/10; }
-  .rail-progress span { @apply block h-full w-0 bg-pink-600; }
+  .rail-progress { @apply pointer-events-none absolute inset-x-0 -bottom-7 z-[6] h-20 md:h-28;
+    clip-path: polygon(0 40%, 100% 0, 100% 4px, 0 calc(40% + 4px));
+    background: linear-gradient(90deg, rgba(219, 39, 119, .85) var(--rail-p), rgba(255, 255, 255, .08) var(--rail-p)); }
   /* a question of the FAQ: folded, a slanted plus, the answer under it */
   .faq { @apply bg-ground/70 backdrop-blur-md border-l-4 border-transparent open:border-pink-600 transition-colors; }
   .faq summary { @apply flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium text-zinc-100 hover:text-white; }
@@ -163,7 +172,7 @@
   .shot-label p { @apply md:skew-x-6; }
   .feature-no { @apply mb-2 inline-block -skew-x-12 bg-pink-600 px-2.5 py-0.5 text-sm font-semibold text-white; }
   /* a picture that opens full screen on a click, and the hint that says so under the pointer */
-  .zoom { @apply cursor-zoom-in transition-[filter] duration-200; }
+  .zoom { @apply cursor-pointer transition-[filter] duration-200; }
   .zoom-wrap { @apply relative; }
   .zoom-wrap:hover .zoom { @apply brightness-110; }
   .zoom-hint { @apply pointer-events-none absolute right-3 top-3 z-[4] flex items-center gap-1.5 bg-ground/85 px-2.5 py-1 text-sm
