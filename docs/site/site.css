@@ -8,6 +8,8 @@
 @font-face { font-family: "Roboto"; font-weight: 500; font-display: swap; src: url("fonts/Roboto-Medium.ttf"); }
 @font-face { font-family: "Roboto"; font-weight: 600; font-display: swap; src: url("fonts/Roboto-Bold.ttf"); }
 @font-face { font-family: "Anton"; font-weight: 400; font-display: swap; src: url("fonts/Anton-Regular.woff2"); }
+/* the marker of the logo's "EXTENDED": the section titles over their brush stroke */
+@font-face { font-family: "Permanent Marker"; font-weight: 400; font-display: swap; src: url("fonts/PermanentMarker-Regular.woff2"); }
 
 @theme {
   --font-sans: "Roboto", system-ui, "Segoe UI", Arial, sans-serif;
@@ -78,7 +80,7 @@
   .over-hero { @apply relative z-[7] mt-6 md:-mt-[35vw]; }
   .hero-logo { @apply mt-[1.2vw] w-[min(30rem,34%)]; }
   .hero-grid { @apply mt-6 grid items-start gap-6 md:mt-[2.2vw] md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] lg:grid-cols-[minmax(0,36rem)_minmax(0,22rem)]; }
-  .kicker { @apply inline-block -skew-x-12 bg-[#2fd6c9] px-3 py-1 text-sm font-semibold text-[#14112b]; box-shadow: 4px 4px 0 #14112b; }
+  .kicker { @apply inline-block -skew-x-12 bg-pink-600 px-3 py-1 text-sm font-semibold text-white; box-shadow: 4px 4px 0 var(--color-ground); }
   .tagline { @apply mt-[1.6vw] -skew-x-12 text-[clamp(1.5rem,2.5vw,3.25rem)] font-semibold uppercase leading-[1.05] text-white;
     text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
   .tagline span { @apply block text-pink-500; }
@@ -91,13 +93,15 @@
   .over-person { @apply md:-mt-[16vw]; }
   /* a section's title sits on the picture above where the content starts */
   .scene-title { @apply absolute inset-x-0 bottom-[22%] z-10 md:bottom-[calc(16vw+3rem)]; }
-  .title-chip { @apply inline-block -skew-x-6; }
-  .title-chip .section-title { @apply text-3xl md:text-6xl text-white;
-    text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
-  /* the logo's brush stroke under a section's title */
-  .title-chip::after { content: ""; @apply mt-1 block h-5 w-44 bg-[url(images/site/logo/stroke-pink-medium.svg)] bg-contain bg-no-repeat md:h-7 md:w-64; }
+  /* a section's title like the logo's "EXTENDED": marker letters with an ink line, tilted a little, the pink brush
+     stroke under them as long as the title (the stroke keeps its thickness: #brush-pink, vector-effect) */
+  .title-chip { @apply relative isolate inline-block -rotate-2 pb-[.3em] text-3xl md:text-6xl; }
+  .title-chip-small { @apply md:text-5xl; }
+  .section-title { @apply text-white; font-size: 1em; font-family: "Permanent Marker", var(--font-sans); font-weight: 400;
+    -webkit-text-stroke: .14em #14112b; paint-order: stroke fill; text-shadow: .07em .07em 0 #14112b; letter-spacing: .01em; }
+  /* as in the logo: under the letters, touching their foot, its line about a fifth of their height */
+  .brush { @apply absolute -left-[3%] -z-10 h-[.4em] w-[106%]; top: .9em; --brush-ink: .2em; --brush-color: .09em; }
   .lead-on-scene { @apply on-picture mt-4 max-w-lg text-lg font-medium text-white hidden md:block; }
-  .section-title { @apply text-3xl md:text-4xl font-semibold; }
   .lead { @apply mt-2 mb-8 text-zinc-300 text-lg; }
   /* a panel of the loading screens' HUD: dark glass with cut corners and a pink mark, no rounded box */
   .card { @apply relative overflow-hidden backdrop-blur-md;
@@ -130,7 +134,7 @@
   /* a chapter of the features: a big slanted number, its title and one line */
   .chapter { @apply mt-24 mb-10 flex items-end gap-5 border-b border-white/10 pb-5; }
   .chapter-first { @apply mt-6; }
-  /* the chapter's number on the logo's sunset disc (tools/gen_site_badges.py), like the install steps */
+  /* the chapter's number in the letters of the logo's SHOPS (tools/gen_site_numbers.py), like the install steps */
   .chapter-no { @apply h-20 w-auto shrink-0 md:h-24; }
   .step-no { @apply h-14 w-auto; }
   .chapter-title { @apply text-2xl md:text-3xl font-semibold text-white; }
@@ -199,13 +203,20 @@
   /* folded: only the icons and a smaller mark */
   @media (width >= 48rem) and (width < 120rem) {
     .side:not(:hover, :focus-within) .side-item span { @apply opacity-0; }
-    .side:not(:hover, :focus-within) .side-head { @apply h-14; }
+    .side:not(:hover, :focus-within) .side-head img { @apply w-14; }
   }
   @media (width >= 120rem) {
     .side, .side:hover { @apply w-72 px-5 bg-[#1c1d27]/75; }
   }
-  .side-head { @apply mb-12 block h-20 shrink-0; }
-  .side-head img { @apply h-full w-auto max-w-none; }
+  .side-head { @apply mb-10 flex h-28 shrink-0 items-center; }
+  .side-head img { @apply h-auto w-48 max-w-none; }
+  /* the big logo in small, top left: it comes in with a little bounce once the hero's logo has left the screen */
+  .small-logo { @apply pointer-events-none opacity-0 -translate-y-3 scale-50 -rotate-6;
+    transition: width .3s, opacity .25s ease-out, translate .55s cubic-bezier(.34,1.56,.64,1),
+      scale .55s cubic-bezier(.34,1.56,.64,1), rotate .55s cubic-bezier(.34,1.56,.64,1); }
+  .hero-logo-gone .small-logo { @apply pointer-events-auto opacity-100 translate-y-0 scale-100 rotate-0; }
+  .corner-logo { @apply fixed left-3 top-3 z-40 w-28 md:hidden; }
+  .corner-logo img { @apply w-full drop-shadow-[0_6px_14px_rgba(20,17,43,.5)]; }
   .side-list { @apply relative flex flex-col gap-2; }
   .side-light { @apply pointer-events-none absolute inset-x-0 top-0 opacity-0 transition-[transform,height,opacity] duration-300 ease-out;
     background: linear-gradient(90deg, #fafafa 0%, #ededef 45%, rgba(170, 170, 182, .75) 100%);
@@ -228,14 +239,17 @@
   background: var(--color-ground); transition: opacity .75s ease-out;
 }
 .with-intro body { overflow: hidden; }
-.intro.intro-out { opacity: 0; pointer-events: none; }
+.intro.intro-out { pointer-events: none; background: transparent; transition: background .7s ease-out; }
+.intro.intro-out > :not(.intro-logo), .intro-out .intro-logo > :not(.intro-mark) { opacity: 0 !important; transition: opacity .5s ease-out; }
+.intro-out .intro-mark:not(.intro-flying) { opacity: 0 !important; transition: opacity .5s ease-out; }
+.intro-mark.intro-flying { transition: transform .75s cubic-bezier(.65,0,.35,1); }
 .intro-bg {
   position: absolute; inset: -40px; opacity: 0; filter: blur(28px) saturate(1.2);
   background: linear-gradient(rgba(16,17,24,.45), rgba(16,17,24,.75)), url("images/site/hero-bg.webp") center / cover;
   animation: intro-fade .9s ease-out forwards, intro-zoom 6s ease-out forwards;
 }
 .intro-logo { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: -4vh; }
-.intro-logo img { width: min(36rem, 80vw); opacity: 0; animation: intro-grow .7s ease-out forwards; }
+.intro-mark { width: min(36rem, 80vw); opacity: 0; animation: intro-grow .7s ease-out forwards; }
 .intro-line {
   margin-top: .5rem; width: min(22rem, 60vw); height: auto; transform-origin: left;
   transform: scaleX(0); animation: intro-line .5s ease-out .45s forwards;

@@ -204,7 +204,7 @@
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
   in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, the screenshot
   toned in sunset colours over the whole width, its person cut out in front of it; the logo parts are the maintainer's
-  own in `docs/images/site/logo/`, more parts in their look come from `tools/gen_site_badges.py`) is built by `pages.yml` with
+  own in `docs/images/site/logo/`, the numbers in their look come from `tools/gen_site_numbers.py`) is built by `pages.yml` with
   `tools/build_site.py` on every push to `main`: version, highlights and known issues
   come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in
   `docs/site/settings.json`, the page's settings the maintainer edits on GitHub); its other texts (features, presets, install) change

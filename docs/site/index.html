@@ -24,12 +24,17 @@
 </script>
 </head>
 <body class="pb-24">
+<!-- the logo's pink brush stroke, stretched to each title's length; its line keeps its thickness (vector-effect) -->
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="brush-pink" viewBox="0 0 588 36" preserveAspectRatio="none">
+  <path d="M14 22 C182 8 406 6 574 14" fill="none" stroke="#14112b" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-ink)"/>
+  <path d="M14 22 C182 8 406 6 574 14" fill="none" stroke="#ff4f87" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-color)"/>
+</symbol></svg>
 <!-- the hero's street, blurred and in the frame's navy, behind the whole page -->
 <div class="page-bg" aria-hidden="true"></div>
 <div id="intro" class="intro" aria-hidden="true">
   <div class="intro-bg"></div>
   <div class="intro-logo">
-    <img src="images/site/logo/logo-sun.svg" alt="">
+    <img src="images/site/logo/logo-sun.svg" alt="" class="intro-mark">
     <img src="images/site/logo/stroke-pink-long.svg" alt="" class="intro-line">
     <p class="intro-version">Version {{VERSION}}</p>
   </div>
@@ -48,13 +53,13 @@
     <div class="scene-cut"></div>
   </div>
   <div class="column">
-  <div class="md:hidden relative z-[8] -mt-16"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="h-28 w-auto logo-on-band">
+  <div class="md:hidden relative z-[8] -mt-16"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="h-28 w-auto logo-on-band" data-hero-logo>
     <p class="tagline tagline-small">All of Leonida's styles<span>in its own shops</span></p></div>
   <!-- on wide screens the title, the box and the in-game pictures stand on the band, in front of the person -->
   <div class="over-hero">
     <div class="hidden md:block">
       <p class="kicker">A mod for GTA VI</p>
-      <h1 class="hero-logo"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="w-full h-auto logo-on-band"></h1>
+      <h1 class="hero-logo"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="w-full h-auto logo-on-band" data-hero-logo></h1>
       <p class="tagline">All of Leonida's styles<span>in its own shops</span></p>
     </div>
     <div class="hero-grid">
@@ -95,11 +100,12 @@
 
 <!-- the page's menu, drawn like GTA VI's pause menu: a dark panel on the left, the mark on top, a line icon per
      section, the section in view lit as a white bar that fades out to the right and slides along -->
+<a href="#" class="corner-logo" aria-label="ExtendedShops, to the top"><img src="images/site/logo/logo-sun.svg" alt="" class="small-logo"></a>
 <button class="side-open" type="button" aria-controls="side" aria-expanded="false" aria-label="Menu">
   <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
 </button>
 <nav id="side" class="side" aria-label="Sections">
-  <a href="#" class="side-head"><img src="images/site/logo/es-icon.svg" alt="ExtendedShops"></a>
+  <a href="#" class="side-head"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="small-logo"></a>
   <div class="side-list">
     <span class="side-light" aria-hidden="true"></span>
     <a class="side-item" href="#features"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Features</span></a>
@@ -123,7 +129,7 @@
     </div>
     <div class="figure" style="{{FIGURE:features}}"><img src="images/site/features-figure.webp" width="945" height="1153" alt="Jason with orange NPC braids and face tattoos" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">What you get</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">What you get</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">More to buy, fitted to Jason and Lucia, set up your way</p></div>
     </div>
     <div class="scene-cut"></div>
@@ -131,7 +137,7 @@
   <div class="column over-scene over-person">
   <p class="lead md:hidden">More to buy, fitted to Jason and Lucia, set up your way</p>
   <!-- three chapters: pictures with their text on them, then a short list -->
-  <header class="chapter chapter-first"><img src="images/site/logo/step-1.svg" alt="1" class="chapter-no"><div><h3 class="chapter-title">More to buy</h3>
+  <header class="chapter chapter-first"><img src="images/site/logo/number-1.svg" alt="1" class="chapter-no"><div><h3 class="chapter-title">More to buy</h3>
     <p class="chapter-line">What the game kept for NPCs or the other character</p></div></header>
   <article class="feature feature-wide">
     <div class="feature-body md:grid md:grid-cols-12 md:items-center">
@@ -159,7 +165,7 @@
       </div>
     </article>
   </div>
-  <header class="chapter"><img src="images/site/logo/step-2.svg" alt="2" class="chapter-no"><div><h3 class="chapter-title">Like the game's own</h3>
+  <header class="chapter"><img src="images/site/logo/number-2.svg" alt="2" class="chapter-no"><div><h3 class="chapter-title">Like the game's own</h3>
     <p class="chapter-line">Fitted, bought and saved the way the game does it</p></div></header>
   <div class="grid gap-x-10 gap-y-14 md:grid-cols-2">
     <article class="feature plate-right">
@@ -181,7 +187,7 @@
     <li class="plain"><h4 class="font-semibold">Next to other mods</h4><p class="mt-1 text-sm text-zinc-300">Looks from other mods stay as they are.</p></li>
     <li class="plain"><h4 class="font-semibold">Sort the styles</h4><p class="mt-1 text-sm text-zinc-300">Move NPC styles to the right tab in the menu. Sorting sent in becomes the default.</p></li>
   </ul>
-  <header class="chapter"><img src="images/site/logo/step-3.svg" alt="3" class="chapter-no"><div><h3 class="chapter-title">Your way</h3>
+  <header class="chapter"><img src="images/site/logo/number-3.svg" alt="3" class="chapter-no"><div><h3 class="chapter-title">Your way</h3>
     <p class="chapter-line">Try looks, set the rules, take it off again</p></div></header>
   <div class="grid gap-x-8 gap-y-14 md:grid-cols-3">
     <article class="feature plate-right">
@@ -220,7 +226,7 @@
     </div>
     <div class="figure" style="{{FIGURE:screenshots}}"><img src="images/site/screenshots-figure.webp" width="613" height="1085" alt="Lucia with long NPC curls" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">Inside the shops</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">Inside the shops</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">The styles sit in the menus you already know</p></div>
     </div>
     <div class="rail-progress" aria-hidden="true"></div><!-- the rail's timer, along the cut, behind the pictures -->
@@ -254,7 +260,7 @@
     </div>
     <div class="figure" style="{{FIGURE:presets}}"><img src="images/site/presets-figure.webp" width="962" height="1138" alt="Lucia with long orange NPC hair" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">Pick how you play</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">Pick how you play</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">On the first start you choose a preset. Change it any time in the pause menu under ExtendedShops.</p></div>
     </div>
     <div class="scene-cut"></div>
@@ -312,7 +318,7 @@
     </div>
     <div class="figure" style="{{FIGURE:install}}"><img src="images/site/install-figure.webp" width="772" height="1075" alt="Jason with long NPC braids" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">Install in three steps</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">Install in three steps</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">Download, run, play. The setup backs up your saves before it installs.</p></div>
     </div>
     <div class="scene-cut"></div>
@@ -320,13 +326,13 @@
   <div class="column over-scene over-person">
   <p class="lead md:hidden">Download, run, play. The setup backs up your saves before it installs.</p>
   <ol class="grid gap-4 md:grid-cols-3">
-    <li class="card p-6"><img src="images/site/logo/step-1.svg" alt="Step 1" class="step-no"><h3 class="mt-3 text-lg font-semibold">Download</h3>
+    <li class="card p-6"><img src="images/site/logo/number-1.svg" alt="Step 1" class="step-no"><h3 class="mt-3 text-lg font-semibold">Download</h3>
       <p class="mt-1 text-sm text-zinc-400"><code>ExtendedShops-Setup-{{VERSION}}.exe</code> from the
         <a href="https://github.com/iMex6K/ExtendedShops/releases/latest">latest release</a>.</p></li>
-    <li class="card p-6"><img src="images/site/logo/step-2.svg" alt="Step 2" class="step-no"><h3 class="mt-3 text-lg font-semibold">Run it</h3>
+    <li class="card p-6"><img src="images/site/logo/number-2.svg" alt="Step 2" class="step-no"><h3 class="mt-3 text-lg font-semibold">Run it</h3>
       <p class="mt-1 text-sm text-zinc-400">It finds your runner (LarpCity, Vodka or another larp fork), installs VISE if
         you want and adds an uninstaller.</p></li>
-    <li class="card p-6"><img src="images/site/logo/step-3.svg" alt="Step 3" class="step-no"><h3 class="mt-3 text-lg font-semibold">Start the game</h3>
+    <li class="card p-6"><img src="images/site/logo/number-3.svg" alt="Step 3" class="step-no"><h3 class="mt-3 text-lg font-semibold">Start the game</h3>
       <p class="mt-1 text-sm text-zinc-400">Pick a preset. Then walk into any barber, tattoo studio or nail salon.</p></li>
   </ol>
   <div class="mt-4 max-w-3xl">
@@ -343,7 +349,7 @@
 
 <!-- What's new and known issues: filled from docs/CHANGELOG.md and README.md; which releases is set in settings.json -->
 <section id="new" class="column pt-20">
-  <h2 class="section-title">{{CHANGES_TITLE}}</h2>
+  <div class="title-chip title-chip-small"><h2 class="section-title">{{CHANGES_TITLE}}</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
   <p class="lead">The release notes, as the game shows them. <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/CHANGELOG.md">Full changelog</a></p>
   <div class="grid gap-4">
 {{CHANGES}}
@@ -351,7 +357,7 @@
 </section>
 
 <section id="known-issues" class="column pt-20">
-  <h2 class="section-title">Known issues</h2>
+  <div class="title-chip title-chip-small"><h2 class="section-title">Known issues</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
   <div class="note mt-8">
     <ul class="dot-list space-y-3 text-sm text-zinc-400">
 {{KNOWN_ISSUES}}
@@ -361,7 +367,7 @@
 
 <!-- Questions people ask, folded -->
 <section id="faq" class="column pt-20">
-  <h2 class="section-title">FAQ</h2>
+  <div class="title-chip title-chip-small"><h2 class="section-title">FAQ</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
   <div class="mt-8 grid gap-3 max-w-4xl">
     <details class="faq"><summary>Why does my virus scanner warn about the setup?</summary>
       <p>A few scanners flag it with heuristic hits (no known malware), because it carries programs inside, writes into
@@ -390,7 +396,7 @@
     </div>
     <div class="figure" style="{{FIGURE:help}}"><img src="images/site/help-figure.webp" width="1245" height="1476" alt="Jason with a green NPC afro and tattoos" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">Help</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">Help</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">Something wrong? The mod packs what we need to find it</p></div>
     </div>
     <div class="scene-cut"></div>
@@ -448,15 +454,47 @@
     const intro = document.getElementById("intro");
     if (!document.documentElement.classList.contains("with-intro")) { intro.remove(); return; }
     let done = false;
+    // the logo the intro's logo flies to: the hero's (the one shown at this width) or, scrolled away, the small one
+    const target = () => [...document.querySelectorAll("[data-hero-logo]"), ...document.querySelectorAll(".small-logo")]
+      .find((img) => { const r = img.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; });
     const end = () => {
       if (done) return;
       done = true;
       try { sessionStorage.setItem("intro-seen", "1"); } catch (e) {}
+      const mark = intro.querySelector(".intro-mark"), to = target();
       intro.classList.add("intro-out");
-      setTimeout(() => { intro.remove(); document.documentElement.classList.remove("with-intro"); }, 750);
+      if (to) {
+        // fly: the intro's logo moves and shrinks onto the page's logo while the screen around it fades
+        const from = mark.getBoundingClientRect();
+        mark.style.animation = "none";
+        mark.style.opacity = "1";
+        const at = mark.getBoundingClientRect(), end = to.getBoundingClientRect();
+        const scale = end.width / at.width;
+        to.style.visibility = "hidden";
+        mark.style.transformOrigin = "0 0";
+        mark.style.transform = `translate(${from.left - at.left}px, ${from.top - at.top}px) scale(${from.width / at.width})`;
+        mark.getBoundingClientRect();
+        mark.classList.add("intro-flying");
+        mark.style.transform = `translate(${end.left - at.left}px, ${end.top - at.top}px) scale(${scale})`;
+        setTimeout(() => { to.style.visibility = ""; }, 800);
+      }
+      setTimeout(() => { intro.remove(); document.documentElement.classList.remove("with-intro"); }, 800);
     };
     setTimeout(end, 2600);
     ["pointerdown", "keydown", "wheel", "touchstart"].forEach((type) => addEventListener(type, end, { once: true, passive: true }));
+  })();
+</script>
+<script>
+  // once the hero's logo has left the screen, the small one comes in top left (side menu, phone corner)
+  (function () {
+    const heroLogos = [...document.querySelectorAll("[data-hero-logo]")];
+    const seen = new Map();
+    const watch = new IntersectionObserver((entries) => {
+      entries.forEach((e) => seen.set(e.target, e.isIntersecting && e.boundingClientRect.width > 0));
+      const shown = [...seen.values()].some(Boolean);
+      document.documentElement.classList.toggle("hero-logo-gone", !shown);
+    });
+    heroLogos.forEach((img) => watch.observe(img));
   })();
 </script>
 <script>
