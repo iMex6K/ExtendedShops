@@ -3163,28 +3163,11 @@ void body_fit_swap_tick()
     std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
     if (!l.owns_lock() || !g_base || g_repl.empty())
         return;
+    // repl_one resolves converted files when needed. A single raw_entry lookup can
+    // stall the game thread longer than a per-frame prefetch budget.
     if (g_repl_cursor) {
         if (repl_tick(g_pass_rig, 6.0))
             g_pass_redo = true;
-        return;
-    }
-    // file entries of the converted files looked up ahead (both bodies): a pass after a switch then only sets
-    // handles. 0.5 ms per frame (dev.67): 1.5 ms cost ~70 ms a second for the first two minutes in game (dev.65 log)
-    static size_t warm = 0;
-    if (warm >= g_repl.size())
-        return;
-    LARGE_INTEGER t0, fq, t1;
-    QueryPerformanceCounter(&t0);
-    QueryPerformanceFrequency(&fq);
-    for (; warm < g_repl.size(); ++warm) {
-        Repl& r = g_repl[warm];
-        if (r.raw == 0xFFFF && !r.failed && !r.never && converted_file_there(r))
-            r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
-        QueryPerformanceCounter(&t1);
-        if (double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(fq.QuadPart) > 0.5) {
-            ++warm;
-            break;
-        }
     }
 }
 
