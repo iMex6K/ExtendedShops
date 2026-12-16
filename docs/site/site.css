@@ -113,8 +113,13 @@
   /* a note beside the main content: sharp, translucent, a pink edge on the left; the HUD panel stays for main content */
   .note { @apply relative bg-ground/70 backdrop-blur-md border-l-4 border-pink-600 px-5 py-4; }
   /* a link block with no box at all: a hairline on top and a short pink mark */
-  .plain { @apply on-picture relative border-t border-white/10 pt-5 text-zinc-100; }
-  .plain::before { content: ""; @apply absolute -top-2.5 -left-1 h-4 w-20 bg-[url(images/site/logo/stroke-teal-short.svg)] bg-contain bg-no-repeat; }
+  .plain { @apply on-picture relative text-zinc-100; }
+  /* its title over a short teal brush stroke as long as the title, like the section titles */
+  .plain-title { @apply relative isolate inline-block pb-1.5; }
+  .plain-title .brush { @apply -z-10; top: auto; bottom: -.1em; height: .5em; --brush-ink: .32em; --brush-color: .16em; }
+  /* its links as small pink plates: plain pink text on a picture is hard to read */
+  .plain a { @apply mr-2 inline-block -skew-x-12 bg-pink-600 px-3 py-1 font-semibold text-white [text-shadow:none] shadow-[3px_3px_0_#14112b]
+    transition-colors hover:bg-pink-500 hover:text-white; }
   /* a button as a slanted plate */
   .btn { @apply inline-block [clip-path:polygon(.6rem_0,100%_0,calc(100%-.6rem)_100%,0_100%)]; }
   /* a feature: its picture with its text printed on the lower part */
@@ -150,15 +155,15 @@
   .rail.dragging .zoom { @apply cursor-grabbing; }
   .rail-box { @apply relative; }
   /* the rail's arrows stand on the edges of the column, beside the pictures */
-  .rail-arrow { @apply absolute top-[calc(50%-1.25rem)] z-[8] grid size-12 place-items-center -skew-x-12 bg-ground/85 text-white
-    backdrop-blur-md transition-colors hover:bg-pink-600 hover:text-white; }
+  .rail-arrow { @apply absolute top-[calc(50%-1.25rem)] z-[8] grid size-12 place-items-center -skew-x-12 bg-pink-600 text-white
+    shadow-[4px_4px_0_#14112b] transition-colors hover:bg-pink-500 hover:text-white; }
   .rail-arrow svg { @apply skew-x-12; }
   /* on the column's edge, left of the pictures and clear of the side menu */
   .rail-prev { @apply left-0 md:-left-7; }
   .rail-next { @apply right-0 md:-right-7; }
   .rail-progress { @apply pointer-events-none absolute inset-x-0 -bottom-7 z-[6] h-20 md:h-28;
-    clip-path: polygon(0 40%, 100% 0, 100% 4px, 0 calc(40% + 4px));
-    background: linear-gradient(90deg, rgba(219, 39, 119, .85) var(--rail-p), rgba(255, 255, 255, .08) var(--rail-p)); }
+    clip-path: polygon(0 40%, 100% 0, 100% 5px, 0 calc(40% + 5px));
+    background: linear-gradient(90deg, #ff4f87 var(--rail-p), rgba(255, 255, 255, .12) var(--rail-p)); }
   /* a question of the FAQ: folded, a slanted plus, the answer under it */
   .faq { @apply bg-ground/70 backdrop-blur-md border-l-4 border-transparent open:border-pink-600 transition-colors; }
   .faq summary { @apply flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium text-zinc-100 hover:text-white; }
@@ -172,10 +177,10 @@
     font-family: "Anton", var(--font-sans); text-shadow: 0 2px 10px rgba(16, 17, 24, .85), 0 0 2px rgba(16, 17, 24, .9); }
   .control .key { @apply size-8 rounded-[5px] bg-white text-ground shadow-md shadow-black/40; }
   .control:hover .key { @apply bg-pink-500 text-white; }
-  /* a screenshot's caption: a dark slanted label on the picture's top edge, like a menu's title strip */
+  /* a screenshot's caption: a teal slanted label on the picture's top edge, in the logo's ES colour */
   .shot .feature-body::after { @apply hidden; }
-  .shot-label { @apply relative mt-3 text-sm text-zinc-300 md:absolute md:-top-4 md:left-4 md:mt-0 md:max-w-[85%]
-    md:-skew-x-6 md:bg-ground md:px-4 md:py-2 md:text-[15px] md:text-zinc-100; }
+  .shot-label { @apply relative mt-3 text-sm font-medium text-[#2fd6c9] md:absolute md:-top-4 md:left-4 md:mt-0 md:max-w-[85%]
+    md:-skew-x-6 md:bg-[#2fd6c9] md:px-4 md:py-2 md:text-[15px] md:text-[#14112b] md:shadow-[4px_4px_0_#14112b]; }
   .shot-label p { @apply md:skew-x-6; }
   .feature-no { @apply mb-2 inline-block -skew-x-12 bg-pink-600 px-2.5 py-0.5 text-sm font-semibold text-white; }
   /* a picture that opens full screen on a click, and the hint that says so under the pointer */
