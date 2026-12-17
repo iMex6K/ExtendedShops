@@ -2264,7 +2264,7 @@ struct App {
 
     bool install_vise = true;  // get VISE from GitHub where it is missing or too old
     bool folder_details = false;  // Runner folders: rows with saves and path (Show details)
-    bool update_vise = false;  // also replace a VISE that works but is older than the newest (Overview, off by default)
+    bool update_vise = true;   // also replace a VISE that works but is older than the newest (Overview tick, on by default)
     bool overview_blocked = false;  // the Overview found something that stops the install (game running, no access)
     bool uninstall = false;    // the window removes the mod instead of installing it
     bool keep_settings = true; // uninstall: leave the ini, lists and converted styles
@@ -2272,6 +2272,7 @@ struct App {
     bool installing = false, installed = false;
     std::vector<int> install_targets;
     std::vector<InstallLine> lines;
+    std::vector<std::pair<int, std::wstring>> blockers;  // Overview: runner index and what stops the install there
     int failed_runners = 0;
     float log_scroll = 0, log_scroll_max = 0;
     RectF log_rect;
@@ -2972,7 +2973,7 @@ void draw_folder(Graphics& gc, float W, float H) {
                   ? page_title(gc, c, L"", kTeal, L"Runner folders",
                                L"Tick the runners to remove ExtendedShops from. Removed files go to the Recycle Bin.")
                   : page_title(gc, c, L"", kTeal, L"Runner folders",
-                               L"These runners were found on this PC. Tick each one ExtendedShops should go into.");
+                               L"Tick each runner ExtendedShops should go into.");
     if (g.uninstall) {
         // Saves remember what the character wears; styles only the mod knows can't be put back without it.
         // Height follows the wrapped text, so nothing is cut at any DPI or font.
@@ -2993,6 +2994,9 @@ void draw_folder(Graphics& gc, float W, float H) {
     float bottom = c.y + c.h - tools_h - opts_h - g.s(16);
     g.list_rect = RectF(c.x, y, c.w, bottom - y);
     panel(gc, g.list_rect);
+    // Top right above the list (Nico 2026-12-17): compact rows or with saves and the whole path.
+    float dw = g.s(20) + g.s(14) + text_width(gc, L"Show details", g_fonts.small.get()) + g.s(8);
+    option(gc, RectF(c.x + c.w - dw, y - g.s(36), dw, g.s(30)), g.folder_details, L"Show details", HOT_FOLDER_DETAILS, kText2);
 
     if (g.scanning) {
         text(gc, L"Looking for runners on this PC", g_fonts.body.get(), kText2, g.list_rect, StringAlignmentCenter,
@@ -3173,6 +3177,11 @@ void draw_lines(Graphics& gc, const RectF& rect, int stage) {
         ly += lh;
     }
     gc.ResetClip();
+    if (g.log_scroll_max > 0) {  // the same thin bar as the runner list; the mouse wheel scrolls
+        float track = inner_h - g.s(8), thumb = std::max(g.s(32), track * (inner_h / (total + g.s(8))));
+        float ty = g.log_rect.Y + g.s(12) + (track - thumb) * (g.log_scroll / g.log_scroll_max);
+        box(gc, RectF(g.log_rect.X + g.log_rect.Width - g.s(8), ty, g.s(4), thumb), 0, kControl);
+    }
 }
 
 bool has_lines(int stage, bool failed_only) {
@@ -3212,15 +3221,44 @@ void draw_check(Graphics& gc, float W, float H) {
     draw_lines(gc, RectF(c.x, y, c.w, c.y + c.h - y), STAGE_CHECK);
 }
 
-// Before the install: per ticked runner what is in the way, VISE, and every other mod with what is known about it.
+float text_height(Graphics& gc, const std::wstring& t, const Font* f, float width);
+
+// What stops the install, in a red box above the list, apart from the notes (Nico 2026-12-17: closing the game is
+// critical, an untested mod is not). Returns the height used.
+float draw_blockers(Graphics& gc, const Content& c, float y) {
+    if (g.blockers.empty()) return 0;
+    float pad = g.s(16), tx = c.x + pad + g.s(30), tw = c.w - pad * 2 - g.s(30), gap = g.s(6);
+    float h = pad * 2 + g.s(26);
+    std::vector<std::wstring> texts;
+    for (const auto& [idx, text] : g.blockers) {
+        texts.push_back((g.install_targets.size() > 1 ? g.runners[idx].name + L": " : L"") + text);
+        h += gap + std::ceil(text_height(gc, texts.back(), g_fonts.small.get(), tw));
+    }
+    Color fill(48, kBad.GetR(), kBad.GetG(), kBad.GetB());
+    box(gc, RectF(c.x, y, c.w, h), g.s(6), fill, &kBad);
+    box(gc, RectF(c.x, y, g.s(4), h), 0, kBad);
+    stroke_cross(gc, c.x + pad + g.s(10), y + pad + g.s(13), g.s(16), kBad, g.s(3));
+    text(gc, L"Install can't start yet", g_fonts.body_semi.get(), kBad, RectF(tx, y + pad, tw, g.s(26)), StringAlignmentNear,
+         StringAlignmentCenter, true);
+    float ty = y + pad + g.s(26);
+    for (const auto& t : texts) {
+        float th = std::ceil(text_height(gc, t, g_fonts.small.get(), tw));
+        text(gc, t, g_fonts.small.get(), kText, RectF(tx, ty + gap, tw, th + g.s(2)));
+        ty += gap + th;
+    }
+    return h + g.s(14);
+}
+
+// Before the install: what stops it (red box), then per ticked runner VISE and every other mod with what is known.
 void draw_overview(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     bool notes = has_lines(STAGE_OVERVIEW, false);
     float y = page_title(gc, c, g.overview_blocked ? L"Something is in the way" : notes ? L"Ready, with notes" : L"Ready to install",
                          g.overview_blocked ? kBad : kTeal, L"Overview",
-                         g.overview_blocked ? L"Fix the lines marked Before Install, then press Check again"
+                         g.overview_blocked ? L"Fix what the red box says, then press Check again"
                          : notes            ? L"Other mods in your runners and what is known about them. Nothing changes until Install"
                                             : L"Nothing in the way. Nothing changes until you press Install");
+    y += draw_blockers(gc, c, y);
     draw_lines(gc, RectF(c.x, y, c.w, c.y + c.h - y), STAGE_OVERVIEW);
 }
 
@@ -3270,11 +3308,8 @@ void draw_bar(Graphics& gc, float W, float H) {
     if (g.page == PAGE_FOLDER && !g.scanning) {
         int n = checked_count();
         std::wstring count = n == 0 ? L"Nothing ticked" : n == 1 ? L"1 runner ticked" : std::to_wstring(n) + L" runners ticked";
-        text(gc, count, g_fonts.small.get(), kMuted, RectF(x0 + g.s(kPad), by, g.s(130), g.s(kBarH)), StringAlignmentNear,
+        text(gc, count, g_fonts.small.get(), kMuted, RectF(x0 + g.s(kPad), by, g.s(200), g.s(kBarH)), StringAlignmentNear,
              StringAlignmentCenter, true);
-        float dw = g.s(20) + g.s(14) + text_width(gc, L"Show details", g_fonts.small.get()) + g.s(8);
-        option(gc, RectF(x0 + g.s(kPad) + g.s(140), by + (g.s(kBarH) - g.s(32)) / 2, dw, g.s(32)), g.folder_details, L"Show details",
-               HOT_FOLDER_DETAILS, kText2);
     }
 }
 
@@ -4208,6 +4243,7 @@ std::wstring space_problem(const Runner& r) {
 
 void fill_overview() {
     std::erase_if(g.lines, [](const InstallLine& l) { return l.stage == STAGE_OVERVIEW; });
+    g.blockers.clear();
     g.overview_blocked = false;
     auto programs = running_programs();
     for (int idx : g.install_targets) {
@@ -4217,7 +4253,7 @@ void fill_overview() {
             g.lines.push_back(InstallLine{idx, ok, text, warn, STAGE_OVERVIEW});
         };
         auto block = [&](const std::wstring& text) {
-            line(false, L"Before Install: " + text);
+            g.blockers.emplace_back(idx, text);
             g.overview_blocked = true;
         };
         // 1. Nothing may run from the folder: the game holds the mod, the converter writes into it, VISE's own installer
