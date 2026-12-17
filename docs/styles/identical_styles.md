@@ -15,7 +15,7 @@ Identical data is **not** proof of an identical look: the game picks some looks 
 | Piercings | 293 | 173 | 85 | 79 | 0 | yes |
 | Beards | 273 | 140 | 0 | 0 | 0 |  |
 | Nails | 204 | 41 | 23 | 21 | 3 | yes |
-| Grillz | 135 | 4 | 0 | 0 | 0 |  |
+| Grillz | 136 | 4 | 0 | 0 | 0 |  |
 | Gang face tattoos | 32 | 0 | 0 | 0 | 0 |  |
 
 Beard colour groups differ from each other only in the colour preset they name. 165 of them name a preset no item the game sells uses: the copy check shows those as one list (U1) to compare across groups.

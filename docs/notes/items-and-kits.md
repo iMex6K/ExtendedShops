@@ -112,6 +112,13 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   memory are fine. The two templates are the only ones in the mod's tables; `fit/kit_templates.cpp` gives their
   records own parts in the materials of their game grill, without the choice maps, +0x54 0 and the colour of the
   game's grill made from them (1.1.3-dev.492).
+- NPC piercing sets have templates too (2026-12-18): 25 NPC piercings draw with the palette set `D2288F45` and a
+  palette name `8FF4334D`, tints `FF FF FF`, and showed nothing in the studio (Nico). The kits made from them name
+  `D01C36CA...` or `2E679672...` materials (per model), either on every part slot or only on the slots of their
+  `1C65C1AA` list (most list one, `44E21C90`). `tools/gen_identical_styles.py` gives each template the material of
+  a kit made from it whose look no listed style shows on every slot (`generated/piercing_templates.hpp`, worn
+  through `fit/kit_templates.cpp`); where only a listed kit showing every slot is left, the template is its proven
+  copy (1.2.2-dev.1831).
 - The game's grills are colour variants of two kits made from the templates, `5E8B3D38` (Lucia's `fr1_001`, five
   parts in real materials) and `11E6C54D` (Jason's `mr1_001`, fifteen parts): each sold grill names one of them as
   its base, has no parts of its own (`2D949F89` / `052BB0D0` add two gem parts) and differs only in its properties

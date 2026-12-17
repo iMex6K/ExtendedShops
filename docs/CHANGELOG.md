@@ -58,6 +58,7 @@ Restart needed: no
 - NPC Grillz in the studio show the open mouth with the grill camera
 - Grill colours list only the designs of the character played (the other character's all looked alike)
 - The Piercing Sets tab lists each set once (79 sets were copies of six others and looked the same)
+- Piercing sets that showed nothing in the studio now show their piercings (10 of them were copies of other sets and are gone)
 - NPC Grillz 12 is left out: it looked exactly like the grill colour Beige Bejeweled
 
 ### Mod Menu
