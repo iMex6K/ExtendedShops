@@ -169,7 +169,11 @@ A key may appear more than once (two programs, two save folders). Three sections
 for every runner) and `[Ignore]` (`program =` launchers and tools that are never the runner). Folders may use
 `%LOCALAPPDATA%` and other Windows variables, `?:\` (every drive), `*` (any folder name), `<runner>` (the runner's
 own folder), `<exe>` (its program name without .exe) and, for a runner a launcher built in
-`<launcher>\target\<target>\...` (VILauncher), `<launcher>` and `<target>`. The top of the file explains it again for people.
+`<launcher>\target\<target>\...` (VILauncher), `<launcher>` and `<target>`.
+
+Before those lines the installer asks the launchers, because a launcher starts the runner with `LARP_DATA_DIR` and
+that wins: AmericasLauncher's `config.json` (`VodkaRoot`\data for Vodka from its runners folder, the CNF folders'
+`data`) and Vodka's own `launcher-config.json` (`paths.dataDir`). The top of the file explains it again for people.
 
 The installer reads, in this order:
 
