@@ -500,17 +500,36 @@ void release_ready_look()
     }
 }
 
+// A look of the hair kits alone. A copy of the player's whole look put the player's own piercings back over the
+// studio's piercing preview in the same slot, and the studio put its preview on again: everything flickered in the
+// Piercings tab (Nico 2026-12-18 00:08, log 00:06:30-48: "the ready look put on" every 0.5 s). A look only adds its
+// kits, so this one changes the hair and nothing else.
+uint32_t hair_only_look(const std::vector<uint32_t>& hair)
+{
+    const uint32_t coll = request_outfit_collection();
+    if (!coll)
+        return 0;
+    const bool was = g_dressing.exchange(true);
+    size_t in = 0;
+    for (uint32_t k : hair)
+        in += insert_kit(coll, k) ? 1 : 0;
+    const bool taken = in == hair.size() && load_outfit_collection(coll);
+    g_dressing = was;
+    if (!taken) {
+        release_outfit_collection(coll);
+        return 0;
+    }
+    return coll;
+}
+
 // Keeps both ready looks made and loaded while the studio's ped is there. `hair[state]`: the hair kits that state
-// wants, `off[state]` what it takes out. One look is made per call at most.
-void keep_ready_looks(EntityHandle player, uint32_t model, const std::vector<uint32_t> (&hair)[2],
-                      const std::vector<uint32_t> (&off)[2])
+// wants. One look is made per call at most.
+void keep_ready_looks(uint32_t model, const std::vector<uint32_t> (&hair)[2])
 {
     const uint64_t now = GetTickCount64();
     for (int state = 0; state < 2; ++state) {
         ReadyLook& r = g_ready[state];
-        // Made anew now and then: a purchase or a removal in the studio changes the player's look, and an old copy
-        // would put what was taken off back on the studio's ped.
-        if (r.coll && (r.model != model || r.want != hair[state] || (r.loaded && now - r.since > 8000))) {
+        if (r.coll && (r.model != model || r.want != hair[state])) {
             release_outfit_collection(r.coll);
             r = ReadyLook{};
         }
@@ -520,7 +539,7 @@ void keep_ready_looks(EntityHandle player, uint32_t model, const std::vector<uin
         if (g_state != Dress::Idle || now - tried < 500)
             return;
         tried = now;
-        const uint32_t coll = hair_look_of(player, hair[state], off[state]);
+        const uint32_t coll = hair_only_look(hair[state]);
         if (coll)
             r = ReadyLook{coll, {}, false, model, now, hair[state]};
         return;
@@ -535,7 +554,7 @@ void keep_ready_looks(EntityHandle player, uint32_t model, const std::vector<uin
         static uint64_t told[2] = {0, 0};
         if (r.loaded && now - told[state] > 60000) {
             told[state] = now;
-            log("tied-back hair: the player's look with %s is loaded and ready for the studio's ped (%llu ms)",
+            log("tied-back hair: the hair look with %s is loaded and ready for the studio's ped (%llu ms)",
                 state ? "the tied hair" : "the own hair", static_cast<unsigned long long>(now - r.since));
         } else if (!r.loaded && now - r.since > static_cast<uint64_t>(kLoadGiveUpSeconds * 1000.0)) {
             release_outfit_collection(r.coll);
@@ -660,8 +679,7 @@ void hair_ensure(EntityHandle ped, uint32_t model)
         // [0] the own hair and the beard, [1] the tied hair (the own hair and the beard out)
         std::vector<uint32_t> hair[2] = {own, tied_kits};
         hair[0].insert(hair[0].end(), beard_off.begin(), beard_off.end());
-        std::vector<uint32_t> out[2] = {tied_kits, hair[0]};
-        keep_ready_looks(ped, model, hair, out);
+        keep_ready_looks(model, hair);
     }
     if (!tied)
         own.insert(own.end(), beard_off.begin(), beard_off.end());
