@@ -41,7 +41,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1831";
+constexpr const char* kVersion = "1.2.2-dev.1832";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -362,8 +362,9 @@ void give_npc_piercings_their_metal(const extshops::RuleSettings& s, bool npc_st
         return;
     walking = false;
     if (changed)
-        log_line("NPC piercings: " + std::to_string(changed) + " got silver as their metal (" +
-                 std::to_string(in_store) + " NPC piercings in the kit store)");
+        log_line("NPC piercings: " + std::to_string(changed) +
+                 " changes for silver as their metal or the game's colouring (" + std::to_string(in_store) +
+                 " NPC piercings in the kit store)");
 }
 
 void log_whether_own_window_is_up(double dt)
