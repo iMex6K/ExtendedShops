@@ -108,10 +108,15 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   not enough (dev.433). The cause is the parts' materials (dev.441, 2026-12-16 16:45): templates draw with the
   palette set `D2288F45` / `13B3A5B9` / `8DC90D48` and a palette name at part +0x40 (fr1 `C31870ED`); only the 601
   kits other kits are made from use it, the kits made from them name real materials. With the materials of
-  `5E8B3D38` / `11E6C54D` in each slot, both templates stayed on Jason and four NPCs; parts lying in the mod's own
-  memory are fine. The two templates are the only ones in the mod's tables; `fit/kit_templates.cpp` gives their
-  records own parts in the materials of their game grill, without the choice maps, +0x54 0 and the colour of the
-  game's grill made from them (1.1.3-dev.492).
+  `5E8B3D38` / `11E6C54D` in each slot, both templates stayed on Jason and four NPCs. `fit/kit_templates.cpp` writes
+  the materials of their game grill into the store's own parts, clears the choice maps, sets +0x54 0 and gives them
+  the colour of the game's grill made from them (1.1.3-dev.492; in place since 1.2.2-dev.1861).
+- The kit store owns a record's parts array and frees it: when it removes a record it moves the last one into its
+  slot (+0x3E4A894, the 184-byte part array assign +0x55682B0 frees the old parts and their lists through +0x3AB0).
+  +0x3AB0 asks each of the game's allocators whether it owns the pointer and stops at `int3` +0x3BF4 when none does.
+  Parts the mod allocated itself (`VirtualAlloc`, 1.1.3-dev.492 to 1.2.2-dev.1832) crashed CNF there 2026-12-18
+  00:32 while NPC outfits were given back in the Piercing Sets tab (freed pointer page-aligned, its parts in the
+  piercing template material `D01C36CA...`). Never point a store record at memory the game did not allocate.
 - NPC piercing sets have templates too (2026-12-18): 25 NPC piercings draw with the palette set `D2288F45` and a
   palette name `8FF4334D`, tints `FF FF FF`, and showed nothing in the studio (Nico). The kits made from them name
   `D01C36CA...` or `2E679672...` materials (per model), either on every part slot or only on the slots of their
