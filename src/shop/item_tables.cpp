@@ -1118,7 +1118,8 @@ bool give_game_colouring(uint32_t hash, const uint8_t* rec, uint8_t* at)
     uint32_t colour[2];
     std::memcpy(colour, rec + 0x1C, sizeof colour);
     const uint32_t wanted[2] = {it->colour_field, (colour[1] & 0xFF000000u) | it->tints};
-    if (std::memcmp(colour, wanted, sizeof wanted) == 0 || !readable_remembered(at + 0x1C, sizeof wanted, true))
+    // Kit records lie in read-only pages: write_game_memory unprotects them (a writable-only check never wrote).
+    if (std::memcmp(colour, wanted, sizeof wanted) == 0)
         return false;
     return write_game_memory(at + 0x1C, wanted, sizeof wanted);
 }
@@ -1150,7 +1151,7 @@ bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, s
             ++walk_changed;
         if (*reinterpret_cast<const uint32_t*>(rec + 0x24) != 0)
             return;
-        if (readable_remembered(at + 0x24, 4, true) && write_game_memory(at + 0x24, &material, sizeof material))
+        if (write_game_memory(at + 0x24, &material, sizeof material))
             ++walk_changed;
     });
     if (!done)
