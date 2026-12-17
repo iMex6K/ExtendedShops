@@ -325,6 +325,7 @@ inline constexpr ProvenCopy kProvenCopies[] = {
     {0xD1687FA8u, 0x8DAEA9FAu},
     {0xD1E38285u, 0x1B9F04CCu},
     {0xD1E45247u, 0x485DEC51u},
+    {0xD1ED592Eu, 0xE57D6038u},
     {0xD223200Au, 0xAD05B859u},
     {0xD2EEEDA6u, 0x7089B043u},
     {0xD335F285u, 0x4EF34235u},

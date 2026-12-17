@@ -127,3 +127,11 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
 - The three tint bytes are colour zones (test 1.2.2-dev.961 on Panels and Bejeweled of both bodies): the first
   colours the grill's body, the second its stones, the third showed nothing on those designs (maybe used by another
   design). Two-tone grills are therefore body and stones in different palette colours.
+- The tints colour a grill only with `2071BB12` at record +0x1C: every one of Jason's grills has it, of Lucia's only
+  Gold & Pink Bejeweled `2D949F89` (which also draws its body slot in `6EB9DCFF`, the others in `DB74B933`). Lucia's
+  own colours made from her other grills (+0x1C 0) all looked the same gold in game (1.2.2-dev.1741); the mod's own
+  colours now carry `2071BB12` (unconfirmed in game whether the texture matters too).
+- A kit part's words at +0x10 are 64-bit texture names (diffuse, then normal and a third map) that override the
+  drawable's shader parameters: the grill drawable names its five textures by such hashes only (shader parameters
+  of type 6) and holds no texture data. Textures live in the `.ttpf` stores. A kit made from a base can override one
+  slot's textures with a part of model 0 (`2D949F89`).
