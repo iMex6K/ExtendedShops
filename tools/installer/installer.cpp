@@ -1484,19 +1484,39 @@ std::wstring save_folder_from(std::wstring typed) {
     return {};
 }
 
+// A launcher that builds runners keeps each one in <launcher>\target\<target>\... and its saves in
+// <launcher>\data\<target> (VILauncher: target\larpcity_larp\from-release\app\Larp, data\larpcity_larp). Finds
+// the innermost "target" folder above the runner; false when there is none.
+bool find_launcher_target(const std::wstring& runner_dir, std::wstring& launcher, std::wstring& target) {
+    std::wstring below = normalize(runner_dir);
+    for (std::wstring dir = parent_of(below); !dir.empty() && dir != below; below = dir, dir = parent_of(dir)) {
+        if (lower(dir.substr(dir.find_last_of(L'\\') + 1)) != L"target") continue;
+        launcher = parent_of(dir);
+        target = below.substr(below.find_last_of(L'\\') + 1);
+        return !launcher.empty() && !target.empty();
+    }
+    return false;
+}
+
 // The save folders (larp's "data" folders) this runner may use: the one the player set by hand first, then every
 // "saves" line that exists and holds saves.
 std::vector<std::wstring> save_folders(const RunnerList& list, const Runner& r) {
     std::vector<std::wstring> out;
     std::wstring own = own_save_folder(r.dir);
     if (!own.empty() && dir_exists(own) && !save_titles(own).empty()) out.push_back(normalize(own));
+    std::wstring launcher, target;
+    bool in_launcher = find_launcher_target(r.dir, launcher, target);
     for (std::wstring line : list.saves_for(lower(r.exe), r.name)) {
         auto put = [&](const std::wstring& key, const std::wstring& value) {
             for (size_t at; (at = line.find(key)) != std::wstring::npos;) line.replace(at, key.size(), value);
         };
         if (line.find(L"<exe>") != std::wstring::npos && r.exe.empty()) continue;
+        bool needs_launcher = line.find(L"<launcher>") != std::wstring::npos || line.find(L"<target>") != std::wstring::npos;
+        if (needs_launcher && !in_launcher) continue;
         put(L"<runner>", r.dir);
         put(L"<exe>", file_stem(r.exe));
+        put(L"<launcher>", launcher);
+        put(L"<target>", target);
         std::wstring dir = expand_env(line);
         if (dir.empty() || !dir_exists(dir)) continue;
         dir = normalize(dir);

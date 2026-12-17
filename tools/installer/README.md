@@ -168,7 +168,8 @@ A key may appear more than once (two programs, two save folders). Three sections
 (`folder =` places to look, `subfolder =` looked at below each of them), `[Save folders]` (`folder =` save places
 for every runner) and `[Ignore]` (`program =` launchers and tools that are never the runner). Folders may use
 `%LOCALAPPDATA%` and other Windows variables, `?:\` (every drive), `*` (any folder name), `<runner>` (the runner's
-own folder) and `<exe>` (its program name without .exe). The top of the file explains it again for people.
+own folder), `<exe>` (its program name without .exe) and, for a runner a launcher built in
+`<launcher>\target\<target>\...` (VILauncher), `<launcher>` and `<target>`. The top of the file explains it again for people.
 
 The installer reads, in this order:
 

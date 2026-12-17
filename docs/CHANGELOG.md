@@ -76,6 +76,7 @@ Restart needed: no
   ExtendedShops, and what is in the way (the game still running, no write access, too little space)
 - The Setup shows when a newer VISE is out and can update it
 - The Setup checks its own files before it installs them
+- The Setup finds the saves of runners that VILauncher built (each in its own folder), not only the shared larp folder
 
 ### For Mod Authors
 
