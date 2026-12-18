@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace extshops {
@@ -87,5 +88,12 @@ void start_size_hold(SizeHold& h, const SizeTest& t, EntityHandle lead, uint64_t
                      void (*log)(const std::string&));
 bool size_hold_step(SizeHold& h, EntityHandle lead, uint64_t now, void (*log)(const std::string&)); // true: over
 void end_size_hold(SizeHold& h, EntityHandle lead);
+
+// Which of the `looks` the game built (address, body) belong to this ped: the ped's own fields and the blocks they
+// lead to are searched for a look's address, and each look for the ped's address or a pointer the ped holds. One
+// line a link found, then a summary. For "play as another character": a big-body character's clothing copies may
+// only go into the lead's look.
+void find_look_links(EntityHandle ped, const std::vector<std::pair<uintptr_t, int>>& looks,
+                     void (*log)(const std::string&));
 
 } // namespace extshops

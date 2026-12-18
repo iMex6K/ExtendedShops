@@ -32,3 +32,8 @@ and size while it stays the lead (character, weapons, wheel, saves)? Runs only w
 3. `look_as_stop.request`: the lead's look from before goes back on and the character is deleted.
 
 A character switch or a load ends the probe without putting the look back.
+
+`look_as_links.request` (any time, no character needed): which of the last 32 looks the game built belong to the
+lead's ped. The ped object and the blocks its pointers lead to are searched for a look's address, and each look for the
+ped's address or one of those blocks (`look links:` lines). For the clothing copies of a big-body character: they may
+go only into the lead's look, not into those of NPCs with the lead's body.

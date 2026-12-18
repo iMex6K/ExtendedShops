@@ -489,4 +489,64 @@ void end_size_hold(SizeHold& h, EntityHandle lead)
     h = SizeHold{};
 }
 
+void find_look_links(EntityHandle ped, const std::vector<std::pair<uintptr_t, int>>& looks,
+                     void (*log)(const std::string&))
+{
+    constexpr size_t kLookBytes = 0x600; // the look object as far as the copies' swap reads it (+0x358 and on)
+    const PedSnapshot s = snapshot_ped(ped);
+    if (!s.ped) {
+        log("look links: the ped has no object");
+        return;
+    }
+    const auto look_at = [&](uint64_t v) -> const std::pair<uintptr_t, int>* {
+        for (const auto& l : looks)
+            if (l.first == v)
+                return &l;
+        return nullptr;
+    };
+    const auto search = [&](const std::vector<uint8_t>& b, const char* where, uint32_t outer) {
+        size_t found = 0;
+        for (size_t at = 0; at + 8 <= b.size(); at += 8) {
+            uint64_t v = 0;
+            std::memcpy(&v, b.data() + at, 8);
+            if (const auto* l = look_at(v)) {
+                say(log, "look links: %s +%X -> +%zX holds look %llX (body %d)", where, outer, at,
+                    static_cast<unsigned long long>(l->first), l->second);
+                ++found;
+            }
+        }
+        return found;
+    };
+    size_t from_ped = search(s.self, "ped", 0);
+    for (const PedSnapshot::Pointed& p : s.pointed)
+        from_ped += search(p.bytes, "ped's block", p.at);
+    // each look: does it point back to the ped or to a block the ped points to?
+    size_t from_look = 0;
+    for (const auto& [look, body] : looks) {
+        const auto* at = reinterpret_cast<const uint8_t*>(look);
+        if (!readable(at, kLookBytes))
+            continue;
+        for (size_t off = 0; off + 8 <= kLookBytes; off += 8) {
+            uint64_t v = 0;
+            std::memcpy(&v, at + off, 8);
+            if (!looks_like_pointer(v))
+                continue;
+            if (v == reinterpret_cast<uint64_t>(s.ped)) {
+                say(log, "look links: look %llX (body %d) +%zX holds the ped", static_cast<unsigned long long>(look),
+                    body, off);
+                ++from_look;
+                continue;
+            }
+            for (const PedSnapshot::Pointed& p : s.pointed)
+                if (v == reinterpret_cast<uint64_t>(p.to)) {
+                    say(log, "look links: look %llX (body %d) +%zX holds the ped's block +%X",
+                        static_cast<unsigned long long>(look), body, off, p.at);
+                    ++from_look;
+                }
+        }
+    }
+    say(log, "look links: %zu looks, ped object %p: %zu links from the ped, %zu from looks", looks.size(),
+        static_cast<const void*>(s.ped), from_ped, from_look);
+}
+
 } // namespace extshops

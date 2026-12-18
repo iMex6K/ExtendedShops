@@ -1328,7 +1328,7 @@ fn run() -> Result<()> {
     }
     if let Some(rl) = arg(&args, "--reskin-list") {
         // play as another character (1.2.2-dev.1961): the lead's garments for a character of another body type. Lines
-        // "<model name> <body>" (body fb1 / mb1); each model gets a copy named for that body (copies::body_copy_name)
+        // "<model name or 16-hex hash> <body>" (body fb1 / mb1); each model gets a copy named for that body (copies::body_copy_name)
         // whose vertices on garment bones hang on the body bones under them (reskin.rs). reskin.txt lists them:
         //   copyb <original> <copy> <body> copies\<body>\<copy>.zdd
         let mut lines = Vec::new();
@@ -1336,7 +1336,20 @@ fn run() -> Result<()> {
         let mut failed = 0usize;
         for l in std::fs::read_to_string(&rl)?.lines() {
             let w: Vec<&str> = l.split_whitespace().collect();
-            let [model, body] = w[..] else { continue };
+            let [given, body] = w[..] else { continue };
+            // the mod knows a worn model by its hash only: the name (for the copy's name) comes from its file
+            let model = if given.len() == 16 && given.chars().all(|c| c.is_ascii_hexdigit()) {
+                let h = u64::from_str_radix(given, 16).unwrap_or(0);
+                let name = index.get(&h).and_then(|f| {
+                    let a = &arcs[f.arc];
+                    a.read(&exe, &a.entries[f.entry]).ok().and_then(|b| drawable_name(&b))
+                });
+                match name.filter(|n| name64(n) == h) {
+                    Some(n) => n,
+                    None => { failed += 1; eprintln!("{given}: no drawable of that hash"); continue; }
+                }
+            } else { given.to_lowercase() };
+            let model = model.as_str();
             let res = (|| -> Result<String> {
                 if !bodies.contains_key(body) {
                     let (t, tv) = read(&format!("hand_{body}_000_nude_cull"))?;

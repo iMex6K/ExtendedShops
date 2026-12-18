@@ -523,22 +523,25 @@ TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game
     return TakeOff::Asked;
 }
 
-std::atomic<int (*)(uint32_t, uint32_t (&)[2])> g_own_kits_of{nullptr};
+std::atomic<int (*)(uint32_t, uint32_t (&)[kMostOwnKits])> g_own_kits_of{nullptr};
 
-void set_own_kits_of(int (*own_kits_of)(uint32_t kit, uint32_t (&own)[2])) { g_own_kits_of.store(own_kits_of); }
+void set_own_kits_of(int (*own_kits_of)(uint32_t kit, uint32_t (&own)[kMostOwnKits]))
+{
+    g_own_kits_of.store(own_kits_of);
+}
 
 namespace {
 
 // The kit and the own kits standing for it in looks of either body (inventory test 2026-12-16: female NPC nails and
 // piercing stayed on Jason after the remove tiles, his look held their copies)
-int kit_and_its_copies(uint32_t kit, uint32_t (&out)[3])
+int kit_and_its_copies(uint32_t kit, uint32_t (&out)[1 + kMostOwnKits])
 {
     out[0] = kit;
-    uint32_t own[2] = {0, 0};
+    uint32_t own[kMostOwnKits] = {};
     const auto own_kits_of = g_own_kits_of.load();
     const int n = own_kits_of ? own_kits_of(kit, own) : 0;
-    out[1] = own[0];
-    out[2] = own[1];
+    for (int i = 0; i < n; ++i)
+        out[1 + i] = own[i];
     return 1 + n;
 }
 
@@ -547,7 +550,7 @@ int kit_and_its_copies(uint32_t kit, uint32_t (&out)[3])
 bool remove_kit_from_ped(EntityHandle ped, uint32_t kit)
 {
     uint64_t res[4];
-    uint32_t kits[3];
+    uint32_t kits[1 + kMostOwnKits];
     const int n = kit ? kit_and_its_copies(kit, kits) : 0;
     bool removed = false;
     for (int i = 0; i < n; ++i)
@@ -1226,7 +1229,7 @@ bool insert_kit(uint32_t coll, uint32_t kit)
 
 bool remove_collection_item(uint32_t coll, uint32_t item)
 {
-    uint32_t kits[3];
+    uint32_t kits[1 + kMostOwnKits];
     const int n = kit_and_its_copies(item, kits);
     bool removed = false;
     for (int i = 0; i < n; ++i)

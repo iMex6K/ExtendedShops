@@ -1340,7 +1340,7 @@ bool is_own_code(const void* address)
     // 2026-12-18 12:18:43, grill EAD5F724 on Lucia): asked again with the own kits.
     if (I == g_using_component && c->arg_count >= 3 && c->args && c->result && !(c->result[0] & 0xFF)) {
         const uint64_t asked = c->args[2];
-        uint32_t own[2];
+        uint32_t own[kMostOwnKits];
         const int count = copies_own_kits_of(low(asked), own);
         for (int i = 0; i < count && !(c->result[0] & 0xFF); ++i) {
             c->args[2] = with_low(asked, own[i]);

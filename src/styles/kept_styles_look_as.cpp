@@ -17,6 +17,7 @@
 #include "dev/dev_triggers.hpp"
 #include "dev/ped_fields.hpp"
 #include "dev/test_peds.hpp"
+#include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/mod_files.hpp"
@@ -459,6 +460,8 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
     if (!dev_triggers() || loading || !player.valid() || lead_of_model(model) == Lead::None)
         return;
     const GameCallMark mark("styles", "look as probe");
+    if (!take_request(L"look_as_links.request").empty())
+        find_look_links(player, copies_recent_looks(), &log_line);
     if (p.step == Step::Idle) {
         if (g_state == Dress::Idle && !g_dressing.load() && !shop_menu_open())
             start(host, player, model);

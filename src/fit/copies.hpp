@@ -12,10 +12,12 @@
 // copy; the inventory, the save and the mod's own lists keep the game's kit. The game finds the copy, its parts and
 // the own kits through four lookups the mod answers (copies_hooks.cpp); everything handed to the game lives in memory
 // that is never given back, so it outlives a hot reload. Research: docs/modding-notes.md "Per-character copies".
+#include "game/game_calls.hpp"
 #include "game/hook_tally.hpp"
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace extshops {
@@ -49,8 +51,14 @@ void copies_tick();
 std::vector<uint32_t> copies_take_ready();
 // An own kit of the mod -> the game's kit it stands for; 0 for any other kit. Any thread.
 uint32_t copies_game_kit_of(uint32_t kit);
-// A game kit -> the own kits of the mod that stand for it in looks (up to two, one per body). Any thread.
-int copies_own_kits_of(uint32_t kit, uint32_t (&own)[2]);
+// A game kit -> the own kits of the mod that stand for it in looks (one per body). Any thread.
+int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits]);
+// The lead plays as a character of the big body type: `look` (the lead's look object) draws the lead's garments from
+// their copies for `body` (3 fb1 for Lucia, 4 mb1 for Jason, see reskin.txt); 0 ends it. Any thread.
+void copies_set_lead_body(uintptr_t look, int body);
+// Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
+// 0 neither). Any thread.
+std::vector<std::pair<uintptr_t, int>> copies_recent_looks();
 // The mod shuts down (hot reload or the game closing): the counters go to the log.
 void copies_shutdown();
 

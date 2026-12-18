@@ -57,7 +57,7 @@ constexpr uint8_t kFillKitObjectCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x
 constexpr size_t kRecordSize = 0x58, kPartSize = 184; // a kit record and one of its parts (model at part +8)
 // An own kit's hash is the game kit's hash with these bits flipped, per body: whatever copy of the mod runs (a hot
 // reload) finds the game kit again from it without a list.
-constexpr uint32_t kOwnKitBits[3] = {0, 0x9E3779B9u, 0x7F4A7C15u};
+constexpr uint32_t kOwnKitBits[kRigs] = {0, 0x9E3779B9u, 0x7F4A7C15u, 0x2545F491u, 0x6C8E9CF5u};
 
 using AssetLookup = uint64_t* (*)(uint32_t, void*, uint64_t);
 using ModelData = uint8_t* (*)(uint64_t, uint32_t);
@@ -91,10 +91,18 @@ Fn game_fn(Fn hooked, uint32_t rva)
     return hooked ? hooked : reinterpret_cast<Fn>(g_base + rva);
 }
 
+// The lead's look while it plays as a character of the big body type (copies_set_lead_body): that body's rig.
+std::atomic<uintptr_t> g_lead_look{0};
+std::atomic<int> g_lead_body{0};
+
 int rig_of_look(const uint8_t* look)
 {
     const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
-    return key == kFemaleLookKey ? 1 : key == kMaleLookKey ? 2 : 0;
+    const int rig = key == kFemaleLookKey ? 1 : key == kMaleLookKey ? 2 : 0;
+    const int body = g_lead_body.load(std::memory_order_relaxed);
+    if (rig && body && base_rig(body) == rig && reinterpret_cast<uintptr_t>(look) == g_lead_look.load())
+        return body;
+    return rig;
 }
 
 uint32_t own_kit_hash(uint32_t kit, int rig) { return kit ^ kOwnKitBits[rig]; }
@@ -149,12 +157,12 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
         bool other_body = false;
         for (uint32_t i = 0; i < count && !other_body; ++i) {
             const uint64_t model = model_at(i);
-            other_body = is_other_body_part(model, rig, list.model_of_original[rig].count(model) != 0);
+            other_body = is_other_body_part(model, base_rig(rig), list.copy_rig(model, rig) != 0);
         }
         for (uint32_t i = 0; i < count; ++i) {
             const uint64_t model = model_at(i);
-            const bool has_copy = list.model_of_original[rig].count(model) != 0;
-            uint64_t drawn_model = stand_in_model(model, rig, has_copy, other_body);
+            const bool has_copy = list.copy_rig(model, rig) != 0;
+            uint64_t drawn_model = stand_in_model(model, base_rig(rig), has_copy, other_body);
             if (!drawn_model && has_copy) {
                 if (const CopyEntry* c = list.ready_model(model, rig))
                     drawn_model = c->copy;
@@ -329,8 +337,8 @@ void tell_kit_parts(const CopyList& list, uint32_t store, uint32_t kit, int rig)
         std::memcpy(&count, rec + 8, 4);
         std::memcpy(&parts, rec + 0x10, 8);
         char head[120];
-        std::snprintf(head, sizeof head, "dev: copies: kit %08X on a %s body, record of %08X: ", kit,
-                      rig == 1 ? "female" : "male", at_kit);
+        std::snprintf(head, sizeof head, "dev: copies: kit %08X on a %s body, record of %08X: ", kit, body_word(rig),
+                      at_kit);
         log_write(LogLevel::Debug, LogArea::Fit, nullptr, head + hex_of(rec, kRecordSize));
         for (uint32_t i = 0; parts && i < count && i < 32; ++i) {
             uint8_t part[kPartSize];
@@ -542,7 +550,7 @@ uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
     if (!list)
         return found;
     store &= 0xFF;
-    for (int rig = 1; rig <= 2; ++rig) {
+    for (int rig = 1; rig < kRigs; ++rig) {
         const uint32_t kit = hash ^ kOwnKitBits[rig];
         if (!game_record(store, kit))
             continue;
@@ -555,9 +563,26 @@ uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
     return found;
 }
 
+// The last looks built (developer research for "play as another character": which look is the lead's,
+// dev/ped_fields find_look_links). A word each: look address with the body in the low 2 bits (looks are aligned).
+constexpr size_t kRecentLooks = 32;
+std::atomic<uint64_t> g_recent_looks[kRecentLooks];
+std::atomic<uint32_t> g_recent_next{0};
+
+void note_recent_look(uint8_t* look)
+{
+    const uint64_t word = reinterpret_cast<uint64_t>(look) | uint64_t(rig_of_look(look) & 3);
+    for (const auto& seen : g_recent_looks)
+        if (seen.load(std::memory_order_relaxed) == word)
+            return;
+    g_recent_looks[g_recent_next.fetch_add(1, std::memory_order_relaxed) % kRecentLooks].store(
+        word, std::memory_order_relaxed);
+}
+
 void detour_look_build(void* look)
 {
     GameCallMark mark("fit", "copies: look build");
+    note_recent_look(static_cast<uint8_t*>(look));
     uint8_t* const before = t_look;
     t_look = static_cast<uint8_t*>(look);
     g_orig_look_build(look);
@@ -574,7 +599,7 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
                 own = own_kit_for(*list, store & 0xFF, kit, rig);
     if (!own)
         return g_orig_fill_kit_object(store, kit, part, kit_object);
-    (rig_of_look(t_look) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
+    (base_rig(rig_of_look(t_look)) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
     swap_look_list_entry(t_look, kit, part, own);
     return g_orig_fill_kit_object(store, own, part, kit_object);
 }
@@ -688,13 +713,13 @@ HookTally copies_hook(uintptr_t image_base, std::string& details)
     return placed;
 }
 
-int copies_own_kits_of(uint32_t kit, uint32_t (&own)[2])
+int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits])
 {
     // Only the own kits this copy of the mod made (a map lookup): looks of a copy before a hot reload are built anew
     // by the next dressing. Removals and dressings call this for every kit they touch.
     int n = 0;
     std::lock_guard<SafeMutex> g(g_own_mutex);
-    for (int rig = 1; rig <= 2; ++rig)
+    for (int rig = 1; rig < kRigs && n < kMostOwnKits; ++rig)
         if (const auto it = g_own_names.find(own_kit_hash(kit, rig)); it != g_own_names.end() && it->second == kit)
             own[n++] = it->first;
     return n;
@@ -712,16 +737,31 @@ uint32_t copies_game_kit_of(uint32_t kit)
     const CopyList* list = list_now();
     if (!list || !g_base)
         return 0;
-    for (int rig = 1; rig <= 2; ++rig) {
+    for (int rig = 1; rig < kRigs; ++rig) {
         const uint32_t game = kit ^ kOwnKitBits[rig];
         std::vector<uint64_t> models;
         if (!kit_models(game, models))
             continue;
         for (uint64_t m : models)
-            if (list->model_of_original[rig].count(m) || stand_in_model(m, rig, false, true))
+            if (list->copy_rig(m, rig) || stand_in_model(m, base_rig(rig), false, true))
                 return game;
     }
     return 0;
+}
+
+void copies_set_lead_body(uintptr_t look, int body)
+{
+    copies_parts::g_lead_look.store(body ? look : 0);
+    copies_parts::g_lead_body.store(body > 2 && body < copies_parts::kRigs ? body : 0);
+}
+
+std::vector<std::pair<uintptr_t, int>> copies_recent_looks()
+{
+    std::vector<std::pair<uintptr_t, int>> out;
+    for (const auto& seen : copies_parts::g_recent_looks)
+        if (const uint64_t word = seen.load(std::memory_order_relaxed))
+            out.push_back({uintptr_t(word & ~uint64_t(3)), int(word & 3)});
+    return out;
 }
 
 } // namespace extshops
