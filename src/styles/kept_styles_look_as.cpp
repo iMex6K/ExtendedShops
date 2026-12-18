@@ -407,6 +407,7 @@ void hold_size(const std::vector<std::string>& words, uint64_t now)
 {
     LookAs& p = g_look_as;
     p.size_hold = SizeHold{};
+    p.size_test.found.clear(); // places named by an earlier request are not held on
     uint64_t seconds = 60;
     for (size_t i = 0; i < words.size(); ++i) {
         if (words[i] == "factor" && i + 1 < words.size())
