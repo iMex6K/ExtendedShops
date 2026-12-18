@@ -20,7 +20,8 @@ and size while it stays the lead (character, weapons, wheel, saves)? Runs only w
    for places holding its size (or size minus one) and tests those instead.
    `look_as_size_hold.request` (`factor F`, default 1.06; `seconds S`, default 60; `direct`) then holds that size on
    the lead for a walk test: the found places get F x their value (written again if the game puts them back); with
-   `direct`, or when no place was found, the ped's own size fields are written every tick; `place <hex> <hex>` adds
+   `direct`, or when no place was found, the ped's own size fields are written every tick; `once` writes them once and only watches whether the
+   game puts them back (the log counts the writes); `place <hex> <hex>` adds
    a place to hold by hand (offset in the ped, offset in the block its pointer leads to). At the end, a stop or a
    reload the old values go back.
 2. `look_as_apply.request`: `kits <hex> ...` puts these kits of the character on the lead (the lead's kit of the same

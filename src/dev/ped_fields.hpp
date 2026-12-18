@@ -79,6 +79,8 @@ struct SizeHold {
     float direct_old[2] = {0.0f, 0.0f};
     uint64_t until = 0, told = 0;
     int rewrites = 0;
+    bool once = false;     // the ped's own fields are written once, then only watched (does the game put them back?)
+    int direct_writes = 0; // how often the ped's own fields had to be written (2 = once each: the game left them)
 };
 void start_size_hold(SizeHold& h, const SizeTest& t, EntityHandle lead, uint64_t now, uint64_t ms,
                      void (*log)(const std::string&));

@@ -433,7 +433,12 @@ void write_hold(SizeHold& h, EntityHandle lead)
     for (int i = 0; i < 2; ++i)
         if (float* at = size_field(lead, i)) {
             const float want = (h.direct_old[i] + 1.0f) * h.factor - 1.0f;
+            float now = 0.0f;
+            std::memcpy(&now, at, 4);
+            if (std::fabs(now - want) <= 1e-5f || (h.once && h.direct_writes >= 2))
+                continue;
             write_game_memory(at, &want, 4);
+            ++h.direct_writes;
         }
 }
 } // namespace
@@ -466,7 +471,9 @@ bool size_hold_step(SizeHold& h, EntityHandle lead, uint64_t now, void (*log)(co
     write_hold(h, lead);
     if (now - h.told >= 2000) {
         h.told = now;
-        say(log, "size hold: size factor - 1 = %.4f, places written back %d times", size_of(lead), h.rewrites);
+        say(log,
+            "size hold: size factor - 1 = %.4f, places written back %d times, the ped's own fields written %d times",
+            size_of(lead), h.rewrites, h.direct_writes);
     }
     return now >= h.until;
 }
