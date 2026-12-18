@@ -112,6 +112,7 @@ Restart needed: yes
 - Fixed the character's own eyebrows and lashes missing after buying and removing a brow or lash style at the barber
 - Fixed the Remove Makeup prompt disappearing from a worn make-up tile after a purchase
 - Fixed a hairstyle or beard bought from the game's own list being paid for but not applied while a leftover NPC style of that kind was still in the save
+- Fixed the character's own lashes flickering off and on after a barber visit
 - Fixed Lucia's grill colours of Panels, Bejeweled, Window Frame and Canine Panels all looking the same gold
 
 - **Fitting Styles**
