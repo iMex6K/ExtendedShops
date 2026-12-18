@@ -284,6 +284,121 @@ bool show_layers_in_levels(uint8_t* part)
     return true;
 }
 
+// The big female body (fb1) has two zones the lead's body (fr1) lacks, at the upper chest left and right of the
+// breastbone: 23 where fr1 has 10, 24 where fr1 has 13, 15 and 16 (vertex pairs of hand_fr1/hand_fb1). Garments made
+// for fr1 never hide them, so under a T-shirt worn below a jacket or open shirt (its under-layer variant hides the
+// body and lies behind the big body there) two skin windows showed beside a dark strap (play-as, 2026-12-19).
+constexpr uint32_t kBodyLayer = 0xB4D9D470;
+struct BigBodyZone {
+    uint8_t zone;
+    uint8_t lead_zones[3];
+};
+constexpr BigBodyZone kBigFemaleZones[] = {{23, {10, 10, 10}}, {24, {13, 15, 16}}};
+std::atomic<bool> g_big_body_zones{true};                           // developer research: off for a comparison
+std::map<std::pair<uint64_t, uint32_t>, uint8_t*> g_big_zone_lists; // game list and count -> own list (g_shown_mutex)
+
+bool is_zone_hidden(const uint8_t* bits, unsigned zone) { return (bits[zone >> 3] >> (zone & 7)) & 1; }
+
+// The big body's own zones hidden where a garment hides the lead body's zones at the same place; true when changed
+bool hide_big_body_zones(uint8_t* bits)
+{
+    bool changed = false;
+    for (const BigBodyZone& z : kBigFemaleZones) {
+        if (is_zone_hidden(bits, z.zone))
+            continue;
+        bool all = true;
+        for (uint8_t lead : z.lead_zones)
+            all = all && is_zone_hidden(bits, lead);
+        if (all) {
+            bits[z.zone >> 3] |= uint8_t(1u << (z.zone & 7));
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+// A part's body hides (+0x60 entries and the levels' items under +0x78) widened to the big body's own zones; true when
+// the part now points at own lists. Rig 3 (fb1) only: mb1 has the same zones as mr1.
+bool hide_big_body_zones_in_part(uint8_t* part, int rig)
+{
+    if (rig != 3 || !g_big_body_zones.load(std::memory_order_relaxed))
+        return false;
+    std::lock_guard<SafeMutex> g(g_shown_mutex);
+    bool done = false;
+    uint64_t list_at = 0;
+    uint16_t count = 0;
+    std::memcpy(&list_at, part + 0x60, 8);
+    std::memcpy(&count, part + 0x68, 2);
+    if (list_at && count && count <= 64) {
+        uint8_t*& own = g_big_zone_lists[{list_at, count}];
+        if (!own) {
+            std::vector<uint8_t> list(size_t(count) * kHideEntrySize);
+            bool changed = false;
+            if (read_record(reinterpret_cast<const uint8_t*>(list_at), list.size(), list.data()))
+                for (uint16_t i = 0; i < count; ++i) {
+                    uint8_t* const entry = list.data() + size_t(i) * kHideEntrySize;
+                    uint32_t layer = 0;
+                    std::memcpy(&layer, entry, 4);
+                    if (layer == kBodyLayer && hide_big_body_zones(entry + 4))
+                        changed = true;
+                }
+            own = changed ? lasting_bytes(list.size()) : reinterpret_cast<uint8_t*>(uintptr_t(list_at));
+            if (changed && own)
+                std::memcpy(own, list.data(), list.size());
+        }
+        if (own && reinterpret_cast<uintptr_t>(own) != list_at) {
+            const uint64_t own_at = reinterpret_cast<uintptr_t>(own);
+            std::memcpy(part + 0x60, &own_at, 8);
+            done = true;
+        }
+    }
+    constexpr size_t kLevelEntrySize = 0x20;
+    std::memcpy(&list_at, part + 0x78, 8);
+    std::memcpy(&count, part + 0x80, 2);
+    if (list_at && count && count <= 64) {
+        uint8_t*& own = g_big_zone_lists[{list_at, 0x10000u + count}];
+        if (!own) {
+            std::vector<uint8_t> list(size_t(count) * kLevelEntrySize);
+            bool changed = false;
+            if (read_record(reinterpret_cast<const uint8_t*>(list_at), list.size(), list.data()))
+                for (uint16_t i = 0; i < count; ++i) {
+                    uint8_t* const entry = list.data() + size_t(i) * kLevelEntrySize;
+                    uint32_t layer = 0;
+                    uint64_t items_at = 0;
+                    uint16_t items = 0;
+                    std::memcpy(&layer, entry, 4);
+                    std::memcpy(&items_at, entry + 0x10, 8);
+                    std::memcpy(&items, entry + 0x18, 2);
+                    if (layer != kBodyLayer || !items_at || !items || items > 8)
+                        continue;
+                    std::vector<uint8_t> item_bytes(size_t(items) * kHideEntrySize);
+                    if (!read_record(reinterpret_cast<const uint8_t*>(items_at), item_bytes.size(), item_bytes.data()))
+                        continue;
+                    bool items_changed = false;
+                    for (uint16_t k = 0; k < items; ++k)
+                        items_changed =
+                            hide_big_body_zones(item_bytes.data() + size_t(k) * kHideEntrySize + 4) || items_changed;
+                    uint8_t* const own_items = items_changed ? lasting_bytes(item_bytes.size()) : nullptr;
+                    if (!own_items)
+                        continue;
+                    std::memcpy(own_items, item_bytes.data(), item_bytes.size());
+                    const uint64_t own_items_at = reinterpret_cast<uintptr_t>(own_items);
+                    std::memcpy(entry + 0x10, &own_items_at, 8);
+                    changed = true;
+                }
+            own = changed ? lasting_bytes(list.size()) : reinterpret_cast<uint8_t*>(uintptr_t(list_at));
+            if (changed && own)
+                std::memcpy(own, list.data(), list.size());
+        }
+        if (own && reinterpret_cast<uintptr_t>(own) != list_at) {
+            const uint64_t own_at = reinterpret_cast<uintptr_t>(own);
+            std::memcpy(part + 0x78, &own_at, 8);
+            done = true;
+        }
+    }
+    return done;
+}
+
 // The own record for a game record whose copies are known: nullptr when nothing of it is drawn from a copy
 uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int rig, const uint8_t* game,
                          const OwnKit& before, bool& waiting, int depth)
@@ -340,6 +455,8 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
             if (rig > 2 && show_layers_in_part(own_parts.data() + size_t(i) * kPartSize))
                 drawn = true;
             if (rig > 2 && show_layers_in_levels(own_parts.data() + size_t(i) * kPartSize))
+                drawn = true;
+            if (hide_big_body_zones_in_part(own_parts.data() + size_t(i) * kPartSize, rig))
                 drawn = true;
             // developer research: the part's lists per layer at +0x78 and +0x50 left empty
             if (rig > 2 && g_empty_lists.load(std::memory_order_relaxed)) {
@@ -1037,6 +1154,12 @@ void copies_swap_part_model(uint64_t from, uint64_t to)
     copies_parts::g_swap_to.store(to);
     copies_parts::g_swap_from.store(from);
     copies_parts::g_ready_generation.fetch_add(1, std::memory_order_acq_rel); // own kits are made anew
+}
+
+void copies_hide_big_body_zones(bool on)
+{
+    copies_parts::g_big_body_zones.store(on);
+    copies_parts::g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
 }
 
 void copies_empty_part_lists(int which)
