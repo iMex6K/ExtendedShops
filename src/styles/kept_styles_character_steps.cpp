@@ -169,6 +169,15 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model)
 namespace {
 
 void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>& removed);
+
+// The own brow and lash kits a shop's remove gave back, to be put on anew once the make-up's removal is worked off
+struct OwnFaceRenew {
+    uint32_t model = 0;
+    std::vector<uint32_t> kits;
+    uint64_t at = 0;
+};
+OwnFaceRenew g_own_face_renew;
+constexpr uint64_t kOwnFaceRenewMs = 700;
 } // namespace
 
 namespace kept_styles_parts {
@@ -231,7 +240,28 @@ void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>
             renew.push_back(kit);
     log("the shop's remove took a make-up with brows or lashes: %zu own base kits go back on", face.size());
     start_dressing(ped, model, true);
+    // The game works the make-up's removal off a moment after that look went on (round 19, 18:25:32: the own kit
+    // was worn, "0 put on anew", no brows): one more look a moment later puts the own kits on anew.
+    g_own_face_renew = {model, face, GetTickCount64() + kOwnFaceRenewMs};
 }
+} // namespace
+
+void renew_own_face_after_remove(EntityHandle ped)
+{
+    if (!g_own_face_renew.at || GetTickCount64() < g_own_face_renew.at || g_state == Dress::Loading)
+        return;
+    const OwnFaceRenew job = std::move(g_own_face_renew);
+    g_own_face_renew = {};
+    if (!ped.valid() || job.model != g_player_model.load(std::memory_order_relaxed))
+        return;
+    g_renew_on_apply[job.model] = job.kits;
+    g_put_on_extra.insert(g_put_on_extra.end(), job.kits.begin(), job.kits.end());
+    log("own brows and lashes after the shop's remove: %zu kits put on anew now that the make-up is off",
+        job.kits.size());
+    start_dressing(ped, job.model, true);
+}
+
+namespace {
 
 // The kits the player wore as the shop visit began: read every second while no style shown in a shop counts as
 // shown any more (kVisitMs), kept as they were from the first preview on, so a preview still on as the shop closes

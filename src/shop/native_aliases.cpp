@@ -681,16 +681,16 @@ void learn_add_record_type(uint64_t list)
 std::atomic<uint64_t> g_trace_until{0};
 std::atomic<int> g_trace_lines{0};
 
-// The transaction info's first 12 cells, and 8 cells behind each that points to readable memory.
-void log_transaction_info(const uint64_t* info)
+// The first 12 cells of a record the game hands over (`what` names it), and 8 cells behind each that points to
+// readable memory.
+void log_record_cells(const char* what, const uint64_t* info)
 {
     if (!readable(info, 12 * sizeof(uint64_t)))
         return;
     char line[260];
     for (int i = 0; i < 12; ++i) {
         const uint64_t v = info[i];
-        int len =
-            std::snprintf(line, sizeof line, "dev: trace: transaction info cell %d: %llX", i, (unsigned long long)v);
+        int len = std::snprintf(line, sizeof line, "dev: trace: %s cell %d: %llX", what, i, (unsigned long long)v);
         const auto* behind = reinterpret_cast<const uint64_t*>(v);
         if (v > 0x10000 && readable(behind, 8 * sizeof(uint64_t)))
             for (int j = 0; j < 8 && len > 0 && len < static_cast<int>(sizeof line) - 20; ++j)
@@ -734,7 +734,15 @@ void trace_call(size_t site, const NativeCallContext* c)
     // What a shop purchase tells the transaction (price, source) before it is applied: to build one for a kept
     // random look the way the shop does.
     if (std::strstr(name, "SET_TRANSACTION") && n > 1 && c->args[1] > 0x10000)
-        log_transaction_info(reinterpret_cast<const uint64_t*>(c->args[1]));
+        log_record_cells("transaction info", reinterpret_cast<const uint64_t*>(c->args[1]));
+    // What the shop hands over with the look it dresses the player from after a purchase: a style of the bought kind
+    // came back from there although the look itself held none (round 19, 18:29:21.986, beard 24ADB8C0).
+    if (std::strstr(name, "ADD_INVENTORY_ITEM_TO_PED") && n > 3 && c->args[3] > 0x10000) {
+        std::snprintf(line, sizeof line, "dev: trace: its fifth argument: %llX",
+                      n > 4 ? static_cast<unsigned long long>(c->args[4]) : 0ull);
+        g_dev_log(line);
+        log_record_cells("dressing list", reinterpret_cast<const uint64_t*>(c->args[3]));
+    }
 }
 
 // Research: every call the game makes about one style (the first NPC styles a shop previews while the price range
@@ -946,7 +954,6 @@ bool is_own_code(const void* address)
     if (I == g_add_to_ped && c->arg_count >= 3 && c->args) {
         // the look's own styles first, then the tied-back hair of the tattoo studio has the last word on the hair
         refresh_shop_look(c->args[0], c->args[1], low(c->args[2]));
-        keep_held_tile_look_plain(low(c->args[2]));
         note_shop_look_put_on(c->args[0], c->args[1], low(c->args[2]));
         before_ped_dressed(low(c->args[2]));
         before_player_dressed(c->args[0], c->args[1], low(c->args[2]));

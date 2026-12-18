@@ -1096,34 +1096,6 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
 
 } // namespace
 
-// The look of the tile a brow or lash style was just removed on is filled plain (on_preview_collection), yet the
-// tile showed no brows until the player left it (round 17, 17:27:07, "1 own brow and lash kits put in"). Right
-// before the game puts that look on, the removed style leaves it once more and the character's own kits go in last.
-void keep_held_tile_look_plain(uint32_t coll)
-{
-    if (!coll || g_dressing.load(std::memory_order_relaxed) || !in_style_shop() || !outfit_calls_ready())
-        return;
-    uint32_t first = 0;
-    {
-        std::lock_guard<SafeMutex> fg(g_filled_mutex);
-        if (const auto it = g_filled.find(coll); it != g_filled.end())
-            first = it->second.first_kit;
-    }
-    if (!remove_prompt_holds_tile(first))
-        return;
-    const bool was = g_dressing.exchange(true);
-    const bool was_in = remove_collection_item(coll, first);
-    size_t own_in = 0;
-    for (uint32_t own : base_face_kits_for(g_player_model.load(std::memory_order_relaxed), {first}))
-        own_in += insert_kit(coll, own) ? 1 : 0;
-    g_dressing = was;
-    static std::atomic<int> lines{0};
-    if (lines.fetch_add(1) < 20)
-        log("shop look %08X of the tile make-up %08X was removed on is put on: the make-up was %s it, %zu own brow "
-            "and lash kits put in last",
-            coll, first, was_in ? "back in" : "not in", own_in);
-}
-
 void before_look_kits_fetched(uint32_t coll)
 {
     uint32_t in = 0;

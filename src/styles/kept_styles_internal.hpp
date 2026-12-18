@@ -274,6 +274,7 @@ uint8_t style_face_parts(const std::vector<uint32_t>& kits);
 // Takes the character's base lashes (face bit 1) and brows (bit 2) out of a look; answers how many were in it
 size_t leave_base_face_kits_out(uint32_t coll, uint8_t face);
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false);
+void renew_own_face_after_remove(EntityHandle ped); // kept_styles_character_steps.cpp, a tick step
 // Kits just taken off the player: dressings of the next seconds leave them out of their copy of the ped, which the
 // game has not worked the removal into yet. Script thread only.
 void note_just_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
