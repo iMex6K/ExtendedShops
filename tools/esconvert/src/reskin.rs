@@ -243,6 +243,14 @@ pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -
     let mut rep = Report::default();
     let list = models(d, virt)?;
     let mut own_total = 0.0;
+    // only a garment is changed: a model with weight on bones outside the ped skeleton somewhere (teeth, eyes,
+    // brows, piercings have none and keep their skin; round 21 reskinned them too)
+    let garment = list.iter().any(|m| {
+        m.streams.iter().any(|s| (0..s.n).any(|v| s.skin(d, v).iter().any(|(j, w)| *w > 0 && m.bones.get(*j).is_some_and(|h| !skeleton.contains(h)))))
+    });
+    if !garment {
+        return Ok(rep);
+    }
     for m in &list {
         // new skin per vertex, by bone hash
         let mut new_skins: Vec<Vec<Vec<(u32, u8)>>> = Vec::new();
@@ -310,6 +318,23 @@ pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -
     }
     rep.own_share_before = if rep.vertices > 0 { own_total / rep.vertices as f64 } else { 0.0 };
     Ok(rep)
+}
+
+/// Developer proof that a copy is drawn: every vertex of the model F times as far from the model's origin (the
+/// buffers' position scale and offset times F), so the garment shows clearly bigger in the game.
+pub fn grow(d: &mut [u8], virt: usize, f: f64) -> Result<usize> {
+    let mut done: HashSet<usize> = HashSet::new();
+    for m in models(d, virt)? {
+        for s in &m.streams {
+            if !done.insert(s.base) { continue; }
+            for at in [0x60, 0x64, 0x68, 0x70, 0x74, 0x78] {
+                let a = s.base + at;
+                let v = f32::from_le_bytes(d[a..a + 4].try_into()?) as f64 * f;
+                d[a..a + 4].copy_from_slice(&(v as f32).to_le_bytes());
+            }
+        }
+    }
+    Ok(done.len())
 }
 
 /// The `most` heaviest bones, heaviest first, as bytes that add up to 255.

@@ -58,9 +58,12 @@ pub fn copy_name(stem: &str, rig: u8) -> Option<String> {
 /// name has no lead body tag.
 pub fn body_copy_name(stem: &str, body: &str) -> Option<String> {
     let (at, _) = body_tag(stem)?;
-    let tag = match body { "fb1" => "fy1", "mb1" => "my1", _ => return None };
+    // the letter changes with the converter's build: a copy made anew gets a name the game has not loaded yet (round
+    // 21: the game kept drawing the first copy of the same name after a re-run)
+    let letter = ['y', 'z', 'w', 'v', 'u'][(crate::CONVERTER_BUILD % 5) as usize];
+    let tag = match body { "fb1" => format!("f{letter}1"), "mb1" => format!("m{letter}1"), _ => return None };
     let mut s = stem.to_string();
-    s.replace_range(at..at + 3, tag);
+    s.replace_range(at..at + 3, &tag);
     Some(s)
 }
 
@@ -225,10 +228,11 @@ mod tests {
 
     #[test]
     fn body_names() {
-        assert_eq!(body_copy_name("tshirtcrewneck_fr1_041_regular_cc_un_short_full", "fb1").as_deref(),
-            Some("tshirtcrewneck_fy1_041_regular_cc_un_short_full"));
-        assert_eq!(body_copy_name("shirtcasual_mr1_001_slim_c_oc_un_long_full", "mb1").as_deref(),
-            Some("shirtcasual_my1_001_slim_c_oc_un_long_full"));
+        let l = ['y', 'z', 'w', 'v', 'u'][(crate::CONVERTER_BUILD % 5) as usize];
+        assert_eq!(body_copy_name("tshirtcrewneck_fr1_041_regular_cc_un_short_full", "fb1"),
+            Some(format!("tshirtcrewneck_f{l}1_041_regular_cc_un_short_full")));
+        assert_eq!(body_copy_name("shirtcasual_mr1_001_slim_c_oc_un_long_full", "mb1"),
+            Some(format!("shirtcasual_m{l}1_001_slim_c_oc_un_long_full")));
         assert_eq!(body_copy_name("teethmodular_x", "fb1"), None);
     }
 

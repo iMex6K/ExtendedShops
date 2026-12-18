@@ -457,8 +457,10 @@ void body_request(EntityHandle player, const std::vector<std::string>& words)
         return i < words.size() ? (words[i] == "fb1" ? 3 : words[i] == "mb1" ? 4 : 0) : 0;
     };
     if (words[0] == "fit" && body_of(1)) {
-        tell("body: fitting the lead's garments to %s: %s", words[1].c_str(),
-             copies_fit_clothes_for_body(player, body_of(1), "the probe") ? "started" : "nothing to fit or busy");
+        // "fit fb1 grow 1.2": the copies made bigger, to see that the game draws them
+        const float grow = words.size() >= 4 && words[2] == "grow" ? std::strtof(words[3].c_str(), nullptr) : 0.0f;
+        tell("body: fitting the lead's garments to %s%s: %s", words[1].c_str(), grow > 0.0f ? " (grown)" : "",
+             copies_fit_clothes_for_body(player, body_of(1), "the probe", grow) ? "started" : "nothing to fit or busy");
     } else if (words[0] == "kit" && words.size() >= 3 && body_of(2)) {
         const uint32_t kit = static_cast<uint32_t>(std::strtoul(words[1].c_str(), nullptr, 16));
         copies_set_lead_body(kit, body_of(2));
@@ -467,7 +469,7 @@ void body_request(EntityHandle player, const std::vector<std::string>& words)
         copies_set_lead_body(0, 0);
         tell("body: no look draws body copies");
     } else {
-        tell("body: request not understood (fit fb1|mb1, kit <hex> fb1|mb1, off)");
+        tell("body: request not understood (fit fb1|mb1 [grow F], kit <hex> fb1|mb1, off)");
     }
 }
 

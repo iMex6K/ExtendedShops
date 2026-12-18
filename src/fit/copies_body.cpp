@@ -125,7 +125,7 @@ std::vector<std::string> body_copy_lines()
 namespace extshops {
 using namespace copies_parts;
 
-bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name)
+bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name, float grow)
 {
     const char* const word = body_name(body);
     if (!word || g_run.process || !list_now())
@@ -153,7 +153,10 @@ bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string&
     for (uint64_t m : wanted)
         fprintf(f, "%016llX %s\n", static_cast<unsigned long long>(m), word);
     fclose(f);
-    g_run.process = convert_start_into(wide(body_dir()), L"--reskin-list \"" + wide(list) + L"\"");
+    std::wstring extra = L"--reskin-list \"" + wide(list) + L"\"";
+    if (grow > 0.0f)
+        extra += L" --reskin-grow " + std::to_wstring(grow);
+    g_run.process = convert_start_into(wide(body_dir()), extra);
     if (!g_run.process)
         return false; // another run is going: asked again at the next event
     for (uint64_t m : wanted)

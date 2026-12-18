@@ -60,7 +60,8 @@ void copies_set_lead_body(uint32_t marker_kit, int body);
 // The lead plays as a character of the big body type `body` (3, 4): its garments without a copy for that body yet are
 // fitted to it in the background (esconvert, a busy notice with the character's `name`); the copies join the list
 // when the run ends. Game thread. False: nothing to fit, or another run is going (ask again at the next event).
-bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name);
+// `grow` (developer, 0 = off): the copies are made that many times bigger, to see that the game draws them.
+bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name, float grow = 0.0f);
 // Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
 // 0 neither). Any thread.
 std::vector<std::pair<uintptr_t, int>> copies_recent_looks();
