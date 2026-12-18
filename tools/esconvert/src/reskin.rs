@@ -1,0 +1,318 @@
+//! Clothing for another body: a garment follows a body shape only through the body-morph bones of the ped skeleton
+//! (BM_*, MH_*, SEC_*), which the character's controls move. Many garments of the leads hang mostly on their own
+//! garment bones instead (GM_*, not in the ped skeleton: a T-shirt 90 %), so on a bigger body the body grows through
+//! them (holes). Here such vertices take the weights of the body under them: the inverse-distance blend of the four
+//! nearest vertices of the target rig's nude body, in the share the garment's own bones had. The bones that come in
+//! take the palette places of garment bones no vertex uses any more, so the file keeps its size and layout.
+
+use crate::Res;
+use anyhow::{ensure, Context, Result};
+use std::collections::{HashMap, HashSet};
+
+type V3 = [f64; 3];
+
+/// One vertex stream of a model: where its positions, weights and indices are.
+struct Stream {
+    base: usize,
+    pos: usize,
+    n: usize,
+    off: V3,
+    scale: V3,
+    axes: [usize; 3],
+    // up to 8 bones a vertex: weights in slots 16 and 17 (4 x u8 each, together 255), their palette places in slots
+    // 20 and 21: 4 x u8 each, or 16 bytes = 4 x u32 (slot 21: the place; slot 20: the place in the low byte, other
+    // data in the upper three, kept). Slot 16 goes with 20 and 17 with 21 (nearest-bone check on bodies and garments).
+    pairs: Vec<(usize, usize, Wide)>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Wide { No, LowByte, Whole }
+
+/// A model: its bone palette (hashes, at `palette`) and its streams.
+struct Model {
+    palette: usize,
+    bones: Vec<u32>,
+    streams: Vec<Stream>,
+}
+
+fn models(d: &[u8], virt: usize) -> Result<Vec<Model>> {
+    let r = Res { d, virt };
+    let root = 0x5000_0000u64;
+    let mut out = Vec::new();
+    let ptrs = r.q(root, 0x30)?;
+    for i in 0..r.u16(root, 0x38)? as usize {
+        let dr = r.q(ptrs, 8 * i)?;
+        for lod in 0..4 {
+            let ml = r.q(dr, 0x50 + 8 * lod)?;
+            if ml == 0 { continue; }
+            let mp = r.q(ml, 0)?;
+            for mi in 0..r.u16(ml, 8)? as usize {
+                let m = r.q(mp, 8 * mi)?;
+                let nb = r.u16(m, 0x14)? as usize;
+                let bl = r.q(m, 0x28)?;
+                if bl == 0 || !matches!(bl >> 28, 5 | 6) || nb == 0 { continue; }
+                let palette = r.at(bl)?;
+                let bones = (0..nb).map(|k| r.u32(bl, 4 * k)).collect::<Result<Vec<_>>>()?;
+                let gp = r.q(m, 8)?;
+                let mut streams = Vec::new();
+                for gi in 0..r.u16(m, 0x10)? as usize {
+                    if let Ok(s) = stream(&r, r.q(gp, 8 * gi)?) { streams.push(s); }
+                }
+                out.push(Model { palette, bones, streams });
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn stream(r: &Res, g: u64) -> Result<Stream> {
+    let vb = r.q(g, 8)?;
+    let data = r.q(vb, 0x18)?;
+    let decl = r.q(vb, 0x40)?;
+    let da = r.at(decl)?;
+    let mut offs = [0usize; 52];
+    let mut sizes = [0u8; 52];
+    for k in 0..52 {
+        offs[k] = r.u32(decl, 4 * k)? as usize;
+        sizes[k] = r.d[da + 0xD0 + k];
+    }
+    ensure!(sizes[0] == 8, "position format not supported");
+    let axes = match r.u32(data, 0x6C)? { 0 => [2, 1, 0], 1 => [2, 0, 1], 2 => [0, 1, 2], m => anyhow::bail!("axis order {m}") };
+    let next = (0..52).filter(|&k| sizes[k] != 0 && offs[k] > offs[0]).map(|k| offs[k]).min().context("no slot after positions")?;
+    let mut pairs = Vec::new();
+    for (ws, is) in [(16, 20), (17, 21)] {
+        if sizes[ws] != 4 { continue; }
+        let wide = match (sizes[is], is) { (4, _) => Wide::No, (16, 20) => Wide::LowByte, (16, _) => Wide::Whole, _ => anyhow::bail!("index slot {is} has {} bytes", sizes[is]) };
+        pairs.push((offs[ws], offs[is], wide));
+    }
+    ensure!(!pairs.is_empty(), "no weights");
+    Ok(Stream {
+        base: r.at(data)?,
+        pos: offs[0],
+        n: (next - offs[0]) / 8,
+        off: [r.f32(data, 0x60)? as f64, r.f32(data, 0x64)? as f64, r.f32(data, 0x68)? as f64],
+        scale: [r.f32(data, 0x70)? as f64, r.f32(data, 0x74)? as f64, r.f32(data, 0x78)? as f64],
+        axes,
+        pairs,
+    })
+}
+
+impl Stream {
+    fn position(&self, d: &[u8], v: usize) -> V3 {
+        let a = self.base + self.pos + 8 * v;
+        let q = u64::from_le_bytes(d[a..a + 8].try_into().unwrap());
+        let f = [((q >> 8) & 0xFF_FFFF) as f64, ((((q >> 32) & 0xFFFF) << 8) | (q & 0xFF)) as f64, (q >> 48) as f64];
+        let mut p = [0.0; 3];
+        for k in 0..3 { p[self.axes[k]] = f[k] * self.scale[k] + self.off[k]; }
+        p
+    }
+    fn index(&self, d: &[u8], pair: usize, v: usize, c: usize) -> usize {
+        let (_, at, wide) = self.pairs[pair];
+        match wide {
+            Wide::No => d[self.base + at + 4 * v + c] as usize,
+            Wide::LowByte => d[self.base + at + 16 * v + 4 * c] as usize,
+            Wide::Whole => {
+                let a = self.base + at + 16 * v + 4 * c;
+                u32::from_le_bytes(d[a..a + 4].try_into().unwrap()) as usize
+            }
+        }
+    }
+    /// (palette place, weight 0..255) of a vertex.
+    fn skin(&self, d: &[u8], v: usize) -> Vec<(usize, u8)> {
+        let mut out = Vec::new();
+        for (k, (w, _, _)) in self.pairs.iter().enumerate() {
+            for c in 0..4 {
+                let x = d[self.base + w + 4 * v + c];
+                if x != 0 { out.push((self.index(d, k, v, c), x)); }
+            }
+        }
+        out
+    }
+    fn write(&self, d: &mut [u8], v: usize, skin: &[(usize, u8)]) {
+        for (k, (w, at, wide)) in self.pairs.iter().enumerate() {
+            for c in 0..4 {
+                let (j, x) = skin.get(4 * k + c).copied().unwrap_or((0, 0));
+                d[self.base + w + 4 * v + c] = x;
+                match wide {
+                    Wide::No => d[self.base + at + 4 * v + c] = j as u8,
+                    Wide::LowByte => d[self.base + at + 16 * v + 4 * c] = j as u8,
+                    Wide::Whole => {
+                        let a = self.base + at + 16 * v + 4 * c;
+                        d[a..a + 4].copy_from_slice(&(j as u32).to_le_bytes());
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The nude body of a rig: its vertices with their weights by bone hash, and a grid to find the nearest ones.
+pub struct Body {
+    points: Vec<V3>,
+    weights: Vec<Vec<(u32, f64)>>,
+    grid: HashMap<(i32, i32, i32), Vec<u32>>,
+}
+
+const CELL: f64 = 0.04;
+
+fn cell(p: &V3) -> (i32, i32, i32) { ((p[0] / CELL).floor() as i32, (p[1] / CELL).floor() as i32, (p[2] / CELL).floor() as i32) }
+
+impl Body {
+    /// From the body parts' files (hand_<rig>_000_nude_cull = torso and arms, feet_<rig>_000_nude_cull = legs).
+    pub fn read(parts: &[(&[u8], usize)]) -> Result<Body> {
+        let mut b = Body { points: Vec::new(), weights: Vec::new(), grid: HashMap::new() };
+        for (d, virt) in parts {
+            // the first LOD is enough to know which bones carry the skin where
+            for m in models(d, *virt)?.into_iter().take(1) {
+                for s in &m.streams {
+                    for v in 0..s.n {
+                        let w = s.skin(d, v).into_iter().filter_map(|(j, w)| m.bones.get(j).map(|h| (*h, w as f64 / 255.0))).collect();
+                        let p = s.position(d, v);
+                        b.grid.entry(cell(&p)).or_default().push(b.points.len() as u32);
+                        b.points.push(p);
+                        b.weights.push(w);
+                    }
+                }
+            }
+        }
+        ensure!(!b.points.is_empty(), "the body has no skinned vertices");
+        Ok(b)
+    }
+
+    /// The nearest `k` body vertices with their distances (searching rings of cells outwards).
+    fn nearest(&self, p: &V3, k: usize) -> Vec<(f64, usize)> {
+        let c = cell(p);
+        let mut found: Vec<(f64, usize)> = Vec::new();
+        for ring in 0..8i32 {
+            for x in -ring..=ring {
+                for y in -ring..=ring {
+                    for z in -ring..=ring {
+                        if x.abs().max(y.abs()).max(z.abs()) != ring { continue; }
+                        if let Some(list) = self.grid.get(&(c.0 + x, c.1 + y, c.2 + z)) {
+                            for &i in list {
+                                let q = &self.points[i as usize];
+                                let dd = ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt();
+                                found.push((dd, i as usize));
+                            }
+                        }
+                    }
+                }
+            }
+            // everything within `ring` cells is found; stop once the k-th is nearer than that
+            if found.len() >= k {
+                found.sort_by(|a, b| a.0.total_cmp(&b.0));
+                if found[k - 1].0 <= ring as f64 * CELL { found.truncate(k); return found; }
+            }
+        }
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found.truncate(k);
+        found
+    }
+
+    /// The body's weights at a point: inverse-distance blend of the four nearest vertices.
+    fn weights_at(&self, p: &V3) -> Vec<(u32, f64)> {
+        let mut acc: HashMap<u32, f64> = HashMap::new();
+        let near = self.nearest(p, 4);
+        let ws: Vec<f64> = near.iter().map(|(d, _)| 1.0 / d.max(1e-4).powi(2)).collect();
+        let sum: f64 = ws.iter().sum();
+        for ((_, i), w) in near.iter().zip(ws) {
+            for (h, x) in &self.weights[*i] { *acc.entry(*h).or_default() += x * w / sum; }
+        }
+        acc.into_iter().collect()
+    }
+}
+
+#[derive(Default, Debug)]
+pub struct Report {
+    pub vertices: usize,
+    pub moved: usize,           // vertices that took body weights
+    pub own_share_before: f64,  // weight on garment-own bones, all vertices
+    pub models_skipped: usize,  // palette too small for the bones needed (model left as it was)
+    pub bones_dropped: usize,   // light bones left out so the rest fit the palette
+}
+
+/// Rewrites the weights of a garment so it follows the body's shape bones. `skeleton` = bone hashes of the ped
+/// skeleton (bones not in it are the garment's own).
+pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -> Result<Report> {
+    let mut rep = Report::default();
+    let list = models(d, virt)?;
+    let mut own_total = 0.0;
+    for m in &list {
+        // new skin per vertex, by bone hash
+        let mut new_skins: Vec<Vec<Vec<(u32, u8)>>> = Vec::new();
+        let mut used: HashSet<u32> = HashSet::new();
+        for s in &m.streams {
+            let mut skins = Vec::with_capacity(s.n);
+            for v in 0..s.n {
+                let old = s.skin(d, v);
+                let mut own = 0.0;
+                let mut kept: HashMap<u32, f64> = HashMap::new();
+                for (j, w) in &old {
+                    let h = m.bones.get(*j).copied().unwrap_or(0);
+                    let w = *w as f64 / 255.0;
+                    if skeleton.contains(&h) { *kept.entry(h).or_default() += w; } else { own += w; }
+                }
+                own_total += own;
+                rep.vertices += 1;
+                if own > 0.0 {
+                    for (h, w) in body.weights_at(&s.position(d, v)) { *kept.entry(h).or_default() += own * w; }
+                    rep.moved += 1;
+                }
+                let q = quantize(kept, 4 * s.pairs.len());
+                used.extend(q.iter().map(|x| x.0));
+                skins.push(q);
+            }
+            new_skins.push(skins);
+        }
+        // more bones than palette places: the lightest bones of the model go (their weight to the others)
+        let mut total: HashMap<u32, f64> = HashMap::new();
+        for skins in &new_skins { for skin in skins { for (h, w) in skin { *total.entry(*h).or_default() += *w as f64; } } }
+        while used.len() > m.bones.len() {
+            let Some((&h, _)) = total.iter().filter(|(h, _)| used.contains(h)).min_by(|a, b| a.1.total_cmp(b.1).then(a.0.cmp(b.0))) else { break };
+            used.remove(&h);
+            total.remove(&h);
+            rep.bones_dropped += 1;
+            for skins in &mut new_skins {
+                for skin in skins.iter_mut() {
+                    if skin.iter().any(|x| x.0 == h) {
+                        let most = skin.len();
+                        *skin = quantize(skin.iter().filter(|x| x.0 != h).map(|x| (x.0, x.1 as f64)).collect(), most);
+                    }
+                }
+            }
+        }
+        // palette: bones already in it stay in place; new ones take places no vertex uses any more
+        let mut places: HashMap<u32, usize> = m.bones.iter().enumerate().filter(|(_, h)| used.contains(h)).map(|(j, h)| (*h, j)).collect();
+        let mut free: Vec<usize> = (0..m.bones.len()).filter(|j| !used.contains(&m.bones[*j])).collect();
+        free.reverse();
+        let mut fits = true;
+        for h in &used {
+            if places.contains_key(h) { continue; }
+            match free.pop() { Some(j) => { places.insert(*h, j); } None => { fits = false; break; } }
+        }
+        if !fits { rep.models_skipped += 1; continue; }
+        for (h, j) in &places { d[m.palette + 4 * j..m.palette + 4 * j + 4].copy_from_slice(&h.to_le_bytes()); }
+        for (s, skins) in m.streams.iter().zip(new_skins) {
+            for (v, skin) in skins.into_iter().enumerate() {
+                let placed: Vec<(usize, u8)> = skin.iter().map(|(h, w)| (places[h], *w)).collect();
+                s.write(d, v, &placed);
+            }
+        }
+    }
+    rep.own_share_before = if rep.vertices > 0 { own_total / rep.vertices as f64 } else { 0.0 };
+    Ok(rep)
+}
+
+/// The `most` heaviest bones, heaviest first, as bytes that add up to 255.
+fn quantize(w: HashMap<u32, f64>, most: usize) -> Vec<(u32, u8)> {
+    let mut v: Vec<(u32, f64)> = w.into_iter().filter(|x| x.1 > 0.0).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.truncate(most.max(1));
+    let sum: f64 = v.iter().map(|x| x.1).sum();
+    if sum <= 0.0 { return Vec::new(); }
+    let mut out: Vec<(u32, u8)> = v.iter().map(|(h, w)| (*h, (w / sum * 255.0).floor() as u8)).collect();
+    let rest = 255 - out.iter().map(|x| x.1 as u32).sum::<u32>();
+    out[0].1 = out[0].1.saturating_add(rest as u8);
+    out.retain(|x| x.1 > 0);
+    out
+}
