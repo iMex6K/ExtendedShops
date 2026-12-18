@@ -227,6 +227,11 @@ uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
             at += 4; // the next part starts behind this one
         }
     }
+    // a garment for another body: its list names its cloth parts (particles and springs in the shape of the lead's
+    // body, which pull the garment back under the bigger body's skin: the skin under a T-shirt's collar on a big
+    // body, 2026-12-18); the copy hangs on the body's bones alone
+    if (c.rig > 2)
+        std::memset(own_list, 0, 4);
     const uint64_t own_list_at = reinterpret_cast<uintptr_t>(own_list);
     std::memcpy(object + 0x10, &own_list_at, 8);
     return object;
@@ -290,6 +295,17 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
     own[1] = value[1] ? detail_copy_of(l, value[1], c.rig) : 0;
     own[2] = value[2] ? detail_copy_of(l, value[2], c.rig) : 0;
     own[3] = value[3];
+    if (c.rig > 2 && log_wants(LogLevel::Debug, LogArea::Fit)) {
+        // developer research (2026-12-18: a T-shirt under a jacket keeps the lead's shape on a big body): which
+        // far and close-up models the copy hands out; goes once the cause is in docs/notes/dressing.md
+        char line[320];
+        std::snprintf(line, sizeof line,
+                      "dev: copies: body copy registered, the original's far %016llX close-up %016llX, the copy's far "
+                      "%016llX close-up %016llX: ",
+                      static_cast<unsigned long long>(value[1]), static_cast<unsigned long long>(value[2]),
+                      static_cast<unsigned long long>(own[1]), static_cast<unsigned long long>(own[2]));
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line + c.path);
+    }
     s.registry.store(own, std::memory_order_release);
     s.state.store(CopyState::Ready, std::memory_order_release);
     g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
@@ -440,6 +456,17 @@ void tell_counts()
 }
 
 } // namespace
+
+uint8_t* body_copy_model_data(const CopyList& list, uint32_t index)
+{
+    ModelCopyState& s = list.model_state[index];
+    if (uint8_t* const data = s.data.load(std::memory_order_acquire))
+        return data;
+    uint8_t* const made = copy_model_data(list, list.models[index]);
+    if (made)
+        s.data.store(made, std::memory_order_release);
+    return made;
+}
 
 void note_strand_waiting(uint64_t original, int rig)
 {
