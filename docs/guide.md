@@ -428,7 +428,7 @@ The bottom row shows the keys for the device you use:
 | Move through rows and columns | D-pad | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> |
 | Flip a switch, press a button, change a choice | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
 | While changing a choice | D-pad left / right, then <kbd>A</kbd> or <kbd>B</kbd> | <kbd>←</kbd> <kbd>→</kbd>, then <kbd>Enter</kbd> or <kbd>Esc</kbd> |
-| Switch page | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> | <kbd>Q</kbd> <kbd>E</kbd> |
+| Switch page | D-pad left from the left column into the page bar, then up / down | <kbd>←</kbd>, then <kbd>↑</kbd> <kbd>↓</kbd> |
 | Back | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
 #### Sort & check
@@ -703,7 +703,7 @@ player. Nothing is bought, and your own look comes back when you stop.
 ### Start
 
 1. Open the mod's menu (pause menu → **ExtendedShops**, or vise-menu).
-2. Go to the page **Styles** with <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>Q</kbd> <kbd>E</kbd>.
+2. Go to the page **Styles** in the page bar on the left (D-pad / arrow keys left, then down).
 3. Pick a tool and press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>. The menu closes, the camera turns to your
    character's face and the tool's panel opens. Every style is put on your character in turn.
 

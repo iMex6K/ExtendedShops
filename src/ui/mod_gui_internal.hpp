@@ -24,7 +24,6 @@ namespace extshops::mod_gui_parts {
 // Sizes the drawing learns from the screen and the input needs (set by each drawing)
 extern std::atomic<int> g_info_visible; // lines the info window shows at once
 extern std::atomic<int> g_notes_most;   // the changelog: how far it can scroll (pixels), from the last drawing
-extern std::atomic<int> g_notes_page;   // the changelog: the height shown at once (pixels)
 extern std::atomic<int> g_notes_step;   // the changelog: one step of up / down (pixels)
 extern std::atomic<int> g_visible;      // rows in the list at once (the rest scrolls); 0.32.280: from the screen height
 extern std::atomic<int> g_visible_right; // the same for the right column (dev.2001: the help box stands under it)
@@ -54,6 +53,7 @@ struct State {
     std::string hint_key, hint_pad; // The random look's combos, shown on the Start page's card
     GuiSide side;                   // the player's line and the stats
     bool editing = false;           // a Choice row is being changed: left / right change its value (dev.2001)
+    bool in_bar = false;            // the cursor is in the page bar: up / down change the page (Nico 2026-12-18)
     bool see_through = false;       // the middle shows the game (not when opened over the pause menu)
     uint64_t serial = 0;            // + 1 on every change the window must draw
 };

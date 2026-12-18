@@ -32,7 +32,6 @@ namespace extshops::mod_gui_parts {
 
 std::atomic<int> g_info_visible{20};
 std::atomic<int> g_notes_most{0};
-std::atomic<int> g_notes_page{400};
 std::atomic<int> g_notes_step{40};
 std::atomic<int> g_visible{9};
 std::atomic<int> g_visible_right{9};
@@ -505,7 +504,7 @@ void set_mask(uint16_t want)
 }
 
 // kColumn (dev.156, Nico): X / square or Tab switches between the two columns of a page
-enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kLB = 64, kRB = 128, kColumn = 256 };
+enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kColumn = 256 };
 
 unsigned read_buttons(bool* any_pad)
 {
@@ -525,10 +524,6 @@ unsigned read_buttons(bool* any_pad)
             b |= kA;
         if (w & 0x2000)
             b |= kB;
-        if (w & 0x0100)
-            b |= kLB;
-        if (w & 0x0200)
-            b |= kRB;
         if (w & 0x4000)
             b |= kColumn;
         constexpr int kStick = 20000;
@@ -557,10 +552,6 @@ unsigned read_buttons(bool* any_pad)
             b |= kA;
         if (down(VK_ESCAPE) || down(VK_BACK))
             b |= kB;
-        if (down('Q'))
-            b |= kLB;
-        if (down('E'))
-            b |= kRB;
         if (down(VK_TAB))
             b |= kColumn;
     }
@@ -729,6 +720,34 @@ void send_insert(bool down)
     SendInput(1, &in, sizeof in);
 }
 
+// Mutex held. Left from the left column goes into the page bar (Nico 2026-12-18: the pages stand one under the
+// other, so the D-pad must reach them, not only LB / RB); popups have no bar.
+bool can_enter_bar(const State& s)
+{
+    if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.pages[s.page].popup)
+        return false;
+    const int c = s.page < static_cast<int>(s.cursor.size()) ? s.cursor[s.page] : -1;
+    return c < 0 || column_of(s.pages[s.page], c) == 0;
+}
+
+// Mutex held. The cursor in the page bar: up / down open the page above or below at once, right or A go back into
+// the page. LB / RB do nothing in the menu (Nico 2026-12-18: kept free).
+void bar_buttons(State& s, unsigned fire)
+{
+    const int pages = static_cast<int>(s.pages.size());
+    if (pages && (fire & (kUp | kDown))) {
+        s.page = (s.page + ((fire & kDown) ? 1 : -1) + pages) % pages;
+        fix_cursor(s, s.page, 1);
+        menu_sound(MenuSound::kTab);
+    } else if (fire & (kRight | kA)) {
+        s.in_bar = false;
+        menu_sound(MenuSound::kMove);
+    } else {
+        return;
+    }
+    ++s.serial;
+}
+
 // The pad and keys turned into moves in the window; what the plugin must do (rows chosen, values changed) goes to `out`.
 void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
 {
@@ -761,10 +780,6 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
             s.notes_scroll = std::clamp(s.notes_scroll - g_notes_step.load(), 0, most);
         else if (fire & kDown)
             s.notes_scroll = std::clamp(s.notes_scroll + g_notes_step.load(), 0, most);
-        else if (fire & kLB)
-            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_page.load(), 0, most);
-        else if (fire & kRB)
-            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_page.load(), 0, most);
         ++s.serial;
         poke();
         return;
@@ -779,10 +794,6 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
             s.info_scroll = std::clamp(s.info_scroll - 1, 0, most);
         else if (fire & kDown)
             s.info_scroll = std::clamp(s.info_scroll + 1, 0, most);
-        else if (fire & kLB)
-            s.info_scroll = std::clamp(s.info_scroll - g_info_visible.load(), 0, most);
-        else if (fire & kRB)
-            s.info_scroll = std::clamp(s.info_scroll + g_info_visible.load(), 0, most);
         ++s.serial;
         poke();
         return;
@@ -796,7 +807,7 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
     }
     if (s.editing) {
         // dev.2001: a choice being changed: left / right change it, A or B ends it (the menu stays open)
-        if (!row || row->kind != GuiKind::Choice || (fire & (kA | kB | kLB | kRB))) {
+        if (!row || row->kind != GuiKind::Choice || (fire & (kA | kB))) {
             s.editing = false;
             menu_sound(MenuSound::kSelect);
         } else if (fire & (kLeft | kRight)) {
@@ -817,11 +828,8 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         poke();
         return;
     }
-    if (pages && (fire & (kLB | kRB))) {
-        s.page = (s.page + ((fire & kRB) ? 1 : -1) + pages) % pages;
-        menu_sound(MenuSound::kTab);
-        fix_cursor(s, s.page, 1);
-        ++s.serial;
+    if (s.in_bar) {
+        bar_buttons(s, fire);
         poke();
         return;
     }
@@ -862,6 +870,9 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
     if ((fire & (kLeft | kRight)) && row_in_other_column(s, (fire & kRight) ? 1 : 0) >= 0) {
         change_column(s, (fire & kRight) ? 1 : 0);
         menu_sound(MenuSound::kMove);
+    } else if ((fire & kLeft) && can_enter_bar(s)) {
+        s.in_bar = true;
+        menu_sound(MenuSound::kMove);
     }
     ++s.serial;
     poke();
@@ -882,6 +893,7 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
             g_state.info_open = false;
             g_state.notes_open = false;
             g_state.editing = false;
+            g_state.in_bar = false;
             // over the game's pause menu the middle stays covered (its list and hints would show through)
             g_state.see_through = !g_open_without_look.load();
             g_over_pause = !g_state.see_through;

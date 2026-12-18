@@ -34,7 +34,7 @@ namespace {
 using namespace look;
 
 struct Keys {
-    std::wstring move, change, select, page_l, page_r, close, column;
+    std::wstring move, change, select, close, column;
 };
 
 Keys keys_for(InputDevice d, PadKind p)
@@ -44,20 +44,14 @@ Keys keys_for(InputDevice d, PadKind p)
     k.change = L"\x2190\x2192";
     if (d == InputDevice::Keyboard) {
         k.select = L"Enter";
-        k.page_l = L"Q";
-        k.page_r = L"E";
         k.close = L"Esc";
         k.column = L"Tab";
     } else if (p == PadKind::PlayStation) {
         k.select = L"\x2715";
-        k.page_l = L"L1";
-        k.page_r = L"R1";
         k.close = L"\x25CB";
         k.column = L"\x25A1";
     } else {
         k.select = L"A";
-        k.page_l = L"LB";
-        k.page_r = L"RB";
         k.close = L"B";
         k.column = L"X";
     }
@@ -235,8 +229,11 @@ void draw_bar(Canvas& c, const State& s, const PageLayout& l)
     const int w = l.bar_w - l.bar_x - u * 3;
     for (size_t i = 0; i < s.pages.size(); ++i) {
         const bool on = static_cast<int>(i) == s.page;
-        if (on)
+        if (on) {
             c.selected_bar(l.bar_x, y, w, l.nav_h);
+            if (s.in_bar) // the cursor is in the bar: a pink edge, as on a row being changed
+                c.fill(l.bar_x, y, std::max(3, u * 4 / 10), l.nav_h, kAccent);
+        }
         HFONT f = c.label_font(on ? 20 : 19);
         std::wstring name = upper(wide(s.pages[i].name));
         if (s.setup)
@@ -500,7 +497,7 @@ const GuiRow* draw_list(Canvas& c, const State& s, const PageLayout& l, const Gu
         int y = l.list_y;
         for (int i = first; i < span.hi && i < first + shown; ++i) {
             const GuiRow& r = page.rows[i];
-            const bool sel = i == cur;
+            const bool sel = i == cur && !s.in_bar;
             if (sel)
                 selected = &r;
             if (r.kind == GuiKind::Cards) {
@@ -646,17 +643,17 @@ void draw_controls(Canvas& c, const State& s, const Layout& l, const GuiPage* pa
     const Keys k = keys_for(s.device, s.pad);
     std::vector<std::pair<std::wstring, std::wstring>> items;
     if (s.notes_open) {
-        items = {{k.move, L"SCROLL"}, {k.page_l + L" " + k.page_r, L"PAGE"}, {k.column, L"GITHUB"}, {k.close, L"BACK"}};
+        items = {{k.move, L"SCROLL"}, {k.column, L"GITHUB"}, {k.close, L"BACK"}};
     } else if (s.editing) {
         items = {{k.change, L"CHANGE"}, {k.select, L"DONE"}, {k.close, L"DONE"}};
+    } else if (s.in_bar) {
+        items = {{k.move, L"PAGE"}, {k.select, L"OPEN"}, {k.close, s.setup ? L"DONE" : L"BACK"}};
     } else {
         if (has_button_row(s, s.page))
             items = {{k.change, L"MOVE"}}; // the buttons stand side by side
         else
             items = {{k.move + k.change, L"MOVE"}};
         items.push_back({k.select, L"SELECT"});
-        if (!page || !page->popup)
-            items.push_back({k.page_l + L" " + k.page_r, L"PAGE"});
         items.push_back({k.close, s.setup ? L"DONE" : L"BACK"});
     }
     c.controls_line(l.W - l.edge, l.foot_y, l.cap_h, items);
@@ -919,7 +916,6 @@ void draw_notes(Canvas& c, const State& s, const Layout& l)
     const int total = draw_markdown(c.dc(), u, area, s.notes_scroll, s.notes);
     const int most = std::max(0, total - area_h);
     g_notes_most = most;
-    g_notes_page = std::max(u * 4, area_h - u * 4);
     g_notes_step = u * 6;
     if (most > 0) {
         const int bw = std::max(3, u * 4 / 10), bx = nx + nw - bw;
