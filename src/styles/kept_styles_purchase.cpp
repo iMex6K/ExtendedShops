@@ -931,7 +931,7 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     const EntityHandle other = shop_ped();
     if (ped_worn_kits(ped, on, parts))
         for (uint32_t kit : on)
-            if (kit != in && style_of_kind(kit, groups, sub))
+            if (kit != in && !is_base_face_kit(kit) && style_of_kind(kit, groups, sub))
                 off.push_back(kit);
     // 0.32.236 (log 08:36:29: the shop's own ped still wore 09423A3B, the player did not, and the next dressing
     // brought it back): the shop's ped is looked at as well.
@@ -939,7 +939,8 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     parts.clear();
     if (other.valid() && !(other == ped) && ped_worn_kits(other, on, parts))
         for (uint32_t kit : on)
-            if (kit != in && style_of_kind(kit, groups, sub) && std::find(off.begin(), off.end(), kit) == off.end())
+            if (kit != in && !is_base_face_kit(kit) && style_of_kind(kit, groups, sub) &&
+                std::find(off.begin(), off.end(), kit) == off.end())
                 off.push_back(kit);
     const bool was = g_dressing.exchange(true);
     for (uint32_t kit : off) {
@@ -962,8 +963,9 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     }
     if (stored)
         for (const AppearanceItem& style : kVirtualStyleKits)
-            if (const AppearanceItem k = look_layer_of(style);
-                k.hash != in && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub))
+            if (const AppearanceItem k = look_layer_of(style); k.hash != in && !is_base_face_kit(k.hash) &&
+                                                               (groups & group_bit(k.group)) &&
+                                                               (sub < 0 || k.sub_page == sub))
                 remove_collection_item(stored, k.hash);
     g_dressing = was;
     std::string words;
