@@ -1040,9 +1040,9 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     }
     if (stored)
         for (const AppearanceItem& style : kVirtualStyleKits)
-            if (const AppearanceItem k = look_layer_of(style); k.hash != in && !is_base_face_kit(k.hash) &&
-                                                               (groups & group_bit(k.group)) &&
-                                                               (sub < 0 || k.sub_page == sub))
+            if (const AppearanceItem k = look_layer_of(style);
+                k.hash != in && !is_base_face_kit(k.hash) && (groups & group_bit(k.group)) &&
+                (sub < 0 || k.sub_page == sub || (!is_virtual_item(in) && is_leftover_of_group(model, k.hash, groups))))
                 remove_collection_item(stored, k.hash);
     g_dressing = was;
     use_up_worn_leftovers_no_list_holds(model, off);
@@ -1082,16 +1082,20 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
     bought_kind(in, groups, sub);
     if (!groups)
         return 0;
-    g_dressing = true;
-    size_t n = 0;
+    // A leftover hair or beard style of another page stood in the look too and took a bought game beard's place with
+    // this dressing (round 21, 19:13:31: moustache 7BF39BA2, page 5, after a page-3 purchase).
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    std::vector<uint32_t> out;
     for (const AppearanceItem& style : kVirtualStyleKits)
         if (const AppearanceItem k = look_layer_of(style);
-            k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub)) {
-            remove_collection_item(coll, k.hash);
-            ++n;
-        }
+            k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) &&
+            (sub < 0 || k.sub_page == sub || (!is_virtual_item(in) && is_leftover_of_group(model, k.hash, groups))))
+            out.push_back(k.hash);
+    g_dressing = true;
+    for (uint32_t kit : out)
+        remove_collection_item(coll, kit);
     g_dressing = false;
-    return n;
+    return out.size();
 }
 
 } // namespace
