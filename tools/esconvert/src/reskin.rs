@@ -254,10 +254,16 @@ impl Body {
 pub struct Shift {
     from: Body,
     by: Vec<V3>, // per vertex of `from`; a vertex the big body has no twin for takes its nearest twin's
+    to: Body,
 }
 
+/// A moved garment vertex stays this far outside the big body at least (or as far as it was from the lead's body,
+/// when that was less): where the body's move changes within a few centimetres the blend alone left small corners
+/// of the body in front of the cloth (round 23 of 2026-12-18).
+const LEAST_CLEARANCE: f64 = 0.004;
+
 impl Shift {
-    pub fn between(from: Body, to: &Body) -> Result<Shift> {
+    pub fn between(from: Body, to: Body) -> Result<Shift> {
         let mut twin: HashMap<&[u8], usize> = HashMap::new();
         for (i, k) in to.keys.iter().enumerate() { twin.entry(k.as_slice()).or_insert(i); }
         let mut by: Vec<Option<V3>> = from.keys.iter().enumerate().map(|(i, k)| {
@@ -270,7 +276,35 @@ impl Shift {
             let near = from.nearest(&from.points[i], 16);
             by[i] = near.iter().find_map(|(_, j)| by[*j]).or(Some([0.0; 3]));
         }
-        Ok(Shift { from, by: by.into_iter().map(|x| x.unwrap_or([0.0; 3])).collect() })
+        let by = by.into_iter().map(|x| x.unwrap_or([0.0; 3])).collect();
+        Ok(Shift { from, by, to })
+    }
+
+    /// The body a garment is moved to.
+    pub fn target(&self) -> &Body { &self.to }
+
+    /// A garment vertex at `p` on the lead's body, on the big body: moved with the surface, then out of the big
+    /// body where it came too near. "Out" is the way from the lead's body to the vertex.
+    fn moved(&self, p: &V3) -> V3 {
+        let t = self.at(p);
+        let mut q = [p[0] + t[0], p[1] + t[1], p[2] + t[2]];
+        let Some(&(was, i)) = self.from.nearest(p, 1).first() else { return q };
+        if was < 1e-4 { return q; }
+        let b = &self.from.points[i];
+        let out = [(p[0] - b[0]) / was, (p[1] - b[1]) / was, (p[2] - b[2]) / was];
+        let least = was.min(LEAST_CLEARANCE);
+        let mut push = 0.0f64;
+        for (_, j) in self.to.nearest(&q, 6) {
+            let c = &self.to.points[j];
+            let d = [q[0] - c[0], q[1] - c[1], q[2] - c[2]];
+            let along = d[0] * out[0] + d[1] * out[1] + d[2] * out[2];
+            let side = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - along * along).max(0.0).sqrt();
+            // only body vertices under the garment vertex count, not ones beside it
+            if side < 0.015 { push = push.max(least - along); }
+        }
+        let push = push.min(0.03);
+        for a in 0..3 { q[a] += out[a] * push; }
+        q
     }
 
     /// The move at a point: inverse-distance blend of the eight nearest body vertices'.
@@ -296,9 +330,10 @@ pub fn shift(d: &mut [u8], virt: usize, by: &Shift) -> Result<f64> {
             if !done.insert(s.base) || s.n == 0 { continue; }
             let moved: Vec<V3> = (0..s.n).map(|v| {
                 let p = s.position(d, v);
-                let t = by.at(&p);
+                let q = by.moved(&p);
+                let t = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
                 farthest = farthest.max((t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt());
-                [p[0] + t[0], p[1] + t[1], p[2] + t[2]]
+                q
             }).collect();
             // the new box per packed number k (model axis s.axes[k]); the step keeps its sign
             let mut off = [0.0f64; 3];
