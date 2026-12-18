@@ -107,6 +107,23 @@ bool style_of_kind(uint32_t kit, uint32_t groups, int sub)
     return sub < 0 || a.sub_page == sub;
 }
 
+// A hair or beard style of the mod's that this save's inventory still holds for `model` although no list of the
+// mod's names it (left by an earlier version). A game item bought for its slot replaces it whatever its page: Jason's
+// NPC moustache 7BF39BA2 came back from the shop's look and took a bought game beard's place (round 18, 18:09:11).
+bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups)
+{
+    constexpr uint32_t kOneSlotGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair);
+    AppearanceItem a{};
+    if (!is_virtual_item(kit) || is_reset_item(kit) || is_base_face_kit(kit) || !describe_layer(kit, a) ||
+        !(groups & kOneSlotGroups & group_bit(a.group)))
+        return false;
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    return (it == g_kept.end() || std::find(it->second.begin(), it->second.end(), kit) == it->second.end()) &&
+           std::find(kept_styles_parts::g_use_up.begin(), kept_styles_parts::g_use_up.end(), kit) ==
+               kept_styles_parts::g_use_up.end();
+}
+
 // 0.32.232 (Nico 07:52: going through the NPC beards, the beard worn so far showed together with the new one): the
 // other direction of 0.32.230. The game item of that kind the player wears (asked of the inventory, kept 2 s) and
 // the kits its outfit names. The character's own face set (base brows, lashes, brow colour and texture) is not part of
@@ -591,15 +608,18 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             for (uint32_t k : kept)
                 if (style_of_kind(k, gk, sub))
                     remove_collection_item(coll, k);
+            const uint32_t player = g_player_model.load(std::memory_order_relaxed);
             for (uint32_t k : filled.npc_in)
-                if (k != kit && style_of_kind(k, gk, sub))
+                if (k != kit && (style_of_kind(k, gk, sub) || is_leftover_of_group(player, k, gk)))
                     came_first += remove_collection_item(coll, k) ? 1 : 0;
             g_dressing = false;
             static std::atomic<int> lines{0};
             if (came_first && lines.fetch_add(1) < 40)
                 log("shop look %08X: %zu worn NPC styles put in before %08X of the same kind left out", coll,
                     came_first, kit);
-        } else if (filled.kind_tile && style_of_kind(kit, filled.kind_groups, filled.kind_sub)) {
+        } else if (filled.kind_tile &&
+                   (style_of_kind(kit, filled.kind_groups, filled.kind_sub) ||
+                    is_leftover_of_group(g_player_model.load(std::memory_order_relaxed), kit, filled.kind_groups))) {
             g_dressing = true;
             remove_collection_item(coll, kit);
             g_dressing = false;
@@ -986,7 +1006,8 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     const EntityHandle other = shop_ped();
     if (ped_worn_kits(ped, on, parts))
         for (uint32_t kit : on)
-            if (kit != in && !is_base_face_kit(kit) && style_of_kind(kit, groups, sub))
+            if (kit != in && !is_base_face_kit(kit) &&
+                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups)))
                 off.push_back(kit);
     // 0.32.236 (log 08:36:29: the shop's own ped still wore 09423A3B, the player did not, and the next dressing
     // brought it back): the shop's ped is looked at as well.
@@ -994,7 +1015,8 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     parts.clear();
     if (other.valid() && !(other == ped) && ped_worn_kits(other, on, parts))
         for (uint32_t kit : on)
-            if (kit != in && !is_base_face_kit(kit) && style_of_kind(kit, groups, sub) &&
+            if (kit != in && !is_base_face_kit(kit) &&
+                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups)) &&
                 std::find(off.begin(), off.end(), kit) == off.end())
                 off.push_back(kit);
     const bool was = g_dressing.exchange(true);
