@@ -260,8 +260,11 @@ pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -
                 }
                 own_total += own;
                 rep.vertices += 1;
-                if own > 0.0 {
-                    for (h, w) in body.weights_at(&s.position(d, v)) { *kept.entry(h).or_default() += own * w; }
+                // the whole vertex takes the skin of the body under it: arm and hip bones of the garment's own skin
+                // do not grow with a bigger body either (round 21, 2026-12-18: with only the garment bones moved the
+                // holes at shoulders and hips stayed)
+                {
+                    kept = body.weights_at(&s.position(d, v)).into_iter().collect();
                     rep.moved += 1;
                 }
                 let q = quantize(kept, 4 * s.pairs.len());
