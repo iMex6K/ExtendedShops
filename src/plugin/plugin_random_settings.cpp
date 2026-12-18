@@ -7,6 +7,8 @@
 // The random look's settings: [Random] in the ini, read at the start and written when the menu or the panel changes one.
 #include "plugin/plugin_internal.hpp"
 
+#include <algorithm>
+
 namespace es_plugin {
 
 // ---- the random look: [Random] in the ini, the beard switch is one of the menu's -------------------------------------

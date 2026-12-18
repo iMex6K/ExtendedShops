@@ -13,6 +13,7 @@
 #include "ui/menu_sound.hpp"
 #include "ui/own_tones.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 
 namespace es_plugin {
