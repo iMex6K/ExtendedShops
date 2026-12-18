@@ -539,11 +539,13 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         tell("body: part model %016llX drawn as %016llX in body copy looks from their next build", hex64(1), hex64(2));
     } else if (words[0] == "pose") {
         write_body_pose(player);
-    } else if (words[0] == "zones" && words.size() >= 2) {
-        // "zones off": the fb1 body's own chest zones only as the game's hide lists say (for a comparison)
-        copies_hide_big_body_zones(words[1] != "off");
-        tell("body: big body chest zones %s from the next build of a body copy look",
-             words[1] == "off" ? "as the game has them" : "hidden with the lead's");
+    } else if (words[0] == "zones") {
+        // "zones 1 2": garments that hide some of the body hide the body's zones 1 and 2 too; "zones" alone ends it
+        std::vector<int> zones;
+        for (size_t i = 1; i < words.size(); ++i)
+            zones.push_back(std::atoi(words[i].c_str()));
+        copies_hide_body_zones(zones);
+        tell("body: %zu more body zones hidden under garments from the next build of a body copy look", zones.size());
     } else if (words[0] == "show") {
         // "show 85397915 ...": garments of the body copy look hide nothing of these layers; "show 0" of any layer,
         // "show" alone ends it
