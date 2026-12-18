@@ -137,7 +137,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1264; // 1.2.2-dev.1990: a garment for another body gets copies of its +hi and +lo models too (without them the game drew its own +hi model close up); 1.2.2-dev.1988: only garments are reskinned, copy names carry a letter per build, --reskin-grow; 1.2.2-dev.1986: a garment for another body takes the body's skin under every vertex; 1.2.2-dev.1965: --reskin-list writes garments with garment bones only; 1.2.2-dev.1961: reskin.rs, clothing for another body (developer --reskin-test only so far); 1.2.2-dev.1927: copies of +hi and +lo models (their files keep the model's name inside); 1.2.2-dev.1641: the logo hairstyles taken out again (no special styles, their folder removed); 1.2.2-dev.1591: the shaved logo (crew cut, ES shaved into the sides, RECIPE 9); 1.2.2-dev.1571: the logo letters as boxes of hair tufts along the strokes (RECIPE 8); special styles in a folder per recipe (a file rewritten with another size while the game runs stopped it); 1.2.2-dev.1511: the logo as a solid model laid from an old style hair model's triangles (RECIPE 7); 1.2.2-dev.1441: a face set fits the lead's own piercings too; 1.2.2-dev.1431: the logo's strands keep their length, start along the letter and rest in its shape (RECIPE 6); 1.2.2-dev.1391: the logo big and in the middle on top of the head (RECIPE 5); 1.2.2-dev.1362: the logo's strands rest in the letter's shape (word 15), thick ropes from the crown (special.rs RECIPE 4); 1.2.2-dev.1361: strands along the letter; 1.2.2-dev.1281: the logo's letter ropes firm from root to tip; 1.2.2-dev.1101: special styles (special.rs, the ES logo hairstyle); 1.2.2-dev.1021: the least game data first, a style's model and strands together, work in the progress line for the time left; 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
+const CONVERTER_BUILD: u32 = 1265; // 1.2.2-dev.1991: a garment for another body is moved with the body's surface from the lead's body to the big one (reskin::Shift); 1.2.2-dev.1990: a garment for another body gets copies of its +hi and +lo models too (without them the game drew its own +hi model close up); 1.2.2-dev.1988: only garments are reskinned, copy names carry a letter per build, --reskin-grow; 1.2.2-dev.1986: a garment for another body takes the body's skin under every vertex; 1.2.2-dev.1965: --reskin-list writes garments with garment bones only; 1.2.2-dev.1961: reskin.rs, clothing for another body (developer --reskin-test only so far); 1.2.2-dev.1927: copies of +hi and +lo models (their files keep the model's name inside); 1.2.2-dev.1641: the logo hairstyles taken out again (no special styles, their folder removed); 1.2.2-dev.1591: the shaved logo (crew cut, ES shaved into the sides, RECIPE 9); 1.2.2-dev.1571: the logo letters as boxes of hair tufts along the strokes (RECIPE 8); special styles in a folder per recipe (a file rewritten with another size while the game runs stopped it); 1.2.2-dev.1511: the logo as a solid model laid from an old style hair model's triangles (RECIPE 7); 1.2.2-dev.1441: a face set fits the lead's own piercings too; 1.2.2-dev.1431: the logo's strands keep their length, start along the letter and rest in its shape (RECIPE 6); 1.2.2-dev.1391: the logo big and in the middle on top of the head (RECIPE 5); 1.2.2-dev.1362: the logo's strands rest in the letter's shape (word 15), thick ropes from the crown (special.rs RECIPE 4); 1.2.2-dev.1361: strands along the letter; 1.2.2-dev.1281: the logo's letter ropes firm from root to tip; 1.2.2-dev.1101: special styles (special.rs, the ES logo hairstyle); 1.2.2-dev.1021: the least game data first, a style's model and strands together, work in the progress line for the time left; 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -813,6 +813,13 @@ fn run() -> Result<()> {
         let (k, kv) = file(4)?;
         let body = reskin::Body::read(&[(&t, tv), (&l, lv)])?;
         let bones: std::collections::HashSet<u32> = skeleton(&k, kv)?.keys().copied().collect();
+        // [<lead body torso> <lead body legs>] after the out file: the garment is moved with the body's surface first
+        if args.len() > i + 7 {
+            let (lt, ltv) = file(6)?;
+            let (ll, llv) = file(7)?;
+            let by = reskin::Shift::between(reskin::Body::read(&[(&lt, ltv), (&ll, llv)])?, &body)?;
+            println!("moved up to {:.1} mm", reskin::shift(&mut g, gv, &by)? * 1000.0);
+        }
         let rep = reskin::reskin(&mut g, gv, &body, &bones, false)?;
         println!("{rep:?}");
         std::fs::write(args.get(i + 5).context("out file missing")?, g)?;
@@ -1332,7 +1339,7 @@ fn run() -> Result<()> {
         // whose vertices on garment bones hang on the body bones under them (reskin.rs). reskin.txt lists them:
         //   copyb <original> <copy> <body> copies\<body>\<copy>.zdd
         let mut lines = Vec::new();
-        let mut bodies: HashMap<String, (reskin::Body, std::collections::HashSet<u32>)> = HashMap::new();
+        let mut bodies: HashMap<String, (reskin::Body, std::collections::HashSet<u32>, reskin::Shift)> = HashMap::new();
         let (mut failed, mut garments) = (0usize, 0usize);
         for l in std::fs::read_to_string(&rl)?.lines() {
             let w: Vec<&str> = l.split_whitespace().collect();
@@ -1356,9 +1363,15 @@ fn run() -> Result<()> {
                     let (g, gv) = read(&format!("feet_{body}_000_nude_cull"))?;
                     let (k, kv) = read(if body.starts_with('f') { "ambient_femalebody" } else { "ambient_malebody" })?;
                     let bones = skeleton(&k, kv)?.keys().copied().collect();
-                    bodies.insert(body.to_string(), (reskin::Body::read(&[(&t, tv), (&g, gv)])?, bones));
+                    // the lead's own body of that kind: what the garment was made around
+                    let lead = if body.starts_with('f') { "fr1" } else { "mr1" };
+                    let (lt, ltv) = read(&format!("hand_{lead}_000_nude_cull"))?;
+                    let (lg, lgv) = read(&format!("feet_{lead}_000_nude_cull"))?;
+                    let to = reskin::Body::read(&[(&t, tv), (&g, gv)])?;
+                    let by = reskin::Shift::between(reskin::Body::read(&[(&lt, ltv), (&lg, lgv)])?, &to)?;
+                    bodies.insert(body.to_string(), (to, bones, by));
                 }
-                let (b, bones) = &bodies[body];
+                let (b, bones, by) = &bodies[body];
                 let copy = copies::body_copy_name(model, body).context("no lead body tag in the name")?;
                 // heads, eyes and the hidden head poly hang on face bones the body skeleton does not have: they
                 // would count as garment bones (round 18, 2026-12-18); bodies follow the shape already
@@ -1373,8 +1386,14 @@ fn run() -> Result<()> {
                         ensure!(!s.is_empty(), "no file of the model");
                         continue;
                     };
-                    let rep = reskin::reskin(&mut d, virt, b, bones, !s.is_empty())?;
-                    ensure!(rep.moved > 0, "nothing on garment bones (not a garment)");
+                    // a garment or not is told on the model as the game has it; then it goes to the big body's surface
+                    // and takes that body's skin there
+                    if s.is_empty() {
+                        let mut probe = d.clone();
+                        ensure!(reskin::reskin(&mut probe, virt, b, bones, false)?.moved > 0, "nothing on garment bones (not a garment)");
+                    }
+                    let far = reskin::shift(&mut d, virt, by)?;
+                    let rep = reskin::reskin(&mut d, virt, b, bones, true)?;
                     if let Some(f) = arg(&args, "--reskin-grow").and_then(|x| x.parse::<f64>().ok()) {
                         reskin::grow(&mut d, virt, f)?; // developer proof that the copy is what the game draws
                     }
@@ -1384,7 +1403,7 @@ fn run() -> Result<()> {
                     let path = out.join("copies").join(body).join(format!("{copy}{s}.zdd"));
                     std::fs::create_dir_all(path.parent().unwrap())?;
                     write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
-                    eprintln!("{model}{s} -> {copy}{s}: {rep:?}");
+                    eprintln!("{model}{s} -> {copy}{s}: moved up to {:.1} mm, {rep:?}", far * 1000.0);
                     made.push(format!("copyb {:016X} {:016X} {body} {rel}", name64(&format!("{model}{s}")),
                         name64(&format!("{copy}{s}"))));
                 }

@@ -10,6 +10,8 @@
 //! them (holes). Here such vertices take the weights of the body under them: the inverse-distance blend of the four
 //! nearest vertices of the target rig's nude body, in the share the garment's own bones had. The bones that come in
 //! take the palette places of garment bones no vertex uses any more, so the file keeps its size and layout.
+//! Before that the garment is moved with the body's surface from the lead's body to the big one (Shift): the two
+//! bodies are different meshes, and that difference is what came through the clothes.
 
 use crate::Res;
 use anyhow::{ensure, Context, Result};
@@ -29,6 +31,9 @@ struct Stream {
     // 20 and 21: 4 x u8 each, or 16 bytes = 4 x u32 (slot 21: the place; slot 20: the place in the low byte, other
     // data in the upper three, kept). Slot 16 goes with 20 and 17 with 21 (nearest-bone check on bodies and garments).
     pairs: Vec<(usize, usize, Wide)>,
+    // the 4-byte slots that name a vertex the same way in every body of its kind (texture places and the like):
+    // the same vertex of the lead's body and of the big body carry the same bytes there
+    key_slots: Vec<usize>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -100,10 +105,20 @@ fn stream(r: &Res, g: u64) -> Result<Stream> {
         scale: [r.f32(data, 0x70)? as f64, r.f32(data, 0x74)? as f64, r.f32(data, 0x78)? as f64],
         axes,
         pairs,
+        key_slots: [28, 29, 30, 24, 25, 26].into_iter().filter(|&k| sizes[k] == 4).map(|k| offs[k]).collect(),
     })
 }
 
 impl Stream {
+    fn key(&self, d: &[u8], v: usize) -> Vec<u8> {
+        self.key_slots.iter().flat_map(|at| d[self.base + at + 4 * v..self.base + at + 4 * v + 4].to_vec()).collect()
+    }
+    /// Writes the three numbers of a position as the file packs them (24, 24 and 16 bits).
+    fn set_packed(&self, d: &mut [u8], v: usize, f: [u64; 3]) {
+        let a = self.base + self.pos + 8 * v;
+        let q = (f[1] & 0xFF) | (f[0] & 0xFF_FFFF) << 8 | (f[1] >> 8 & 0xFFFF) << 32 | (f[2] & 0xFFFF) << 48;
+        d[a..a + 8].copy_from_slice(&q.to_le_bytes());
+    }
     fn position(&self, d: &[u8], v: usize) -> V3 {
         let a = self.base + self.pos + 8 * v;
         let q = u64::from_le_bytes(d[a..a + 8].try_into().unwrap());
@@ -156,6 +171,7 @@ impl Stream {
 pub struct Body {
     points: Vec<V3>,
     weights: Vec<Vec<(u32, f64)>>,
+    keys: Vec<Vec<u8>>, // the part's number, then Stream::key
     grid: HashMap<(i32, i32, i32), Vec<u32>>,
 }
 
@@ -166,8 +182,8 @@ fn cell(p: &V3) -> (i32, i32, i32) { ((p[0] / CELL).floor() as i32, (p[1] / CELL
 impl Body {
     /// From the body parts' files (hand_<rig>_000_nude_cull = torso and arms, feet_<rig>_000_nude_cull = legs).
     pub fn read(parts: &[(&[u8], usize)]) -> Result<Body> {
-        let mut b = Body { points: Vec::new(), weights: Vec::new(), grid: HashMap::new() };
-        for (d, virt) in parts {
+        let mut b = Body { points: Vec::new(), weights: Vec::new(), keys: Vec::new(), grid: HashMap::new() };
+        for (part, (d, virt)) in parts.iter().enumerate() {
             // the first LOD is enough to know which bones carry the skin where
             for m in models(d, *virt)?.into_iter().take(1) {
                 for s in &m.streams {
@@ -177,6 +193,9 @@ impl Body {
                         b.grid.entry(cell(&p)).or_default().push(b.points.len() as u32);
                         b.points.push(p);
                         b.weights.push(w);
+                        let mut key = vec![part as u8];
+                        key.extend(s.key(d, v));
+                        b.keys.push(key);
                     }
                 }
             }
@@ -226,6 +245,90 @@ impl Body {
         }
         acc.into_iter().collect()
     }
+}
+
+/// How the body's surface moves from the lead's body to the big body of its kind (the two are different meshes of
+/// the same layout: 2 mm in the middle, over 10 mm for a tenth of the surface, 3 cm at most on the female body, 5 cm
+/// on the male one, round 22 of 2026-12-18). A garment made for the lead's body is moved the same way, else the big
+/// body comes through it (the holes at the shoulders), whatever its vertices hang on.
+pub struct Shift {
+    from: Body,
+    by: Vec<V3>, // per vertex of `from`; a vertex the big body has no twin for takes its nearest twin's
+}
+
+impl Shift {
+    pub fn between(from: Body, to: &Body) -> Result<Shift> {
+        let mut twin: HashMap<&[u8], usize> = HashMap::new();
+        for (i, k) in to.keys.iter().enumerate() { twin.entry(k.as_slice()).or_insert(i); }
+        let mut by: Vec<Option<V3>> = from.keys.iter().enumerate().map(|(i, k)| {
+            twin.get(k.as_slice()).map(|&j| [0, 1, 2].map(|a| to.points[j][a] - from.points[i][a]))
+        }).collect();
+        let paired = by.iter().flatten().count();
+        ensure!(paired * 10 >= from.points.len() * 9, "the two bodies do not match ({paired} of {} vertices)", from.points.len());
+        for i in 0..by.len() {
+            if by[i].is_some() { continue; }
+            let near = from.nearest(&from.points[i], 16);
+            by[i] = near.iter().find_map(|(_, j)| by[*j]).or(Some([0.0; 3]));
+        }
+        Ok(Shift { from, by: by.into_iter().map(|x| x.unwrap_or([0.0; 3])).collect() })
+    }
+
+    /// The move at a point: inverse-distance blend of the eight nearest body vertices'.
+    fn at(&self, p: &V3) -> V3 {
+        let near = self.from.nearest(p, 8);
+        let ws: Vec<f64> = near.iter().map(|(d, _)| 1.0 / d.max(1e-4).powi(2)).collect();
+        let sum: f64 = ws.iter().sum();
+        let mut out = [0.0; 3];
+        for ((_, i), w) in near.iter().zip(ws) {
+            for a in 0..3 { out[a] += self.by[*i][a] * w / sum; }
+        }
+        out
+    }
+}
+
+/// Moves every vertex of the model with the body under it (Shift). The packed positions get a new box (offset and
+/// step of each vertex buffer) that holds the moved ones. Returns the farthest move in metres.
+pub fn shift(d: &mut [u8], virt: usize, by: &Shift) -> Result<f64> {
+    let mut done: HashSet<usize> = HashSet::new();
+    let mut farthest = 0.0f64;
+    for m in models(d, virt)? {
+        for s in &m.streams {
+            if !done.insert(s.base) || s.n == 0 { continue; }
+            let moved: Vec<V3> = (0..s.n).map(|v| {
+                let p = s.position(d, v);
+                let t = by.at(&p);
+                farthest = farthest.max((t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt());
+                [p[0] + t[0], p[1] + t[1], p[2] + t[2]]
+            }).collect();
+            // the new box per packed number k (model axis s.axes[k]); the step keeps its sign
+            let mut off = [0.0f64; 3];
+            let mut step = [0.0f64; 3];
+            for k in 0..3 {
+                let a = s.axes[k];
+                let most = if k == 2 { 65535.0 } else { 16_777_215.0 };
+                let lo = moved.iter().map(|p| p[a]).fold(f64::INFINITY, f64::min);
+                let hi = moved.iter().map(|p| p[a]).fold(f64::NEG_INFINITY, f64::max);
+                let span = ((hi - lo) / most).max(1e-9);
+                (off[k], step[k]) = if s.scale[k] < 0.0 { (hi, -span) } else { (lo, span) };
+                // as the file will hold them (f32)
+                off[k] = off[k] as f32 as f64;
+                step[k] = step[k] as f32 as f64;
+            }
+            for (v, p) in moved.iter().enumerate() {
+                let mut f = [0u64; 3];
+                for k in 0..3 {
+                    let most = if k == 2 { 65535.0 } else { 16_777_215.0 };
+                    f[k] = ((p[s.axes[k]] - off[k]) / step[k]).round().clamp(0.0, most) as u64;
+                }
+                s.set_packed(d, v, f);
+            }
+            for k in 0..3 {
+                d[s.base + 0x60 + 4 * k..s.base + 0x64 + 4 * k].copy_from_slice(&(off[k] as f32).to_le_bytes());
+                d[s.base + 0x70 + 4 * k..s.base + 0x74 + 4 * k].copy_from_slice(&(step[k] as f32).to_le_bytes());
+            }
+        }
+    }
+    Ok(farthest)
 }
 
 #[derive(Default, Debug)]
