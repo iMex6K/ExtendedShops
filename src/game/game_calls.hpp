@@ -168,6 +168,9 @@ struct SkeletonReading {
     std::vector<BonePose> bones;
 };
 bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out);
+// The ped's own game object (the one with the game's vtable; the player's from the game's player place when the
+// handle's object has none). nullptr: not found.
+const uint8_t* game_ped_object(EntityHandle ped);
 // A look built for one body can hold the mod's own copy of a game kit (per-character copies, 1.1.3): the worn list
 // names the game's kit again through this function (set by fit/body_fit; 0 = not a copy).
 void set_worn_kit_original(uint32_t (*original_of)(uint32_t));

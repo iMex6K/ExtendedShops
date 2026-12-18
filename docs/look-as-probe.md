@@ -5,8 +5,14 @@ and size while it stays the lead (character, weapons, wheel, saves)? Runs only w
 `src/styles/kept_styles_look_as.cpp`.
 
 1. `look_as.request` beside the ini, a line `model <hex>` (the character's 64-bit model hash): the character is
-   spawned 2.5 m in front of the player; after 4 s `dev\look_as.txt` holds both peds' kits (with category), body
-   controls and bones (in the ped's space). `logs\styles.log`: `dev: look as: ...` with how far the skeletons differ.
+   spawned 2.5 m in front of the player (with the word `hidden`: not drawn, held 5 m under the player); after 4 s
+   `dev\look_as.txt` holds both peds' kits (with category), body controls and bones (in the ped's space).
+   `logs\styles.log`: `dev: look as: ...` with how far the skeletons differ. A second later
+   `dev\look_as_fields.txt` lists every field of the ped object (and of the blocks its pointers lead to) that stays
+   the same in each ped over that second but differs between the lead and the character, the size factor of both
+   (+0x5C / +0x6C, the place Modmee showed) and the places holding each ped's size value. Code: `src/dev/ped_fields.cpp`.
+   `look_as_size.request` then gives each such place on the lead 1.15 x its value for half a second and logs whether
+   the size factor followed (the place the game takes the size from) and whether the game wrote the place back.
 2. `look_as_apply.request`: `kits <hex> ...` puts these kits of the character on the lead (the lead's kit of the same
    category comes out), `controls` writes all the character's body controls to the lead and keeps them so,
    `seconds N` (default 20) how long. Every 5 s a line compares the lead's bones with the character's. Several

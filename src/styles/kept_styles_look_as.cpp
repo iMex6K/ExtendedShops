@@ -15,6 +15,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "dev/dev_triggers.hpp"
+#include "dev/ped_fields.hpp"
 #include "dev/test_peds.hpp"
 #include "fit/face_sets.hpp"
 #include "game/game_call_mark.hpp"
@@ -27,7 +28,7 @@ namespace extshops {
 
 namespace {
 
-enum class Step { Idle, Spawning, Dumped, Wearing, Holding, PuttingBack };
+enum class Step { Idle, Spawning, SecondReading, Dumped, SizeTesting, Wearing, Holding, PuttingBack };
 
 struct LookAs {
     Step step = Step::Idle;
@@ -40,6 +41,9 @@ struct LookAs {
     bool write_controls = false;
     uint64_t hold_ms = 20000, step_ms = 0, last_ms = 0;
     int rewrites = 0;
+    bool hidden = false;                         // the character stays undrawn under the player (no second ped to see)
+    PedSnapshot lead_read[2], character_read[2]; // two readings 1 s apart (fields that move by themselves drop out)
+    SizeTest size_test;
     LookLoad load;
 };
 LookAs g_look_as;
@@ -164,6 +168,8 @@ void start(const vise::Host& host, EntityHandle player, uint32_t model)
     for (size_t i = 0; i + 1 < words.size(); ++i)
         if (words[i] == "model")
             p.source_model = std::strtoull(words[i + 1].c_str(), nullptr, 16);
+    for (const std::string& w : words)
+        p.hidden = p.hidden || w == "hidden";
     if (!p.source_model) {
         tell("look_as.request names no \"model <hex>\", not started");
         return;
@@ -174,13 +180,14 @@ void start(const vise::Host& host, EntityHandle player, uint32_t model)
     p.saved = save_test_look(player);
     p.step = Step::Spawning;
     p.step_ms = GetTickCount64();
-    tell("spawning model %016llX in front of the lead", static_cast<unsigned long long>(p.source_model));
+    tell("spawning model %016llX %s", static_cast<unsigned long long>(p.source_model),
+         p.hidden ? "hidden under the lead" : "in front of the lead");
 }
 
 void spawning_step(const vise::Host& host, uint64_t now)
 {
     LookAs& p = g_look_as;
-    if (!spawn_test_peds_step(host, p.ped, 1, &log_line, p.source_model) && now - p.step_ms < 30000)
+    if (!spawn_test_peds_step(host, p.ped, 1, &log_line, p.source_model, p.hidden) && now - p.step_ms < 30000)
         return;
     const std::vector<EntityHandle> peds = test_peds(host);
     if (peds.empty()) {
@@ -193,6 +200,32 @@ void spawning_step(const vise::Host& host, uint64_t now)
         return;
     p.source = peds.front();
     dump_both();
+    p.lead_read[0] = snapshot_ped(p.ped);
+    p.character_read[0] = snapshot_ped(p.source);
+    p.step = Step::SecondReading;
+    p.step_ms = now;
+}
+
+void second_reading_step(uint64_t now)
+{
+    LookAs& p = g_look_as;
+    if (now - p.step_ms < 1000)
+        return;
+    p.lead_read[1] = snapshot_ped(p.ped);
+    p.character_read[1] = snapshot_ped(p.source);
+    const std::wstring path = mod_file(ModPlace::Dev, L"look_as_fields.txt");
+    std::FILE* f = _wfopen(path.c_str(), L"w");
+    size_t n = 0;
+    if (f) {
+        std::fprintf(f, "look as: character model %016llX\n", static_cast<unsigned long long>(p.source_model));
+        n = write_ped_differences(f, p.lead_read, p.character_read);
+        std::fclose(f);
+    }
+    p.size_test = SizeTest{};
+    p.size_test.places = size_places(p.lead_read, p.character_read);
+    tell("dev\\look_as_fields.txt: %zu fields differ; size factor lead %.4f, character %.4f; %zu places hold a size "
+         "value (look_as_size.request tests them on the lead)",
+         n, p.lead_read[0].size[0], p.character_read[0].size[0], p.size_test.places.size());
     p.step = Step::Dumped;
 }
 
@@ -276,6 +309,15 @@ void holding_step(uint64_t now)
     p.step = Step::Dumped;
 }
 
+// A size test cut short gives the tested place its old value back.
+void end_size_test()
+{
+    SizeTest& t = g_look_as.size_test;
+    if (t.written)
+        write_game_memory(t.written, &t.old_value, 4);
+    t.written = nullptr;
+}
+
 void put_back_step(const vise::Host& host)
 {
     LookAs& p = g_look_as;
@@ -309,11 +351,13 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
     }
     if (!(player == p.ped) || model != p.model) {
         tell("the player changed, ended without putting the look back");
+        end_size_test();
         remove_test_peds(host);
         p = LookAs{};
         return;
     }
     if (p.step != Step::PuttingBack && !take_request(L"look_as_stop.request").empty()) {
+        end_size_test();
         p.load = LookLoad{};
         p.step = Step::PuttingBack;
     }
@@ -321,10 +365,24 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
         const std::vector<std::string> words = take_request(L"look_as_apply.request");
         if (!words.empty())
             apply(words, now);
+        else if (!take_request(L"look_as_size.request").empty()) {
+            p.size_test.next = 0;
+            p.size_test.written = nullptr;
+            p.step = Step::SizeTesting;
+        }
     }
     switch (p.step) {
     case Step::Spawning:
         spawning_step(host, now);
+        break;
+    case Step::SecondReading:
+        second_reading_step(now);
+        break;
+    case Step::SizeTesting:
+        if (size_test_step(p.size_test, p.ped, now, &log_line)) {
+            tell("size test done (%zu places)", p.size_test.places.size());
+            p.step = Step::Dumped;
+        }
         break;
     case Step::Wearing:
         wearing_step(now);
@@ -344,6 +402,7 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
 // A hot reload in the middle: the next copy takes the character's kits off the lead again.
 void look_as_hand_over(std::vector<uint64_t>& out)
 {
+    end_size_test(); // a tested place gets its value back before this copy goes
     const LookAs& p = g_look_as;
     if (p.step == Step::Idle || p.foreign.empty())
         return;

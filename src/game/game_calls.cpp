@@ -837,6 +837,23 @@ void read_bone_names(const uint8_t* skeleton, SkeletonReading& out)
 }
 } // namespace
 
+const uint8_t* game_ped_object(EntityHandle ped)
+{
+    const Wearer w = wearer_of(ped);
+    if (!w.ped)
+        return nullptr;
+    const auto has_game_vtable = [&](const uint8_t* o) {
+        uintptr_t vtable = 0;
+        return o && read_at(o, vtable) && vtable >= w.base && vtable < w.base + kGameImageSize;
+    };
+    // The handle's object first; the player's ped from the game's own place where that one has no game vtable.
+    if (has_game_vtable(w.ped))
+        return w.ped;
+    const uint8_t* player = nullptr;
+    read_at(reinterpret_cast<const uint8_t*>(w.base) + kPlayerPedRva, player);
+    return has_game_vtable(player) ? player : nullptr;
+}
+
 bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out)
 {
     out = SkeletonReading{};
@@ -848,18 +865,12 @@ bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out)
     if (!w.ped)
         return fail("ped of handle");
     out.ped = reinterpret_cast<uintptr_t>(w.ped);
-    const auto* image = reinterpret_cast<const uint8_t*>(w.base);
-    read_at(image + kPlayerPedRva, out.player_ped);
+    read_at(reinterpret_cast<const uint8_t*>(w.base) + kPlayerPedRva, out.player_ped);
     const auto in_image = [&](uintptr_t p) { return p >= w.base && p < w.base + kGameImageSize; };
-    // The handle's object first; the player's ped from the game's own place where that one has no game vtable.
-    const uint8_t* object = w.ped;
+    const uint8_t* object = game_ped_object(ped);
     uintptr_t vtable = 0, function = 0;
-    const auto has_game_vtable = [&](const uint8_t* o) { return read_at(o, vtable) && in_image(vtable); };
-    if (!has_game_vtable(object)) {
-        object = reinterpret_cast<const uint8_t*>(out.player_ped);
-        if (!object || !has_game_vtable(object))
-            return fail("vtable");
-    }
+    if (!object || !read_at(object, vtable))
+        return fail("vtable");
     if (!read_at(reinterpret_cast<const uint8_t*>(vtable + 0xA8), function) || !in_image(function))
         return fail("vtable + 0xA8");
     const GameCallMark mark("game", "skeleton of ped");
