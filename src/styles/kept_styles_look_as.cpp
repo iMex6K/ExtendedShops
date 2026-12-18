@@ -28,7 +28,7 @@ namespace extshops {
 
 namespace {
 
-enum class Step { Idle, Spawning, SecondReading, Dumped, SizeTesting, Wearing, Holding, PuttingBack };
+enum class Step { Idle, Spawning, SecondReading, Dumped, SizeTesting, SizeHolding, Wearing, Holding, PuttingBack };
 
 struct LookAs {
     Step step = Step::Idle;
@@ -44,6 +44,7 @@ struct LookAs {
     bool hidden = false;                         // the character stays undrawn under the player (no second ped to see)
     PedSnapshot lead_read[2], character_read[2]; // two readings 1 s apart (fields that move by themselves drop out)
     SizeTest size_test;
+    SizeHold size_hold;
     LookLoad load;
 };
 LookAs g_look_as;
@@ -309,13 +310,32 @@ void holding_step(uint64_t now)
     p.step = Step::Dumped;
 }
 
-// A size test cut short gives the tested place its old value back.
+// A size test or hold cut short gives the places their old values back.
 void end_size_test()
 {
     SizeTest& t = g_look_as.size_test;
     if (t.written)
         write_game_memory(t.written, &t.old_value, 4);
     t.written = nullptr;
+    end_size_hold(g_look_as.size_hold, g_look_as.ped);
+}
+
+// "factor F" (default 1.06), "seconds S" (default 60), "direct" (also the ped's own size fields every tick)
+void hold_size(const std::vector<std::string>& words, uint64_t now)
+{
+    LookAs& p = g_look_as;
+    p.size_hold = SizeHold{};
+    uint64_t seconds = 60;
+    for (size_t i = 0; i < words.size(); ++i) {
+        if (words[i] == "factor" && i + 1 < words.size())
+            p.size_hold.factor = std::clamp(static_cast<float>(std::atof(words[i + 1].c_str())), 0.7f, 1.3f);
+        else if (words[i] == "seconds" && i + 1 < words.size())
+            seconds = std::clamp<uint64_t>(std::strtoull(words[i + 1].c_str(), nullptr, 10), 3, 600);
+        else if (words[i] == "direct")
+            p.size_hold.direct = true;
+    }
+    start_size_hold(p.size_hold, p.size_test, p.ped, now, seconds * 1000, &log_line);
+    p.step = Step::SizeHolding;
 }
 
 void put_back_step(const vise::Host& host)
@@ -338,7 +358,7 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
 {
     LookAs& p = g_look_as;
     const uint64_t now = GetTickCount64();
-    if (now - p.last_ms < (p.step == Step::Idle ? 2000u : 100u))
+    if (p.step != Step::SizeHolding && now - p.last_ms < (p.step == Step::Idle ? 2000u : 100u))
         return;
     p.last_ms = now;
     if (!dev_triggers() || loading || !player.valid() || lead_of_model(model) == Lead::None)
@@ -365,6 +385,8 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
         const std::vector<std::string> words = take_request(L"look_as_apply.request");
         if (!words.empty())
             apply(words, now);
+        else if (const std::vector<std::string> hold = take_request(L"look_as_size_hold.request"); !hold.empty())
+            hold_size(hold, now);
         else if (!take_request(L"look_as_size.request").empty()) {
             p.size_test.next = 0;
             p.size_test.written = nullptr;
@@ -381,6 +403,13 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
     case Step::SizeTesting:
         if (size_test_step(p.size_test, p.ped, now, &log_line)) {
             tell("size test done (%zu places)", p.size_test.places.size());
+            p.step = Step::Dumped;
+        }
+        break;
+    case Step::SizeHolding:
+        if (size_hold_step(p.size_hold, p.ped, now, &log_line)) {
+            end_size_hold(p.size_hold, p.ped);
+            tell("size hold ended, the old size is back");
             p.step = Step::Dumped;
         }
         break;

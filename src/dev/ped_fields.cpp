@@ -302,8 +302,83 @@ bool size_test_step(SizeTest& t, EntityHandle lead, uint64_t now, void (*log)(co
     say(log, "size test: %s %.4f -> x1.15: value %s, size factor %.4f -> %.4f%s", p.describe().c_str(), t.old_value,
         kept ? "stayed" : "rewritten by the game", t.size_before, size_now, follows ? " FOLLOWS (source found)" : "");
     t.written = nullptr;
+    if (follows)
+        t.found.push_back(p);
     ++t.next;
     return t.next >= t.places.size();
+}
+
+namespace {
+float* size_field(EntityHandle lead, int i)
+{
+    const uint8_t* ped = game_ped_object(lead);
+    const uint8_t* at = ped ? ped + kSizeAt[i] : nullptr;
+    return at && readable(at, 4, true) ? reinterpret_cast<float*>(const_cast<uint8_t*>(at)) : nullptr;
+}
+
+void write_hold(SizeHold& h, EntityHandle lead)
+{
+    for (auto& [at, old] : h.places) {
+        const float want = old * h.factor;
+        float now = 0.0f;
+        std::memcpy(&now, at, 4);
+        if (std::fabs(now - want) > 1e-5f) {
+            write_game_memory(at, &want, 4);
+            ++h.rewrites;
+        }
+    }
+    if (!h.direct)
+        return;
+    for (int i = 0; i < 2; ++i)
+        if (float* at = size_field(lead, i)) {
+            const float want = (h.direct_old[i] + 1.0f) * h.factor - 1.0f;
+            write_game_memory(at, &want, 4);
+        }
+}
+} // namespace
+
+void start_size_hold(SizeHold& h, const SizeTest& t, EntityHandle lead, uint64_t now, uint64_t ms,
+                     void (*log)(const std::string&))
+{
+    h.places.clear();
+    for (const SizePlace& p : t.found)
+        if (float* at = address_of(lead, p)) {
+            float old = 0.0f;
+            std::memcpy(&old, at, 4);
+            h.places.emplace_back(at, old);
+        }
+    h.direct = h.direct || h.places.empty();
+    for (int i = 0; i < 2; ++i)
+        if (float* at = size_field(lead, i))
+            std::memcpy(&h.direct_old[i], at, 4);
+    h.until = now + ms;
+    h.told = 0;
+    h.rewrites = 0;
+    say(log, "size hold: x%.3f for %llu s on %zu found places%s (size factor - 1 now %.4f)", h.factor,
+        static_cast<unsigned long long>(ms / 1000), h.places.size(),
+        h.direct ? " + the ped's own fields every tick" : "", h.direct_old[0]);
+    write_hold(h, lead);
+}
+
+bool size_hold_step(SizeHold& h, EntityHandle lead, uint64_t now, void (*log)(const std::string&))
+{
+    write_hold(h, lead);
+    if (now - h.told >= 2000) {
+        h.told = now;
+        say(log, "size hold: size factor - 1 = %.4f, places written back %d times", size_of(lead), h.rewrites);
+    }
+    return now >= h.until;
+}
+
+void end_size_hold(SizeHold& h, EntityHandle lead)
+{
+    for (auto& [at, old] : h.places)
+        write_game_memory(at, &old, 4);
+    if (h.direct)
+        for (int i = 0; i < 2; ++i)
+            if (float* at = size_field(lead, i))
+                write_game_memory(at, &h.direct_old[i], 4);
+    h = SizeHold{};
 }
 
 } // namespace extshops

@@ -54,7 +54,23 @@ struct SizeTest {
     uint64_t since = 0;
     float old_value = 0.0f, size_before = 0.0f;
     float* written = nullptr;
+    std::vector<SizePlace> found; // the places the size factor followed
 };
 bool size_test_step(SizeTest& t, EntityHandle lead, uint64_t now, void (*log)(const std::string&));
+
+// Holding a size on the lead for a walk test: the found places get `factor` x their value (written again when the
+// game puts the old value back), or, with `direct` or no place found, the ped's own size fields every tick.
+struct SizeHold {
+    std::vector<std::pair<float*, float>> places; // address, old value
+    float factor = 1.06f;
+    bool direct = false;
+    float direct_old[2] = {0.0f, 0.0f};
+    uint64_t until = 0, told = 0;
+    int rewrites = 0;
+};
+void start_size_hold(SizeHold& h, const SizeTest& t, EntityHandle lead, uint64_t now, uint64_t ms,
+                     void (*log)(const std::string&));
+bool size_hold_step(SizeHold& h, EntityHandle lead, uint64_t now, void (*log)(const std::string&)); // true: over
+void end_size_hold(SizeHold& h, EntityHandle lead);
 
 } // namespace extshops
