@@ -34,6 +34,8 @@ struct Stream {
     // the 4-byte slots that name a vertex the same way in every body of its kind (texture places and the like):
     // the same vertex of the lead's body and of the big body carry the same bytes there
     key_slots: Vec<usize>,
+    // the index data (file offset, bytes), where the geometry has some
+    index: Option<(usize, usize)>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -97,7 +99,12 @@ fn stream(r: &Res, g: u64) -> Result<Stream> {
         pairs.push((offs[ws], offs[is], wide));
     }
     ensure!(!pairs.is_empty(), "no weights");
+    let index = (|| -> Result<(usize, usize)> {
+        let ib = r.q(r.q(g, 0x40)?, 0)?;
+        Ok((r.at(r.q(ib, 0x18)?)?, 4 * r.u32(ib, 8)? as usize))
+    })().ok();
     Ok(Stream {
+        index,
         base: r.at(data)?,
         pos: offs[0],
         n: (next - offs[0]) / 8,
@@ -110,6 +117,47 @@ fn stream(r: &Res, g: u64) -> Result<Stream> {
 }
 
 impl Stream {
+    /// The triangles (vertex numbers) of the geometry's meshlets. Index data: u16 meshlet count, 6 bytes, u32 vertex
+    /// list length, 16 bytes per meshlet (+4 vertex list start, +6 first triangle), the triangles (u32, three 7-bit
+    /// places in the meshlet's part of the vertex list), the vertex list (u16). The triangle count is not stored: it
+    /// is the one after which the vertex list follows with every entry used and every place inside its meshlet's part.
+    fn triangles(&self, d: &[u8]) -> Result<Vec<[usize; 3]>> {
+        let (at, size) = self.index.context("no index data")?;
+        let b = d.get(at..at + size).context("index data outside the file")?;
+        ensure!(b.len() >= 12, "index data too short");
+        let u16_at = |o: usize| u16::from_le_bytes([b[o], b[o + 1]]) as usize;
+        let u32_at = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
+        let (meshlets, list_len) = (u16_at(0), u32_at(8));
+        let first = 12 + 16 * meshlets;
+        ensure!(meshlets > 0 && first <= b.len(), "no meshlets");
+        let list_at = |i: usize| u16_at(12 + 16 * i + 4);
+        let tri_at = |i: usize| u16_at(12 + 16 * i + 6);
+        let last = tri_at(meshlets - 1);
+        'count: for count in last + 1..=last + 256 {
+            let list = first + 4 * count;
+            if list + 2 * list_len > b.len() { break; }
+            let mut used = vec![false; list_len];
+            let mut out = Vec::with_capacity(count);
+            for i in 0..meshlets {
+                let (l0, t0) = (list_at(i), tri_at(i));
+                let (l1, t1) = if i + 1 < meshlets { (list_at(i + 1), tri_at(i + 1)) } else { (list_len, count) };
+                for t in t0..t1 {
+                    let w = u32_at(first + 4 * t);
+                    let mut tri = [0usize; 3];
+                    for (c, shift) in [0, 7, 14].into_iter().enumerate() {
+                        let place = l0 + ((w >> shift) & 0x7F);
+                        if place >= l1 { continue 'count; }
+                        used[place] = true;
+                        tri[c] = u16_at(list + 2 * place);
+                        if tri[c] >= self.n { continue 'count; }
+                    }
+                    out.push(tri);
+                }
+            }
+            if used.iter().all(|u| *u) { return Ok(out); }
+        }
+        anyhow::bail!("the triangle list was not understood")
+    }
     fn key(&self, d: &[u8], v: usize) -> Vec<u8> {
         self.key_slots.iter().flat_map(|at| d[self.base + at + 4 * v..self.base + at + 4 * v + 4].to_vec()).collect()
     }
@@ -172,21 +220,56 @@ pub struct Body {
     points: Vec<V3>,
     weights: Vec<Vec<(u32, f64)>>,
     keys: Vec<Vec<u8>>, // the part's number, then Stream::key
-    grid: HashMap<(i32, i32, i32), Vec<u32>>,
+    triangles: Vec<[usize; 3]>,
+    grid: Grid,
 }
+
+type Grid = HashMap<(i32, i32, i32), Vec<u32>>;
 
 const CELL: f64 = 0.04;
 
 fn cell(p: &V3) -> (i32, i32, i32) { ((p[0] / CELL).floor() as i32, (p[1] / CELL).floor() as i32, (p[2] / CELL).floor() as i32) }
 
+/// The nearest `k` of `points` with their distances (searching rings of the grid's cells outwards).
+fn nearest_in(grid: &Grid, points: &[V3], p: &V3, k: usize) -> Vec<(f64, usize)> {
+    let c = cell(p);
+    let mut found: Vec<(f64, usize)> = Vec::new();
+    for ring in 0..8i32 {
+        for x in -ring..=ring {
+            for y in -ring..=ring {
+                for z in -ring..=ring {
+                    if x.abs().max(y.abs()).max(z.abs()) != ring { continue; }
+                    if let Some(list) = grid.get(&(c.0 + x, c.1 + y, c.2 + z)) {
+                        for &i in list {
+                            let q = &points[i as usize];
+                            let dd = ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt();
+                            found.push((dd, i as usize));
+                        }
+                    }
+                }
+            }
+        }
+        // everything within `ring` cells is found; stop once the k-th is nearer than that
+        if found.len() >= k {
+            found.sort_by(|a, b| a.0.total_cmp(&b.0));
+            if found[k - 1].0 <= ring as f64 * CELL { found.truncate(k); return found; }
+        }
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.truncate(k);
+    found
+}
+
 impl Body {
     /// From the body parts' files (hand_<rig>_000_nude_cull = torso and arms, feet_<rig>_000_nude_cull = legs).
     pub fn read(parts: &[(&[u8], usize)]) -> Result<Body> {
-        let mut b = Body { points: Vec::new(), weights: Vec::new(), keys: Vec::new(), grid: HashMap::new() };
+        let mut b = Body { points: Vec::new(), weights: Vec::new(), keys: Vec::new(), triangles: Vec::new(), grid: HashMap::new() };
         for (part, (d, virt)) in parts.iter().enumerate() {
             // the first LOD is enough to know which bones carry the skin where
             for m in models(d, *virt)?.into_iter().take(1) {
                 for s in &m.streams {
+                    let first = b.points.len();
+                    b.triangles.extend(s.triangles(d)?.into_iter().map(|t| t.map(|v| first + v)));
                     for v in 0..s.n {
                         let w = s.skin(d, v).into_iter().filter_map(|(j, w)| m.bones.get(j).map(|h| (*h, w as f64 / 255.0))).collect();
                         let p = s.position(d, v);
@@ -204,35 +287,8 @@ impl Body {
         Ok(b)
     }
 
-    /// The nearest `k` body vertices with their distances (searching rings of cells outwards).
-    fn nearest(&self, p: &V3, k: usize) -> Vec<(f64, usize)> {
-        let c = cell(p);
-        let mut found: Vec<(f64, usize)> = Vec::new();
-        for ring in 0..8i32 {
-            for x in -ring..=ring {
-                for y in -ring..=ring {
-                    for z in -ring..=ring {
-                        if x.abs().max(y.abs()).max(z.abs()) != ring { continue; }
-                        if let Some(list) = self.grid.get(&(c.0 + x, c.1 + y, c.2 + z)) {
-                            for &i in list {
-                                let q = &self.points[i as usize];
-                                let dd = ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt();
-                                found.push((dd, i as usize));
-                            }
-                        }
-                    }
-                }
-            }
-            // everything within `ring` cells is found; stop once the k-th is nearer than that
-            if found.len() >= k {
-                found.sort_by(|a, b| a.0.total_cmp(&b.0));
-                if found[k - 1].0 <= ring as f64 * CELL { found.truncate(k); return found; }
-            }
-        }
-        found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        found.truncate(k);
-        found
-    }
+    /// The nearest `k` body vertices with their distances.
+    fn nearest(&self, p: &V3, k: usize) -> Vec<(f64, usize)> { nearest_in(&self.grid, &self.points, p, k) }
 
     /// The body's weights at a point: inverse-distance blend of the four nearest vertices.
     fn weights_at(&self, p: &V3) -> Vec<(u32, f64)> {
@@ -255,28 +311,106 @@ pub struct Shift {
     from: Body,
     by: Vec<V3>, // per vertex of `from`; a vertex the big body has no twin for takes its nearest twin's
     to: Body,
+    from_surface: Surface,
+    to_surface: Surface,
 }
 
-/// A moved garment vertex stays this far outside the big body at least (or as far as it was from the lead's body,
-/// when that was less): where the body's move changes within a few centimetres the blend alone left small corners
-/// of the body in front of the cloth (round 23 of 2026-12-18).
-const LEAST_CLEARANCE: f64 = 0.004;
-/// The push out of the body is no longer than this, and neighbouring vertices share their moves within
-/// `SHARED_WITHIN` (bell of `SHARED_WIDTH`, `SHARED_PASSES` times): single vertices pushed up to 3 cm stood out of
-/// collars and hems as spikes (round 24 of 2026-12-18).
-const MOST_PUSH: f64 = 0.010;
-const SHARED_WITHIN: f64 = 0.020;
-const SHARED_WIDTH: f64 = 0.008;
-const SHARED_PASSES: usize = 3;
+/// A garment vertex that lay nearer to the lead's body than `NEAR` (or under its surface: the game hides the lead's
+/// body under its clothes, the big body is drawn whole) lies `LEAST_CLEARANCE` to `NEAR` outside the big body, in the
+/// order it had down to `DEEP` under the surface. Only vertices within `BOUND_WITHIN` of the body are placed so:
+/// farther away the side of the surface a vertex is on is not certain.
+const LEAST_CLEARANCE: f64 = 0.003;
+const NEAR: f64 = 0.006;
+const DEEP: f64 = -0.020;
+const BOUND_WITHIN: f64 = 0.020;
+/// Neighbours share their moves: a little near the body (`FINE`: within, bell width, passes), more where the cloth
+/// hangs free (`LOOSE`, from `FREE_FROM` on, wholly at `FREE_AT` from the body), where the nearest piece of the body
+/// changes from vertex to vertex. Single vertices moved alone stood out of collars and hems as spikes (round 24 of
+/// 2026-12-18).
+const FINE: (f64, f64, usize) = (0.012, 0.005, 1);
+const LOOSE: (f64, f64, usize) = (0.020, 0.008, 3);
+const FREE_FROM: f64 = 0.010;
+const FREE_AT: f64 = 0.030;
+/// What the sharing took from the least clearance is given back, this much at most.
+const MOST_PUSH: f64 = 0.008;
 
-/// The moves of a model's vertices, evened out among neighbours. Vertices at the same place keep the same move, so
-/// seams between a model's parts stay closed.
-fn share_moves(at: &[V3], moves: &mut Vec<V3>) {
-    let mut grid: HashMap<(i32, i32, i32), Vec<u32>> = HashMap::new();
-    let cell_of = |p: &V3| ((p[0] / SHARED_WITHIN).floor() as i32, (p[1] / SHARED_WITHIN).floor() as i32, (p[2] / SHARED_WITHIN).floor() as i32);
+fn sub(a: &V3, b: &V3) -> V3 { [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
+fn dot(a: &V3, b: &V3) -> f64 { a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
+fn along(a: &V3, t: &V3, f: f64) -> V3 { [a[0] + t[0] * f, a[1] + t[1] * f, a[2] + t[2] * f] }
+fn unit_normal(a: &V3, b: &V3, c: &V3) -> V3 {
+    let (u, v) = (sub(b, a), sub(c, a));
+    let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    let len = dot(&n, &n).sqrt().max(1e-12);
+    [n[0] / len, n[1] / len, n[2] / len]
+}
+
+/// The shares of a triangle's corners at its point nearest to `p` (Ericson, Real-Time Collision Detection 5.1.5).
+fn nearest_on_triangle(p: &V3, a: &V3, b: &V3, c: &V3) -> V3 {
+    let (ab, ac, ap) = (sub(b, a), sub(c, a), sub(p, a));
+    let (d1, d2) = (dot(&ab, &ap), dot(&ac, &ap));
+    if d1 <= 0.0 && d2 <= 0.0 { return [1.0, 0.0, 0.0]; }
+    let bp = sub(p, b);
+    let (d3, d4) = (dot(&ab, &bp), dot(&ac, &bp));
+    if d3 >= 0.0 && d4 <= d3 { return [0.0, 1.0, 0.0]; }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 { let t = d1 / (d1 - d3).max(1e-18); return [1.0 - t, t, 0.0]; }
+    let cp = sub(p, c);
+    let (d5, d6) = (dot(&ab, &cp), dot(&ac, &cp));
+    if d6 >= 0.0 && d5 <= d6 { return [0.0, 0.0, 1.0]; }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 { let t = d2 / (d2 - d6).max(1e-18); return [1.0 - t, 0.0, t]; }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 { let t = (d4 - d3) / ((d4 - d3) + (d5 - d6)).max(1e-18); return [0.0, 1.0 - t, t]; }
+    let sum = (va + vb + vc).max(1e-18);
+    [1.0 - vb / sum - vc / sum, vb / sum, vc / sum]
+}
+
+/// Where a point lies over a body's surface.
+struct Bound {
+    triangle: usize,
+    shares: V3,   // of the triangle's corners at the nearest point of the surface
+    foot: V3,     // that point
+    height: f64,  // the distance to it, below zero under the surface
+}
+
+/// A body's triangles with a grid over their middles.
+struct Surface {
+    middles: Vec<V3>,
+    grid: Grid,
+}
+
+impl Surface {
+    fn of(body: &Body) -> Surface {
+        let middles: Vec<V3> = body.triangles.iter().map(|t| [0, 1, 2].map(|a| t.iter().map(|&v| body.points[v][a]).sum::<f64>() / 3.0)).collect();
+        let mut grid = Grid::new();
+        for (i, m) in middles.iter().enumerate() { grid.entry(cell(m)).or_default().push(i as u32); }
+        Surface { middles, grid }
+    }
+
+    /// The nearest point of the surface among the triangles with the nearest middles.
+    fn bind(&self, body: &Body, p: &V3) -> Option<Bound> {
+        let mut best: Option<Bound> = None;
+        for (_, t) in nearest_in(&self.grid, &self.middles, p, 24) {
+            let [a, b, c] = body.triangles[t].map(|v| &body.points[v]);
+            let shares = nearest_on_triangle(p, a, b, c);
+            let foot = [0, 1, 2].map(|k| shares[0] * a[k] + shares[1] * b[k] + shares[2] * c[k]);
+            let off = sub(p, &foot);
+            let dist = dot(&off, &off).sqrt();
+            if best.as_ref().is_some_and(|x| x.height.abs() <= dist) { continue; }
+            let side = if dot(&off, &unit_normal(a, b, c)) < 0.0 { -1.0 } else { 1.0 };
+            best = Some(Bound { triangle: t, shares, foot, height: side * dist });
+        }
+        best
+    }
+}
+
+/// The moves of a model's vertices, evened out among neighbours `within` a distance by a bell of `width`, `passes`
+/// times. Vertices at the same place keep the same move, so seams between a model's parts stay closed.
+fn shared_moves(at: &[V3], moves: &[V3], (within, width, passes): (f64, f64, usize)) -> Vec<V3> {
+    let cell_of = |p: &V3| ((p[0] / within).floor() as i32, (p[1] / within).floor() as i32, (p[2] / within).floor() as i32);
+    let mut grid = Grid::new();
     for (i, p) in at.iter().enumerate() { grid.entry(cell_of(p)).or_default().push(i as u32); }
-    let mut near: Vec<Vec<(u32, f64)>> = Vec::with_capacity(at.len());
-    for p in at {
+    let near: Vec<Vec<(u32, f64)>> = at.iter().map(|p| {
         let c = cell_of(p);
         let mut list = Vec::new();
         for x in -1..=1 {
@@ -284,24 +418,25 @@ fn share_moves(at: &[V3], moves: &mut Vec<V3>) {
                 for z in -1..=1 {
                     let Some(cell) = grid.get(&(c.0 + x, c.1 + y, c.2 + z)) else { continue };
                     for &j in cell {
-                        let q = &at[j as usize];
-                        let dd = (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2);
-                        if dd < SHARED_WITHIN * SHARED_WITHIN { list.push((j, (-0.5 * dd / (SHARED_WIDTH * SHARED_WIDTH)).exp())); }
+                        let off = sub(p, &at[j as usize]);
+                        let dd = dot(&off, &off);
+                        if dd < within * within { list.push((j, (-0.5 * dd / (width * width)).exp())); }
                     }
                 }
             }
         }
-        near.push(list);
-    }
-    for _ in 0..SHARED_PASSES {
-        let next: Vec<V3> = near.iter().map(|list| {
+        list
+    }).collect();
+    let mut moves = moves.to_vec();
+    for _ in 0..passes {
+        moves = near.iter().map(|list| {
             let sum: f64 = list.iter().map(|(_, w)| w).sum();
             let mut t = [0.0; 3];
-            for (j, w) in list { for a in 0..3 { t[a] += moves[*j as usize][a] * w / sum; } }
+            for (j, w) in list { t = along(&t, &moves[*j as usize], w / sum); }
             t
         }).collect();
-        *moves = next;
     }
+    moves
 }
 
 impl Shift {
@@ -319,46 +454,46 @@ impl Shift {
             by[i] = near.iter().find_map(|(_, j)| by[*j]).or(Some([0.0; 3]));
         }
         let by = by.into_iter().map(|x| x.unwrap_or([0.0; 3])).collect();
-        Ok(Shift { from, by, to })
+        let (from_surface, to_surface) = (Surface::of(&from), Surface::of(&to));
+        Ok(Shift { from, by, to, from_surface, to_surface })
     }
 
     /// The body a garment is moved to.
     pub fn target(&self) -> &Body { &self.to }
 
-    /// A garment vertex at `p` on the lead's body, on the big body: moved with the surface, then out of the big
-    /// body where it came too near. "Out" is the way from the lead's body to the vertex.
-    fn moved(&self, p: &V3) -> V3 {
-        let t = self.at(p);
-        let mut q = [p[0] + t[0], p[1] + t[1], p[2] + t[2]];
-        let Some(&(was, i)) = self.from.nearest(p, 1).first() else { return q };
-        if was < 1e-4 { return q; }
-        let b = &self.from.points[i];
-        let out = [(p[0] - b[0]) / was, (p[1] - b[1]) / was, (p[2] - b[2]) / was];
-        let least = was.min(LEAST_CLEARANCE);
-        let mut push = 0.0f64;
-        for (_, j) in self.to.nearest(&q, 6) {
-            let c = &self.to.points[j];
-            let d = [q[0] - c[0], q[1] - c[1], q[2] - c[2]];
-            let along = d[0] * out[0] + d[1] * out[1] + d[2] * out[2];
-            let side = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - along * along).max(0.0).sqrt();
-            // only body vertices under the garment vertex count, not ones beside it
-            if side < 0.015 { push = push.max(least - along); }
+    /// The moves of a garment's vertices (`at`, on the lead's body) to the big body: each with the piece of the
+    /// body's surface nearest to it, near the body at its place over the same piece of the big body.
+    fn moves(&self, at: &[V3]) -> Vec<V3> {
+        let bound: Vec<Option<Bound>> = at.iter().map(|p| self.from_surface.bind(&self.from, p)).collect();
+        let raw: Vec<V3> = at.iter().zip(&bound).map(|(p, b)| b.as_ref().map_or([0.0; 3], |b| self.with_surface(p, b))).collect();
+        let (fine, loose) = (shared_moves(at, &raw, FINE), shared_moves(at, &raw, LOOSE));
+        let mut moves: Vec<V3> = (0..at.len()).map(|i| {
+            let far = bound[i].as_ref().map_or(1.0, |b| ((b.height.abs() - FREE_FROM) / (FREE_AT - FREE_FROM)).clamp(0.0, 1.0));
+            [0, 1, 2].map(|a| fine[i][a] * (1.0 - far) + loose[i][a] * far)
+        }).collect();
+        for _ in 0..2 {
+            for i in 0..at.len() {
+                if !bound[i].as_ref().is_some_and(|b| b.height.abs() < BOUND_WITHIN) { continue; }
+                let q = along(&at[i], &moves[i], 1.0);
+                let Some(now) = self.to_surface.bind(&self.to, &q) else { continue };
+                if now.height.abs() >= BOUND_WITHIN || now.height >= LEAST_CLEARANCE - 0.0005 { continue; }
+                let [a, b, c] = self.to.triangles[now.triangle].map(|v| &self.to.points[v]);
+                moves[i] = along(&moves[i], &unit_normal(a, b, c), (LEAST_CLEARANCE - now.height).min(MOST_PUSH));
+            }
         }
-        let push = push.min(MOST_PUSH);
-        for a in 0..3 { q[a] += out[a] * push; }
-        q
+        moves
     }
 
-    /// The move at a point: inverse-distance blend of the eight nearest body vertices'.
-    fn at(&self, p: &V3) -> V3 {
-        let near = self.from.nearest(p, 8);
-        let ws: Vec<f64> = near.iter().map(|(d, _)| 1.0 / d.max(1e-4).powi(2)).collect();
-        let sum: f64 = ws.iter().sum();
-        let mut out = [0.0; 3];
-        for ((_, i), w) in near.iter().zip(ws) {
-            for a in 0..3 { out[a] += self.by[*i][a] * w / sum; }
-        }
-        out
+    /// The move of a vertex with the piece of the lead's body it is bound to.
+    fn with_surface(&self, p: &V3, bound: &Bound) -> V3 {
+        let corners = self.from.triangles[bound.triangle];
+        let mut carried = [0.0; 3];
+        for (k, v) in corners.iter().enumerate() { carried = along(&carried, &self.by[*v], bound.shares[k]); }
+        if bound.height >= NEAR || bound.height.abs() >= BOUND_WITHIN { return carried; }
+        let height = LEAST_CLEARANCE + (bound.height.max(DEEP) - DEEP) * (NEAR - LEAST_CLEARANCE) / (NEAR - DEEP);
+        let [a, b, c] = corners.map(|v| along(&self.from.points[v], &self.by[v], 1.0));
+        let q = along(&along(&bound.foot, &carried, 1.0), &unit_normal(&a, &b, &c), height);
+        sub(&q, p)
     }
 }
 
@@ -370,8 +505,7 @@ pub fn shift(d: &mut [u8], virt: usize, by: &Shift) -> Result<f64> {
     let all = models(d, virt)?;
     let streams: Vec<&Stream> = all.iter().flat_map(|m| &m.streams).filter(|s| s.n > 0 && done.insert(s.base)).collect();
     let at: Vec<V3> = streams.iter().flat_map(|s| (0..s.n).map(|v| s.position(d, v))).collect();
-    let mut moves: Vec<V3> = at.iter().map(|p| { let q = by.moved(p); [q[0] - p[0], q[1] - p[1], q[2] - p[2]] }).collect();
-    share_moves(&at, &mut moves);
+    let moves = by.moves(&at);
     let mut first = 0;
     {
         for s in streams {
