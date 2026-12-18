@@ -274,6 +274,17 @@ std::string SizePlace::describe() const
     return text;
 }
 
+float* model_size_place(EntityHandle ped_handle, uint64_t model)
+{
+    const uint8_t* ped = game_ped_object(ped_handle);
+    const uint8_t* data = ped ? follow(ped + 0x20) : nullptr;
+    uint64_t named = 0;
+    if (!data || !readable(data + 0x60, 8) || !readable(data + 0x1CC, 4, true))
+        return nullptr;
+    std::memcpy(&named, data + 0x60, 8);
+    return named == model ? reinterpret_cast<float*>(const_cast<uint8_t*>(data + 0x1CC)) : nullptr;
+}
+
 float value_now(EntityHandle ped, const SizePlace& p)
 {
     const float* at = address_of(ped, p);

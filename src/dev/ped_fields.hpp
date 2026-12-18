@@ -54,6 +54,10 @@ uint32_t add_deep_places(EntityHandle ped, uint32_t from_outer, std::vector<Size
 float value_now(EntityHandle ped, const SizePlace& p); // NAN: not readable
 constexpr uint32_t kPedObjectBytes = 0x2000;
 
+// The size factor in the model data a ped points to (ped+0x20 -> block with the model's hash at +0x60 and its size
+// factor at +0x1CC, found by comparing the lead with other characters); nullptr unless the block names `model`.
+float* model_size_place(EntityHandle ped, uint64_t model);
+
 // One step of testing the places on the lead: each place gets 1.15 x its value for a moment, then the old value back;
 // the log tells whether the size factor followed. Call every tick until it returns true.
 struct SizeTest {

@@ -11,6 +11,9 @@ and size while it stays the lead (character, weapons, wheel, saves)? Runs only w
    `dev\look_as_fields.txt` lists every field of the ped object (and of the blocks its pointers lead to) that stays
    the same in each ped over that second but differs between the lead and the character, the size factor of both
    (+0x5C / +0x6C, the place Modmee showed) and the places holding each ped's size value. Code: `src/dev/ped_fields.cpp`.
+   With `size F` in `look_as.request` the character's model data (ped+0x20 -> +0x1CC) gets the size F after the
+   first reading and the character is spawned once more: the second reading's size factor shows whether a new ped
+   takes its size from its model data. The old value goes back at the stop.
    `look_as_size.request` then gives each such place on the lead 1.15 x its value for half a second and logs whether
    the size factor followed (the place the game takes the size from) and whether the game wrote the place back.
    With the word `deep` it first searches two pointers away from the lead (ped -> block -> block, about 2 ms a tick)

@@ -56,7 +56,9 @@ struct LookAs {
     bool hidden = false;                         // the character stays undrawn under the player (no second ped to see)
     PedSnapshot lead_read[2], character_read[2]; // two readings 1 s apart (fields that move by themselves drop out)
     SizeTest size_test;
-    uint32_t deep_next = 0; // where the search two pointers deep goes on
+    float model_size = 0.0f, model_size_old = 0.0f; // "size F": the character's model gets this size, then it is
+    bool spawned_again = false, despawn = false;    // spawned anew (does a new ped take its model's size?)
+    uint32_t deep_next = 0;                         // where the search two pointers deep goes on
     SizeHold size_hold;
     LookLoad load;
 };
@@ -182,6 +184,9 @@ void start(const vise::Host& host, EntityHandle player, uint32_t model)
     for (size_t i = 0; i + 1 < words.size(); ++i)
         if (words[i] == "model")
             p.source_model = std::strtoull(words[i + 1].c_str(), nullptr, 16);
+    for (size_t i = 0; i + 1 < words.size(); ++i)
+        if (words[i] == "size")
+            p.model_size = std::clamp(static_cast<float>(std::atof(words[i + 1].c_str())), 0.7f, 1.3f);
     for (const std::string& w : words)
         p.hidden = p.hidden || w == "hidden";
     if (!p.source_model) {
@@ -201,6 +206,11 @@ void start(const vise::Host& host, EntityHandle player, uint32_t model)
 void spawning_step(const vise::Host& host, uint64_t now)
 {
     LookAs& p = g_look_as;
+    if (p.despawn) {
+        remove_test_peds(host);
+        p.despawn = false;
+        return;
+    }
     if (!spawn_test_peds_step(host, p.ped, 1, &log_line, p.source_model, p.hidden) && now - p.step_ms < 30000)
         return;
     const std::vector<EntityHandle> peds = test_peds(host);
@@ -218,6 +228,37 @@ void spawning_step(const vise::Host& host, uint64_t now)
     p.character_read[0] = snapshot_ped(p.source);
     p.step = Step::SecondReading;
     p.step_ms = now;
+}
+
+// With "size F": the character's model data gets the size F and the character is spawned once more, to see whether
+// a new ped takes its size from there.
+void spawn_again_with_model_size(uint64_t now)
+{
+    LookAs& p = g_look_as;
+    if (p.model_size <= 0.0f || p.spawned_again)
+        return;
+    p.spawned_again = true;
+    float* at = model_size_place(p.source, p.source_model);
+    if (!at) {
+        tell("model size: the character's model data was not found, nothing written");
+        return;
+    }
+    std::memcpy(&p.model_size_old, at, 4);
+    write_game_memory(at, &p.model_size, 4);
+    tell("model size: %.4f -> %.4f written to the character's model data, spawning it again", p.model_size_old,
+         p.model_size);
+    p.despawn = true;
+    p.step = Step::Spawning;
+    p.step_ms = now;
+}
+
+void put_model_size_back()
+{
+    LookAs& p = g_look_as;
+    float* at = p.model_size_old > 0.0f ? model_size_place(p.source, p.source_model) : nullptr;
+    if (at)
+        write_game_memory(at, &p.model_size_old, 4);
+    p.model_size_old = 0.0f;
 }
 
 void second_reading_step(uint64_t now)
@@ -241,6 +282,7 @@ void second_reading_step(uint64_t now)
          "value (look_as_size.request tests them on the lead)",
          n, p.lead_read[0].size[0], p.character_read[0].size[0], p.size_test.places.size());
     p.step = Step::Dumped;
+    spawn_again_with_model_size(now);
 }
 
 void apply(const std::vector<std::string>& words, uint64_t now)
@@ -331,6 +373,7 @@ void end_size_test()
         write_game_memory(t.written, &t.old_value, 4);
     t.written = nullptr;
     end_size_hold(g_look_as.size_hold, g_look_as.ped);
+    put_model_size_back();
 }
 
 // "factor F" (default 1.06), "seconds S" (default 60), "direct" (also the ped's own size fields every tick)
@@ -390,6 +433,7 @@ void put_back_step(const vise::Host& host)
         if (r == LookLoadResult::Busy)
             return;
     }
+    put_model_size_back();
     remove_test_peds(host);
     tell("ended: the lead's look put back: %s, character deleted", r == LookLoadResult::Applied ? "yes" : "NO");
     p = LookAs{};
