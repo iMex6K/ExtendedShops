@@ -184,6 +184,7 @@ uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, i
 constexpr size_t kHideEntrySize = 36;
 std::atomic<int> g_empty_lists{
     0}; // developer research: bits for the part lists left empty (+0x78, +0x50, +0x90, +0xA8)
+std::atomic<uint64_t> g_swap_from{0}, g_swap_to{0}; // developer research: a part model drawn as another
 SafeMutex g_shown_mutex;
 std::vector<uint32_t> g_shown_layers;                               // g_shown_mutex
 std::map<std::pair<uint64_t, uint32_t>, uint8_t*> g_own_hide_lists; // game list and count -> own list (g_shown_mutex)
@@ -329,6 +330,11 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
                 std::memcpy(&material, part + 0x10, 8);
                 if (drawn_model != model && body_fit_grill_real_set(drawn_model, material, set))
                     std::memcpy(part + 0x10, set, sizeof set);
+                drawn = true;
+            }
+            if (rig > 2 && model && model == g_swap_from.load(std::memory_order_relaxed)) {
+                const uint64_t to = g_swap_to.load(std::memory_order_relaxed);
+                std::memcpy(own_parts.data() + size_t(i) * kPartSize + 8, &to, 8);
                 drawn = true;
             }
             if (rig > 2 && show_layers_in_part(own_parts.data() + size_t(i) * kPartSize))
@@ -1023,6 +1029,13 @@ void copies_show_layers(const std::vector<uint32_t>& layers)
         copies_parts::g_shown_layers = layers;
         copies_parts::g_own_hide_lists.clear();
     }
+    copies_parts::g_ready_generation.fetch_add(1, std::memory_order_acq_rel); // own kits are made anew
+}
+
+void copies_swap_part_model(uint64_t from, uint64_t to)
+{
+    copies_parts::g_swap_to.store(to);
+    copies_parts::g_swap_from.store(from);
     copies_parts::g_ready_generation.fetch_add(1, std::memory_order_acq_rel); // own kits are made anew
 }
 

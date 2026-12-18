@@ -63,6 +63,9 @@ void copies_show_layers(const std::vector<uint32_t>& layers);
 // Developer research: bits for the lists of a kit part a body copy look gets empty (1 +0x78, 2 +0x50, 4 +0x90,
 // 8 +0xA8); 0 = the game's lists. Any thread.
 void copies_empty_part_lists(int which);
+// Developer research (the dark band at the neck of a big body): a body copy look draws part model `to` wherever a kit
+// part names `from` (the hidden head poly first); from 0 = the game's models again. Any thread.
+void copies_swap_part_model(uint64_t from, uint64_t to);
 // The lead plays as a character of the big body type `body` (3, 4): its garments without a copy for that body yet are
 // fitted to it in the background (esconvert, a busy notice with the character's `name`); the copies join the list
 // when the run ends. Game thread. False: nothing to fit, or another run is going (ask again at the next event).

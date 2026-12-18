@@ -497,6 +497,13 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
     } else if (words[0] == "empty" && words.size() >= 2) {
         copies_empty_part_lists(std::atoi(words[1].c_str()));
         tell("body: part lists %s left empty in body copy looks from their next build", words[1].c_str());
+    } else if (words[0] == "swap") {
+        // "swap 1A49A1C5BB7DA0A2 8FFAE1BE01EB5A5E": that part model drawn as the other one; "swap" alone ends it
+        const auto hex64 = [&](size_t i) {
+            return i < words.size() ? std::strtoull(words[i].c_str(), nullptr, 16) : 0ull;
+        };
+        copies_swap_part_model(hex64(1), hex64(2));
+        tell("body: part model %016llX drawn as %016llX in body copy looks from their next build", hex64(1), hex64(2));
     } else if (words[0] == "show") {
         // "show 85397915 ...": garments of the body copy look hide nothing of these layers; "show 0" of any layer,
         // "show" alone ends it
