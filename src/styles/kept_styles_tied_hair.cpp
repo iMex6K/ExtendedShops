@@ -820,6 +820,26 @@ void tied_hair_beside_tick()
     g_beside = BesideLook{};
 }
 
+// A kept hairstyle the next dressing really puts on: one this save's inventory holds. A kept hairstyle the save
+// does not hold is left out of the look, the own hairstyle goes on instead, and when that is the tied-back one
+// (Lucia's bun BF6FF707) it was taken off again with nothing to put back, round after round, until she stood there
+// bald (dev.1921 log 2026-12-18 08:27-08:32 "taken off, 0 kits of the own hair put back on").
+bool dressing_brings_kept_hair(uint32_t model)
+{
+    std::vector<uint32_t> hair;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t k : it->second)
+                if (AppearanceItem a{}; describe(k, a) && a.group == StyleGroup::Hair)
+                    hair.push_back(k);
+    }
+    const uint32_t inventory = inventory_of_model(model);
+    if (!inventory || !inventory_calls_ready())
+        return !hair.empty(); // not readable now: as before
+    return std::any_of(hair.begin(), hair.end(), [&](uint32_t k) { return inventory_item_count(inventory, k) > 0; });
+}
+
 // Tick, every half second: the tied hair belongs on the studio's preview only. Should it be on the player (outside
 // Head & Neck, or the studio previews on the player itself and the menu is closed), it comes off and the player's
 // own hair goes back on.
@@ -914,14 +934,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     // No other hair known = the tied-back hairstyle IS what the character wears (Lucia's own bun BF6FF707 after
     // the mod's hair was removed): taken off with nothing to put back, she stood there bald (Nico 2026-12-14 12:16,
     // log 12:15:58 "taken off, 0 kits of the own hair put back on"). It stays on.
-    bool kept_hair = false;
-    {
-        std::lock_guard<SafeMutex> g(g_mutex);
-        if (const auto it = g_kept.find(model); it != g_kept.end())
-            for (uint32_t k : it->second)
-                if (AppearanceItem a{}; describe(k, a) && a.group == StyleGroup::Hair)
-                    kept_hair = true; // dressing again puts it on
-    }
+    const bool kept_hair = dressing_brings_kept_hair(model);
     // No hair noted for this visit (a copy of the mod that came by a reload without the hand-over): the own hairstyle
     // the character wore last outside the shops, if it is not the tied-back one.
     if (real.empty() && !kept_hair) {
