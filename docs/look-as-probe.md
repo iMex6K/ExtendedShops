@@ -13,6 +13,8 @@ and size while it stays the lead (character, weapons, wheel, saves)? Runs only w
    (+0x5C / +0x6C, the place Modmee showed) and the places holding each ped's size value. Code: `src/dev/ped_fields.cpp`.
    `look_as_size.request` then gives each such place on the lead 1.15 x its value for half a second and logs whether
    the size factor followed (the place the game takes the size from) and whether the game wrote the place back.
+   With the word `deep` it first searches two pointers away from the lead (ped -> block -> block, about 2 ms a tick)
+   for places holding its size (or size minus one) and tests those instead.
    `look_as_size_hold.request` (`factor F`, default 1.06; `seconds S`, default 60; `direct`) then holds that size on
    the lead for a walk test: the found places get F x their value (written again if the game puts them back); with
    `direct`, or when no place was found, the ped's own size fields are written every tick. At the end, a stop or a

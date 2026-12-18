@@ -41,10 +41,18 @@ size_t write_ped_differences(std::FILE* f, const PedSnapshot (&lead)[2], const P
 struct SizePlace {
     uint32_t outer = 0;   // offset in the ped
     int32_t inner = -1;   // offset in the block the pointer at `outer` leads to; -1: in the ped itself
+    int32_t deep = -1;    // offset in the block the pointer at `inner` leads to (one level further); -1: none
     bool in_both = false; // the character holds its own size at the same place
     std::string describe() const;
 };
 std::vector<SizePlace> size_places(const PedSnapshot (&lead)[2], const PedSnapshot (&character)[2]);
+
+// Searches the places two pointers away from the ped (ped -> block -> block) that hold its size (or size minus
+// one) now, for the size source when no nearer place was it. Walks from `from_outer` for about 2 ms and returns
+// where to go on (the ped's size when done); places already in `out` are kept.
+uint32_t add_deep_places(EntityHandle ped, uint32_t from_outer, std::vector<SizePlace>& out);
+float value_now(EntityHandle ped, const SizePlace& p); // NAN: not readable
+constexpr uint32_t kPedObjectBytes = 0x2000;
 
 // One step of testing the places on the lead: each place gets 1.15 x its value for a moment, then the old value back;
 // the log tells whether the size factor followed. Call every tick until it returns true.

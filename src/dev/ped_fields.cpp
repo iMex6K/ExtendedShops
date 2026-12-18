@@ -11,6 +11,7 @@
 #include "game/text.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstring>
@@ -163,12 +164,27 @@ float value_at_place(const PedSnapshot& s, const SizePlace& p)
     return b ? float_at(*b, at) : NAN;
 }
 
-// The address of a place on the lead now (its pointer is followed anew).
+// The pointer stored at `at`, if it is one.
+const uint8_t* follow(const uint8_t* at)
+{
+    uint64_t v = 0;
+    if (!at || !readable(at, 8))
+        return nullptr;
+    std::memcpy(&v, at, 8);
+    return looks_like_pointer(v) && !(v & 7) ? reinterpret_cast<const uint8_t*>(v) : nullptr;
+}
+
+// The address of a place on the lead now (its pointers are followed anew).
 float* address_of(EntityHandle lead, const SizePlace& p)
 {
     const uint8_t* ped = game_ped_object(lead);
     if (!ped)
         return nullptr;
+    if (p.deep >= 0) {
+        const uint8_t* deep = follow(follow(ped + p.outer) ? follow(ped + p.outer) + p.inner : nullptr);
+        const uint8_t* at = deep ? deep + p.deep : nullptr;
+        return at && readable(at, 4, true) ? reinterpret_cast<float*>(const_cast<uint8_t*>(at)) : nullptr;
+    }
     const uint8_t* block = ped;
     if (p.inner >= 0) {
         uint64_t v = 0;
@@ -249,7 +265,80 @@ size_t write_ped_differences(std::FILE* f, const PedSnapshot (&lead)[2], const P
 
 std::string SizePlace::describe() const
 {
-    return path_text(inner < 0 ? -1 : int64_t(outer), inner < 0 ? outer : inner);
+    std::string text = path_text(inner < 0 ? -1 : int64_t(outer), inner < 0 ? outer : inner);
+    if (deep >= 0) {
+        char more[24];
+        std::snprintf(more, sizeof more, "->+0x%X", unsigned(deep));
+        text += more;
+    }
+    return text;
+}
+
+float value_now(EntityHandle ped, const SizePlace& p)
+{
+    const float* at = address_of(ped, p);
+    float v = NAN;
+    if (at)
+        std::memcpy(&v, at, 4);
+    return v;
+}
+
+bool holds_size(float value, float size_minus_one);
+
+namespace {
+
+bool is_heap_block(const uint8_t* p, const uint8_t* ped)
+{
+    const uintptr_t image = find_game_image();
+    const auto v = reinterpret_cast<uintptr_t>(p);
+    return p && p != ped && !(image && v >= image && v < image + kImageSize1021) && readable(p, kPointedBytes);
+}
+
+void add_deep_place(SizePlace p, std::vector<SizePlace>& out)
+{
+    for (const SizePlace& q : out)
+        if (q.outer == p.outer && q.inner == p.inner && q.deep == p.deep)
+            return;
+    if (out.size() < 4 * kMostSizePlaces)
+        out.push_back(p);
+}
+
+// The places in the blocks the block at ped+outer points to that hold the size now.
+void search_below(const uint8_t* ped, uint32_t outer, float size_minus_one, std::vector<SizePlace>& out)
+{
+    const uint8_t* block = follow(ped + outer);
+    if (!is_heap_block(block, ped))
+        return;
+    std::vector<uint8_t> deep(kPointedBytes);
+    for (uint32_t inner = 0; inner < kPointedBytes; inner += 8) {
+        const uint8_t* below = follow(block + inner);
+        if (below == block || !is_heap_block(below, ped))
+            continue;
+        std::memcpy(deep.data(), below, kPointedBytes);
+        for (uint32_t at = 0; at + 4 <= kPointedBytes; at += 4) {
+            const float v = float_at(deep, at);
+            if (std::fabs(v) > 0.002f && std::fabs(v - 1.0f) > 0.002f && holds_size(v, size_minus_one))
+                add_deep_place({outer, int32_t(inner), int32_t(at), false}, out);
+        }
+    }
+}
+
+} // namespace
+
+uint32_t add_deep_places(EntityHandle ped_handle, uint32_t from_outer, std::vector<SizePlace>& out)
+{
+    const uint8_t* ped = game_ped_object(ped_handle);
+    const float size_minus_one = size_of(ped_handle);
+    if (!ped || !std::isfinite(size_minus_one))
+        return kPedObjectBytes;
+    const auto start = std::chrono::steady_clock::now();
+    uint32_t outer = from_outer;
+    for (; outer < kPedObjectBytes && readable(ped + outer, 8); outer += 8) {
+        search_below(ped, outer, size_minus_one, out);
+        if (std::chrono::steady_clock::now() - start > std::chrono::milliseconds(2))
+            return outer + 8;
+    }
+    return kPedObjectBytes;
 }
 
 // The ped holds its size minus one (+0x5C: -0.058 for a size of 0.942); its source may hold either.

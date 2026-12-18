@@ -21,6 +21,7 @@
 #include "game/game_call_mark.hpp"
 #include "game/mod_files.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <unordered_map>
 
@@ -28,7 +29,18 @@ namespace extshops {
 
 namespace {
 
-enum class Step { Idle, Spawning, SecondReading, Dumped, SizeTesting, SizeHolding, Wearing, Holding, PuttingBack };
+enum class Step {
+    Idle,
+    Spawning,
+    SecondReading,
+    Dumped,
+    DeepSearching,
+    SizeTesting,
+    SizeHolding,
+    Wearing,
+    Holding,
+    PuttingBack
+};
 
 struct LookAs {
     Step step = Step::Idle;
@@ -44,6 +56,7 @@ struct LookAs {
     bool hidden = false;                         // the character stays undrawn under the player (no second ped to see)
     PedSnapshot lead_read[2], character_read[2]; // two readings 1 s apart (fields that move by themselves drop out)
     SizeTest size_test;
+    uint32_t deep_next = 0; // where the search two pointers deep goes on
     SizeHold size_hold;
     LookLoad load;
 };
@@ -321,6 +334,32 @@ void end_size_test()
 }
 
 // "factor F" (default 1.06), "seconds S" (default 60), "direct" (also the ped's own size fields every tick)
+// "deep": test the places two pointers away from the lead that hold its size, not the nearer ones (tested already).
+void start_size_test(const std::vector<std::string>& words)
+{
+    LookAs& p = g_look_as;
+    p.size_test.next = 0;
+    p.size_test.written = nullptr;
+    p.step = Step::SizeTesting;
+    if (std::find(words.begin(), words.end(), "deep") != words.end()) {
+        p.size_test.places.clear();
+        p.deep_next = 0;
+        p.step = Step::DeepSearching;
+    }
+}
+
+void deep_search_step()
+{
+    LookAs& p = g_look_as;
+    p.deep_next = add_deep_places(p.ped, p.deep_next, p.size_test.places);
+    if (p.deep_next < kPedObjectBytes)
+        return;
+    for (const SizePlace& place : p.size_test.places)
+        tell("deep size place %s holds %.4f", place.describe().c_str(), value_now(p.ped, place));
+    tell("deep search done: %zu places hold the lead's size, testing them", p.size_test.places.size());
+    p.step = Step::SizeTesting;
+}
+
 void hold_size(const std::vector<std::string>& words, uint64_t now)
 {
     LookAs& p = g_look_as;
@@ -387,11 +426,8 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
             apply(words, now);
         else if (const std::vector<std::string> hold = take_request(L"look_as_size_hold.request"); !hold.empty())
             hold_size(hold, now);
-        else if (!take_request(L"look_as_size.request").empty()) {
-            p.size_test.next = 0;
-            p.size_test.written = nullptr;
-            p.step = Step::SizeTesting;
-        }
+        else if (const std::vector<std::string> test = take_request(L"look_as_size.request"); !test.empty())
+            start_size_test(test);
     }
     switch (p.step) {
     case Step::Spawning:
@@ -399,6 +435,9 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
         break;
     case Step::SecondReading:
         second_reading_step(now);
+        break;
+    case Step::DeepSearching:
+        deep_search_step();
         break;
     case Step::SizeTesting:
         if (size_test_step(p.size_test, p.ped, now, &log_line)) {
