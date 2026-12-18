@@ -53,14 +53,19 @@ bool parse_copy_line(const char* line, CopyEntry& c, uint32_t& type)
     unsigned long long original = 0, copy = 0;
     unsigned rig = 0, t = 0;
     char path[300] = {};
-    if (sscanf(line, "copyt %u %llx %llx %u %299[^\r\n]", &t, &original, &copy, &rig, path) == 5 && t == 88) {
+    if (!strncmp(line, "copyb ", 6)) {
+        // a garment of the lead for a character of the big body type (reskin.txt): rig 3 (fb1) or 4 (mb1). Told by
+        // its word first: "copy %llx" also reads "copyb <hash>" (the b as a number), and a copy whose hash starts
+        // with a digit then gave a rig no body has (round 22 of 2026-12-18: one of seven garments was drawn)
+        char body[8] = {};
+        if (sscanf(line, "copyb %llx %llx %7s %299[^\r\n]", &original, &copy, body, path) != 4)
+            return false;
+        type = 4;
+        rig = !strcmp(body, "fb1") ? 3 : !strcmp(body, "mb1") ? 4 : 0;
+    } else if (sscanf(line, "copyt %u %llx %llx %u %299[^\r\n]", &t, &original, &copy, &rig, path) == 5 && t == 88) {
         type = 88;
     } else if (sscanf(line, "copy %llx %llx %u %299[^\r\n]", &original, &copy, &rig, path) == 4) {
         type = 4;
-    } else if (char body[8] = {}; sscanf(line, "copyb %llx %llx %7s %299[^\r\n]", &original, &copy, body, path) == 4) {
-        // a garment of the lead for a character of the big body type (reskin.txt): rig 3 (fb1) or 4 (mb1)
-        type = 4;
-        rig = !strcmp(body, "fb1") ? 3 : !strcmp(body, "mb1") ? 4 : 0;
     } else {
         return false;
     }
