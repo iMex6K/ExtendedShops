@@ -175,6 +175,7 @@ struct OwnFaceRenew {
     uint32_t model = 0;
     std::vector<uint32_t> kits;
     uint64_t at = 0;
+    bool shop_ped_done = false; // the shop's own ped had its turn, the player is next
 };
 OwnFaceRenew g_own_face_renew;
 constexpr uint64_t kOwnFaceRenewMs = 700;
@@ -246,19 +247,29 @@ void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>
 }
 } // namespace
 
+// A barber shows its menu on a ped of its own: the remove takes the make-up off that ped too, and the own brows put
+// on the player never reached it, so the figure on screen had none until the next tile's look (rounds 17 to 20).
+// The ped on screen comes first, the player a moment later.
 void renew_own_face_after_remove(EntityHandle ped)
 {
     if (!g_own_face_renew.at || GetTickCount64() < g_own_face_renew.at || g_state == Dress::Loading)
         return;
-    const OwnFaceRenew job = std::move(g_own_face_renew);
+    OwnFaceRenew job = std::move(g_own_face_renew);
     g_own_face_renew = {};
     if (!ped.valid() || job.model != g_player_model.load(std::memory_order_relaxed))
         return;
+    const EntityHandle other = shop_ped();
+    const bool on_shop_ped = !job.shop_ped_done && other.valid() && !(other == ped);
     g_renew_on_apply[job.model] = job.kits;
     g_put_on_extra.insert(g_put_on_extra.end(), job.kits.begin(), job.kits.end());
-    log("own brows and lashes after the shop's remove: %zu kits put on anew now that the make-up is off",
-        job.kits.size());
-    start_dressing(ped, job.model, true);
+    log("own brows and lashes after the shop's remove: %zu kits put on anew on %s now that the make-up is off",
+        job.kits.size(), on_shop_ped ? "the shop's own ped" : "the player");
+    start_dressing(on_shop_ped ? other : ped, job.model, true);
+    if (on_shop_ped) {
+        job.shop_ped_done = true;
+        job.at = GetTickCount64() + kOwnFaceRenewMs;
+        g_own_face_renew = std::move(job);
+    }
 }
 
 namespace {
