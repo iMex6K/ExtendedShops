@@ -239,13 +239,15 @@ pub struct Report {
 
 /// Rewrites the weights of a garment so it follows the body's shape bones. `skeleton` = bone hashes of the ped
 /// skeleton (bones not in it are the garment's own).
-pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -> Result<Report> {
+/// `known_garment`: the model belongs to a garment (its +hi or +lo model), so it is changed whatever its own bones
+/// (a far model may hang on skeleton bones only).
+pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>, known_garment: bool) -> Result<Report> {
     let mut rep = Report::default();
     let list = models(d, virt)?;
     let mut own_total = 0.0;
     // only a garment is changed: a model with weight on bones outside the ped skeleton somewhere (teeth, eyes,
     // brows, piercings have none and keep their skin; round 21 reskinned them too)
-    let garment = list.iter().any(|m| {
+    let garment = known_garment || list.iter().any(|m| {
         m.streams.iter().any(|s| (0..s.n).any(|v| s.skin(d, v).iter().any(|(j, w)| *w > 0 && m.bones.get(*j).is_some_and(|h| !skeleton.contains(h)))))
     });
     if !garment {
