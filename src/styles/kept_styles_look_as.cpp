@@ -372,6 +372,10 @@ void hold_size(const std::vector<std::string>& words, uint64_t now)
             seconds = std::clamp<uint64_t>(std::strtoull(words[i + 1].c_str(), nullptr, 10), 3, 600);
         else if (words[i] == "direct")
             p.size_hold.direct = true;
+        else if (words[i] == "place" && i + 2 < words.size()) // "place <offset in the ped> <offset in its block>"
+            p.size_test.found.push_back({static_cast<uint32_t>(std::strtoul(words[i + 1].c_str(), nullptr, 16)),
+                                         static_cast<int32_t>(std::strtol(words[i + 2].c_str(), nullptr, 16)), -1,
+                                         false});
     }
     start_size_hold(p.size_hold, p.size_test, p.ped, now, seconds * 1000, &log_line);
     p.step = Step::SizeHolding;

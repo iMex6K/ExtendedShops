@@ -23,7 +23,7 @@ constexpr size_t kPedBytes = 0x2000;    // how much of the ped object is read (a
 constexpr size_t kPointedBytes = 0x400; // how much of each block a pointer of the ped leads to
 constexpr size_t kMostPointed = 512;
 constexpr uint32_t kSizeAt[2] = {0x5C, 0x6C};
-constexpr size_t kMostSizePlaces = 40;
+constexpr size_t kMostSizePlaces = 160;
 
 [[gnu::format(gnu_printf, 2, 3)]] void say(void (*log)(const std::string&), const char* fmt, ...);
 void say(void (*log)(const std::string&), const char* fmt, ...)
@@ -140,7 +140,7 @@ void add_places_of(const PedSnapshot (&s)[2], float value, std::vector<SizePlace
         for (size_t at = 0; at + 4 <= std::min(a->size(), b->size()); at += 4) {
             if (outer < 0 && (at == kSizeAt[0] || at == kSizeAt[1]))
                 continue;
-            if (word_at(*a, at) != word_at(*b, at) || std::fabs(float_at(*a, at) - value) > 2e-4f)
+            if (word_at(*a, at) != word_at(*b, at) || !(std::fabs(float_at(*a, at) - value) <= 2e-4f))
                 continue;
             SizePlace p;
             p.outer = outer < 0 ? static_cast<uint32_t>(at) : static_cast<uint32_t>(outer);
@@ -344,7 +344,8 @@ uint32_t add_deep_places(EntityHandle ped_handle, uint32_t from_outer, std::vect
 // The ped holds its size minus one (+0x5C: -0.058 for a size of 0.942); its source may hold either.
 bool holds_size(float value, float size_minus_one)
 {
-    return std::fabs(value - size_minus_one) < 2e-4f || std::fabs(value - (size_minus_one + 1.0f)) < 2e-4f;
+    return std::isfinite(value) && std::isfinite(size_minus_one) &&
+           (std::fabs(value - size_minus_one) < 2e-4f || std::fabs(value - (size_minus_one + 1.0f)) < 2e-4f);
 }
 
 std::vector<SizePlace> size_places(const PedSnapshot (&lead)[2], const PedSnapshot (&character)[2])
