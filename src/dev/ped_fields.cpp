@@ -420,7 +420,7 @@ float* size_field(EntityHandle lead, int i)
 void write_hold(SizeHold& h, EntityHandle lead)
 {
     for (auto& [at, old] : h.places) {
-        const float want = old * h.factor;
+        const float want = h.as_size ? (old + 1.0f) * h.factor - 1.0f : old * h.factor;
         float now = 0.0f;
         std::memcpy(&now, at, 4);
         if (std::fabs(now - want) > 1e-5f) {
