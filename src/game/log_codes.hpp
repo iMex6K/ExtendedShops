@@ -104,7 +104,7 @@ inline constexpr LogCode kLogCodes[] = {
     {"CONV-W05", "fitting styles to a face another mod gave the lead stopped with an error: the normal set stays",
      "see convert_errors.txt in converter\\faces\\<head kit>\\", "fit/face_sets.cpp"},
     {"CONV-W06", "fitting the lead's clothes to another body stopped with an error",
-     "see convert_errors.txt in converter\\converted\\body\\", "fit/copies_body.cpp"},
+     "see convert_errors.txt in converter\\body\\", "fit/copies_body.cpp"},
     {"FIT-E01", "the game cannot open a converted file: the game's own model is used for it",
      "the file is damaged or was deleted while the game ran", "fit/body_fit_guard.cpp"},
     {"FIT-W01",
