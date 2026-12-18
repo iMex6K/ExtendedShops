@@ -53,6 +53,17 @@ pub fn copy_name(stem: &str, rig: u8) -> Option<String> {
     Some(s)
 }
 
+/// The name of a garment's copy for a lead playing a character with another body type (`body` "fb1" / "mb1": the big
+/// female / male body): the body tag becomes `_fy1_` / `_my1_` (same length, no game file uses them). None when the
+/// name has no lead body tag.
+pub fn body_copy_name(stem: &str, body: &str) -> Option<String> {
+    let (at, _) = body_tag(stem)?;
+    let tag = match body { "fb1" => "fy1", "mb1" => "my1", _ => return None };
+    let mut s = stem.to_string();
+    s.replace_range(at..at + 3, tag);
+    Some(s)
+}
+
 /// A strand part converted from the other body: its copy's hash. Named parts are renamed like models; unnamed ones
 /// (`<16 hex>` or `<model>__<16 hex>`) get a hash of their own.
 fn strand_copy_hash(stem: &str, hash: u64, rig: u8) -> Option<u64> {
@@ -210,6 +221,15 @@ mod tests {
         assert_eq!(joaat("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_full"), 0xEA33806A);
         assert_eq!(name64("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_full"), 0x1375456005E95788);
         assert_eq!(name64("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_base"), 0x88F4A2E82D3674EE);
+    }
+
+    #[test]
+    fn body_names() {
+        assert_eq!(body_copy_name("tshirtcrewneck_fr1_041_regular_cc_un_short_full", "fb1").as_deref(),
+            Some("tshirtcrewneck_fy1_041_regular_cc_un_short_full"));
+        assert_eq!(body_copy_name("shirtcasual_mr1_001_slim_c_oc_un_long_full", "mb1").as_deref(),
+            Some("shirtcasual_my1_001_slim_c_oc_un_long_full"));
+        assert_eq!(body_copy_name("teethmodular_x", "fb1"), None);
     }
 
     #[test]

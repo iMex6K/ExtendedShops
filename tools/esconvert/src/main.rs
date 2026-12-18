@@ -1326,6 +1326,47 @@ fn run() -> Result<()> {
             std::process::exit(3);
         }
     }
+    if let Some(rl) = arg(&args, "--reskin-list") {
+        // play as another character (1.2.2-dev.1961): the lead's garments for a character of another body type. Lines
+        // "<model name> <body>" (body fb1 / mb1); each model gets a copy named for that body (copies::body_copy_name)
+        // whose vertices on garment bones hang on the body bones under them (reskin.rs). reskin.txt lists them:
+        //   copyb <original> <copy> <body> copies\<body>\<copy>.zdd
+        let mut lines = Vec::new();
+        let mut bodies: HashMap<String, (reskin::Body, std::collections::HashSet<u32>)> = HashMap::new();
+        let mut failed = 0usize;
+        for l in std::fs::read_to_string(&rl)?.lines() {
+            let w: Vec<&str> = l.split_whitespace().collect();
+            let [model, body] = w[..] else { continue };
+            let res = (|| -> Result<String> {
+                if !bodies.contains_key(body) {
+                    let (t, tv) = read(&format!("hand_{body}_000_nude_cull"))?;
+                    let (g, gv) = read(&format!("feet_{body}_000_nude_cull"))?;
+                    let (k, kv) = read(if body.starts_with('f') { "ambient_femalebody" } else { "ambient_malebody" })?;
+                    let bones = skeleton(&k, kv)?.keys().copied().collect();
+                    bodies.insert(body.to_string(), (reskin::Body::read(&[(&t, tv), (&g, gv)])?, bones));
+                }
+                let (b, bones) = &bodies[body];
+                let copy = copies::body_copy_name(model, body).context("no lead body tag in the name")?;
+                let (mut d, virt) = read(model)?;
+                let rep = reskin::reskin(&mut d, virt, b, bones)?;
+                let (names, _) = copies::patch_name(&mut d, model, &copy);
+                ensure!(names > 0, "the model's own name was not found in its file");
+                let rel = format!("copies\\{body}\\{copy}.zdd");
+                let path = out.join("copies").join(body).join(format!("{copy}.zdd"));
+                std::fs::create_dir_all(path.parent().unwrap())?;
+                write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
+                eprintln!("{model} -> {copy}: {rep:?}");
+                Ok(format!("copyb {:016X} {:016X} {body} {rel}", name64(model), name64(&copy)))
+            })();
+            match res {
+                Ok(x) => lines.push(x),
+                Err(e) => { failed += 1; eprintln!("{model}: {e:#}"); }
+            }
+        }
+        std::fs::write(out.join("reskin.txt"), lines.join("\n") + "\n")?;
+        println!("{} {failed}", lines.len());
+        return Ok(());
+    }
     let marker = out.join("convert_running.txt");
     if !only { let _ = std::fs::write(&marker, "esconvert is writing converted files\n"); }
     let (fd, fv) = read("ambient_femalebody")?;
