@@ -151,6 +151,10 @@ bool studio_menu_open() { return shop_menu_open() || studio_tile_focused(); }
 std::atomic<uint64_t> g_switched_ms{0}; // when the player last pressed the switch
 
 bool g_hair_off_player = false; // The mod took the own hair off the player for a studio preview
+// The model whose own hairstyle IS the tied-back one (worn before the visit tied anything): it stays on after the
+// visit. Without it the check after the visit put an older remembered hairstyle on instead (dev.1922 log 2026-12-18
+// 09:21:04: Lucia had bought the Sleek Bun, left the studio with the buzz cut she wore before it).
+std::atomic<uint32_t> g_own_hair_is_tied_model{0};
 
 uint32_t tied_hair_item(uint32_t model)
 {
@@ -228,7 +232,7 @@ bool tied_hair_hides_kit(uint32_t model, uint32_t kit)
 // with the tied-back hair): the new copy knew neither the own hair nor that the hair was tied, took the tied-back
 // hairstyle for the own one ("no other hair is known: it is the own hair, left on") and even remembered it as such.
 // List "tied_hair": own hair model, count, kits; beard model, count, kits; tied model, age of the last tie (ms, ~0 =
-// never), own hair off the player (0/1), tie latched (0/1).
+// never), own hair off the player (0/1), tie latched (0/1), model whose own hairstyle is the tied-back one.
 void tied_hair_hand_over(std::vector<uint64_t>& out)
 {
     const uint64_t now = GetTickCount64();
@@ -244,6 +248,7 @@ void tied_hair_hand_over(std::vector<uint64_t>& out)
     out.push_back(at && at <= now ? now - at : ~0ull);
     out.push_back(g_hair_off_player ? 1 : 0);
     out.push_back(g_tie_latched.load(std::memory_order_relaxed) ? 1 : 0);
+    out.push_back(g_own_hair_is_tied_model.load(std::memory_order_relaxed));
 }
 
 // The hairstyle the studio's tie-back puts on (`kits` sorted or not): never taken for the character's own hair while
@@ -275,6 +280,7 @@ size_t tied_hair_take_over(const std::vector<uint64_t>& in)
     const uint64_t age = next();
     const bool off = next() != 0;
     const bool latched = next() != 0;
+    const uint32_t own_is_tied_model = static_cast<uint32_t>(next()); // 0 from a copy that did not hand it over
     if (i > in.size() || in.empty())
         return 0;
     const uint64_t now = GetTickCount64();
@@ -289,6 +295,7 @@ size_t tied_hair_take_over(const std::vector<uint64_t>& in)
     g_tied_ms.store(age == ~0ull || age > now ? 0 : now - age, std::memory_order_relaxed);
     g_hair_off_player = off;
     g_tie_latched.store(latched, std::memory_order_relaxed);
+    g_own_hair_is_tied_model.store(own_is_tied_model, std::memory_order_relaxed);
     return real.size();
 }
 
@@ -925,6 +932,17 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         }
         return;
     }
+    if (g_own_hair_is_tied_model.load(std::memory_order_relaxed) == model) {
+        static uint64_t told = 0;
+        if (now - told > 60000) {
+            told = now;
+            log("tied-back hair of Head & Neck is on the player, who wore it as the own hairstyle before the visit: "
+                "left on");
+        }
+        if (!tied_hair_in_use() && !studio_menu_open())
+            g_tied_ms = 0; // visit over
+        return;
+    }
     std::vector<uint32_t> real;
     {
         std::lock_guard<SafeMutex> g(g_tied_mutex);
@@ -1244,11 +1262,22 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
                         real.push_back(k);
             }
             // The player may wear the tied hair itself now (hair_ensure): never take that for the own hair
+            const bool wore_hair = !real.empty();
             real.erase(std::remove_if(real.begin(), real.end(),
                                       [&](uint32_t k) { return std::find(tied.begin(), tied.end(), k) != tied.end(); }),
                        real.end());
+            // Nothing of an earlier visit is on the player (`last` 0, own hair not taken off): the tied-back kits
+            // worn now, and no other hair, are the character's own hairstyle.
+            const bool own_is_tied = !last && !g_hair_off_player && wore_hair && real.empty();
+            if (own_is_tied)
+                g_own_hair_is_tied_model.store(model, std::memory_order_relaxed);
+            else if (!last && g_own_hair_is_tied_model.load(std::memory_order_relaxed) == model)
+                g_own_hair_is_tied_model.store(0, std::memory_order_relaxed);
             std::lock_guard<SafeMutex> g(g_tied_mutex);
-            if (!real.empty() || g_real_hair_model != model) {
+            if (own_is_tied) {
+                g_real_hair.clear(); // an earlier visit's note is not this visit's hair
+                g_real_hair_model = model;
+            } else if (!real.empty() || g_real_hair_model != model) {
                 g_real_hair = real;
                 g_real_hair_model = model;
             }
