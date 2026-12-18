@@ -494,6 +494,17 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         const uint32_t kit = static_cast<uint32_t>(std::strtoul(words[1].c_str(), nullptr, 16));
         copies_set_lead_body(kit, body_of(2));
         tell("body: looks listing kit %08X draw the %s copies from their next build", kit, words[2].c_str());
+    } else if (words[0] == "empty" && words.size() >= 2) {
+        copies_empty_part_lists(std::atoi(words[1].c_str()));
+        tell("body: part lists %s left empty in body copy looks from their next build", words[1].c_str());
+    } else if (words[0] == "show") {
+        // "show 85397915 ...": garments of the body copy look hide nothing of these layers; "show 0" of any layer,
+        // "show" alone ends it
+        std::vector<uint32_t> layers;
+        for (size_t i = 1; i < words.size(); ++i)
+            layers.push_back(static_cast<uint32_t>(std::strtoul(words[i].c_str(), nullptr, 16)));
+        copies_show_layers(layers);
+        tell("body: %zu layers are hidden by no garment of a body copy look from its next build", layers.size());
     } else if (words[0] == "off") {
         copies_set_lead_body(0, 0);
         tell("body: no look draws body copies");

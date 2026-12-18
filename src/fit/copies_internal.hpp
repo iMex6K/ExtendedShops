@@ -76,6 +76,10 @@ void body_copies_tick();                    // a run that ended: its copies are 
 extern uintptr_t g_base;
 extern std::atomic<uint32_t> g_ready_generation; // counts copies that became ready (own kits are made anew)
 
+// A body copy's own model data (without the original's cloth parts), made when the original's is loaded; nullptr
+// until then. Inside the game's model data lookup.
+uint8_t* body_copy_model_data(const CopyList& list, uint32_t index);
+
 // ---- copies_hooks.cpp ------------------------------------------------------------------------------------------------
 // The game's functions behind the hooks (the original when not hooked); game thread or the game's own threads.
 uint64_t* asset_value_of(uint64_t model); // asset registry 0x257FE90

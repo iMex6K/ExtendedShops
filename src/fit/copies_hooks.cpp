@@ -17,6 +17,7 @@
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
 
+#include <map>
 #include <windows.h>
 
 #include <algorithm>
@@ -25,6 +26,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <tuple>
 #include <unordered_set>
 
 namespace extshops::copies_parts {
@@ -176,6 +178,110 @@ bool read_record(const uint8_t* at, size_t size, void* out)
 }
 
 uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, int rig, int depth, bool* waiting);
+// Developer research (2026-12-18: skin under a T-shirt's collar when a jacket is worn over it on a big body): a kit
+// part lists, per layer, which zones of that layer it hides (+0x60: entries of a layer hash and 32 bytes of zone
+// bits, u16 count at +0x68). The layers named here are hidden by no garment of a body copy look.
+constexpr size_t kHideEntrySize = 36;
+std::atomic<int> g_empty_lists{
+    0}; // developer research: bits for the part lists left empty (+0x78, +0x50, +0x90, +0xA8)
+SafeMutex g_shown_mutex;
+std::vector<uint32_t> g_shown_layers;                               // g_shown_mutex
+std::map<std::pair<uint64_t, uint32_t>, uint8_t*> g_own_hide_lists; // game list and count -> own list (g_shown_mutex)
+
+// The part's own hide list without the zones of the shown layers; false when the game's list stays.
+bool show_layers_in_part(uint8_t* part)
+{
+    std::lock_guard<SafeMutex> g(g_shown_mutex);
+    if (g_shown_layers.empty())
+        return false;
+    uint64_t list_at = 0;
+    uint16_t count = 0;
+    std::memcpy(&list_at, part + 0x60, 8);
+    std::memcpy(&count, part + 0x68, 2);
+    if (!list_at || !count || count > 64)
+        return false;
+    uint8_t*& own = g_own_hide_lists[{list_at, count}];
+    if (!own) {
+        std::vector<uint8_t> list(size_t(count) * kHideEntrySize);
+        if (!read_record(reinterpret_cast<const uint8_t*>(list_at), list.size(), list.data()))
+            return false;
+        bool changed = false;
+        for (uint16_t i = 0; i < count; ++i) {
+            uint8_t* const entry = list.data() + size_t(i) * kHideEntrySize;
+            uint32_t layer = 0;
+            std::memcpy(&layer, entry, 4);
+            const bool all = g_shown_layers.size() == 1 && g_shown_layers[0] == 0;
+            if (all || std::find(g_shown_layers.begin(), g_shown_layers.end(), layer) != g_shown_layers.end()) {
+                std::memset(entry + 4, 0, kHideEntrySize - 4);
+                changed = true;
+            }
+        }
+        if (!changed)
+            return false;
+        own = lasting_bytes(list.size());
+        if (!own)
+            return false;
+        std::memcpy(own, list.data(), list.size());
+    }
+    const uint64_t own_at = reinterpret_cast<uintptr_t>(own);
+    std::memcpy(part + 0x60, &own_at, 8);
+    return true;
+}
+
+// The same for the zones hidden on a layer's other detail levels (+0x78: entries of 0x20 bytes with the layer hash,
+// items at +0x10 and their u16 count at +0x18; an item is a level and 32 bytes of zone bits).
+bool show_layers_in_levels(uint8_t* part)
+{
+    constexpr size_t kEntrySize = 0x20;
+    std::lock_guard<SafeMutex> g(g_shown_mutex);
+    if (g_shown_layers.empty())
+        return false;
+    uint64_t list_at = 0;
+    uint16_t count = 0;
+    std::memcpy(&list_at, part + 0x78, 8);
+    std::memcpy(&count, part + 0x80, 2);
+    if (!list_at || !count || count > 64)
+        return false;
+    uint8_t*& own = g_own_hide_lists[{list_at, 0x10000u + count}];
+    if (!own) {
+        std::vector<uint8_t> list(size_t(count) * kEntrySize);
+        if (!read_record(reinterpret_cast<const uint8_t*>(list_at), list.size(), list.data()))
+            return false;
+        bool changed = false;
+        const bool all = g_shown_layers.size() == 1 && g_shown_layers[0] == 0;
+        for (uint16_t i = 0; i < count; ++i) {
+            uint8_t* const entry = list.data() + size_t(i) * kEntrySize;
+            uint32_t layer = 0;
+            uint64_t items_at = 0;
+            uint16_t items = 0;
+            std::memcpy(&layer, entry, 4);
+            std::memcpy(&items_at, entry + 0x10, 8);
+            std::memcpy(&items, entry + 0x18, 2);
+            if (!all && std::find(g_shown_layers.begin(), g_shown_layers.end(), layer) == g_shown_layers.end())
+                continue;
+            if (!items_at || !items || items > 8)
+                continue;
+            uint8_t* const own_items = lasting_bytes(size_t(items) * kHideEntrySize);
+            if (!own_items ||
+                !read_record(reinterpret_cast<const uint8_t*>(items_at), size_t(items) * kHideEntrySize, own_items))
+                continue;
+            for (uint16_t k = 0; k < items; ++k)
+                std::memset(own_items + size_t(k) * kHideEntrySize + 4, 0, kHideEntrySize - 4);
+            const uint64_t own_items_at = reinterpret_cast<uintptr_t>(own_items);
+            std::memcpy(entry + 0x10, &own_items_at, 8);
+            changed = true;
+        }
+        if (!changed)
+            return false;
+        own = lasting_bytes(list.size());
+        if (!own)
+            return false;
+        std::memcpy(own, list.data(), list.size());
+    }
+    const uint64_t own_at = reinterpret_cast<uintptr_t>(own);
+    std::memcpy(part + 0x78, &own_at, 8);
+    return true;
+}
 
 // The own record for a game record whose copies are known: nullptr when nothing of it is drawn from a copy
 uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int rig, const uint8_t* game,
@@ -223,6 +329,24 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
                 std::memcpy(&material, part + 0x10, 8);
                 if (drawn_model != model && body_fit_grill_real_set(drawn_model, material, set))
                     std::memcpy(part + 0x10, set, sizeof set);
+                drawn = true;
+            }
+            if (rig > 2 && show_layers_in_part(own_parts.data() + size_t(i) * kPartSize))
+                drawn = true;
+            if (rig > 2 && show_layers_in_levels(own_parts.data() + size_t(i) * kPartSize))
+                drawn = true;
+            // developer research: the part's lists per layer at +0x78 and +0x50 left empty
+            if (rig > 2 && g_empty_lists.load(std::memory_order_relaxed)) {
+                uint8_t* const part = own_parts.data() + size_t(i) * kPartSize;
+                const int which = g_empty_lists.load(std::memory_order_relaxed);
+                if (which & 1)
+                    std::memset(part + 0x78, 0, 16);
+                if (which & 2)
+                    std::memset(part + 0x48, 0, 16);
+                if (which & 4)
+                    std::memset(part + 0x90, 0, 16);
+                if (which & 8)
+                    std::memset(part + 0xA8, 0, 16);
                 drawn = true;
             }
         }
@@ -369,6 +493,35 @@ void tell_part_model(const CopyList& list, uint32_t kit, int rig, uint64_t model
     log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
 }
 
+// Developer research (2026-12-18: a T-shirt under a jacket keeps the lead's shape on a big body): what the lists of a
+// kit part point to; goes once the cause is in docs/notes/dressing.md.
+void tell_part_lists(uint32_t kit, uint32_t index, const uint8_t* part)
+{
+    for (size_t at : {size_t(0x30), size_t(0x50), size_t(0x60), size_t(0x78), size_t(0x90), size_t(0xA8)}) {
+        uint64_t list_at = 0;
+        std::memcpy(&list_at, part + at, 8);
+        uint8_t bytes[0x80];
+        if (!list_at || !read_record(reinterpret_cast<const uint8_t*>(list_at), sizeof bytes, bytes))
+            continue;
+        char head[120];
+        std::snprintf(head, sizeof head, "dev: copies: kit %08X part %u list at +%zX: ", kit, index, at);
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, head + hex_of(bytes, sizeof bytes));
+        if (at != 0x78)
+            continue;
+        for (size_t entry = 0; entry + 0x20 <= sizeof bytes; entry += 0x20) {
+            uint64_t items_at = 0;
+            uint32_t layer = 0;
+            std::memcpy(&layer, bytes + entry, 4);
+            std::memcpy(&items_at, bytes + entry + 0x10, 8);
+            uint8_t items[0x60];
+            if (!items_at || !read_record(reinterpret_cast<const uint8_t*>(items_at), sizeof items, items))
+                continue;
+            std::snprintf(head, sizeof head, "dev: copies: kit %08X part %u items for layer %08X: ", kit, index, layer);
+            log_write(LogLevel::Debug, LogArea::Fit, nullptr, head + hex_of(items, sizeof items));
+        }
+    }
+}
+
 void tell_kit_parts(const CopyList& list, uint32_t store, uint32_t kit, int rig)
 {
     uint32_t at_kit = kit;
@@ -396,6 +549,8 @@ void tell_kit_parts(const CopyList& list, uint32_t store, uint32_t kit, int rig)
             std::memcpy(&model, part + 8, 8);
             if (model)
                 tell_part_model(list, kit, rig, model);
+            if (rig > 2)
+                tell_part_lists(kit, i, part);
         }
         at_kit = base != at_kit ? base : 0;
     }
@@ -459,13 +614,43 @@ void swap_look_list_entry(uint8_t* look, uint32_t kit, uint32_t part, uint32_t o
     g_counts.no_list.fetch_add(1, std::memory_order_relaxed);
 }
 
+// Developer research (2026-12-18: a T-shirt under a jacket keeps the lead's shape on a big body): which of the models
+// that have a body copy the game asks for while the lead plays as a big body, each said a few times; goes once the
+// cause is in docs/notes/dressing.md.
+void tell_body_model_asked(uint64_t original, const char* what)
+{
+    if (!g_lead_body.load(std::memory_order_relaxed) || !log_wants(LogLevel::Debug, LogArea::Fit))
+        return;
+    const CopyList* list = list_now();
+    if (!list)
+        return;
+    bool listed = false;
+    for (int rig = 3; rig < kRigs && !listed; ++rig)
+        listed = list->model_of_original[rig].count(original) != 0;
+    if (!listed)
+        return;
+    static SafeMutex mutex;
+    static std::map<std::pair<uint64_t, const char*>, int> told;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (++told[{original, what}] > 3)
+            return;
+    }
+    char line[200];
+    std::snprintf(line, sizeof line, "dev: copies: model %016llX with a body copy asked for: %s (look of body %d)",
+                  static_cast<unsigned long long>(original), what, t_look ? t_look_rig : -9);
+    log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
+}
+
 // ---- detours ------------------------------------------------------------------------------------------------------
 uint64_t* detour_asset_lookup(uint32_t groups, void* table, uint64_t hash)
 {
     GameCallMark mark("fit", "copies: asset lookup");
     uint64_t* const found = g_orig_asset_lookup(groups, table, hash);
-    if (found)
+    if (found) {
+        tell_body_model_asked(hash, "the game's model");
         return found;
+    }
     const CopyList* list = list_now();
     if (!list)
         return found;
@@ -475,6 +660,8 @@ uint64_t* detour_asset_lookup(uint32_t groups, void* table, uint64_t hash)
     uint64_t* const value = list->model_state[it->second].registry.load(std::memory_order_acquire);
     if (value)
         g_counts.asset.fetch_add(1, std::memory_order_relaxed);
+    if (list->models[it->second].rig > 2)
+        tell_body_model_asked(list->models[it->second].original, value ? "its copy" : "its copy, not registered");
     return value;
 }
 
@@ -491,6 +678,10 @@ uint8_t* detour_model_data(uint64_t hash, uint32_t flags)
         // A copy with no model data of its own (the original's was not loaded when the copy was registered: the
         // grills, round 10 of 2026-12-18, their previews showed bare teeth) is drawn with the original's
         if (it != list->model_of_copy.end()) {
+            // a garment for another body must not get the original's (its cloth parts): made as soon as it is there
+            if (list->models[it->second].rig > 2)
+                if (uint8_t* const made = body_copy_model_data(*list, it->second))
+                    return made;
             uint8_t* const own = g_orig_model_data(hash, flags);
             return own ? own : g_orig_model_data(list->models[it->second].original, flags);
         }
@@ -650,6 +841,23 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
         if (const CopyList* list = list_now())
             if (t_look_rig > 0)
                 own = own_kit_for(*list, store & 0xFF, kit, t_look_rig);
+    if (g_lead_body.load(std::memory_order_relaxed) && log_wants(LogLevel::Debug, LogArea::Fit)) {
+        // developer research: every kit object asked for while the lead plays as a big body, each said twice
+        static SafeMutex mutex;
+        static std::map<std::tuple<uint32_t, uint32_t, int, uint32_t>, int> told;
+        bool tell = false;
+        {
+            std::lock_guard<SafeMutex> g(mutex);
+            tell = told.size() < 400 && ++told[{kit, part, t_look ? t_look_rig : -9, own}] <= 2;
+        }
+        if (tell) {
+            char line[160];
+            std::snprintf(line, sizeof line,
+                          "dev: copies: kit object asked: kit %08X part %08X, look of body %d, own %08X", kit, part,
+                          t_look ? t_look_rig : -9, own);
+            log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
+        }
+    }
     if (!own)
         return g_orig_fill_kit_object(store, kit, part, kit_object);
     (base_rig(t_look_rig) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
@@ -806,6 +1014,22 @@ void copies_set_lead_body(uint32_t marker_kit, int body)
 {
     copies_parts::g_lead_marker.store(body ? marker_kit : 0);
     copies_parts::g_lead_body.store(body > 2 && body < copies_parts::kRigs ? body : 0);
+}
+
+void copies_show_layers(const std::vector<uint32_t>& layers)
+{
+    {
+        std::lock_guard<SafeMutex> g(copies_parts::g_shown_mutex);
+        copies_parts::g_shown_layers = layers;
+        copies_parts::g_own_hide_lists.clear();
+    }
+    copies_parts::g_ready_generation.fetch_add(1, std::memory_order_acq_rel); // own kits are made anew
+}
+
+void copies_empty_part_lists(int which)
+{
+    copies_parts::g_empty_lists.store(which);
+    copies_parts::g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
 }
 
 std::vector<std::pair<uintptr_t, int>> copies_recent_looks()
