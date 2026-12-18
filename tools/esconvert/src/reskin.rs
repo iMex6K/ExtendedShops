@@ -261,6 +261,48 @@ pub struct Shift {
 /// when that was less): where the body's move changes within a few centimetres the blend alone left small corners
 /// of the body in front of the cloth (round 23 of 2026-12-18).
 const LEAST_CLEARANCE: f64 = 0.004;
+/// The push out of the body is no longer than this, and neighbouring vertices share their moves within
+/// `SHARED_WITHIN` (bell of `SHARED_WIDTH`, `SHARED_PASSES` times): single vertices pushed up to 3 cm stood out of
+/// collars and hems as spikes (round 24 of 2026-12-18).
+const MOST_PUSH: f64 = 0.010;
+const SHARED_WITHIN: f64 = 0.020;
+const SHARED_WIDTH: f64 = 0.008;
+const SHARED_PASSES: usize = 3;
+
+/// The moves of a model's vertices, evened out among neighbours. Vertices at the same place keep the same move, so
+/// seams between a model's parts stay closed.
+fn share_moves(at: &[V3], moves: &mut Vec<V3>) {
+    let mut grid: HashMap<(i32, i32, i32), Vec<u32>> = HashMap::new();
+    let cell_of = |p: &V3| ((p[0] / SHARED_WITHIN).floor() as i32, (p[1] / SHARED_WITHIN).floor() as i32, (p[2] / SHARED_WITHIN).floor() as i32);
+    for (i, p) in at.iter().enumerate() { grid.entry(cell_of(p)).or_default().push(i as u32); }
+    let mut near: Vec<Vec<(u32, f64)>> = Vec::with_capacity(at.len());
+    for p in at {
+        let c = cell_of(p);
+        let mut list = Vec::new();
+        for x in -1..=1 {
+            for y in -1..=1 {
+                for z in -1..=1 {
+                    let Some(cell) = grid.get(&(c.0 + x, c.1 + y, c.2 + z)) else { continue };
+                    for &j in cell {
+                        let q = &at[j as usize];
+                        let dd = (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2);
+                        if dd < SHARED_WITHIN * SHARED_WITHIN { list.push((j, (-0.5 * dd / (SHARED_WIDTH * SHARED_WIDTH)).exp())); }
+                    }
+                }
+            }
+        }
+        near.push(list);
+    }
+    for _ in 0..SHARED_PASSES {
+        let next: Vec<V3> = near.iter().map(|list| {
+            let sum: f64 = list.iter().map(|(_, w)| w).sum();
+            let mut t = [0.0; 3];
+            for (j, w) in list { for a in 0..3 { t[a] += moves[*j as usize][a] * w / sum; } }
+            t
+        }).collect();
+        *moves = next;
+    }
+}
 
 impl Shift {
     pub fn between(from: Body, to: Body) -> Result<Shift> {
@@ -302,7 +344,7 @@ impl Shift {
             // only body vertices under the garment vertex count, not ones beside it
             if side < 0.015 { push = push.max(least - along); }
         }
-        let push = push.min(0.03);
+        let push = push.min(MOST_PUSH);
         for a in 0..3 { q[a] += out[a] * push; }
         q
     }
@@ -325,16 +367,20 @@ impl Shift {
 pub fn shift(d: &mut [u8], virt: usize, by: &Shift) -> Result<f64> {
     let mut done: HashSet<usize> = HashSet::new();
     let mut farthest = 0.0f64;
-    for m in models(d, virt)? {
-        for s in &m.streams {
-            if !done.insert(s.base) || s.n == 0 { continue; }
-            let moved: Vec<V3> = (0..s.n).map(|v| {
-                let p = s.position(d, v);
-                let q = by.moved(&p);
-                let t = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    let all = models(d, virt)?;
+    let streams: Vec<&Stream> = all.iter().flat_map(|m| &m.streams).filter(|s| s.n > 0 && done.insert(s.base)).collect();
+    let at: Vec<V3> = streams.iter().flat_map(|s| (0..s.n).map(|v| s.position(d, v))).collect();
+    let mut moves: Vec<V3> = at.iter().map(|p| { let q = by.moved(p); [q[0] - p[0], q[1] - p[1], q[2] - p[2]] }).collect();
+    share_moves(&at, &mut moves);
+    let mut first = 0;
+    {
+        for s in streams {
+            let moved: Vec<V3> = (first..first + s.n).map(|i| {
+                let t = &moves[i];
                 farthest = farthest.max((t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt());
-                q
+                [at[i][0] + t[0], at[i][1] + t[1], at[i][2] + t[2]]
             }).collect();
+            first += s.n;
             // the new box per packed number k (model axis s.axes[k]); the step keeps its sign
             let mut off = [0.0f64; 3];
             let mut step = [0.0f64; 3];
