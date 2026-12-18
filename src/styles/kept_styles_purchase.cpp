@@ -500,6 +500,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         g_filled.clear();
     FilledCollection& filled = g_filled[coll];
     filled.filled_ms = GetTickCount64();
+    if (filled.npc_in.size() < 64 && is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
+        filled.npc_in.push_back(kit);
     // The game put this kit in itself: if it is a kept style, it is no longer the mod's last word (and a step below
     // may take it out again)
     if (const auto it = std::find(filled.kept_in.begin(), filled.kept_in.end(), kit); it != filled.kept_in.end())
@@ -580,11 +582,23 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 if (const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed)); it != g_kept.end())
                     kept = it->second;
             }
+            // An NPC style worn in the inventory without being kept (a leftover of an earlier version) goes into the
+            // look BEFORE the game item looked at: it stayed in, the shop dressed the player from this look after the
+            // purchase and the engine put its item back in place of the bought one (round 17, 17:33:20 / 17:33:29:
+            // beard 9CE0FB76 before 013D77F8, paid and count 0).
+            size_t came_first = 0;
             g_dressing = true;
             for (uint32_t k : kept)
                 if (style_of_kind(k, gk, sub))
                     remove_collection_item(coll, k);
+            for (uint32_t k : filled.npc_in)
+                if (k != kit && style_of_kind(k, gk, sub))
+                    came_first += remove_collection_item(coll, k) ? 1 : 0;
             g_dressing = false;
+            static std::atomic<int> lines{0};
+            if (came_first && lines.fetch_add(1) < 40)
+                log("shop look %08X: %zu worn NPC styles put in before %08X of the same kind left out", coll,
+                    came_first, kit);
         } else if (filled.kind_tile && style_of_kind(kit, filled.kind_groups, filled.kind_sub)) {
             g_dressing = true;
             remove_collection_item(coll, kit);
@@ -1059,6 +1073,34 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
 }
 
 } // namespace
+
+// The look of the tile a brow or lash style was just removed on is filled plain (on_preview_collection), yet the
+// tile showed no brows until the player left it (round 17, 17:27:07, "1 own brow and lash kits put in"). Right
+// before the game puts that look on, the removed style leaves it once more and the character's own kits go in last.
+void keep_held_tile_look_plain(uint32_t coll)
+{
+    if (!coll || g_dressing.load(std::memory_order_relaxed) || !in_style_shop() || !outfit_calls_ready())
+        return;
+    uint32_t first = 0;
+    {
+        std::lock_guard<SafeMutex> fg(g_filled_mutex);
+        if (const auto it = g_filled.find(coll); it != g_filled.end())
+            first = it->second.first_kit;
+    }
+    if (!remove_prompt_holds_tile(first))
+        return;
+    const bool was = g_dressing.exchange(true);
+    const bool was_in = remove_collection_item(coll, first);
+    size_t own_in = 0;
+    for (uint32_t own : base_face_kits_for(g_player_model.load(std::memory_order_relaxed), {first}))
+        own_in += insert_kit(coll, own) ? 1 : 0;
+    g_dressing = was;
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) < 20)
+        log("shop look %08X of the tile make-up %08X was removed on is put on: the make-up was %s it, %zu own brow "
+            "and lash kits put in last",
+            coll, first, was_in ? "back in" : "not in", own_in);
+}
 
 void before_look_kits_fetched(uint32_t coll)
 {

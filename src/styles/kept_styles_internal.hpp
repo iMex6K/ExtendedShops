@@ -351,6 +351,7 @@ struct FilledCollection {
     uint64_t filled_ms = 0;         // when the game last put a kit into it
     uint32_t first_kit = 0;         // the style the shop put in first (the tile the look is for)
     std::vector<uint32_t> kept_in;  // kept styles the mod put in last and that are still in
+    std::vector<uint32_t> npc_in;   // NPC styles the game put in so far (one worn without being kept can come first)
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
