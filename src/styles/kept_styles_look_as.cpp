@@ -186,7 +186,7 @@ void start(const vise::Host& host, EntityHandle player, uint32_t model)
             p.source_model = std::strtoull(words[i + 1].c_str(), nullptr, 16);
     for (size_t i = 0; i + 1 < words.size(); ++i)
         if (words[i] == "size")
-            p.model_size = std::clamp(static_cast<float>(std::atof(words[i + 1].c_str())), 0.7f, 1.3f);
+            p.model_size = std::clamp(static_cast<float>(std::atof(words[i + 1].c_str())), 0.4f, 2.5f);
     for (const std::string& w : words)
         p.hidden = p.hidden || w == "hidden";
     if (!p.source_model) {
@@ -411,7 +411,7 @@ void hold_size(const std::vector<std::string>& words, uint64_t now)
     uint64_t seconds = 60;
     for (size_t i = 0; i < words.size(); ++i) {
         if (words[i] == "factor" && i + 1 < words.size())
-            p.size_hold.factor = std::clamp(static_cast<float>(std::atof(words[i + 1].c_str())), 0.7f, 1.3f);
+            p.size_hold.factor = std::clamp(static_cast<float>(std::atof(words[i + 1].c_str())), 0.4f, 2.5f);
         else if (words[i] == "seconds" && i + 1 < words.size())
             seconds = std::clamp<uint64_t>(std::strtoull(words[i + 1].c_str(), nullptr, 10), 3, 600);
         else if (words[i] == "direct" || words[i] == "once") {
