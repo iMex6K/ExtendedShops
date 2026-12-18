@@ -451,8 +451,37 @@ void put_back_step(const vise::Host& host)
 // look_as_body.request: "fit fb1|mb1" fits the lead's worn garments to that body (esconvert in the background);
 // "kit <hex> fb1|mb1" lets every look that lists that kit (the character's head on the lead) draw them; "off" ends
 // that.
-void body_request(EntityHandle player, const std::vector<std::string>& words)
+// "wear <item hex> ...": the lead puts on the clothes of its inventory named (catalog item hashes), to try the
+// fitting on other garments without the wardrobe. Says which ones the inventory holds.
+void wear_request(uint32_t model, const std::vector<std::string>& words)
 {
+    const uint32_t inventory = inventory_of_model(model);
+    if (!inventory || !inventory_calls_ready()) {
+        tell("wear: no inventory calls");
+        return;
+    }
+    std::string held, worn;
+    size_t asked = 0;
+    for (size_t i = 1; i < words.size(); ++i) {
+        const uint32_t item = static_cast<uint32_t>(std::strtoul(words[i].c_str(), nullptr, 16));
+        if (!item || !inventory_item_count(inventory, item))
+            continue;
+        held += " " + words[i];
+        if (inventory_item_worn(inventory, item))
+            worn += " " + words[i];
+        else if (words[0] == "wear" && put_on_inventory_item(inventory, item))
+            ++asked;
+    }
+    tell("wear: of %zu items the inventory holds%s; worn before%s; asked to put on %zu", words.size() - 1,
+         held.empty() ? " none" : held.c_str(), worn.empty() ? " none" : worn.c_str(), asked);
+}
+
+void body_request(EntityHandle player, uint32_t model, const std::vector<std::string>& words)
+{
+    if (words[0] == "wear" || words[0] == "held") {
+        wear_request(model, words);
+        return;
+    }
     const auto body_of = [&](size_t i) {
         return i < words.size() ? (words[i] == "fb1" ? 3 : words[i] == "mb1" ? 4 : 0) : 0;
     };
@@ -469,7 +498,7 @@ void body_request(EntityHandle player, const std::vector<std::string>& words)
         copies_set_lead_body(0, 0);
         tell("body: no look draws body copies");
     } else {
-        tell("body: request not understood (fit fb1|mb1 [grow F], kit <hex> fb1|mb1, off)");
+        tell("body: request not understood (fit fb1|mb1 [grow F], kit <hex> fb1|mb1, off, wear|held <item hex> ...)");
     }
 }
 
@@ -488,7 +517,7 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
     if (!take_request(L"look_as_links.request").empty())
         find_look_links(player, copies_recent_looks(), &log_line);
     if (const std::vector<std::string> body = take_request(L"look_as_body.request"); !body.empty())
-        body_request(player, body);
+        body_request(player, model, body);
     if (p.step == Step::Idle) {
         if (g_state == Dress::Idle && !g_dressing.load() && !shop_menu_open())
             start(host, player, model);

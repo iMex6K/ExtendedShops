@@ -44,3 +44,7 @@ game draws them) fits the garments the lead wears to that body in the background
 (esconvert `--reskin-list`, a busy notice; the copies go to `converter\converted\body\` and are listed in
 `body_copies.txt` there); `kit <hex> fb1` lets every look that lists that kit (the character's head kit on the lead) draw
 them from its next build, `off` ends that.
+
+`look_as_body.request` with `held <item> ...` says which of the named catalog items (clothes, hex hashes) the
+lead's inventory holds and wears; `wear <item> ...` also asks the game to put the held ones on (other garments to
+fit, without the wardrobe).
