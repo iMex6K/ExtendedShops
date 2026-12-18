@@ -129,8 +129,8 @@ size_t write_block_differences(std::FILE* f, int64_t outer, const std::vector<ui
 // The places in a snapshot (steady over both readings) holding `value`; not the size factor itself.
 void add_places_of(const PedSnapshot (&s)[2], float value, std::vector<SizePlace>& out)
 {
-    if (std::fabs(value - 1.0f) < 0.002f || !std::isfinite(value))
-        return; // 1.0 is in every other field: no way to tell the source from it
+    if (std::fabs(value - 1.0f) < 0.002f || std::fabs(value) < 0.002f || !std::isfinite(value))
+        return; // 1.0 and 0.0 are in every other field: no way to tell the source from them
     const auto add_from = [&](int64_t outer) {
         const std::vector<uint8_t>* a = block_of(s[0], outer);
         const std::vector<uint8_t>* b = block_of(s[1], outer);
@@ -225,7 +225,7 @@ PedSnapshot snapshot_ped(EntityHandle ped)
 
 size_t write_ped_differences(std::FILE* f, const PedSnapshot (&lead)[2], const PedSnapshot (&character)[2])
 {
-    std::fprintf(f, "size factor +0x5C / +0x6C: lead %.4f / %.4f, character %.4f / %.4f\n", lead[0].size[0],
+    std::fprintf(f, "size factor - 1 at +0x5C / +0x6C: lead %.4f / %.4f, character %.4f / %.4f\n", lead[0].size[0],
                  lead[0].size[1], character[0].size[0], character[0].size[1]);
     std::fprintf(f, "read: lead %zu bytes + %zu pointed blocks, character %zu bytes + %zu pointed blocks\n",
                  lead[0].self.size(), lead[0].pointed.size(), character[0].self.size(), character[0].pointed.size());
@@ -252,14 +252,22 @@ std::string SizePlace::describe() const
     return path_text(inner < 0 ? -1 : int64_t(outer), inner < 0 ? outer : inner);
 }
 
+// The ped holds its size minus one (+0x5C: -0.058 for a size of 0.942); its source may hold either.
+bool holds_size(float value, float size_minus_one)
+{
+    return std::fabs(value - size_minus_one) < 2e-4f || std::fabs(value - (size_minus_one + 1.0f)) < 2e-4f;
+}
+
 std::vector<SizePlace> size_places(const PedSnapshot (&lead)[2], const PedSnapshot (&character)[2])
 {
     std::vector<SizePlace> out;
-    add_places_of(lead, lead[0].size[0], out);
-    add_places_of(character, character[0].size[0], out);
+    for (const PedSnapshot(*s)[2] : {&lead, &character}) {
+        add_places_of(*s, (*s)[0].size[0], out);
+        add_places_of(*s, (*s)[0].size[0] + 1.0f, out);
+    }
     for (SizePlace& p : out)
-        p.in_both = std::fabs(value_at_place(lead[0], p) - lead[0].size[0]) < 2e-4f &&
-                    std::fabs(value_at_place(character[0], p) - character[0].size[0]) < 2e-4f;
+        p.in_both = holds_size(value_at_place(lead[0], p), lead[0].size[0]) &&
+                    holds_size(value_at_place(character[0], p), character[0].size[0]);
     return out;
 }
 
@@ -290,7 +298,7 @@ bool size_test_step(SizeTest& t, EntityHandle lead, uint64_t now, void (*log)(co
     const float size_now = size_of(lead);
     write_game_memory(t.written, &t.old_value, 4);
     const bool kept = std::fabs(there - t.old_value * 1.15f) < 1e-4f;
-    const bool follows = std::fabs(size_now - t.size_before * 1.15f) < 0.01f;
+    const bool follows = std::fabs(size_now - t.size_before) > 0.005f;
     say(log, "size test: %s %.4f -> x1.15: value %s, size factor %.4f -> %.4f%s", p.describe().c_str(), t.old_value,
         kept ? "stayed" : "rewritten by the game", t.size_before, size_now, follows ? " FOLLOWS (source found)" : "");
     t.written = nullptr;
