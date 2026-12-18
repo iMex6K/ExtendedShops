@@ -8,6 +8,7 @@
 #include "game/safe_lock.hpp"
 #include <unordered_set>
 #include "shop/native_aliases.hpp"
+#include "shop/native_hooks.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
@@ -997,6 +998,7 @@ bool is_own_code(const void* address)
         note_shop_look_put_on(c->args[0], c->args[1], low(c->args[2]));
         before_ped_dressed(low(c->args[2]));
         before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
+        note_game_dresses_from_look();
     }
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
         before_look_kits_fetched(low(c->args[0]));
