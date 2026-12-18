@@ -254,8 +254,10 @@ std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_show
         std::lock_guard<SafeMutex> g(g_preview_mutex);
         for (const auto& [kit, at] : g_previewed_ms) {
             AppearanceItem a{};
-            if (now - at > kVisitMs || !is_virtual_item(kit) || is_reset_item(kit) || !describe_layer(kit, a) ||
-                (a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails))
+            // The characters' own lashes and brows are NPC styles too (NPC Lashes 20 = Jason's own 5D08BCE5): never an
+            // unbought preview, or they came off and went back on every 3 s after a barber visit (round 16, 14:49:59)
+            if (now - at > kVisitMs || !is_virtual_item(kit) || is_reset_item(kit) || is_base_face_kit(kit) ||
+                !describe_layer(kit, a) || (a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails))
                 continue;
             shown.emplace_back(kit, at);
         }
