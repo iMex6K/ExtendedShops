@@ -223,7 +223,31 @@ uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
     return object;
 }
 
-uint64_t copy_of(const CopyList& l, uint64_t model, int rig, int depth);
+// The ready copy of a model's +lo or +hi model for the body, else that model itself. Such a model has no entry of
+// its own in the asset registry (it is a word of its model's entry), so its copy is only the registered file: asked
+// for an entry it failed with FIT-W03 "no entry of the original" and the grill kept the game's own +hi model, off the
+// teeth close up (round 11, 2026-12-18).
+uint64_t detail_copy_of(const CopyList& l, uint64_t model, int rig)
+{
+    const auto it = l.model_of_original[rig].find(model);
+    if (it == l.model_of_original[rig].end())
+        return model;
+    ModelCopyState& s = l.model_state[it->second];
+    const CopyEntry& c = l.models[it->second];
+    if (s.state.load() == CopyState::NotYet) {
+        if (registered_now(c, 4)) {
+            s.state.store(CopyState::Ready, std::memory_order_release);
+            g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
+        } else {
+            s.state.store(CopyState::Failed);
+            body_fit_note_missing_file(c.original, c.path);
+            log_write(LogLevel::Warn, LogArea::Fit, "FIT-W03",
+                      "copies: a model copy could not be registered: the style keeps the game's shape on this body",
+                      {{"file", c.path}, {"why", "the game did not take the file"}});
+        }
+    }
+    return s.state.load() == CopyState::Ready ? c.copy : model;
+}
 
 bool register_model(const CopyList& l, uint32_t idx, int depth)
 {
@@ -254,22 +278,13 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
     }
     own[0] = c.copy;
     // its +lo and +hi models: their copies where ready
-    own[1] = value[1] ? copy_of(l, value[1], c.rig, depth) : 0;
-    own[2] = value[2] ? copy_of(l, value[2], c.rig, depth) : 0;
+    own[1] = value[1] ? detail_copy_of(l, value[1], c.rig) : 0;
+    own[2] = value[2] ? detail_copy_of(l, value[2], c.rig) : 0;
     own[3] = value[3];
     s.registry.store(own, std::memory_order_release);
     s.state.store(CopyState::Ready, std::memory_order_release);
     g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
     return true;
-}
-
-// The ready copy of a model for the body (registered now if listed), else the model itself
-uint64_t copy_of(const CopyList& l, uint64_t model, int rig, int depth)
-{
-    const auto it = l.model_of_original[rig].find(model);
-    if (it != l.model_of_original[rig].end() && depth < 1 && register_model(l, it->second, depth + 1))
-        return l.models[it->second].copy;
-    return model;
 }
 
 // A copy registered while its original's model data was not loaded has none of its own (its strands would be the
