@@ -68,6 +68,11 @@ struct CopyList {
 };
 
 const CopyList* list_now(); // nullptr while there is none or copies are off
+std::string copies_dir();   // the folder of converted.txt (UTF-8, with the backslash)
+void copies_log(const std::string& text);
+// ---- copies_body.cpp: garments of the lead for a big-body character ------------------------------------------------
+std::vector<std::string> body_copy_lines(); // the copyb lines made in earlier runs (body\body_copies.txt)
+void body_copies_tick();                    // a run that ended: its copies are listed (game thread)
 extern uintptr_t g_base;
 extern std::atomic<uint32_t> g_ready_generation; // counts copies that became ready (own kits are made anew)
 

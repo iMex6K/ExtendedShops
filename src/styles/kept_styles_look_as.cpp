@@ -448,6 +448,29 @@ void put_back_step(const vise::Host& host)
     p = LookAs{};
 }
 
+// look_as_body.request: "fit fb1|mb1" fits the lead's worn garments to that body (esconvert in the background);
+// "look <hex> fb1|mb1" lets the look at that address (from look_as_links) draw them; "off" ends that.
+void body_request(EntityHandle player, const std::vector<std::string>& words)
+{
+    const auto body_of = [&](size_t i) {
+        return i < words.size() ? (words[i] == "fb1" ? 3 : words[i] == "mb1" ? 4 : 0) : 0;
+    };
+    if (words[0] == "fit" && body_of(1)) {
+        tell("body: fitting the lead's garments to %s: %s", words[1].c_str(),
+             copies_fit_clothes_for_body(player, body_of(1), "the probe") ? "started" : "nothing to fit or busy");
+    } else if (words[0] == "look" && words.size() >= 3 && body_of(2)) {
+        const uintptr_t look = static_cast<uintptr_t>(std::strtoull(words[1].c_str(), nullptr, 16));
+        copies_set_lead_body(look, body_of(2));
+        tell("body: look %llX draws the %s copies from its next build", static_cast<unsigned long long>(look),
+             words[2].c_str());
+    } else if (words[0] == "off") {
+        copies_set_lead_body(0, 0);
+        tell("body: no look draws body copies");
+    } else {
+        tell("body: request not understood (fit fb1|mb1, look <hex> fb1|mb1, off)");
+    }
+}
+
 } // namespace
 
 void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading)
@@ -462,6 +485,8 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
     const GameCallMark mark("styles", "look as probe");
     if (!take_request(L"look_as_links.request").empty())
         find_look_links(player, copies_recent_looks(), &log_line);
+    if (const std::vector<std::string> body = take_request(L"look_as_body.request"); !body.empty())
+        body_request(player, body);
     if (p.step == Step::Idle) {
         if (g_state == Dress::Idle && !g_dressing.load() && !shop_menu_open())
             start(host, player, model);

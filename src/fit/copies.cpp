@@ -502,6 +502,9 @@ const CopyEntry* CopyList::ready_model(uint64_t model, int rig) const
     return &models[it->second];
 }
 
+std::string copies_dir() { return g_dir_utf8; }
+void copies_log(const std::string& text) { log_line(text); }
+
 } // namespace extshops::copies_parts
 
 namespace extshops {
@@ -534,6 +537,8 @@ void copies_load_list(const std::wstring& file)
                 lines.emplace_back(line);
         fclose(f);
     }
+    for (std::string& line : body_copy_lines())
+        lines.push_back(std::move(line));
     std::lock_guard<SafeMutex> g(g_list_mutex);
     std::lock_guard<SafeMutex> r(g_register_mutex);
     // a list read anew: copies registered before stay registered with the game and are found again (str index)
@@ -656,6 +661,7 @@ void copies_early()
 
 void copies_tick()
 {
+    body_copies_tick();
     const CopyList* l = list_now();
     if (!l || l->models.empty())
         return;
