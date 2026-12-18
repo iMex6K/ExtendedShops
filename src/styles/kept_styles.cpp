@@ -857,6 +857,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
     skin_probe_tick(
         EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
         g_player_model.load(), g_in_loading);
+    look_as_probe_tick(
+        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+        g_player_model.load(), g_in_loading);
     book_next_style();
     tick_step("random look panel");
     random_pad_tick(host);

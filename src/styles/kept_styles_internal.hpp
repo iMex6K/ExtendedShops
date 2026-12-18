@@ -320,6 +320,10 @@ bool find_other_character(const vise::Host& host, EntityHandle player, uint32_t 
 void skin_probe_tick(EntityHandle player, uint32_t model, bool loading);
 void skin_probe_hand_over(std::vector<uint64_t>& out);
 size_t skin_probe_take_over(const std::vector<uint64_t>& in);
+// kept_styles_look_as.cpp (developer=1): another character's kits and body controls on the lead (docs/look-as-probe.md).
+void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
+void look_as_hand_over(std::vector<uint64_t>& out);
+size_t look_as_take_over(const std::vector<uint64_t>& in);
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;
