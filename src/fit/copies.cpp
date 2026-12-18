@@ -575,6 +575,8 @@ void copies_add_lines(const std::vector<std::string>& lines)
     g_queue.clear();                            // indices of the old list
     g_queued.clear();
     g_worn_waiting.clear();
+    // a kit asked for before its copies were listed was noted as drawing none: asked anew
+    g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
     log_line(std::to_string(mine.size()) + " copies added by the conversion");
 }
 
