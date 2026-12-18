@@ -834,7 +834,7 @@ void shot_panel_press(uint16_t pressed); // pad thread: buttons that went down w
 bool shot_panel_keyboard(bool toggle, bool (*down)(int vk));
 void shot_panel_tick(const vise::Host& host); // script thread
 void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game);
-// One dressing of an NPC (kept_styles_npc_guard.cpp): a copy of its look with put_on in and take_off out
+// One dressing of an NPC (kept_styles_npc_dressing.cpp): a copy of its look with put_on in and take_off out
 struct NpcDressJob {
     EntityHandle ped{};
     uint32_t bad = 0, stand_in = 0, coll = 0; // the kit taken off, the kit put on, the collection of the copy

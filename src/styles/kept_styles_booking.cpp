@@ -875,7 +875,7 @@ void book_probe_tick()
 EntityHandle companion_ped(uint32_t& model); // below
 namespace kept_styles_parts {
 
-// The one NPC dressing at a time (kept_styles_npc_guard.cpp): a copy of the NPC's look with a kit in or out
+// The one NPC dressing at a time (kept_styles_npc_dressing.cpp): a copy of the NPC's look with a kit in or out
 std::optional<NpcDressJob> g_npc_job;
 } // namespace kept_styles_parts
 
