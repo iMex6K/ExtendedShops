@@ -98,8 +98,29 @@ Fn game_fn(Fn hooked, uint32_t rva)
 std::atomic<uint32_t> g_lead_marker{0};
 std::atomic<int> g_lead_body{0};
 
+// The look's items (u32 count at +0x350, blocks of 16 8-byte entries from +0x358; kind 4 = a kit): what the build
+// makes the kit list from, so a kit put on just now is there before the list names it (round 21: the list still held
+// the look before the character's kits, the copies were not drawn)
+bool look_items_hold_kit(const uint8_t* look, uint32_t kit)
+{
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(look + 0x350);
+    if (!count || count > 16 * 16)
+        return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint8_t* const block = *reinterpret_cast<uint8_t* const*>(look + 0x358 + size_t(i >> 4) * 8);
+        if (!block || !readable(block, 0x80))
+            return false;
+        const uint8_t* const entry = block + size_t(i & 15) * 8;
+        if (entry[0] == 4 && *reinterpret_cast<const uint32_t*>(entry + 4) == kit)
+            return true;
+    }
+    return false;
+}
+
 bool look_lists_kit(const uint8_t* look, uint32_t kit)
 {
+    if (look_items_hold_kit(look, kit))
+        return true;
     const uint32_t count = *reinterpret_cast<const uint32_t*>(look + 0x18C);
     const uint8_t* const list = *reinterpret_cast<uint8_t* const*>(look + 0x190);
     if (!list || !count || count > 256 || !readable(list, size_t(count) * 24))
@@ -115,9 +136,19 @@ int rig_of_look(const uint8_t* look)
     const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
     const int rig = key == kFemaleLookKey ? 1 : key == kMaleLookKey ? 2 : 0;
     const int body = g_lead_body.load(std::memory_order_relaxed);
-    if (rig && body && base_rig(body) == rig && look_lists_kit(look, g_lead_marker.load()))
-        return body;
-    return rig;
+    if (!body || !look_lists_kit(look, g_lead_marker.load()))
+        return rig;
+    // developer research (round 21): which body key the lead's look carries with the character's kits on
+    static std::atomic<uint64_t> told{0};
+    if (told.exchange(key) != key && log_wants(LogLevel::Debug, LogArea::Fit)) {
+        char line[160];
+        std::snprintf(line, sizeof line, "dev: copies: a look with the marker kit: body key %016llX (rig %d)",
+                      static_cast<unsigned long long>(key), rig);
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
+    }
+    // the lead's own look names no body while it is built (round 21: key 0 at every kit object, only the spawned
+    // character's look named one), so the marker alone decides there
+    return !rig || base_rig(body) == rig ? body : rig;
 }
 
 uint32_t own_kit_hash(uint32_t kit, int rig) { return kit ^ kOwnKitBits[rig]; }
