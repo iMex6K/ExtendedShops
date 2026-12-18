@@ -416,6 +416,12 @@ void hold_size(const std::vector<std::string>& words, uint64_t now)
         else if (words[i] == "direct" || words[i] == "once") {
             p.size_hold.direct = true;
             p.size_hold.once = words[i] == "once";
+        } else if (words[i] == "source") {
+            // where the game takes the lead's size from when it sets it anew (after a teleport, at a car door):
+            // ped+0x38 -> +0x6C / +0x7C, size minus one, never written back by the game (rounds 10 to 12)
+            p.size_test.found.push_back({0x38, 0x6C, -1, false});
+            p.size_test.found.push_back({0x38, 0x7C, -1, false});
+            p.size_hold.as_size = p.size_hold.direct = p.size_hold.once = true;
         } else if (words[i] == "place" && i + 2 < words.size()) // "place <offset in the ped> <offset in its block>"
             p.size_test.found.push_back({static_cast<uint32_t>(std::strtoul(words[i + 1].c_str(), nullptr, 16)),
                                          static_cast<int32_t>(std::strtol(words[i + 2].c_str(), nullptr, 16)), -1,
