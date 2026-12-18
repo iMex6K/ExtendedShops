@@ -78,6 +78,7 @@ LookBuild g_orig_look_build = nullptr;
 FillKitObject g_orig_fill_kit_object = nullptr;
 
 thread_local uint8_t* t_look = nullptr; // the look the game builds on this thread
+thread_local int t_look_rig = -1;       // its rig, read at the first kit object of the build (-1: not yet)
 
 struct Counts {
     std::atomic<uint32_t> asset{0}, data{0}, lods{0}, own_answers{0}, own_made{0}, female{0}, male{0}, list{0},
@@ -91,16 +92,30 @@ Fn game_fn(Fn hooked, uint32_t rva)
     return hooked ? hooked : reinterpret_cast<Fn>(g_base + rva);
 }
 
-// The lead's look while it plays as a character of the big body type (copies_set_lead_body): that body's rig.
-std::atomic<uintptr_t> g_lead_look{0};
+// The lead plays as a character of the big body type (copies_set_lead_body): a look whose kit list holds the marker
+// kit (the character's head, worn only by the lead then) is built for that body's rig. Nothing links a look to its ped
+// (round 18, 2026-12-18: no pointer either way within a hop), but the lead's look lists 40 of the 42 kits it wears.
+std::atomic<uint32_t> g_lead_marker{0};
 std::atomic<int> g_lead_body{0};
+
+bool look_lists_kit(const uint8_t* look, uint32_t kit)
+{
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(look + 0x18C);
+    const uint8_t* const list = *reinterpret_cast<uint8_t* const*>(look + 0x190);
+    if (!list || !count || count > 256 || !readable(list, size_t(count) * 24))
+        return false;
+    for (uint32_t i = 0; i < count; ++i)
+        if (*reinterpret_cast<const uint32_t*>(list + size_t(i) * 24) == kit)
+            return true;
+    return false;
+}
 
 int rig_of_look(const uint8_t* look)
 {
     const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
     const int rig = key == kFemaleLookKey ? 1 : key == kMaleLookKey ? 2 : 0;
     const int body = g_lead_body.load(std::memory_order_relaxed);
-    if (rig && body && base_rig(body) == rig && reinterpret_cast<uintptr_t>(look) == g_lead_look.load())
+    if (rig && body && base_rig(body) == rig && look_lists_kit(look, g_lead_marker.load()))
         return body;
     return rig;
 }
@@ -582,24 +597,29 @@ void note_recent_look(uint8_t* look)
 void detour_look_build(void* look)
 {
     GameCallMark mark("fit", "copies: look build");
-    note_recent_look(static_cast<uint8_t*>(look));
     uint8_t* const before = t_look;
+    const int rig_before = t_look_rig;
     t_look = static_cast<uint8_t*>(look);
+    t_look_rig = -1;
     g_orig_look_build(look);
     t_look = before;
+    t_look_rig = rig_before;
+    note_recent_look(static_cast<uint8_t*>(look)); // after the build: it names its body then
 }
 
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
     uint32_t own = 0;
+    if (t_look && t_look_rig < 0)
+        t_look_rig = rig_of_look(t_look);
     if (t_look)
         if (const CopyList* list = list_now())
-            if (const int rig = rig_of_look(t_look))
-                own = own_kit_for(*list, store & 0xFF, kit, rig);
+            if (t_look_rig > 0)
+                own = own_kit_for(*list, store & 0xFF, kit, t_look_rig);
     if (!own)
         return g_orig_fill_kit_object(store, kit, part, kit_object);
-    (base_rig(rig_of_look(t_look)) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
+    (base_rig(t_look_rig) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
     swap_look_list_entry(t_look, kit, part, own);
     return g_orig_fill_kit_object(store, own, part, kit_object);
 }
@@ -749,9 +769,9 @@ uint32_t copies_game_kit_of(uint32_t kit)
     return 0;
 }
 
-void copies_set_lead_body(uintptr_t look, int body)
+void copies_set_lead_body(uint32_t marker_kit, int body)
 {
-    copies_parts::g_lead_look.store(body ? look : 0);
+    copies_parts::g_lead_marker.store(body ? marker_kit : 0);
     copies_parts::g_lead_body.store(body > 2 && body < copies_parts::kRigs ? body : 0);
 }
 

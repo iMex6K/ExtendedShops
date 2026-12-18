@@ -53,9 +53,10 @@ std::vector<uint32_t> copies_take_ready();
 uint32_t copies_game_kit_of(uint32_t kit);
 // A game kit -> the own kits of the mod that stand for it in looks (one per body). Any thread.
 int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits]);
-// The lead plays as a character of the big body type: `look` (the lead's look object) draws the lead's garments from
-// their copies for `body` (3 fb1 for Lucia, 4 mb1 for Jason, see reskin.txt); 0 ends it. Any thread.
-void copies_set_lead_body(uintptr_t look, int body);
+// The lead plays as a character of the big body type: a look that lists `marker_kit` (the character's head kit, which
+// only the lead wears then) draws the lead's garments from their copies for `body` (3 fb1 for Lucia, 4 mb1 for Jason,
+// see reskin.txt); body 0 ends it. Any thread.
+void copies_set_lead_body(uint32_t marker_kit, int body);
 // The lead plays as a character of the big body type `body` (3, 4): its garments without a copy for that body yet are
 // fitted to it in the background (esconvert, a busy notice with the character's `name`); the copies join the list
 // when the run ends. Game thread. False: nothing to fit, or another run is going (ask again at the next event).

@@ -449,7 +449,8 @@ void put_back_step(const vise::Host& host)
 }
 
 // look_as_body.request: "fit fb1|mb1" fits the lead's worn garments to that body (esconvert in the background);
-// "look <hex> fb1|mb1" lets the look at that address (from look_as_links) draw them; "off" ends that.
+// "kit <hex> fb1|mb1" lets every look that lists that kit (the character's head on the lead) draw them; "off" ends
+// that.
 void body_request(EntityHandle player, const std::vector<std::string>& words)
 {
     const auto body_of = [&](size_t i) {
@@ -458,16 +459,15 @@ void body_request(EntityHandle player, const std::vector<std::string>& words)
     if (words[0] == "fit" && body_of(1)) {
         tell("body: fitting the lead's garments to %s: %s", words[1].c_str(),
              copies_fit_clothes_for_body(player, body_of(1), "the probe") ? "started" : "nothing to fit or busy");
-    } else if (words[0] == "look" && words.size() >= 3 && body_of(2)) {
-        const uintptr_t look = static_cast<uintptr_t>(std::strtoull(words[1].c_str(), nullptr, 16));
-        copies_set_lead_body(look, body_of(2));
-        tell("body: look %llX draws the %s copies from its next build", static_cast<unsigned long long>(look),
-             words[2].c_str());
+    } else if (words[0] == "kit" && words.size() >= 3 && body_of(2)) {
+        const uint32_t kit = static_cast<uint32_t>(std::strtoul(words[1].c_str(), nullptr, 16));
+        copies_set_lead_body(kit, body_of(2));
+        tell("body: looks listing kit %08X draw the %s copies from their next build", kit, words[2].c_str());
     } else if (words[0] == "off") {
         copies_set_lead_body(0, 0);
         tell("body: no look draws body copies");
     } else {
-        tell("body: request not understood (fit fb1|mb1, look <hex> fb1|mb1, off)");
+        tell("body: request not understood (fit fb1|mb1, kit <hex> fb1|mb1, off)");
     }
 }
 

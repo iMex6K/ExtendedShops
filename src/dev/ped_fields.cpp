@@ -545,6 +545,30 @@ void find_look_links(EntityHandle ped, const std::vector<std::pair<uintptr_t, in
                 }
         }
     }
+    // no pointer between them (round 18, 2026-12-18: 0 links either way): a look's kit list (+0x190, u32 count at
+    // +0x18C, 24-byte entries, kit at +0) against the kits the ped wears
+    std::vector<uint32_t> worn, parts;
+    ped_worn_kits(ped, worn, parts);
+    for (const auto& [look, body] : looks) {
+        const auto* at = reinterpret_cast<const uint8_t*>(look);
+        if (!readable(at, 0x198))
+            continue;
+        uint32_t count = 0;
+        uint64_t list = 0;
+        std::memcpy(&count, at + 0x18C, 4);
+        std::memcpy(&list, at + 0x190, 8);
+        const auto* entries = reinterpret_cast<const uint8_t*>(list);
+        if (!count || count > 256 || !looks_like_pointer(list) || !readable(entries, size_t(count) * 24))
+            continue;
+        size_t shared = 0;
+        for (uint32_t i = 0; i < count; ++i) {
+            uint32_t kit = 0;
+            std::memcpy(&kit, entries + size_t(i) * 24, 4);
+            shared += std::count(worn.begin(), worn.end(), kit) ? 1 : 0;
+        }
+        say(log, "look links: look %llX (body %d) lists %u kits, %zu of the %zu the ped wears",
+            static_cast<unsigned long long>(look), body, count, shared, worn.size());
+    }
     say(log, "look links: %zu looks, ped object %p: %zu links from the ped, %zu from looks", looks.size(),
         static_cast<const void*>(s.ped), from_ped, from_look);
 }

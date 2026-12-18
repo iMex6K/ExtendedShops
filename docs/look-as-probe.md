@@ -35,10 +35,11 @@ A character switch or a load ends the probe without putting the look back.
 
 `look_as_links.request` (any time, no character needed): which of the last 32 looks the game built belong to the
 lead's ped. The ped object and the blocks its pointers lead to are searched for a look's address, and each look for the
-ped's address or one of those blocks (`look links:` lines). For the clothing copies of a big-body character: they may
+ped's address or one of those blocks, and each look's kit list is compared with the kits the ped wears (`look links:`
+lines; 2026-12-18: no pointer links, the lead's look lists 40 of its 42 kits). For the clothing copies of a big-body character: they may
 go only into the lead's look, not into those of NPCs with the lead's body.
 
 `look_as_body.request`: `fit fb1` (or `mb1`) fits the garments the lead wears to that body in the background
 (esconvert `--reskin-list`, a busy notice; the copies go to `converter\converted\body\` and are listed in
-`body_copies.txt` there); `look <hex> fb1` lets the look at that address (from `look_as_links`) draw them from its next
-build, `off` ends that.
+`body_copies.txt` there); `kit <hex> fb1` lets every look that lists that kit (the character's head kit on the lead) draw
+them from its next build, `off` ends that.
