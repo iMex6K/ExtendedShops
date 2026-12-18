@@ -135,8 +135,13 @@ struct RandomLookOptions {
     // 2 Shift+Alt, 3 Ctrl, 4 Alt, 5 off; key_vk the key (a letter or F1..F12)
     int key_mod = 3; // Ctrl + R
     int key_vk = 'R';
-    int report_key = 0;    // keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
-    uint32_t keys_off = 0; // KeyBinding bits switched off on the Controls tab
+    // dev.2001 (Nico 2026-12-18): the combos that open the mod menu, anywhere in the game: menu_key_mod as key_mod
+    // (5 off) with menu_key_vk, and pad_hold + pad_menu (0 off)
+    int menu_key_mod = 3; // Ctrl + M
+    int menu_key_vk = 'M';
+    uint16_t pad_menu = 0x0008; // D-pad right
+    int report_key = 0;         // keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
+    uint32_t keys_off = 0;      // KeyBinding bits switched off on the Controls tab
     bool pad_messages = true;
     bool panel = true;           // a panel with the settings and buttons while random mode is on
     int sound = 50;              // Volume (percent) of the mod's sound on each change; 0 = none
@@ -153,7 +158,8 @@ struct RandomLookOptions {
 };
 void kept_styles_set_random(const RandomLookOptions& o);
 void kept_styles_set_report_keys(uint16_t pad, int key); // 0.32.210
-void kept_styles_random_look();                          // asks for one; done on the next tick outside a loading screen
+bool kept_styles_take_menu_combo(); // the combo that opens the mod menu was pressed since the last call (dev.2001)
+void kept_styles_random_look();     // asks for one; done on the next tick outside a loading screen
 void kept_styles_random_loop(
     bool on); // a new random look every loop_seconds while on (not kept over a game start; turns random mode on)
 // Random mode (0.32.17): on = the look is backed up (also to RandomLookBackup.txt), everything reset, a random look

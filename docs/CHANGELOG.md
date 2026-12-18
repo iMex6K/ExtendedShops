@@ -18,6 +18,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - NPC hairstyles, beards and piercings fit a face that another mod (e.g. Modmee) gives Jason or Lucia
 - 32 new two-tone Grillz in the studio: gold with coloured stones, and white with gold stones
 - The brows and lashes of all NPCs at the barber, in the Brows and Lashes tabs
+- New mod menu with the game visible in the middle; Ctrl+M or R3 + D-pad right opens it anywhere
 
 Restart needed: yes
 
@@ -68,6 +69,15 @@ Restart needed: yes
 
 ### Mod Menu
 
+- New menu layout: pages in a bar on the left, the game stays visible in the middle, help for each row at the
+  bottom right
+- Pages are now Start, Settings, Controls, Conversion, Styles and Help: Faces moved to Conversion, Remove styles and
+  Sort & check to Styles, Status, Logs and About to Help
+- Ctrl+M or R3 + D-pad right opens the menu anywhere in the game (Controls page)
+- Opening the menu from the pause menu closes the pause menu
+- The D-pad moves through rows and columns; the button to switch columns is gone
+- Start shows your play stats: play time in total and as Jason and as Lucia, styles bought, random looks
+- Settings holds all update rows
 - Every key and controller combo on the Controls tab can be switched off one by one
 - The menu plays the game's own menu sounds when it opens and closes and when you move, switch tabs, pick or go
   back; Settings > Menu sounds turns them off
