@@ -476,6 +476,39 @@ void wear_request(uint32_t model, const std::vector<std::string>& words)
          held.empty() ? " none" : held.c_str(), worn.empty() ? " none" : worn.c_str(), asked);
 }
 
+// Developer research (the under-jacket tee inside the big body's chest): the lead's skeleton as its body controls
+// shape it, every bone with its file's local pose, its local pose now and its pose in the ped's space (rotation x y z w,
+// position x y z, size x y z each), for esconvert to fit garments to the played character's real shape.
+void write_body_pose(EntityHandle player)
+{
+    SkeletonReading r;
+    if (!ped_skeleton_pose(player, r)) {
+        tell("body: pose not read (%s)", r.failed_at);
+        return;
+    }
+    const std::wstring path = mod_file(ModPlace::Dev, L"played_body.txt");
+    std::FILE* f = _wfopen(path.c_str(), L"w");
+    if (!f)
+        return;
+    std::fprintf(f, "# played body: hash: rest (10) | now (10) | in the ped's space (10), %zu bones\n", r.bones.size());
+    size_t written = 0;
+    for (const BonePose& b : r.bones) {
+        if (!b.hash || !b.has_in_ped)
+            continue;
+        std::fprintf(f, "%08X:", b.hash);
+        for (const float* v : {b.rest, b.now, b.in_ped}) {
+            for (int i = 0; i < 10; ++i)
+                std::fprintf(f, " %.6f", v[i]);
+            if (v != b.in_ped)
+                std::fprintf(f, " |");
+        }
+        std::fprintf(f, "\n");
+        ++written;
+    }
+    std::fclose(f);
+    tell("body: %zu bones of the lead written to dev\\played_body.txt", written);
+}
+
 void body_request(EntityHandle player, uint32_t model, const std::vector<std::string>& words)
 {
     if (words[0] == "wear" || words[0] == "held") {
@@ -504,6 +537,8 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         };
         copies_swap_part_model(hex64(1), hex64(2));
         tell("body: part model %016llX drawn as %016llX in body copy looks from their next build", hex64(1), hex64(2));
+    } else if (words[0] == "pose") {
+        write_body_pose(player);
     } else if (words[0] == "zones" && words.size() >= 2) {
         // "zones off": the fb1 body's own chest zones only as the game's hide lists say (for a comparison)
         copies_hide_big_body_zones(words[1] != "off");
