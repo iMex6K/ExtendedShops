@@ -78,7 +78,7 @@ LookBuild g_orig_look_build = nullptr;
 FillKitObject g_orig_fill_kit_object = nullptr;
 
 thread_local uint8_t* t_look = nullptr; // the look the game builds on this thread
-thread_local int t_look_rig = -1;       // its rig, read at the first kit object of the build (-1: not yet)
+thread_local int t_look_rig = -1;       // its rig, read at the kit objects until the look names its body
 
 struct Counts {
     std::atomic<uint32_t> asset{0}, data{0}, lods{0}, own_answers{0}, own_made{0}, female{0}, male{0}, list{0},
@@ -611,7 +611,9 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
 {
     GameCallMark mark("fit", "copies: fill kit object");
     uint32_t own = 0;
-    if (t_look && t_look_rig < 0)
+    // read until the look names its body (0 before that: kept as 0 for the whole build, Jason drew a style bought by
+    // Lucia without its copy, the female hidden head poly across his cheeks, 1.2.2-dev.1965)
+    if (t_look && t_look_rig <= 0)
         t_look_rig = rig_of_look(t_look);
     if (t_look)
         if (const CopyList* list = list_now())

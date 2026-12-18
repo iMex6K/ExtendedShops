@@ -221,6 +221,14 @@ void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>
     if (face.empty())
         return;
     g_put_on_extra.insert(g_put_on_extra.end(), face.begin(), face.end());
+    // A brow make-up draws the model of the own brows too (00436A15 and 2E50B2E8 both end in browsflat_fr1_000):
+    // taking it off the ped took that model with it while the own kit, put into the tile's look a moment before,
+    // still counted as worn, so no brows showed until another look was applied (round 18, 18:12:17). An own kit
+    // the ped already wears is put on anew with this look.
+    std::vector<uint32_t>& renew = g_renew_on_apply[model];
+    for (uint32_t kit : face)
+        if (std::find(renew.begin(), renew.end(), kit) == renew.end())
+            renew.push_back(kit);
     log("the shop's remove took a make-up with brows or lashes: %zu own base kits go back on", face.size());
     start_dressing(ped, model, true);
 }
