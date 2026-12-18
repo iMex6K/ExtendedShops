@@ -689,10 +689,9 @@ void remove_key_filter()
 }
 
 unsigned g_was = 0;
-// Opened from the game's pause menu, which already lays its own pause look over the world. The window
-// then neither plays nor stops HUD_PauseMenu (stopping it would take the pause menu's own look away).
+// Opened from the game's pause menu: the window stays opaque until the pause menu is closed, then the pause
+// menu's blur is stopped so the middle shows the game as it is.
 std::atomic<bool> g_open_without_look{false};
-bool g_look_played = false;
 std::atomic<bool> g_over_pause{false};   // opened over the game's pause menu, which is still there
 std::atomic<bool> g_pause_gone{false};   // gui_left_pause_menu: for the next tick
 std::atomic<uint64_t> g_last_tick_ms{0}; // when gui_tick last ran (the plugin's tick)
@@ -908,7 +907,7 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
         g_was = read_buttons(nullptr); // a key still held from opening is no press
         g_insert_sent = 0;
         g_vise_since = now_ms;
-        g_look_played = !g_open_without_look.exchange(false);
+        g_open_without_look = false;
         menu_sound(MenuSound::kOpen);
         g_opened_ms = now_ms;
         log(std::string("opened") + (req == 2 ? " (first-start setup)" : "") +
@@ -1178,8 +1177,9 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
     std::vector<GuiInput> out = take_pending_inputs();
     const int req = g_open_request.exchange(0);
     if (req == 1 || req == 2) {
-        if (open_window(req, vise_menu_open, now_ms) && g_look_played)
-            pause_look(host, true);
+        // dev.2004 (Nico 2026-12-19: the middle was blurred): the game's pause look is not played any more, the
+        // middle shows the game as it is; the window's own shade darkens the sides
+        open_window(req, vise_menu_open, now_ms);
     } else if (req == 3 && g_open_flag.load()) {
         menu_sound(MenuSound::kClose);
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -1191,9 +1191,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
     }
     if (g_pause_gone.exchange(false) && g_open_flag.load()) {
         g_over_pause = false;
-        if (!g_look_played)
-            pause_look(host, true);
-        g_look_played = true;
+        pause_look(host, false); // the closed pause menu can leave its blur over the world
         std::lock_guard<std::mutex> lock(g_mutex);
         g_state.see_through = true;
         ++g_state.serial;
@@ -1216,9 +1214,6 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
             g_closed_pending = false;
             g_open_flag = false;
             g_after_close = 0.6;
-            if (g_look_played)
-                pause_look(host, false);
-            g_look_played = false;
             g_over_pause = false;
             out.push_back({"__closed", g_closed_setup ? 1 : 0});
             log("closed");

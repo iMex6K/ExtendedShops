@@ -143,6 +143,9 @@ public:
     // value wins), then premultiply once at the end.
     void mask(const std::vector<PointF>& pts, int alpha);
     void premultiply();
+    // The mod menu (dev.2004, Nico 2026-12-19): labels in Roboto Bold instead of the condensed face, a little smaller
+    // so they take about the room the condensed letters did
+    void use_roboto_labels() { roboto_labels_ = true; }
 
 private:
     void flush();
@@ -155,6 +158,7 @@ private:
     int w_, h_, u_;
     std::vector<std::pair<int, HFONT>> fonts_;
     Picture brush_;
+    bool roboto_labels_ = false;
 };
 
 } // namespace extshops

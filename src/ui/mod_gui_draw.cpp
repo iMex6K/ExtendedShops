@@ -1065,6 +1065,7 @@ void render(const State& s, Drawing& out)
     auto* px = static_cast<uint8_t*>(bits);
     {
         Canvas c(mem, px, W, H, l.u);
+        c.use_roboto_labels();
         c.fill(0, 0, W, H, kGround);
         const GuiPage* page = s.page >= 0 && s.page < static_cast<int>(s.pages.size()) ? &s.pages[s.page] : nullptr;
         const bool done_step = s.setup && page && s.page + 1 == static_cast<int>(s.pages.size()) && s.page > 0;

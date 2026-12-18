@@ -106,7 +106,8 @@ HFONT Canvas::label_font(int tenths)
     for (auto& f : fonts_)
         if (f.first == key)
             return f.second;
-    HFONT f = ui_display_font(UiFace::Label, ui_text_px(u_, tenths));
+    HFONT f = roboto_labels_ ? ui_font(std::max(1, ui_text_px(u_, tenths) * 4 / 5), FW_BOLD)
+                             : ui_display_font(UiFace::Label, ui_text_px(u_, tenths));
     fonts_.push_back({key, f});
     return f;
 }
@@ -206,7 +207,9 @@ void Canvas::scan(const std::vector<PointF>& pts, Cover cover)
     const int y0 = std::max(0, static_cast<int>(std::floor(min_y)));
     const int y1 = std::min(h_ - 1, static_cast<int>(std::ceil(max_y)) - 1);
     std::vector<float> share(static_cast<size_t>(w_) + 1, 0.0f);
-    constexpr int kSub = 4; // rows sampled per pixel row; across a row the share is exact
+    // rows sampled per pixel row; across a row the share is exact. 16 (was 4): flat slants (the page's marks, chips,
+    // panel corners) got only five shades per step and showed stairs (Nico 2026-12-19)
+    constexpr int kSub = 16;
     const size_t n = pts.size();
     for (int y = y0; y <= y1; ++y) {
         int lo = w_, hi = -1;

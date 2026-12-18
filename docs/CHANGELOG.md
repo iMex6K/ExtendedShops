@@ -78,6 +78,7 @@ Restart needed: yes
 - The D-pad moves through rows, columns and the page bar; LB / RB and the column button are no longer used in the menu
 - Start shows your play stats: play time in total and as Jason and as Lucia, styles bought, random looks
 - Settings holds all update rows
+- The menu uses Roboto for all its text, and slanted edges are smoother
 - Every key and controller combo on the Controls tab can be switched off one by one
 - The menu plays the game's own menu sounds when it opens and closes and when you move, switch tabs, pick or go
   back; Settings > Menu sounds turns them off
