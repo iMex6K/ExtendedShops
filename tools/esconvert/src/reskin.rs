@@ -315,12 +315,15 @@ pub struct Shift {
     to_surface: Surface,
 }
 
-/// A garment vertex that lay nearer to the lead's body than `NEAR` (or under its surface: the game hides the lead's
-/// body under its clothes, the big body is drawn whole) lies `LEAST_CLEARANCE` to `NEAR` outside the big body, in the
-/// order it had down to `DEEP` under the surface. Only vertices within `BOUND_WITHIN` of the body are placed so:
-/// farther away the side of the surface a vertex is on is not certain.
-const LEAST_CLEARANCE: f64 = 0.003;
-const NEAR: f64 = 0.006;
+/// The game hides the lead's body under its clothes, so a garment may lie under that body's surface; the big body
+/// is drawn whole. A garment vertex within `BOUND_WITHIN` of the lead's body is therefore placed over the same piece
+/// of the big body at a height made from its old one: under the surface (down to `DEEP`) `LEAST_CLEARANCE` to `LIFT`
+/// outside, above it `LIFT` higher at the surface and less and less up to `BOUND_WITHIN`. The order of the layers
+/// stays and what lay over the body keeps most of its distance to the layer under it (squeezed into 3 mm, jeans came
+/// through the T-shirt over them, round 24 of 2026-12-18). Farther away the side of the surface a vertex is on is not
+/// certain.
+const LEAST_CLEARANCE: f64 = 0.0025;
+const LIFT: f64 = 0.004;
 const DEEP: f64 = -0.020;
 const BOUND_WITHIN: f64 = 0.020;
 /// Neighbours share their moves: a little near the body (`FINE`: within, bell width, passes), more where the cloth
@@ -489,8 +492,12 @@ impl Shift {
         let corners = self.from.triangles[bound.triangle];
         let mut carried = [0.0; 3];
         for (k, v) in corners.iter().enumerate() { carried = along(&carried, &self.by[*v], bound.shares[k]); }
-        if bound.height >= NEAR || bound.height.abs() >= BOUND_WITHIN { return carried; }
-        let height = LEAST_CLEARANCE + (bound.height.max(DEEP) - DEEP) * (NEAR - LEAST_CLEARANCE) / (NEAR - DEEP);
+        if bound.height.abs() >= BOUND_WITHIN { return carried; }
+        let height = if bound.height < 0.0 {
+            LEAST_CLEARANCE + (bound.height.max(DEEP) - DEEP) * (LIFT - LEAST_CLEARANCE) / -DEEP
+        } else {
+            bound.height + LIFT * (1.0 - bound.height / BOUND_WITHIN).powi(2)
+        };
         let [a, b, c] = corners.map(|v| along(&self.from.points[v], &self.by[v], 1.0));
         let q = along(&along(&bound.foot, &carried, 1.0), &unit_normal(&a, &b, &c), height);
         sub(&q, p)
