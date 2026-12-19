@@ -88,11 +88,12 @@ bool front_view(const vise::Host& host, EntityHandle ped, const vise::Vec3& game
     }
     const float dist = std::clamp(flat, 2.4f, 3.2f);
     eye = {at.x + dx * dist, at.y + dy * dist, at.z + 0.25f};
-    // the camera's right is (dy, -dx) when it looks along (-dx, -dy): aim to its left to move the character right
+    // the camera's right is (-dy, dx) when it looks along (-dx, -dy): aim to its left to move the character right
+    // (dev.2411 aimed to its right and put the character over the left column)
     const double share = gui_middle_share();
     const float half_w = static_cast<float>(std::tan(kFov * 3.14159265 / 360.0) * gui_aspect());
     const float side = static_cast<float>((share - 0.5) * 2.0) * dist * half_w;
-    target = {at.x - dy * side, at.y + dx * side, at.z - 0.05f};
+    target = {at.x + dy * side, at.y - dx * side, at.z - 0.05f};
     return true;
 }
 
