@@ -266,7 +266,8 @@ before that build.
   lead's own body and head until the game swaps its entries to the own kits: Jason for a moment at every tile, and in
   the street at each of the mod's dressings (2026-12-19). Now only copies of the player's ped that are not the mod's
   copies to wear get the game's kits (`is_copy_of_player`, `is_mods_copy_to_wear`); the stored outfit is written
-  inside `CopyForTheSave`.
+  inside `CopyWithGameKits`. The tied-back hair's ready looks for the studio's ped are made inside it too: with
+  the own kits in them the game crashed in a kit lookup 4 s after leaving the barber (dev.4019).
 - Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
   The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then
