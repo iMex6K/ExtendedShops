@@ -507,6 +507,31 @@ void set_mask(uint16_t want)
 // kHide (dev.2781, Narcissus' hide key): Y / triangle or H hides the menu for a screenshot and shows it again
 enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kColumn = 256, kHide = 512 };
 
+std::atomic<bool> g_typing{false}; // a typing row is being changed: Backspace erases, letters type
+
+// Letters, digits and Backspace pressed since the last call ("\b" for Backspace); every key is read each call so
+// that a key held from before typing began is no press
+std::string typed_keys()
+{
+    static bool was[256] = {};
+    std::string out;
+    const auto pressed = [&](int vk) {
+        const bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
+        const bool now = down && !was[vk];
+        was[vk] = down;
+        return now;
+    };
+    for (int vk = 'A'; vk <= 'Z'; ++vk)
+        if (pressed(vk))
+            out += static_cast<char>(vk);
+    for (int vk = '0'; vk <= '9'; ++vk)
+        if (pressed(vk))
+            out += static_cast<char>(vk);
+    if (pressed(VK_BACK))
+        out += '\b';
+    return out;
+}
+
 unsigned read_buttons(bool* any_pad)
 {
     unsigned b = 0;
@@ -555,11 +580,12 @@ unsigned read_buttons(bool* any_pad)
             b |= kRight;
         if (down(VK_RETURN) || down(VK_SPACE))
             b |= kA;
-        if (down(VK_ESCAPE) || down(VK_BACK))
+        // Backspace erases in a search row being changed instead of ending it
+        if (down(VK_ESCAPE) || (down(VK_BACK) && !g_typing.load()))
             b |= kB;
         if (down(VK_TAB))
             b |= kColumn;
-        if (down('H'))
+        if (down('H') && !g_typing.load())
             b |= kHide;
     }
     return b;
@@ -754,6 +780,35 @@ void bar_buttons(State& s, unsigned fire)
     ++s.serial;
 }
 
+// The row under the cursor of the page shown, nullptr when none. Under g_mutex.
+const GuiRow* cursor_row(const State& s)
+{
+    if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.page >= static_cast<int>(s.cursor.size()))
+        return nullptr;
+    const int c = s.cursor[s.page];
+    return c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size()) ? &s.pages[s.page].rows[c] : nullptr;
+}
+
+// Keys typed into a typing row being changed (a search field) go to `out`, one input per key.
+void take_typed_keys(std::vector<GuiInput>& out)
+{
+    std::string row_id;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const GuiRow* row = cursor_row(g_state);
+        if (g_state.editing && !g_state.notes_open && !g_state.info_open && row && row->typing)
+            row_id = row->id;
+    }
+    g_typing = !row_id.empty();
+    const std::string keys = typed_keys(); // also read while not typing: a held key is no press later
+    if (row_id.empty())
+        return;
+    for (char k : keys)
+        out.push_back({row_id, kGuiTyped, std::string(1, k)});
+    if (!keys.empty())
+        menu_sound(MenuSound::kMove);
+}
+
 // The pad and keys turned into moves in the window; what the plugin must do (rows chosen, values changed) goes to `out`.
 void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
 {
@@ -761,6 +816,7 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         g_was = b;
         return;
     }
+    take_typed_keys(out);
     const unsigned pressed = b & ~g_was;
     unsigned fire = pressed;
     if (pressed & (kUp | kDown | kLeft | kRight)) {
@@ -804,13 +860,7 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         poke();
         return;
     }
-    const int pages = static_cast<int>(s.pages.size());
-    const GuiRow* row = nullptr;
-    if (s.page >= 0 && s.page < pages && s.page < static_cast<int>(s.cursor.size())) {
-        const int c = s.cursor[s.page];
-        if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size()))
-            row = &s.pages[s.page].rows[c];
-    }
+    const GuiRow* row = cursor_row(s);
     // hidden for a screenshot: Y / H, select or back show the menu again (back does not close it then)
     if (s.hidden) {
         if (fire & (kHide | kA | kB)) {
@@ -1070,7 +1120,7 @@ GuiStageInput gui_stage_input()
         in.turn = axis(st.rx);
         in.zoom = axis(st.ry);
     }
-    if (game_in_front()) {
+    if (game_in_front() && !g_typing.load()) { // letters go into a search field while one is being typed in
         const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
         in.turn += (down('C') ? 1.0f : 0.0f) - (down('Z') ? 1.0f : 0.0f);
         in.zoom += (down('Q') ? 1.0f : 0.0f) - (down('E') ? 1.0f : 0.0f);
