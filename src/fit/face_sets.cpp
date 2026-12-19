@@ -198,7 +198,7 @@ uint32_t bones_in_face_file(const std::wstring& path)
 
 bool face_file_ready(const std::wstring& path) { return bones_in_face_file(path) >= kFaceBonesAtLeast; }
 
-// A lead's own face file carries this line. Before 1.2.2-dev.3831 the own face was also read while the lead played as
+// A lead's own face file carries this line. Before 1.2.2-dev.3912 the own face was also read while the lead played as
 // another character (that character's face shape under the lead's own head kit): a file without the line is put back
 // from the mod's table once.
 constexpr const char* kOwnFaceMark = "# own face (read while the lead plays as itself)";
