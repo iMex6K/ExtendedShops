@@ -847,6 +847,13 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game);
 // salon's preview, a script camera looks at the feet of the ped that wears it.
 constexpr wchar_t kToenailCamMark[] = L"EXTSHOPS_TOENAIL_CAM";
 void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game);
+// Between the ped's foot bones (else a little above the ground under it), and how high they stand above the ground.
+bool feet_of(const vise::Host& host, EntityHandle ped, vise::Vec3& out, const char*& how);
+float feet_above_ground(const vise::Host& host, EntityHandle ped);
+// kept_styles_ground_probe.cpp (developer=1): what keeps a smaller lead floating on tiptoe after its height factor was
+// written. Asked by play as with the written factor and the lead's own (both minus one).
+void ground_probe_ask(float size, float own_size);
+void ground_probe_tick(const vise::Host& host, EntityHandle player, bool loading);
 // The item of the tile a shop menu has the focus on (the player's blackboard), 0 outside a menu
 uint32_t focused_tile(const vise::Host& host, EntityHandle player);
 // The ped a shop shows its previews on: its own ped while there, else the player.

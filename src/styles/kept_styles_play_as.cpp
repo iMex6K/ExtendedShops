@@ -418,8 +418,10 @@ void settle_look(EntityHandle ped, uint32_t model)
         return; // the lead still wears its own body: shape and height follow the dressing that draws the character
     const int written = p.controls.empty() ? 0 : set_ped_body_controls(ped, p.controls);
     log("play as: %d of %zu body controls of %s written to the lead", written, p.controls.size(), p.name.c_str());
-    if (p.has_size)
+    if (p.has_size) {
         write_size(ped, p.size);
+        ground_probe_ask(p.size, p.own_size);
+    }
     if (p.big_body)
         copies_fit_clothes_for_body(ped, p.big_body, p.name);
 }
