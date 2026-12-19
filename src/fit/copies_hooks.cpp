@@ -583,6 +583,16 @@ uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, i
             std::memcpy(own, &own_name, 4);
         }
     }
+    // A garment of a big body whose copies are listed and not registered yet (the first look of this copy of the
+    // mod after a hot reload names the own kit an earlier copy made): the game's record under the own kit's name, so
+    // the garment stays on, drawn as the game holds it until the copies are registered and the look is built anew.
+    // Without it the lookup of the own kit found nothing and the garment was gone (2026-12-19).
+    if (!own && !drawn_as && rig > 2 && still_waiting && (own = lasting_bytes(kRecordSize)) != nullptr) {
+        std::memcpy(own, game, kRecordSize);
+        const uint32_t own_name = own_kit_hash(kit, rig);
+        std::memcpy(own, &own_name, 4);
+        g_body_copy_waited.store(true, std::memory_order_relaxed);
+    }
     OwnKit& e = g_own[key];
     e.game = game;
     e.generation = generation;
@@ -994,33 +1004,10 @@ void detour_look_build(void* look)
     note_recent_look(static_cast<uint8_t*>(look)); // after the build: it names its body then
 }
 
-// The game kit of an own kit that a copy of the mod before a hot reload made for a big body (0: none, or this copy
-// made it). The look still names that own kit, and its record draws copies only the earlier copy had registered: the
-// garment was gone after the reload (2026-12-19). Asked as the game's kit, it gets this copy's own kit.
-uint32_t game_kit_of_earlier_big_body_kit(uint32_t kit)
-{
-    {
-        std::lock_guard<SafeMutex> g(g_own_mutex);
-        if (g_own_names.count(kit))
-            return 0;
-    }
-    for (int rig = 3; rig < kRigs; ++rig) {
-        const uint32_t game = kit ^ kOwnKitBits[rig];
-        std::vector<uint64_t> models;
-        if (!lead_alias_of(game) && kit_models(game, models))
-            return game;
-    }
-    return 0;
-}
-
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
     uint32_t own = 0;
-    const uint32_t asked = kit;
-    if (t_look && g_lead_body.load(std::memory_order_relaxed))
-        if (const uint32_t game = game_kit_of_earlier_big_body_kit(kit))
-            kit = game;
     // read until the look names its body (0 before that: kept as 0 for the whole build, Jason drew a style bought by
     // Lucia without its copy, the female hidden head poly across his cheeks, 1.2.2-dev.1965)
     if (t_look && t_look_rig <= 0)
@@ -1048,14 +1035,10 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
             log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
         }
     }
-    if (!own) {
-        if (kit != asked)
-            swap_look_list_entry(t_look, asked, part, kit);
+    if (!own)
         return g_orig_fill_kit_object(store, kit, part, kit_object);
-    }
     (base_rig(t_look_rig) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
-    if (own != asked)
-        swap_look_list_entry(t_look, asked, part, own);
+    swap_look_list_entry(t_look, kit, part, own);
     return g_orig_fill_kit_object(store, own, part, kit_object);
 }
 
