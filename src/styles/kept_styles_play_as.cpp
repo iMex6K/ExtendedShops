@@ -21,6 +21,7 @@
 #include "game/game_image.hpp"
 #include "game/mod_files.hpp"
 #include "game/state_file.hpp"
+#include "styles/npc_outfits.hpp"
 #include "ui/overlay_toast.hpp"
 
 #include <tlhelp32.h>
@@ -59,7 +60,9 @@ uint64_t g_fit_at = 0;    // when the worn clothes are fitted to the big body (0
 uint64_t g_settle_at = 0; // when the controls and the height are written (0: nothing due)
 uint32_t g_settle_model = 0;
 bool g_own_head_change = false; // the mod's own dressing changed the lead's head (no swap mod did)
-int g_other_mod = -1;           // 1: a mod that swaps the lead's look itself is loaded
+bool g_kits_awaited = false;    // the character's kits are not in the kit store yet: no dressing takes them
+uint64_t g_kits_asked_at = 0;
+int g_other_mod = -1; // 1: a mod that swaps the lead's look itself is loaded
 
 bool has(const std::vector<uint32_t>& list, uint32_t k) { return std::find(list.begin(), list.end(), k) != list.end(); }
 
@@ -217,6 +220,25 @@ std::vector<uint32_t> kits_of(const Played& p)
     return kits;
 }
 
+// Whether the game's kit store holds every kit of the character. They are there only while an outfit of its model
+// is loaded (dev.2072 test: the character's ped gone, four of its kits did not go into the look and the lead stood
+// without eyes, head and body): the outfit is asked for and held, and the dressing follows when the kits came.
+bool character_kits_ready(const Played& p, const std::vector<uint32_t>& kits)
+{
+    npc_outfit_hold_model(p.character);
+    size_t missing = 0;
+    for (uint32_t k : kits)
+        missing += kit_in_store_now(k) ? 0 : 1;
+    if (missing && !g_kits_awaited) {
+        g_kits_awaited = true;
+        g_kits_asked_at = GetTickCount64();
+        log("play as: %zu of %zu kits of %s are not in the game's kit store yet: the lead keeps its look until they "
+            "came",
+            missing, kits.size(), p.name.c_str());
+    }
+    return missing == 0;
+}
+
 // The four places of a ped's height factor minus one: its own fields and the two the game sets them anew from
 // (after a teleport, at a car door). The game leaves all four alone between its own events.
 std::vector<float*> size_places(EntityHandle ped)
@@ -333,6 +355,8 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
                 ++changed;
             }
     } else {
+        if (!character_kits_ready(*p, theirs))
+            return 0;
         bool own_noted = false;
         for (uint32_t k : theirs) {
             const uint32_t place = place_of(k);
@@ -498,11 +522,32 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         // dressing of the copy before still owed is done at its next dressing
         first = false;
         if (const Played* p = played(model)) {
+            if (!p->leaving)
+                npc_outfit_hold_model(p->character);
             mark_lead_body(*p);
             // a hot reload in the moment between a dressing and its controls: they are written now
             if (!p->leaving && has(p->face, worn_head_kit(ped))) {
                 g_settle_model = model;
                 g_settle_at = GetTickCount64() + kSettleMs;
+            }
+        }
+    }
+    // the character's kits came into the kit store: the dressing that waited for them
+    static uint64_t kits_checked_at = 0;
+    if (g_kits_awaited && GetTickCount64() - kits_checked_at >= 500 && g_state == Dress::Idle && !g_dressing.load() &&
+        !shop_menu_open()) {
+        kits_checked_at = GetTickCount64();
+        const Played* p = played(model);
+        const uint64_t waited = kits_checked_at - g_kits_asked_at;
+        if (!p || p->leaving || waited > 60000) {
+            if (p && !p->leaving)
+                log("play as: the kits of %s did not come within a minute, the lead keeps its look", p->name.c_str());
+            g_kits_awaited = false;
+        } else {
+            const std::vector<uint32_t> kits = kits_of(*p);
+            if (std::all_of(kits.begin(), kits.end(), [](uint32_t k) { return kit_in_store_now(k); })) {
+                g_kits_awaited = false;
+                ask_for_dressing("play as: the character's kits came");
             }
         }
     }
