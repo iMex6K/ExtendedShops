@@ -894,35 +894,26 @@ pub struct Report {
     pub bones_dropped: usize,  // light bones left out so the rest fit the palette
 }
 
-/// Rewrites the weights of a garment so it follows the body's shape bones. `skeleton` = bone hashes of the ped
-/// skeleton (bones not in it are the garment's own).
-/// `known_garment`: the model belongs to a garment (its +hi or +lo model), so it is changed whatever its own bones
-/// (a far model may hang on skeleton bones only).
-pub fn reskin(
-    d: &mut [u8],
-    virt: usize,
-    body: &Body,
-    skeleton: &HashSet<u32>,
-    known_garment: bool,
-) -> Result<Report> {
+/// Whether a model has weight on bones outside the ped skeleton somewhere: cloth has (its own garment bones);
+/// a bikini, jewellery, hats, teeth and brows hang on the ped's bones alone.
+pub fn hangs_on_own_bones(d: &[u8], virt: usize, skeleton: &HashSet<u32>) -> Result<bool> {
+    Ok(models(d, virt)?.iter().any(|m| {
+        m.streams.iter().any(|s| {
+            (0..s.n).any(|v| {
+                s.skin(d, v)
+                    .iter()
+                    .any(|(j, w)| *w > 0 && m.bones.get(*j).is_some_and(|h| !skeleton.contains(h)))
+            })
+        })
+    }))
+}
+
+/// Rewrites the weights of a garment so it follows the body's shape bones: every vertex takes the skin of the body
+/// under it. `skeleton` = bone hashes of the ped skeleton (bones not in it are the garment's own).
+pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -> Result<Report> {
     let mut rep = Report::default();
     let list = models(d, virt)?;
     let mut own_total = 0.0;
-    // only a garment is changed: a model with weight on bones outside the ped skeleton somewhere (teeth, eyes,
-    // brows, piercings have none and keep their skin; round 21 reskinned them too)
-    let garment = known_garment
-        || list.iter().any(|m| {
-            m.streams.iter().any(|s| {
-                (0..s.n).any(|v| {
-                    s.skin(d, v).iter().any(|(j, w)| {
-                        *w > 0 && m.bones.get(*j).is_some_and(|h| !skeleton.contains(h))
-                    })
-                })
-            })
-        });
-    if !garment {
-        return Ok(rep);
-    }
     let surface = Surface::of(body);
     for m in &list {
         // new skin per vertex, by bone hash
@@ -1042,26 +1033,6 @@ pub fn reskin(
     Ok(rep)
 }
 
-/// Developer proof that a copy is drawn: every vertex of the model F times as far from the model's origin (the
-/// buffers' position scale and offset times F), so the garment shows clearly bigger in the game.
-pub fn grow(d: &mut [u8], virt: usize, f: f64) -> Result<usize> {
-    let mut done: HashSet<usize> = HashSet::new();
-    for m in models(d, virt)? {
-        for s in &m.streams {
-            if !done.insert(s.base) {
-                continue;
-            }
-            for at in [0x60, 0x64, 0x68, 0x70, 0x74, 0x78] {
-                let a = s.base + at;
-                let v = f32::from_le_bytes(d[a..a + 4].try_into()?) as f64 * f;
-                d[a..a + 4].copy_from_slice(&(v as f32).to_le_bytes());
-            }
-        }
-    }
-    Ok(done.len())
-}
-
-/// The `most` heaviest bones, heaviest first, as bytes that add up to 255.
 fn quantize(w: HashMap<u32, f64>, most: usize) -> Vec<(u32, u8)> {
     let mut v: Vec<(u32, f64)> = w.into_iter().filter(|x| x.1 > 0.0).collect();
     v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
