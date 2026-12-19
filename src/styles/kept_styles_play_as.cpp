@@ -264,11 +264,11 @@ std::string swap_mod_of(const MODULEENTRY32W& entry)
 }
 
 // A mod that gives the lead another look itself (Modmee, Protagonist Swap): the two would take each other's kits
-// off, so playing as a character through this mod rests while one is loaded (Nico 2026-12-18 and 12-19).
+// off, so playing as a character through this mod rests while one is loaded (Nico 2026-12-18 and 12-19). The test
+// switch play_as_beside_modmee lets it run beside Modmee only; beside Protagonist Swap it always rests (Nico 12-19:
+// the two crashed the game in a clothes shop).
 bool other_swap_mod_loaded()
 {
-    if (g_options.play_as_beside_modmee)
-        return false;
     if (g_other_mod >= 0)
         return g_other_mod == 1;
     g_other_mod = 0;
@@ -278,7 +278,8 @@ bool other_swap_mod_loaded()
     MODULEENTRY32W entry{};
     entry.dwSize = sizeof entry;
     for (BOOL more = Module32FirstW(snap, &entry); more && g_other_mod == 0; more = Module32NextW(snap, &entry))
-        if (const std::string mod = swap_mod_of(entry); !mod.empty()) {
+        if (const std::string mod = swap_mod_of(entry);
+            !mod.empty() && !(mod == "Modmee" && g_options.play_as_beside_modmee)) {
             g_other_mod = 1;
             g_swap_mod_name = mod;
         }
@@ -431,10 +432,8 @@ void settle_look(EntityHandle ped, uint32_t model)
     if (p.leaving) {
         if (!p.own_controls.empty())
             set_ped_body_controls(ped, own_controls_back(p));
-        if (p.has_size) {
+        if (p.has_size)
             write_size(ped, p.own_size);
-            ground_probe_ask(p.own_size, p.own_size);
-        }
         copies_set_lead_body(0, 0);
         copies_set_lead_aliases({}, false, 0);
         log("play as: the lead of model %08X is itself again (was %s)", model, p.name.c_str());
@@ -456,10 +455,8 @@ void settle_look(EntityHandle ped, uint32_t model)
         return; // the lead still wears its own body: shape and height follow the dressing that draws the character
     const int written = p.controls.empty() ? 0 : set_ped_body_controls(ped, p.controls);
     log("play as: %d of %zu body controls of %s written to the lead", written, p.controls.size(), p.name.c_str());
-    if (p.has_size) {
+    if (p.has_size)
         write_size(ped, p.size);
-        ground_probe_ask(p.size, p.own_size);
-    }
     if (p.big_body)
         copies_fit_clothes_for_body(ped, p.big_body, p.name);
 }
@@ -718,8 +715,7 @@ uint8_t played_character_face_parts(uint32_t)
 
 void play_as_note_dressed(EntityHandle ped)
 {
-    if (!g_settle_model || !(ped == EntityHandle{g_player_lo.load(std::memory_order_relaxed),
-                                                 g_player_hi.load(std::memory_order_relaxed)}))
+    if (!g_settle_model || !(ped == current_player_ped()))
         return;
     g_settle_at = GetTickCount64() + kSettleMs;
 }

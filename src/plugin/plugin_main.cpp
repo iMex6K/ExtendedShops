@@ -42,7 +42,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.3176";
+constexpr const char* kVersion = "1.2.2-dev.3561";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -103,7 +103,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             s.enabled && s.cross_character && s.missing_tabs,
             s.play_as_body,
             s.developer && g_play_as_beside_modmee,
-            s.menu_slow_world};
+            s.play_as_met_only};
 }
 
 namespace {
@@ -1035,7 +1035,7 @@ void configure_layout_research(const extshops::RuleSettings& s)
     extshops::shop_layout_configure(trees ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring());
     extshops::tile_row_configure(
         trees,
-        s.developer ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 7)
+        s.developer ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 31)
                     : 0,
         static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str())));
     // The mod's pause row shows the mod's logo instead of the Settings icon

@@ -197,14 +197,15 @@ before that build.
   `+0x6C` and `+0x7C`, which it never writes. Writing all four once holds (four teleports, 150 s, rounds 12 to 14).
   The model data's factor (ped `+0x20` -> `+0x1CC`) is not what a ped's height comes from. At twice the height the
   lead sinks into the ground to the knees: only factors of real characters are used.
-- Stance (2026-12-19, open): the ped's origin stands 1 m times the lead's own factor above the ground (1.027 m for
+- Stance (2026-12-19): the ped's origin stands 1 m times the lead's own factor above the ground (1.027 m for
   Jason) in every stance, whatever the four fields hold, so a smaller factor lets the lead float on tiptoe (Cal 0.945:
   feet 0.170 m above the ground against 0.100) and a bigger one sinks in. Not what sets it: putting the lead down in
   place; scaling any float of the ped's own 0x100 bytes (the next 0x100 are another entity's) and of the blocks one and
   two pointers away; the model data's factor (ped `+0x20` -> `+0x1CC`), not even over a save load. Two copies of the
   lead's own factor three pointers away, ped `+0x38` -> `+0x8` -> `+0x158` -> `+0x298` and `+0x20` -> `+0x358`, brought
   Cal's feet down to 0.097 and 0.091 m while written (dev.3443, found by a walk for 1.027); play as writes them with
-  the factor. Writing many places three pointers away and putting them back crashed the game (blocks freed and used
+  the factor. The game takes them up at the lead's first step: as Cal the feet then stand 0.086 m and the origin
+  0.945 m above the ground (dev.3445). Writing many places three pointers away and putting them back crashed the game (blocks freed and used
   again): only these two, looked up anew at each write and only while they hold a height factor.
 - A kit record is 0x58 bytes, a part 184: `+0` variant tag (`44E21C90` "base" = worn alone, other tags are picked
   by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
@@ -246,3 +247,23 @@ before that build.
   lock of the mod: every look build took about a second and the game ran at 0 to 6 frames a second on Vodka and CNF
   (2026-12-19, found by sampling the build threads' stacks, dev.3106). Code there reads through
   `readable_remembered()` and holds no lock while it reads the game's memory.
+
+## Characters the player has met (2026-12-19, 1.2.2-dev.2371 to dev.2581)
+
+- The game has its own "identity discovery": names the player has learnt, kept in the save. The scripts mark a story
+  character when it is introduced (shared.cs `func_08A92C`): `_GET_PERSCHAR_MODEL_NAME`, then
+  `PLAYER::_GET_DISCOVERABLE_NAME_HASH_FOR_CHARACTER(model, 0, perschar)` and
+  `PLAYER::_SET_PLAYER_HAS_DISCOVERED_CHARACTER_NAME_SP(GET_PLAYER_INDEX(), 0, name, 0, 0)`. The second argument is
+  the kind of name: 0 for characters (the native script passes 3 for vehicles, and reads it for an entity with
+  `GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY(entity, &kind)`).
+- Reading it: the name hash of a character comes from its ped, `PLAYER::GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY
+  (ped, &kind)` (`0x3C09590`); `_GET_DISCOVERABLE_NAME_HASH_FOR_MODEL(model)` (`0x3C09650`) answered 0 for all 117
+  story models (dev.2432, it serves vehicles). The mod learns the names from the peds near the player and keeps them in
+  `data\play_as_names.txt`.
+  `PLAYER::_GET_HAS_PLAYER_DISCOVERED_CHARACTER_NAME_SP(player, kind, name)` (`0x44FF7A0`) says whether it is known,
+  `PLAYER::_GET_DISCOVERABLE_LINKED_NAME_HASH(name)` (`0x3C1AD50`) the text label the HUD shows for it (shared.cs
+  `func_367C47`). Code: `src/game/discovery_calls.cpp`, `src/styles/kept_styles_met.cpp`.
+- Model names of story characters are `cs_<name>` (`cs_vicki` = `63073D1EE4A0783A`, `cs_raina_koleva` =
+  `95FDE9269319160E`). `tools/gen_play_as_people.py` guesses them from the NPC model table and from the style models
+  of named characters (`cs_vicki_hairbun_fr1_...`); a guess the game does not have (`STREAMING::IS_MODEL_IN_CDIMAGE`)
+  is left out at run time (79 of 117 are in the game). Research: [met probe](../met-probe.md).

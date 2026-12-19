@@ -122,8 +122,6 @@ int32_t foot_bone(const vise::Host& host, EntityHandle ped, bool left)
     return -1;
 }
 
-} // namespace
-
 // Between the feet; without foot bones a little above the ground under the ped.
 bool feet_of(const vise::Host& host, EntityHandle ped, vise::Vec3& out, const char*& how)
 {
@@ -153,8 +151,6 @@ float feet_above_ground(const vise::Host& host, EntityHandle ped)
         return -99.0f;
     return feet.z - (origin.z - c.return_f32());
 }
-
-namespace {
 
 // Another mod's look can make the lead bigger and lift the played body to stand on the ground (Modmee's Vicki: about
 // 6 % bigger, lifted 5 cm); the salon's copy of the lead gets the size but not the lift, so its toes stand in the floor

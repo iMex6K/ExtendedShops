@@ -856,18 +856,21 @@ void shop_layout_research(void* element)
 // (rage__fwuiScrollViewer, hScrollBarVisibility) > SP_List (rage__fwuiVirtualizingStackPanel, StackPanelParams
 // orientation horizontal, bound to shop_controller_menu.ItemSource). The game's own full-list view uses the same items
 // in a rage__fwuiVirtualizingWrapPanel (WrapPanelParams) inside a ScrollViewer with vScrollBarVisibility. With
-// developer=1 the row's elements are written raw (numbers are not text leaves); with [Developer] tile_grid_test=1 the
-// row's panel and its parameters are pointed at the wrap panel's type names and the scroll bar at the vertical one,
-// before the game reads the tree. The names are the mod's own strings (shared game strings are never written).
+// developer=1 the row's elements are written raw (numbers are not text leaves); [Developer] tile_grid_test changes
+// the row's scrolling, panel type and parameter type before the game reads the tree, in the game's own buffers.
 namespace extshops {
 namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
-// kGridPanel, kGridParams (or-ed, 7 = all).
+// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch (or-ed, 31 = all).
 std::atomic<int> g_tile_grid_test{0};
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
 constexpr int kGridParams = 4;
+constexpr int kGridFixedWidth = 8;
+constexpr int kGridStretch = 16;
+constexpr int kGridDefaultWidth = 424;       // about three tiles of the row (1432 holds about ten) with their padding
+constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
 std::atomic<int> g_tile_grid_width{0};
 SafeMutex g_tile_row_mutex;
 int g_tile_row_lines = 0;
@@ -879,15 +882,16 @@ constexpr uint32_t kNoSideScrollHash = 0x454894AEu; // joaat, case kept, as at +
 constexpr uint8_t kBoolValue = 3;                   // kind of a yes/no attribute (the game's full-list grid)
 constexpr uint8_t kNumberValue = 2;                 // kind of a decimal number (maxWidth)
 
-// The menu's source stays loaded between shop visits and is read again at each one, so a name put into it must
-// outlive this copy of the mod (hot reload): a copy on the process heap that is never freed.
-const char* lasting(const char* text)
+// The game frees the strings of its menu source itself, so the mod never puts memory of its own into the tree
+// (the mod's copy of "rage__WrapPanelParams" was handed to the game's free: dev.3163 crash). A text is changed in
+// the game's own buffer, which works only when the new text is not longer than the old one.
+bool overwrite_text(const void* buffer, const std::string& old, const char* text)
 {
     const size_t n = std::strlen(text) + 1;
-    auto* copy = static_cast<char*>(HeapAlloc(GetProcessHeap(), 0, n));
-    if (copy)
-        std::memcpy(copy, text, n);
-    return copy;
+    if (!buffer || n > old.size() + 1)
+        return false;
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(buffer), text, n, &done) && done == n;
 }
 
 // The child Item of `list` (a "Children" element) whose own Name leaf is `name`.
@@ -916,7 +920,7 @@ const void* child_called(const void* element, const char* name)
     return nullptr;
 }
 
-// Points the text value of the `type` attribute of `element` at `text` when it reads `old`.
+// Changes the text value of the `type` attribute of `element` to `text` when it reads `old` (in its own buffer).
 bool retype(const void* element, const char* old, const char* text)
 {
     uint8_t e[kElementBytes];
@@ -933,46 +937,104 @@ bool retype(const void* element, const char* old, const char* text)
             return true; // changed at an earlier visit
         if (now != old)
             continue;
-        const char* const lasting_text = lasting(text);
-        if (!lasting_text)
-            return false;
-        const uint64_t value = reinterpret_cast<uintptr_t>(lasting_text);
-        SIZE_T done = 0;
-        return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<uint8_t*>(attrs + i) + 8, &value, sizeof value,
-                                  &done) &&
-               done == sizeof value;
+        return overwrite_text(reinterpret_cast<const void*>(a.value), now, text);
     }
     return false;
 }
 
 // dev.2261 crash: the row's scroll viewer scrolls sideways (scrollHorizontally is left out, so it is on), and a
-// wrap panel that wraps sideways inside it has no width to wrap at. The game's own grid says scrollHorizontally=0.
-// The row's only scroll parameter (hScrollBarVisibility, a text leaf) becomes that yes/no leaf: name, name hash,
-// flags and one attribute `value` of kind 3, laid out as the game's own grid has it.
-// value_name is the game's own `value` string of another leaf: the game's leaves all point at one copy of it.
+// wrap panel that wraps sideways inside it may have no width to wrap at. The game's own grid says
+// scrollHorizontally=0. The row's only scroll parameter (hScrollBarVisibility, a text leaf) becomes that yes/no leaf,
+// laid out as the game's grid has it, in the game's own memory only: the name is written over the old name, and the
+// old text's buffer (SCROLLBAR_VISIBILITY_AUTO, 26 bytes or more) holds the one 24-byte attribute `value` of kind 3,
+// so the game frees it once as the attribute array. value_name is the game's shared `value` string of another leaf.
 bool make_no_side_scroll_leaf(const void* element, const char* value_name)
 {
     uint8_t e[kElementBytes];
-    if (!element || !value_name || !rd(element, e, sizeof e))
+    if (!element || !value_name || !rd(element, e, sizeof e) || !(read<uint32_t>(e, 0x18) & kTextNode) ||
+        read<uint16_t>(e, kAttributeCount) != 0)
         return false;
-    const char* const name = lasting(kNoSideScroll);
-    auto* const attribute = static_cast<Attribute*>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(Attribute)));
-    if (!name || !attribute)
+    const auto* const name = read<const char*>(e, 0x00);
+    const auto* const text = read<const char*>(e, kChildArray);
+    const std::string old_name = safe_text(name), old_text = safe_text(text);
+    if (old_name != "hScrollBarVisibility" || old_text.size() + 1 < sizeof(Attribute) ||
+        !overwrite_text(name, old_name, kNoSideScroll))
         return false;
-    attribute->name = value_name;
-    attribute->value = 0;
-    attribute->kind = kBoolValue;
+    Attribute attribute{};
+    attribute.name = value_name;
+    attribute.value = 0;
+    attribute.kind = kBoolValue;
+    SIZE_T done = 0;
+    if (!WriteProcessMemory(GetCurrentProcess(), const_cast<char*>(text), &attribute, sizeof attribute, &done) ||
+        done != sizeof attribute)
+        return false;
     const auto put = [&e](size_t at, uint64_t v) { std::memcpy(e + at, &v, sizeof v); };
-    put(0x00, reinterpret_cast<uintptr_t>(name));
-    put(0x08, reinterpret_cast<uintptr_t>(attribute));
+    put(0x08, reinterpret_cast<uintptr_t>(text));
     put(0x10, 0x0000000000040001ull); // one attribute
     put(0x18, 0x0000000000000001ull); // no text leaf any more
     const uint32_t hash = kNoSideScrollHash;
     std::memcpy(e + 0x20, &hash, sizeof hash);
     put(0x50, 0);
     put(0x58, 0);
-    SIZE_T done = 0;
     return WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(element), e, sizeof e, &done) && done == sizeof e;
+}
+
+// Writes a leaf's new, not longer name over its old one and sets the name hash the game matches it by.
+bool rename_leaf(const void* element, const char* old_name, const char* name, uint32_t hash)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e))
+        return false;
+    const auto* const at = read<const char*>(e, 0x00);
+    const std::string now = safe_text(at);
+    if (now != old_name || !overwrite_text(at, now, name))
+        return false;
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(const_cast<void*>(element)) + 0x20, &hash,
+                              sizeof hash, &done) &&
+           done == sizeof hash;
+}
+
+// Writes a text leaf's new, not longer text over `old` (already changed counts as done). The low half of +0x58 is
+// the text's length plus 2, as the game keeps it; it shrinks with the text.
+bool set_text_leaf(const void* element, const char* old, const char* text)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e) || !(read<uint32_t>(e, 0x18) & kTextNode))
+        return false;
+    const auto* const at = read<const char*>(e, kChildArray);
+    const std::string now = safe_text(at);
+    if (now == text)
+        return true;
+    const uint32_t length = read<uint32_t>(e, kChildArrayCount);
+    if (now != old || length != now.size() + 2 || !overwrite_text(at, now, text))
+        return false;
+    const uint32_t shorter = static_cast<uint32_t>(std::strlen(text) + 2);
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(const_cast<void*>(element)) + kChildArrayCount,
+                              &shorter, sizeof shorter, &done) &&
+           done == sizeof shorter;
+}
+
+// Swaps the texts (buffer and length) of two text leaves so that `first` reads `wanted` (already so counts as done).
+bool swap_text_leaves(const void* first, const void* second, const char* wanted)
+{
+    uint8_t a[kElementBytes], b[kElementBytes];
+    if (!first || !second || !rd(first, a, sizeof a) || !rd(second, b, sizeof b) ||
+        !(read<uint32_t>(a, 0x18) & kTextNode) || !(read<uint32_t>(b, 0x18) & kTextNode))
+        return false;
+    if (safe_text(read<const char*>(a, kChildArray)) == wanted)
+        return true;
+    if (safe_text(read<const char*>(b, kChildArray)) != wanted)
+        return false;
+    uint8_t text_a[16], text_b[16];
+    std::memcpy(text_a, a + kChildArray, sizeof text_a);
+    std::memcpy(text_b, b + kChildArray, sizeof text_b);
+    SIZE_T done = 0;
+    auto* const at_a = static_cast<uint8_t*>(const_cast<void*>(first)) + kChildArray;
+    auto* const at_b = static_cast<uint8_t*>(const_cast<void*>(second)) + kChildArray;
+    return WriteProcessMemory(GetCurrentProcess(), at_a, text_b, sizeof text_b, &done) && done == sizeof text_b &&
+           WriteProcessMemory(GetCurrentProcess(), at_b, text_a, sizeof text_a, &done) && done == sizeof text_a;
 }
 
 // The name string of a leaf's one attribute (`value`), or null.
@@ -1113,10 +1175,34 @@ void tile_row_before_parse(void* element)
                     (retype(child_called(panel, "SpecializedLayoutParams"), "rage__StackPanelParams", kWrapParamsType)
                          ? "wrap"
                          : "NOT changed");
-        const int width = g_tile_grid_width.load();
-        if (width > 0)
+        // a wrap panel in a viewer sized to its content wraps after one tile; the game's grid gives the viewer a
+        // fixed width (width + CONTENT_MODE_RAW), so maxWidth becomes that width
+        const int width = g_tile_grid_width.load() > 0 ? g_tile_grid_width.load() : kGridDefaultWidth;
+        if (parts & kGridFixedWidth) {
+            const void* const layout = child_called(scroll, "LayoutParams");
+            const void* fixed = child_called(layout, "width");
+            if (!fixed && rename_leaf(max_width, "maxWidth", "width", kWidthHash))
+                fixed = max_width;
+            const bool raw =
+                set_text_leaf(child_called(layout, "widthContentMode"), "CONTENT_MODE_AUTO", "CONTENT_MODE_RAW");
+            done += std::string(", fixed width ") +
+                    (fixed && set_number_leaf(fixed, width) ? std::to_string(width) : "NOT changed") +
+                    (raw ? " raw" : " NOT raw");
+        } else if (g_tile_grid_width.load() > 0) {
             done +=
                 std::string(", width ") + (set_number_leaf(max_width, width) ? std::to_string(width) : "NOT changed");
+        }
+        // the viewer's width does not reach the panel: it sits at HALIGN_LEFT and sizes itself to one tile, while the
+        // game's grid panel stretches (HALIGN_STRETCH) to its viewer. The longer text does not fit the panel's buffer,
+        // so the panel swaps buffers with the row's scroll bar container (HALIGN_STRETCH; a sideways bar is off):
+        // both stay the game's own, each freed once.
+        if (parts & kGridStretch) {
+            const void* const bar_box = item_named(child_called(holder, "Children"), "PAN_ScrollBar_Container");
+            const bool stretched = swap_text_leaves(
+                child_called(child_called(panel, "LayoutParams"), "horizontalAlignment"),
+                child_called(child_called(bar_box, "LayoutParams"), "horizontalAlignment"), "HALIGN_STRETCH");
+            done += std::string(", panel ") + (stretched ? "stretched" : "NOT stretched");
+        }
         line += ", grid test " + std::to_string(parts) + done;
     }
     if (g_tile_row_lines++ < 40)
