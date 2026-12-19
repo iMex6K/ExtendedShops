@@ -387,7 +387,7 @@ bool read_size(EntityHandle ped, float& size)
     return size > -0.5f && size < 0.5f; // real characters are 0.94 to 1.03 times the model's height
 }
 
-void write_size(EntityHandle ped, float size)
+void write_size(EntityHandle ped, float size, const char* who = "the lead")
 {
     size_t written = 0;
     for (float* at : size_places(ped))
@@ -396,7 +396,7 @@ void write_size(EntityHandle ped, float size)
     size_t stance = 0;
     for (float* at : stance_places(ped))
         stance += write_game_memory(at, &factor, 4) ? 1 : 0;
-    log("play as: height factor %.3f written to %zu places of the lead and %zu of its stance", factor, written, stance);
+    log("play as: height factor %.3f written to %zu places of %s and %zu of its stance", factor, written, who, stance);
 }
 
 // The lead's own controls, and every control only the character set back at nothing: a body of the character has
@@ -848,6 +848,48 @@ std::string play_as_name(uint32_t model)
 {
     const Played* p = played(model);
     return p && !p->leaving ? p->name : std::string();
+}
+
+namespace {
+
+// The ped a clothes shop, barber or studio shows its previews on is a ped of the lead's model of its own: the looks
+// it gets draw the character's kits (the aliases answer any look), but its body controls and height are the model's
+// own, so the preview showed Jason's or Lucia's body (Nico 2026-12-19). Each time the game dresses it, the
+// character's controls and height are written to it a moment later (a new ped has no control table before its first
+// look is drawn): a few hundred floats, and the game's dressing is the event, no timer.
+void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
+{
+    constexpr uint64_t kAfterDressingMs = 250;
+    static uint64_t handled_at = 0;
+    static EntityHandle given{};
+    const uint64_t dressed_at = g_other_ped_ms.load(std::memory_order_relaxed);
+    if (!dressed_at || dressed_at == handled_at || GetTickCount64() - dressed_at < kAfterDressingMs)
+        return;
+    handled_at = dressed_at;
+    const Played* p = played(model);
+    const EntityHandle shop = shop_ped();
+    if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() || !shop.valid() ||
+        entity_model(host, shop) != model)
+        return;
+    const GameCallMark mark("styles", "play as: shop ped's body");
+    const int written = set_ped_body_controls(shop, p->controls);
+    if (written <= 0)
+        return; // its control table is not there yet: the next dressing tries again
+    if (p->has_size)
+        write_size(shop, p->size, "the shop's ped");
+    if (!(shop == given))
+        log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written,
+            p->controls.size(), p->name.c_str(), static_cast<unsigned long long>(shop.lo),
+            static_cast<unsigned long long>(shop.hi));
+    given = shop;
+}
+
+} // namespace
+
+void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
+{
+    if (!loading && is_lead_model(model))
+        give_shop_ped_the_body(host, model);
 }
 
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
