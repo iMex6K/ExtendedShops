@@ -348,12 +348,22 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h, 
         // state) stands before the arrow
         if (sel)
             c.selected_bar(x, y, w, h);
-        HFONT f = c.text_font(18, FW_NORMAL), af = c.text_font(20, FW_NORMAL), vf = c.text_font(15, FW_NORMAL);
+        else if (r.active)
+            c.fill(x, y, w, h, RGB(0x2C, 0x2D, 0x3A));
+        if (r.active)
+            c.fill(x, y, std::max(4, u * 6 / 10), h, kAccent);
+        HFONT f = c.text_font(18, r.active ? FW_BOLD : FW_NORMAL), af = c.text_font(20, FW_NORMAL),
+              vf = c.text_font(15, FW_NORMAL);
         const SIZE as = c.measure(af, L"\x203A");
         const int right = x + w - u * 18 / 10;
         c.text(af, sel ? kInk : kDim, right - as.cx, cy - as.cy / 2, L"\x203A");
         int end = right - as.cx - u;
-        if (!r.value.empty()) {
+        if (r.active) {
+            const int chip_h = c.measure(c.text_font(11, FW_BOLD), L"X").cy + u * 4 / 10;
+            const int cw = c.chip(0, 0, L"ACTIVE", kWhite, kAccent, 11, false);
+            c.chip(end - cw, cy - chip_h / 2, L"ACTIVE", sel ? kAccent : kWhite, sel ? kWhite : kAccent, 11);
+            end -= cw + u;
+        } else if (!r.value.empty()) {
             const std::wstring v = c.fitted(vf, wide(r.value), w / 3);
             const SIZE vs = c.measure(vf, v);
             c.text(vf, sel ? kInk : kDim, end - vs.cx, cy - vs.cy / 2, v);

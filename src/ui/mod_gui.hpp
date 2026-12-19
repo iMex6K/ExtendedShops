@@ -61,6 +61,9 @@ struct GuiRow {
     // Choice (dev.2592, Nico 2026-12-19: a search field): while it is changed, typed letters and digits come as
     // {id, kGuiTyped, "K"} and Backspace as {id, kGuiTyped, "\b"}; left / right still change it, A / B / Enter end it
     bool typing = false;
+    // Action (Nico 2026-12-19, PLAY AS: the character played now must stand out): drawn like the preset in use, a
+    // grey plate with a pink edge and an ACTIVE chip in place of the value
+    bool active = false;
 };
 
 struct GuiPage {
