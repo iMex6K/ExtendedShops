@@ -862,7 +862,12 @@ void shop_layout_research(void* element)
 namespace extshops {
 namespace {
 std::atomic<bool> g_tile_row_dump{false};
-std::atomic<bool> g_tile_grid_test{false};
+// Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
+// kGridPanel, kGridParams (or-ed, 7 = all).
+std::atomic<int> g_tile_grid_test{0};
+constexpr int kGridSideScroll = 1;
+constexpr int kGridPanel = 2;
+constexpr int kGridParams = 4;
 std::atomic<int> g_tile_grid_width{0};
 SafeMutex g_tile_row_mutex;
 int g_tile_row_lines = 0;
@@ -944,15 +949,15 @@ bool retype(const void* element, const char* old, const char* text)
 // wrap panel that wraps sideways inside it has no width to wrap at. The game's own grid says scrollHorizontally=0.
 // The row's only scroll parameter (hScrollBarVisibility, a text leaf) becomes that yes/no leaf: name, name hash,
 // flags and one attribute `value` of kind 3, laid out as the game's own grid has it.
-bool make_no_side_scroll_leaf(const void* element)
+// value_name is the game's own `value` string of another leaf: the game's leaves all point at one copy of it.
+bool make_no_side_scroll_leaf(const void* element, const char* value_name)
 {
     uint8_t e[kElementBytes];
-    if (!element || !rd(element, e, sizeof e))
+    if (!element || !value_name || !rd(element, e, sizeof e))
         return false;
     const char* const name = lasting(kNoSideScroll);
-    const char* const value_name = lasting("value");
     auto* const attribute = static_cast<Attribute*>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(Attribute)));
-    if (!name || !value_name || !attribute)
+    if (!name || !attribute)
         return false;
     attribute->name = value_name;
     attribute->value = 0;
@@ -968,6 +973,17 @@ bool make_no_side_scroll_leaf(const void* element)
     put(0x58, 0);
     SIZE_T done = 0;
     return WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(element), e, sizeof e, &done) && done == sizeof e;
+}
+
+// The name string of a leaf's one attribute (`value`), or null.
+const char* leaf_value_name(const void* element)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e) || read<uint16_t>(e, kAttributeCount) != 1)
+        return nullptr;
+    Attribute a{};
+    const auto* const attribute = read<const Attribute*>(e, kAttributes);
+    return attribute && rd(attribute, &a, sizeof a) && safe_text(a.name) == "value" ? a.name : nullptr;
 }
 
 // Sets the number of a leaf like maxWidth (one attribute `value` of kind 2).
@@ -1041,7 +1057,7 @@ void write_grid_view_raw(const void* element)
 }
 } // namespace
 
-void tile_row_configure(bool dump, bool grid_test, int grid_width)
+void tile_row_configure(bool dump, int grid_test, int grid_width)
 {
     g_tile_grid_width = grid_width;
     g_tile_row_dump = dump;
@@ -1078,24 +1094,30 @@ void tile_row_before_parse(void* element)
         }
     }
     std::string line = "dev: tile row found";
-    if (g_tile_grid_test.load()) {
-        // the scroll viewer first: a wrap panel in a sideways scroll viewer stopped the game (dev.2261)
+    if (const int parts = g_tile_grid_test.load()) {
+        // the scroll viewer: a wrap panel in a sideways scroll viewer has no width to wrap at
         const void* const scroll_params = child_called(scroll, "SpecializedLayoutParams");
         const void* const bar = child_called(scroll_params, "hScrollBarVisibility");
-        const bool no_side_scroll =
-            bar ? make_no_side_scroll_leaf(bar) : child_called(scroll_params, kNoSideScroll) != nullptr;
-        bool typed = false, params = false;
-        if (no_side_scroll) {
-            typed = retype(panel, "rage__fwuiVirtualizingStackPanel", kWrapPanelType);
-            params = typed &&
-                     retype(child_called(panel, "SpecializedLayoutParams"), "rage__StackPanelParams", kWrapParamsType);
+        const void* const max_width = child_called(child_called(scroll, "LayoutParams"), "maxWidth");
+        std::string done;
+        if (parts & kGridSideScroll) {
+            const bool off = bar ? make_no_side_scroll_leaf(bar, leaf_value_name(max_width))
+                                 : child_called(scroll_params, kNoSideScroll) != nullptr;
+            done += std::string(", side scroll ") + (off ? "off" : "NOT changed");
         }
+        if (parts & kGridPanel)
+            done += std::string(", panel ") +
+                    (retype(panel, "rage__fwuiVirtualizingStackPanel", kWrapPanelType) ? "wrap" : "NOT changed");
+        if (parts & kGridParams)
+            done += std::string(", parameters ") +
+                    (retype(child_called(panel, "SpecializedLayoutParams"), "rage__StackPanelParams", kWrapParamsType)
+                         ? "wrap"
+                         : "NOT changed");
         const int width = g_tile_grid_width.load();
-        const bool widened =
-            width > 0 && set_number_leaf(child_called(child_called(scroll, "LayoutParams"), "maxWidth"), width);
-        line += std::string(", grid test: side scroll ") + (no_side_scroll ? "off" : "NOT changed") + ", panel " +
-                (typed ? "wrap" : "NOT changed") + ", parameters " + (params ? "wrap" : "NOT changed") +
-                (width > 0 ? std::string(", width ") + (widened ? std::to_string(width) : "NOT changed") : "");
+        if (width > 0)
+            done +=
+                std::string(", width ") + (set_number_leaf(max_width, width) ? std::to_string(width) : "NOT changed");
+        line += ", grid test " + std::to_string(parts) + done;
     }
     if (g_tile_row_lines++ < 40)
         log_debug(LogArea::Ui, line);
