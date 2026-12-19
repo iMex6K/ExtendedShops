@@ -564,7 +564,9 @@ uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, i
     OwnKit before;
     if (const auto it = g_own.find(key); it != g_own.end()) {
         const OwnKit& e = it->second;
-        if (e.game == game && e.generation == generation && !std::memcmp(e.seen, game, kRecordSize)) {
+        // a record made while copies were not registered yet is made anew at every ask: it may draw the game's
+        // models, and nothing else says when the last of its copies was registered
+        if (e.game == game && e.generation == generation && !e.waiting && !std::memcmp(e.seen, game, kRecordSize)) {
             if (waiting)
                 *waiting = e.waiting;
             return e.own;
@@ -1012,6 +1014,12 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     // Lucia without its copy, the female hidden head poly across his cheeks, 1.2.2-dev.1965)
     if (t_look && t_look_rig <= 0)
         t_look_rig = rig_of_look(t_look);
+    // A look of a big body built from what the ped wears names the own kits: each is asked as its game kit, so its
+    // own record is made from the copies registered by now (the store may still hold one made while they were not,
+    // which draws the game's models: the holes of 2026-12-19 after a hot reload and after a shop visit).
+    const uint32_t asked = kit;
+    if (t_look && t_look_rig > 2 && game_record(store & 0xFF, kit ^ kOwnKitBits[t_look_rig]))
+        kit ^= kOwnKitBits[t_look_rig];
     // on the way back from a character the lead's kits are drawn as the game holds them again
     const bool plain = !g_aliases_drawn.load(std::memory_order_relaxed) && lead_alias_of(kit);
     if (t_look && !plain)
@@ -1035,10 +1043,14 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
             log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
         }
     }
-    if (!own)
+    if (!own) {
+        if (kit != asked)
+            swap_look_list_entry(t_look, asked, part, kit);
         return g_orig_fill_kit_object(store, kit, part, kit_object);
+    }
     (base_rig(t_look_rig) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
-    swap_look_list_entry(t_look, kit, part, own);
+    if (own != asked)
+        swap_look_list_entry(t_look, asked, part, own);
     return g_orig_fill_kit_object(store, own, part, kit_object);
 }
 
