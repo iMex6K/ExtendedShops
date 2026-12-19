@@ -28,6 +28,8 @@ Restart needed: yes
 - ExtendedShops Converter.exe in the mod's converter folder (or a double click on esconvert.exe) opens the same page later
 - The fitting message in the game shows a spinner and the time left
 - Fitting does the quick styles first, so many styles are ready early
+- Styles you wear or look at in a shop are fitted first, in a few seconds
+- Fitting pauses while you are in a shop and goes on when you leave
 - Starting the game during the fitting is fine: the game takes it over where it stopped
 - A fitting that stands still for 15 minutes is started again, also in ExtendedShops Converter and for other mods' faces
 - The fitting count never goes past its total
@@ -58,6 +60,12 @@ Restart needed: yes
 
 ### Shops
 
+- <details><summary>Pictures of NPC styles on their tiles (test, off by default)</summary>
+
+  <sub><i>Setting "Pictures of NPC styles on their tiles". When a shop shows an NPC style on your character, the mod
+  takes a picture of it and shows it on the style's tile instead of the logo. The mod menu can step through a shop tab
+  to take all of its pictures. Needs the game in a window or borderless window.</i></sub>
+  </details>
 - The brows and lashes of all NPCs are in the barber: the make-up tab Brow Makeup is now Brows, and Brows and
   Lashes hold them beside the brow and lash make-ups (one brows and one lashes worn at a time)
 - A notice with a spinner shows while an NPC style loads for its preview

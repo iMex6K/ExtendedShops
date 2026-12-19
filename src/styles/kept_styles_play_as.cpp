@@ -325,29 +325,37 @@ void settle_look(EntityHandle ped, uint32_t model)
 // kit of the same place (copies_set_lead_aliases), and with a big body the lead's own torso kit tells its looks from
 // every other look of that body, so that they draw the clothes fitted to it. The looks and the save keep the lead's
 // own kits: nothing is lost when the game dresses the lead from the inventory or the mod goes.
+std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool also_leaving)
+{
+    std::vector<std::pair<uint32_t, uint32_t>> pairs;
+    if (p.leaving && !also_leaving)
+        return pairs;
+    std::vector<uint32_t> theirs = p.face;
+    if (g_options.play_as_body || also_leaving)
+        theirs.insert(theirs.end(), p.body.begin(), p.body.end());
+    for (uint32_t own : p.own) {
+        // the kit of the same category; the leads' heads are of another category than other people's
+        auto match = std::find_if(theirs.begin(), theirs.end(), [&](uint32_t t) {
+            return t != own && kit_category(t) && kit_category(t) == kit_category(own);
+        });
+        if (match == theirs.end())
+            match = std::find_if(theirs.begin(), theirs.end(), [&](uint32_t t) {
+                return t != own && !has(p.own, t) && place_of(t) && place_of(t) == place_of(own) &&
+                       kit_category(t) != kHeadCategory;
+            });
+        if (match != theirs.end())
+            pairs.emplace_back(own, *match);
+    }
+    return pairs;
+}
+
 void mark_lead_body(const Played& p)
 {
-    std::vector<std::pair<uint32_t, uint32_t>> aliases;
+    const std::vector<std::pair<uint32_t, uint32_t>> aliases = alias_pairs(p, false);
     uint32_t own_torso = 0;
-    if (!p.leaving) {
-        const std::vector<uint32_t> theirs = kits_of(p);
-        for (uint32_t own : p.own) {
-            // the kit of the same category; the leads' heads are of another category than other people's
-            auto match = std::find_if(theirs.begin(), theirs.end(), [&](uint32_t t) {
-                return t != own && kit_category(t) && kit_category(t) == kit_category(own);
-            });
-            if (match == theirs.end())
-                match = std::find_if(theirs.begin(), theirs.end(), [&](uint32_t t) {
-                    return t != own && !has(p.own, t) && place_of(t) && place_of(t) == place_of(own) &&
-                           kit_category(t) != kHeadCategory;
-                });
-            if (match == theirs.end())
-                continue;
-            aliases.emplace_back(own, *match);
-            if (place_of(own) == kHandsCategory)
-                own_torso = own;
-        }
-    }
+    for (const auto& [own, theirs] : aliases)
+        if (place_of(own) == kHandsCategory)
+            own_torso = own;
     copies_set_lead_aliases(aliases);
     const bool big = p.big_body && g_options.play_as_body && !p.leaving && own_torso;
     copies_set_lead_body(big ? own_torso : 0, big ? p.big_body : 0);
@@ -364,12 +372,11 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
     // The look itself holds the lead's own kits: a character's kit an older build put into it goes out, the lead's
     // own kit of that place goes back in.
     size_t changed = 0;
-    for (const std::vector<uint32_t>* theirs : {&p->face, &p->body})
-        for (uint32_t k : *theirs)
-            if (has(on_ped, k) && !has(p->own, k) && !has(take_off, k) && kit_category(k) != kHeadCategory) {
-                take_off.push_back(k);
-                ++changed;
-            }
+    for (const auto& [own, theirs] : alias_pairs(*p, true))
+        if (has(on_ped, theirs) && !has(take_off, theirs)) {
+            take_off.push_back(theirs);
+            ++changed;
+        }
     for (uint32_t k : p->own)
         if (!has(put_extra, k) && (!has(on_ped, k) || p->leaving)) {
             // on the way back the kit goes in anew: the look held it as the own kit that drew the character
@@ -509,6 +516,16 @@ std::string play_as_name(uint32_t model)
 
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
 {
+    // while a save still loads: the character's outfit is asked for and the lead's kits answer with the character's,
+    // so the first look the game builds for the lead draws it once its kits are in the kit store
+    static bool early = true;
+    if (early && is_lead_model(model)) {
+        early = false;
+        if (const Played* p = played(model); p && !p->leaving) {
+            npc_outfit_hold_model(p->character);
+            mark_lead_body(*p);
+        }
+    }
     if (loading || !ped.valid() || !is_lead_model(model))
         return;
     static bool first = true;
