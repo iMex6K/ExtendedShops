@@ -1172,6 +1172,10 @@ uint32_t copies_game_kit_of(uint32_t kit)
             continue;
         if (copies_parts::lead_alias_of(game))
             return game; // the lead's kit that draws the character it plays as
+        // a garment of the lead on a big body: its copies are listed only once the body's list is read, which can be
+        // after the first dressing of the new copy; a hash that is a kit of the store under a big body's bits is one
+        if (rig > 2)
+            return game;
         for (uint64_t m : models)
             if (list->copy_rig(m, rig) || stand_in_model(m, base_rig(rig), false, true))
                 return game;
