@@ -10,6 +10,7 @@
 #include "fit/grill_colours.hpp"
 #include "fit/stand_ins.hpp"
 #include "fit/body_fit.hpp"
+#include "styles/kept_styles.hpp"
 
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
@@ -1188,6 +1189,11 @@ uint32_t game_kit_for_save(uint32_t kit)
 void put_game_kits_into_copy(const char* what, uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     if (!coll || (!g_has_aliases.load(std::memory_order_relaxed) && !g_lead_body.load(std::memory_order_relaxed)))
+        return;
+    // A shop copies the look into its own collections and puts them back on the lead for its previews: with the
+    // game's kits there the lead drew the character's own kits on its rig and the game stopped (two crashes in a shop
+    // as Cal, 12-19). Those collections are never saved; the scripts copy the look again once the shop is left.
+    if (in_style_shop())
         return;
     std::vector<uint32_t> kits, parts;
     if (!ped_drawn_kits(EntityHandle{ped_lo, ped_hi}, kits, parts))
