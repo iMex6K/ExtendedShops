@@ -1102,6 +1102,37 @@ std::vector<uint8_t> middle_alpha_by_y(const PageLayout& l)
 
 } // namespace
 
+// Opened from the pause menu, while it closes (Nico 2026-12-19: choosing the menu takes 1-2 s, a loading sign in the
+// middle says it is coming): a ring of dots, the brightest one going round, and a line under it
+void draw_opening_ring(Canvas& c, int W, int H, int spin)
+{
+    const PageLayout l = page_layout_for(W, H);
+    const int u = l.u, n = 12, r = u * 3, dot = std::max(3, u * 7 / 10);
+    const int cx = W / 2, cy = H / 2;
+    for (int i = 0; i < n; ++i) {
+        const double a = 2 * 3.14159265358979 * i / n;
+        const int age = ((spin - i) % n + n) % n; // 0: the head of the ring
+        const COLORREF col = age == 0 ? kWhite : age < 4 ? kPink : RGB(0x4A, 0x4B, 0x5E);
+        const int x = cx + static_cast<int>(r * std::sin(a)) - dot / 2;
+        const int y = cy - static_cast<int>(r * std::cos(a)) - dot / 2;
+        c.plate(x, y, dot, dot, col, 0);
+    }
+    HFONT f = c.label_font(16);
+    const std::wstring t = L"OPENING EXTENDEDSHOPS";
+    const SIZE ts = c.measure(f, t);
+    c.text(f, kWhite, cx - ts.cx / 2, cy + r + u * 2, t);
+}
+
+// Hidden for a screenshot: the logo with a line (dev.3092, Nico 2026-12-19: one must still see that the menu is open)
+void draw_hidden_mark(Canvas& c, const State& s, int W, int H)
+{
+    const PageLayout hl = page_layout_for(W, H);
+    const int lw = hl.u * 16, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
+    c.art(kGuiArtLogo, hl.bar_x - hl.u * 8 / 10, hl.logo_y, lw, lh, g_logo);
+    const Keys k = keys_for(s.device, s.pad);
+    c.chip(hl.bar_x, hl.logo_y + lh + hl.u, L"MENU HIDDEN \x00B7 " + k.hide + L" SHOWS IT", kAccent, kWhite, 11);
+}
+
 void render(const State& s, Drawing& out)
 {
     const RECT area = game_client_area();
@@ -1151,15 +1182,11 @@ void render(const State& s, Drawing& out)
         // showed through at the slightest transparency (1.1.3-dev.461, Nico 2026-12-16). dev.2001: a page leaves its
         // middle to the game once the pause menu is gone (see_through), the info window over it stays whole.
         if (s.hidden) {
-            // hidden for a screenshot: only the game shows, and the logo with a line (dev.3092, Nico 2026-12-19: one
-            // must still see that the menu is open)
             c.fill(0, 0, W, H, kShade);
-            const PageLayout hl = page_layout_for(W, H);
-            const int lw = hl.u * 16, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
-            c.art(kGuiArtLogo, hl.bar_x - hl.u * 8 / 10, hl.logo_y, lw, lh, g_logo);
-            const Keys k = keys_for(s.device, s.pad);
-            c.chip(hl.bar_x, hl.logo_y + lh + hl.u, L"MENU HIDDEN \x00B7 " + k.hide + L" SHOWS IT", kAccent, kWhite,
-                   11);
+            if (s.opening)
+                draw_opening_ring(c, W, H, s.spin);
+            else
+                draw_hidden_mark(c, s, W, H);
             c.finish_alpha(std::vector<uint8_t>(W, 0), std::vector<uint8_t>(H, 0), kShade, {});
         } else if (see_through) {
             solid.push_back(RECT{0, l.foot_y - l.u, W, H}); // the controls line

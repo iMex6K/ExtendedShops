@@ -360,6 +360,8 @@ void keep_above_other_windows()
     }
 }
 
+constexpr uint64_t kSpinStepMs = 100;
+
 void ui_update()
 {
     State copy;
@@ -372,6 +374,13 @@ void ui_update()
             }
             g_cover_told = false;
             return;
+        }
+        // the loading ring turns while the pause menu under the window closes
+        static uint64_t spun_ms = 0;
+        if (const uint64_t now = GetTickCount64(); g_state.opening && now - spun_ms >= kSpinStepMs) {
+            spun_ms = now;
+            ++g_state.spin;
+            ++g_state.serial;
         }
         if (g_state.serial == g_drawn_serial && g_shown == game_in_front() && tip_shown(g_state) == g_drawn_tip) {
             if (g_shown)
@@ -1000,6 +1009,7 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
             g_over_pause = !g_state.see_through;
             // dev.3091 (Nico 2026-12-19: the pause menu must be gone before the mod menu opens)
             g_state.hidden = g_over_pause.load();
+            g_state.opening = g_state.hidden;
             g_opened_over_pause_ms = g_over_pause.load() ? now_ms : 0;
             // every opening over the pause menu holds Esc again (dev.3092 held it only on the first one)
             g_pause_esc_presses = 0;
@@ -1049,6 +1059,7 @@ void show_if_pause_menu_stays(uint64_t now_ms)
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_state.hidden) {
         g_state.hidden = false;
+        g_state.opening = false;
         ++g_state.serial;
         poke();
         log("the pause menu is still there after all Esc presses: the window shows over it");
@@ -1401,6 +1412,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         std::lock_guard<std::mutex> lock(g_mutex);
         g_state.see_through = true;
         g_state.hidden = false;
+        g_state.opening = false;
         ++g_state.serial;
         poke();
     }
