@@ -63,6 +63,7 @@ uint64_t g_settle_at = 0; // when the controls and the height are written (0: no
 uint32_t g_settle_model = 0;
 bool g_own_head_change = false; // the mod's own dressing changed the lead's head (no swap mod did)
 bool g_kits_awaited = false;    // the character's kits are not in the kit store yet: no dressing takes them
+bool g_look_drawn = true;       // the last dressing drew the character (false: its kits were not there yet)
 uint64_t g_kits_asked_at = 0;
 bool g_aliases_changed = false; // the next dressing loads the look anew although no kit of it changes
 int g_other_mod = -1;           // 1: a mod that swaps the lead's look itself is loaded
@@ -325,6 +326,8 @@ void settle_look(EntityHandle ped, uint32_t model)
             write_size(ped, p.own_size);
         return;
     }
+    if (!g_look_drawn)
+        return; // the lead still wears its own body: shape and height follow the dressing that draws the character
     const int written = p.controls.empty() ? 0 : set_ped_body_controls(ped, p.controls);
     log("play as: %d of %zu body controls of %s written to the lead", written, p.controls.size(), p.name.c_str());
     if (p.has_size)
@@ -414,6 +417,17 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
             ++changed;
         }
     const bool ready = p->leaving || character_kits_ready(*p, kits_of(*p));
+    g_look_drawn = ready;
+    if (ready && !p->leaving && !p->big_body) {
+        // a torso kit names its models only in the kit store: at the keep the character's kits may be out of it
+        for (uint32_t k : p->body)
+            if (const int big = copies_big_body_of_kit(k))
+                p->big_body = big;
+        if (p->big_body) {
+            log("play as: %s has a big %s body", p->name.c_str(), p->big_body == 3 ? "female" : "male");
+            save();
+        }
+    }
     mark_lead_body(*p);
     if (g_aliases_changed && ready) {
         g_aliases_changed = false;
