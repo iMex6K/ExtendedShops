@@ -345,42 +345,6 @@ std::vector<float*> size_places(EntityHandle ped)
     return places;
 }
 
-// The height factor in the model data the ped points to (ped +0x20 -> +0x1CC, the factor itself, not minus one). The
-// origin of a ped stands 1 m times this factor above the ground (ground watch, CNF 2026-12-19: 1.027 m for Jason
-// whatever factor his own fields held, also after a car, a jump and a fall), so with only the ped's own fields written
-// a smaller character floated on tiptoe and a bigger one sank in. Found by our own field comparison of the lead with a
-// spawned character (dev\look_as_fields.txt: 1.0270 / 1.0000) and the ground watch; Modmee names the same place
-// (docs/THIRD_PARTY_NOTICES.md). Shared by every ped of the model: only the lead plays with the lead's model. Taken
-// only while it holds a real height factor.
-float* model_height_place(EntityHandle ped)
-{
-    const uint8_t* object = game_ped_object(ped);
-    uint8_t* data = nullptr;
-    if (!object || !readable(object + 0x20, 8))
-        return nullptr;
-    std::memcpy(&data, object + 0x20, sizeof data);
-    if (!data || !readable(data + 0x1CC, 4, true))
-        return nullptr;
-    return reinterpret_cast<float*>(data + 0x1CC);
-}
-
-void write_model_height(EntityHandle ped, float size)
-{
-    float* at = model_height_place(ped);
-    float now = 0.0f;
-    if (!at)
-        return;
-    std::memcpy(&now, at, 4);
-    if (!(now > 0.5f && now < 2.0f)) { // real characters are 0.94 to 1.30: else the place is not what it was
-        warn(LogArea::Styles, "STYL-W17",
-             "play as: the lead's model data holds %.4f where its height should be: left alone", now);
-        return;
-    }
-    const float factor = 1.0f + size;
-    if (std::fabs(now - factor) > 1e-4f && write_game_memory(at, &factor, 4))
-        log("play as: height %.3f written to the lead's model data (was %.3f)", factor, now);
-}
-
 bool read_size(EntityHandle ped, float& size)
 {
     const std::vector<float*> places = size_places(ped);
@@ -392,7 +356,6 @@ bool read_size(EntityHandle ped, float& size)
 
 void write_size(EntityHandle ped, float size)
 {
-    write_model_height(ped, size);
     size_t written = 0;
     for (float* at : size_places(ped))
         written += write_game_memory(at, &size, 4) ? 1 : 0;

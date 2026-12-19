@@ -195,17 +195,8 @@ before that build.
 - Height: the ped object holds its height factor minus one at `+0x5C` and `+0x6C`. The game does not write them
   every frame, but sets them anew a few seconds after a teleport and at a car door, from the block at ped `+0x38`,
   `+0x6C` and `+0x7C`, which it never writes. Writing all four once holds (four teleports, 150 s, rounds 12 to 14).
-  The model data's factor (ped `+0x20` -> `+0x1CC`, the factor itself) is not what a ped's body size comes from, but
-  its stance is: the ped's origin stands 1 m times that factor above the ground. With only the four fields written
-  the body grew about an origin left at the lead's own 1.027 m, so Cal (0.945) floated 7 cm on tiptoe and twice the
-  height sank to the knees. Play as writes the model data's factor too (shared by every ped of the model; only the
-  lead has the lead's model). How it was found (2026-12-19): the foot bones measured 0.100 m above the ground at 1.027
-  and 0.170 at 0.945, so the origin kept its height; putting the lead down in place and scaling each float of the
-  ped's own 0x100 bytes and of the blocks one and two pointers away (3401 floats, model data left out) moved nothing;
-  a read-only watch then logged the origin at 1.027 m above the ground in every stance (standing, after a car, a jump
-  and a fall), equal to the model data's factor that our own field comparison of the lead with a spawned character
-  had listed (`look_as_fields.txt`: 1.0270 against 1.0000). Modmee names the same place
-  (`docs/THIRD_PARTY_NOTICES.md`). The ped object is only 0x100 bytes; the next 0x100 are another entity's.
+  The model data's factor (ped `+0x20` -> `+0x1CC`) is not what a ped's height comes from. At twice the height the
+  lead sinks into the ground to the knees: only factors of real characters are used.
 - A kit record is 0x58 bytes, a part 184: `+0` variant tag (`44E21C90` "base" = worn alone, other tags are picked
   by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
   `+0x60` the zones of other layers it hides, `+0x78` items per detail level. Byte dumps in logs show layer hashes
