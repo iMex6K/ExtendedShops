@@ -299,6 +299,7 @@ void settle_look(EntityHandle ped, uint32_t model)
         if (p.has_size)
             write_size(ped, p.own_size);
         copies_set_lead_body(0, 0);
+        copies_set_lead_aliases({}, false);
         log("play as: the lead of model %08X is itself again (was %s)", model, p.name.c_str());
         overlay_show("Playing as yourself", p.name + "'s look is off", 5.0f, kNoticeKey, OverlayTone::Done);
         g_played.erase(it);
@@ -351,12 +352,12 @@ std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool als
 
 void mark_lead_body(const Played& p)
 {
-    const std::vector<std::pair<uint32_t, uint32_t>> aliases = alias_pairs(p, false);
+    const std::vector<std::pair<uint32_t, uint32_t>> aliases = alias_pairs(p, p.leaving);
     uint32_t own_torso = 0;
     for (const auto& [own, theirs] : aliases)
         if (place_of(own) == kHandsCategory)
             own_torso = own;
-    copies_set_lead_aliases(aliases);
+    copies_set_lead_aliases(aliases, !p.leaving);
     const bool big = p.big_body && g_options.play_as_body && !p.leaving && own_torso;
     copies_set_lead_body(big ? own_torso : 0, big ? p.big_body : 0);
 }

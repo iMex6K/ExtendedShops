@@ -105,6 +105,7 @@ std::atomic<bool> g_body_copy_missing{false}; // a look of the lead's big body h
 SafeMutex g_alias_mutex;
 std::vector<std::pair<uint32_t, uint32_t>> g_lead_aliases;
 std::atomic<bool> g_has_aliases{false};
+std::atomic<bool> g_aliases_drawn{false}; // false: only looks built before still name them (the way back)
 
 uint32_t lead_alias_of(uint32_t kit)
 {
@@ -993,7 +994,9 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     // Lucia without its copy, the female hidden head poly across his cheeks, 1.2.2-dev.1965)
     if (t_look && t_look_rig <= 0)
         t_look_rig = rig_of_look(t_look);
-    if (t_look)
+    // on the way back from a character the lead's kits are drawn as the game holds them again
+    const bool plain = !g_aliases_drawn.load(std::memory_order_relaxed) && lead_alias_of(kit);
+    if (t_look && !plain)
         if (const CopyList* list = list_now())
             if (t_look_rig > 0)
                 own = own_kit_for(*list, store & 0xFF, kit, t_look_rig);
@@ -1159,6 +1162,8 @@ uint32_t copies_game_kit_of(uint32_t kit)
         std::vector<uint64_t> models;
         if (!kit_models(game, models))
             continue;
+        if (copies_parts::lead_alias_of(game))
+            return game; // the lead's kit that draws the character it plays as
         for (uint64_t m : models)
             if (list->copy_rig(m, rig) || stand_in_model(m, base_rig(rig), false, true))
                 return game;
@@ -1174,11 +1179,12 @@ void copies_set_lead_body(uint32_t marker_kit, int body)
     copies_parts::g_lead_body.store(body > 2 && body < copies_parts::kRigs ? body : 0);
 }
 
-void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases)
+void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn)
 {
     std::lock_guard<SafeMutex> g(copies_parts::g_alias_mutex);
     copies_parts::g_lead_aliases = aliases;
     copies_parts::g_has_aliases.store(!aliases.empty());
+    copies_parts::g_aliases_drawn.store(drawn && !aliases.empty());
 }
 
 void copies_show_layers(const std::vector<uint32_t>& layers)

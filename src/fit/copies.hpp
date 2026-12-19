@@ -58,8 +58,10 @@ int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits]);
 // see reskin.txt); body 0 ends it. Any thread.
 void copies_set_lead_body(uint32_t marker_kit, int body);
 // The lead plays as a character: every look that asks for the first kit of a pair (a face or body kit of the lead)
-// draws the second (the character's) instead; the look's list keeps the lead's kit. Empty ends it. Any thread.
-void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases);
+// draws the second (the character's) instead; the look's list keeps the lead's kit. `drawn` false: looks built from
+// now on draw the lead's own kit again, the looks built before still find theirs (the way back). Empty ends it.
+// Any thread.
+void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn);
 // Developer research: the layers (hashes of a kit part's hide list) no garment of a body copy look hides any more;
 // one 0 = every layer, empty = the game's lists again. Any thread.
 void copies_show_layers(const std::vector<uint32_t>& layers);
