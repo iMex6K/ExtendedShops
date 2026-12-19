@@ -341,7 +341,8 @@ bool play_as_takes_head_change(uint32_t model, uint32_t head);
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name);
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading);
-void met_characters_tick(bool loading); // kept_styles_met.cpp: the list of characters and who is met
+void met_characters_tick(EntityHandle player,
+                         bool loading); // kept_styles_met.cpp: the list of characters and who is met
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;

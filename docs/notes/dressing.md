@@ -227,12 +227,15 @@ before that build.
   `PLAYER::_SET_PLAYER_HAS_DISCOVERED_CHARACTER_NAME_SP(GET_PLAYER_INDEX(), 0, name, 0, 0)`. The second argument is
   the kind of name: 0 for characters (the native script passes 3 for vehicles, and reads it for an entity with
   `GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY(entity, &kind)`).
-- Reading it: `PLAYER::_GET_DISCOVERABLE_NAME_HASH_FOR_MODEL(model)` (handler `0x3C09650`) gives the name hash,
-  `PLAYER::_GET_HAS_PLAYER_DISCOVERED_CHARACTER_NAME_SP(player, kind, name)` (`0x44FF7A0`) whether it is known,
+- Reading it: the name hash of a character comes from its ped, `PLAYER::GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY
+  (ped, &kind)` (`0x3C09590`); `_GET_DISCOVERABLE_NAME_HASH_FOR_MODEL(model)` (`0x3C09650`) answered 0 for all 117
+  story models (dev.2432, it serves vehicles). The mod learns the names from the peds near the player and keeps them in
+  `data\play_as_names.txt`.
+  `PLAYER::_GET_HAS_PLAYER_DISCOVERED_CHARACTER_NAME_SP(player, kind, name)` (`0x44FF7A0`) says whether it is known,
   `PLAYER::_GET_DISCOVERABLE_LINKED_NAME_HASH(name)` (`0x3C1AD50`) the text label the HUD shows for it (shared.cs
   `func_367C47`). Code: `src/game/discovery_calls.cpp`, `src/styles/kept_styles_met.cpp`.
 - Model names of story characters are `cs_<name>` (`cs_vicki` = `63073D1EE4A0783A`, `cs_raina_koleva` =
   `95FDE9269319160E`). `tools/gen_play_as_people.py` guesses them from the NPC model table and from the style models
   of named characters (`cs_vicki_hairbun_fr1_...`); a guess the game does not have (`STREAMING::IS_MODEL_IN_CDIMAGE`)
-  or that has no discoverable name is left out at run time. Research: [met probe](../met-probe.md).
+  is left out at run time (79 of 117 are in the game). Research: [met probe](../met-probe.md).
 

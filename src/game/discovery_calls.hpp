@@ -10,6 +10,8 @@
 // playing as another character (styles/kept_styles_met.cpp). Script thread.
 #pragma once
 
+#include "game/game_calls.hpp"
+
 #include <cstdint>
 #include <string>
 
@@ -24,8 +26,14 @@ constexpr int kCharacterNameKind = 0;
 
 // STREAMING::IS_MODEL_IN_CDIMAGE: the game has this model at all.
 bool model_in_game(uint64_t model);
-// PLAYER::_GET_DISCOVERABLE_NAME_HASH_FOR_MODEL: the name a model's ped is known by, 0 for none (an ambient ped).
+// PLAYER::_GET_DISCOVERABLE_NAME_HASH_FOR_MODEL. Answers 0 for every story character's model (dev.2432, 117 models):
+// it serves vehicles. Characters' names come from their peds (below).
 uint32_t discoverable_name_of_model(uint64_t model);
+// PLAYER::GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY: the name a ped (or vehicle) is known by, 0 for none; `kind`
+// goes in (the scripts pass 0, 1 or 3) and comes back as the name's kind.
+uint32_t discoverable_name_of_entity(EntityHandle entity, int& kind);
+// ENTITY::GET_ENTITY_MODEL, all 64 bits.
+uint64_t model_of_entity(EntityHandle entity);
 // PLAYER::_GET_HAS_PLAYER_DISCOVERED_CHARACTER_NAME_SP for the player: whether the name is known by now.
 bool name_discovered(int kind, uint32_t name);
 // PLAYER::_GET_DISCOVERABLE_LINKED_NAME_HASH: the text label the game shows for a discoverable name, 0 for none.

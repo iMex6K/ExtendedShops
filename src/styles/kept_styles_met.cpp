@@ -7,17 +7,18 @@
 // The characters a lead can play as, and which of them the player has met (Nico 2026-12-18: with the Immersive preset
 // only characters already met; the list grows, "New face found" with the name). "Met" is the game's own identity
 // discovery (game/discovery_calls.hpp): the story marks a character's name as known when it introduces the
-// character, and the save keeps it, so the list is per save without a file of the mod. The candidates are a generated
-// table of model names (generated/play_as_people.hpp); only models the game has and that carry a discoverable name are
-// listed. The list is built a few models per tick once the player is in the world; after that, one model is asked per
-// tick whether its name became known (no memory search, one native call). The first full round after a load or a hot
-// reload only learns what is known; later changes bring the notice.
+// character, and the save keeps it, so the list is per save without a list of the mod. The candidates are a generated
+// table of model names (generated/play_as_people.hpp); only models the game has are listed.
+// The game gives a character's name only for its ped (by model it answers 0, dev.2432): once a second the peds near
+// the player are looked at, and the name of a listed character's ped is learnt and kept in data\play_as_names.txt
+// (game data, the same in every save). One known name per tick is asked whether it is known by now (one native call).
+// The first full round after a load or a hot reload only learns what is known; later changes bring the notice.
 #include "styles/kept_styles_internal.hpp"
 
 #include "dev/dev_triggers.hpp"
 #include "game/discovery_calls.hpp"
 #include "game/mod_files.hpp"
-#include "generated/npc_kit_models.hpp"
+#include "game/state_file.hpp"
 #include "generated/play_as_people.hpp"
 
 #include <cctype>
@@ -30,12 +31,14 @@ using namespace kept_styles_parts;
 namespace {
 
 constexpr size_t kBuildPerTick = 8; // candidates looked at per tick while the list is built
-constexpr uint64_t kProbeEveryMs = 2000;
+constexpr uint64_t kLookAroundMs = 1000, kProbeEveryMs = 2000;
 
 struct Person {
     uint64_t model = 0;
-    uint32_t name = 0; // the discoverable name (hash)
-    std::string shown; // the game's words for it, else the model name made readable
+    const char* model_name = "";
+    uint32_t name = 0; // the discoverable name (hash), 0 while its ped was not seen
+    int kind = 0;      // the name's kind, as the game gave it
+    std::string shown; // the game's words for the name, else the model name made readable
     bool female = false;
     bool met = false;
 };
@@ -46,18 +49,13 @@ struct MetList {
     size_t check_at = 0;   // the next person asked whether it is met now
     bool baseline = false; // one full round of checks done since the list was built (no notices before)
     size_t checked = 0;    // checks in the current first round
+    uint64_t look_at_ms = 0;
 };
 MetList g_met;
 
 bool built() { return g_met.build_at >= std::size(kPlayAsCandidates); }
 
-bool has_kits(uint64_t model)
-{
-    for (const NpcKitModel& m : kNpcKitModels)
-        if (m.model == model)
-            return true;
-    return false;
-}
+std::wstring names_path() { return mod_file(ModPlace::Data, L"play_as_names.txt"); }
 
 // "cs_raina_koleva" -> "Raina Koleva"
 std::string readable_name(const char* model_name)
@@ -77,27 +75,51 @@ std::string readable_name(const char* model_name)
     return out;
 }
 
-std::string shown_name(uint32_t name, const char* model_name)
+void set_name(Person& p, uint32_t name, int kind)
 {
+    p.name = name;
+    p.kind = kind;
     std::string words;
     if (const uint32_t label = discoverable_name_label(name); label && game_text(label, words) && !words.empty())
-        return words;
-    return readable_name(model_name);
+        p.shown = words;
 }
 
-// Two models with one name (cs_raina and cs_raina_koleva): the one whose outfits the mod loads stays.
-void add_person(const PlayAsCandidate& c, uint32_t name)
+Person* person_of(uint64_t model)
 {
-    for (Person& p : g_met.people) {
-        if (p.name != name)
-            continue;
-        if (!has_kits(p.model) && has_kits(c.model)) {
-            p.model = c.model;
-            p.female = c.female;
-        }
+    for (Person& p : g_met.people)
+        if (p.model == model || static_cast<uint32_t>(p.model) == static_cast<uint32_t>(model))
+            return &p;
+    return nullptr;
+}
+
+void save_names()
+{
+    const std::wstring path = names_path();
+    std::FILE* f = open_new_version(path);
+    if (!f)
         return;
+    std::fputs("# ExtendedShops: the names the game gives the characters' peds (model name kind)\n", f);
+    for (const Person& p : g_met.people)
+        if (p.name)
+            std::fprintf(f, "%016llX %08X %d\n", static_cast<unsigned long long>(p.model), p.name, p.kind);
+    put_new_version(f, path);
+}
+
+void read_names()
+{
+    std::FILE* f = _wfopen(names_path().c_str(), L"r");
+    if (!f)
+        return;
+    char line[128];
+    while (std::fgets(line, sizeof line, f)) {
+        unsigned long long model = 0;
+        unsigned name = 0;
+        int kind = 0;
+        if (line[0] != '#' && std::sscanf(line, "%llx %x %d", &model, &name, &kind) == 3 && name)
+            if (Person* p = person_of(model))
+                set_name(*p, name, kind);
     }
-    g_met.people.push_back({c.model, name, shown_name(name, c.name), c.female, false});
+    std::fclose(f);
 }
 
 void build_some()
@@ -105,14 +127,43 @@ void build_some()
     const size_t end = std::min(g_met.build_at + kBuildPerTick, std::size(kPlayAsCandidates));
     for (; g_met.build_at < end; ++g_met.build_at) {
         const PlayAsCandidate& c = kPlayAsCandidates[g_met.build_at];
-        if (!model_in_game(c.model))
-            continue;
-        if (const uint32_t name = discoverable_name_of_model(c.model))
-            add_person(c, name);
+        if (model_in_game(c.model))
+            g_met.people.push_back({c.model, c.name, 0, 0, readable_name(c.name), c.female, false});
     }
-    if (built())
-        log("play as: %zu characters with a name in the game (of %zu model names)", g_met.people.size(),
-            std::size(kPlayAsCandidates));
+    if (!built())
+        return;
+    read_names();
+    size_t named = 0;
+    for (const Person& p : g_met.people)
+        named += p.name ? 1 : 0;
+    log("play as: %zu characters in the game (of %zu model names), %zu names known", g_met.people.size(),
+        std::size(kPlayAsCandidates), named);
+}
+
+// The peds near the player: a listed character's ped tells its name.
+void learn_names_nearby(EntityHandle player)
+{
+    const uint64_t now = GetTickCount64();
+    if (now < g_met.look_at_ms)
+        return;
+    g_met.look_at_ms = now + kLookAroundMs;
+    std::vector<EntityHandle> peds;
+    if (!nearby_peds(player, peds))
+        return;
+    bool learnt = false;
+    for (const EntityHandle& ped : peds) {
+        Person* p = person_of(model_of_entity(ped));
+        if (!p || p->name)
+            continue;
+        int kind = kCharacterNameKind;
+        if (const uint32_t name = discoverable_name_of_entity(ped, kind)) {
+            set_name(*p, name, kind);
+            learnt = true;
+            log("play as: the game calls %s \"%s\" (name %08X, kind %d)", p->model_name, p->shown.c_str(), name, kind);
+        }
+    }
+    if (learnt)
+        save_names();
 }
 
 void check_one()
@@ -121,7 +172,7 @@ void check_one()
         return;
     Person& p = g_met.people[g_met.check_at % g_met.people.size()];
     g_met.check_at = (g_met.check_at + 1) % g_met.people.size();
-    const bool met = name_discovered(kCharacterNameKind, p.name);
+    const bool met = p.name && name_discovered(p.kind, p.name);
     if (met && !p.met && g_met.baseline) {
         log("play as: new face found: %s (model %016llX)", p.shown.c_str(), static_cast<unsigned long long>(p.model));
         if (g_options.play_as_met_only)
@@ -137,9 +188,21 @@ void check_one()
     }
 }
 
-// Developer research ("met_probe.request" beside the ini): every candidate with what the game says of it, each kind
-// of name asked, into the log. Answers which kind the characters' names have and whether the models are known.
-void probe_if_asked()
+void probe_line(const char* what, uint64_t model, uint32_t name, int kind_in, int kind_out)
+{
+    std::string words;
+    const uint32_t label = discoverable_name_label(name);
+    game_text(label, words);
+    log("dev: met probe: %s %016llX name %08X kind %d->%d known %d%d%d%d label %08X \"%s\"", what,
+        static_cast<unsigned long long>(model), name, kind_in, kind_out, name_discovered(0, name) ? 1 : 0,
+        name_discovered(1, name) ? 1 : 0, name_discovered(2, name) ? 1 : 0, name_discovered(3, name) ? 1 : 0, label,
+        words.c_str());
+}
+
+// Developer research ("met_probe.request" beside the ini): what the game says of every ped near the player (its
+// name asked with the kinds 0 and 1 going in) and of every listed character, into the log. Answers which kind the
+// characters' names have and whether the known flag follows the story.
+void probe_if_asked(EntityHandle player)
 {
     static uint64_t next_ms = 0;
     const uint64_t now = GetTickCount64();
@@ -150,21 +213,21 @@ void probe_if_asked()
     if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
         return;
     DeleteFileW(path.c_str());
-    for (const PlayAsCandidate& c : kPlayAsCandidates) {
-        const uint32_t name = discoverable_name_of_model(c.model);
-        std::string words;
-        const uint32_t label = discoverable_name_label(name);
-        game_text(label, words);
-        log("dev: met probe: %s %016llX in game %d name %08X known %d%d%d%d label %08X \"%s\"", c.name,
-            static_cast<unsigned long long>(c.model), model_in_game(c.model) ? 1 : 0, name,
-            name_discovered(0, name) ? 1 : 0, name_discovered(1, name) ? 1 : 0, name_discovered(2, name) ? 1 : 0,
-            name_discovered(3, name) ? 1 : 0, label, words.c_str());
-    }
+    std::vector<EntityHandle> peds;
+    nearby_peds(player, peds);
+    for (const EntityHandle& ped : peds)
+        for (int kind_in = 0; kind_in < 2; ++kind_in) {
+            int kind = kind_in;
+            const uint32_t name = discoverable_name_of_entity(ped, kind);
+            probe_line("ped near", model_of_entity(ped), name, kind_in, kind);
+        }
+    for (const Person& p : g_met.people)
+        probe_line(p.model_name, p.model, p.name, p.kind, p.kind);
 }
 
 } // namespace
 
-void met_characters_tick(bool loading)
+void met_characters_tick(EntityHandle player, bool loading)
 {
     if (!discovery_calls_ready())
         return;
@@ -176,11 +239,13 @@ void met_characters_tick(bool loading)
             p.met = false;
         return;
     }
-    probe_if_asked();
-    if (!built())
+    probe_if_asked(player);
+    if (!built()) {
         build_some();
-    else
-        check_one();
+        return;
+    }
+    learn_names_nearby(player);
+    check_one();
 }
 
 std::vector<PlayAsPerson> play_as_people()
