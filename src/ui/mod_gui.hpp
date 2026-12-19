@@ -139,5 +139,13 @@ bool gui_shows_game_middle();
 // game's width / height
 double gui_middle_share();
 double gui_aspect();
+// Any thread, while the middle shows the game: how the player turns the view round the character and moves it
+// nearer (each -1 .. 1, this frame): Z / C and Q / E, or the right stick
+struct GuiStageInput {
+    float turn = 0, zoom = 0;
+};
+GuiStageInput gui_stage_input();
+// How dark the sides of the menu are: 0 light, 1 normal, 2 dark
+void gui_set_shade(int level);
 
 } // namespace extshops
