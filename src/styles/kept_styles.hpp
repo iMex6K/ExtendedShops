@@ -363,16 +363,26 @@ bool random_look_on();
 std::string play_as_name(uint32_t model);
 // The lead of `model` gets its own face and body back at the next dressing; false when it plays as itself.
 bool play_as_stop(uint32_t model);
+// Another mod gives the leads their look itself (Modmee): playing as a character through this mod rests.
+bool play_as_rests();
 
-// A character a lead can play as (kept_styles_met.cpp): its model, the name the game shows for it, its body, and
-// whether it can be played now (met in this save, or play_as_met_only is off). Script thread; the list is built a
-// moment after the game start and is empty before.
+// A character the PLAY AS page of the mod menu lists (kept_styles_met.cpp): its model, the name the game shows for it,
+// its body, and whether it can be picked now (met in this save, or play_as_met_only is off). The list is built a moment
+// after the game start and is empty before.
 struct PlayAsPerson {
-    uint64_t model;
+    uint64_t model = 0; // 64-bit model hash
     std::string name;
-    bool female;
-    bool met;
+    bool female = false;
+    bool met = false;
 };
 std::vector<PlayAsPerson> play_as_people();
+// The name the list gives a character, "" when it is not listed.
+std::string play_as_person_name(uint64_t model);
+
+// Script thread (kept_styles_play_as_pick.cpp). The PLAY AS page picked `character`: once the game runs and no
+// dressing or shop is busy, a ped of it is made that nobody sees, its look is read and the lead plays as it from the
+// next dressing on. A pick while one runs takes its place.
+void play_as_pick(uint64_t character, const std::string& name);
+uint64_t play_as_picking(); // the character being picked now, 0 when none
 
 } // namespace extshops
