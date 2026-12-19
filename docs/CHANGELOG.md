@@ -94,7 +94,7 @@ Restart needed: yes
 ### Mod Menu
 
 - <details><summary>Immersive: play only as characters you have met</summary>
-  <sub><i>The list grows with the story; "New face found" names each new one. Ini switch play_as_met_only.</i></sub>
+  <sub><i>The list grows with the story; a message names each new playable character you meet. Ini switch play_as_met_only.</i></sub>
   </details>
 - <details><summary>Menu shows the game in the middle, pages on the left</summary>
   <sub><i>Pages in a bar on the left, the game visible in the middle, help for each row at the bottom right, Roboto
