@@ -27,8 +27,9 @@ Restart needed: yes
   double click on esconvert.exe) opens it later. Starting the game meanwhile is fine: it takes over where fitting
   stopped.</i></sub>
   </details>
-- <details><summary>Quick styles are fitted first, time left shown</summary>
-  <sub><i>Quick styles first, so many are ready early; the game's message shows a spinner and the time left.</i></sub>
+- <details><summary>Worn and looked-at styles are fitted first</summary>
+  <sub><i>Styles you wear or look at in a shop are fitted in a few seconds, then the quick ones. Fitting pauses while
+  you are in a shop. The game's message shows a spinner and the time left.</i></sub>
   </details>
 - <details><summary>Styles are fitted to faces from other mods</summary>
   <sub><i>The mod asks once whether to fit the styles to a new face, then fits them in the background; each style is
@@ -48,6 +49,11 @@ Restart needed: yes
 
 ### Shops
 
+- <details><summary>Optional pictures of NPC styles on their tiles (test, off by default)</summary>
+  <sub><i>Setting "Pictures of NPC styles on their tiles": the tile shows a picture of the style on your character
+  instead of the logo. The mod menu can take a whole tab's pictures. Needs the game in a window or borderless
+  window.</i></sub>
+  </details>
 - <details><summary>Added the brows and lashes of all NPCs at the barber</summary>
   <sub><i>At the barber: the make-up tab Brow Makeup is now Brows, and the Brows and Lashes tabs hold them beside the
   brow and lash make-ups. One brows and one lashes are worn at a time; those made for Lucia show Jason's own on him
@@ -58,7 +64,7 @@ Restart needed: yes
   </details>
 - <details><summary>NPC grillz shown with the grill camera, colours per character</summary>
   <sub><i>NPC grillz show the open mouth with the grill camera. Grill colours list only the designs of the character
-  played. A recoloured grill shows its set and colour, an NPC grill just its name. NPC Grillz 12 is gone (same as
+  played. Every grill shows its own name and its set. NPC Grillz 12 is gone (same as
   Beige Bejeweled).</i></sub>
   </details>
 - <details><summary>Notices while a style loads or is not fitted yet</summary>
@@ -174,7 +180,8 @@ Restart needed: yes
   - Fixed "game folder not found" when the runner sits inside the game folder (e.g. LarpCity)
   - <details><summary>Fixed fitting not finishing</summary>
     <sub><i>The same styles were fitted again at every start; the counter could pass the total; two runs could start
-    at once (a run that stands still is now restarted).</i></sub>
+    at once. A fitting that stands still for 15 minutes is started again, also in the converter and for other mods'
+    faces.</i></sub>
     </details>
   - Fixed the fitted files' folders growing with every run
 - **Other mods**

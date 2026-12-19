@@ -48,12 +48,17 @@ struct ConvertProgress {
     unsigned work_done = 0;
     unsigned work_total = 0;
 };
-// The progress of the run in the converter folder `dir`
+// The progress of the run in the converter folder `dir`. `done` never comes back above `total` (a converter of
+// 1.2.1 wrote 2702 of 2564), so every place that shows it shows at most "x of x".
 bool read_convert_progress(const std::wstring& dir, ConvertProgress& p);
 
 // Once a run has ended: drops the lines for missing files (kit 0) and repeated models from convert_priority.txt.
 // Returns a line for the log, empty when nothing changed.
 std::string compact_priority_list(const std::wstring& dir);
+// The bytes of the reported styles (kit not 0) at the top of convert_priority.txt: a run fitted them when they were
+// reported, so the short runs of a new session start behind them (esconvert --prio-from). 1.2.2-dev.2091.
+long long reported_lines_bytes(const std::wstring& dir);
+long long file_bytes(const std::wstring& path); // 0 when it is not there
 
 // What a converter folder holds: nothing fitted yet, a run cut off, an older fit, or fitted
 enum class FitState { kNone, kCutOff, kOlder, kFitted };
@@ -84,6 +89,21 @@ private:
     std::vector<Sample> samples_;
     unsigned total_ = 0;
 };
+// A run whose progress line has not changed for kStallSeconds stands still (a hanging converter): the game and the
+// converter window end it and start it again (it goes on where it stopped), a few times at most.
+inline constexpr double kStallSeconds = 15.0 * 60.0;
+class StallWatch {
+public:
+    // true once the progress (`have` false: no line yet) has stayed the same for kStallSeconds up to `now`
+    bool stood_still(double now, bool have, const ConvertProgress& p);
+    // a new run: the time starts again
+    void clear() { last_.clear(); }
+
+private:
+    std::string last_;
+    double since_ = 0.0;
+};
+
 // "About 25 minutes left", "Less than a minute left", "About 1 h 20 min left"; empty for -1
 std::wstring time_left_text(double seconds);
 

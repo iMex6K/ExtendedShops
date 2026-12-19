@@ -100,6 +100,8 @@ bool read_convert_progress(const std::wstring& dir, ConvertProgress& p)
     p.current = n >= 5 && strcmp(c, "-") != 0 ? c : "";
     if (n < 7)
         p.work_done = p.work_total = 0;
+    if (p.done > p.total)
+        p.done = p.total;
     return n >= 4;
 }
 
@@ -134,6 +136,33 @@ std::string compact_priority_list(const std::wstring& dir)
     }
     return "list of styles to fit first: " + std::to_string(dropped) + " lines done, " + std::to_string(keep.size()) +
            " reported styles kept";
+}
+
+long long reported_lines_bytes(const std::wstring& dir)
+{
+    FILE* f = _wfopen((dir + L"convert_priority.txt").c_str(), L"rb");
+    if (!f)
+        return 0;
+    long long bytes = 0;
+    char line[128];
+    while (fgets(line, sizeof line, f)) {
+        unsigned long long model = 0;
+        unsigned kit = 0;
+        const size_t n = strlen(line);
+        if (n == 0 || line[n - 1] != '\n' || sscanf(line, "%llx %x", &model, &kit) != 2 || kit == 0)
+            break;
+        bytes += static_cast<long long>(n);
+    }
+    fclose(f);
+    return bytes;
+}
+
+long long file_bytes(const std::wstring& path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA a{};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a))
+        return 0;
+    return (static_cast<long long>(a.nFileSizeHigh) << 32) | a.nFileSizeLow;
 }
 
 FitStatus read_fit_status(const std::wstring& dir)
@@ -198,6 +227,20 @@ double TimeLeft::seconds_left() const
         return -1.0;
     const double per_second = (b.done - a.done) / span;
     return (total_ - b.done) / per_second;
+}
+
+bool StallWatch::stood_still(double now, bool have, const ConvertProgress& p)
+{
+    // what moves while a run works: parts done, bytes written, state, the part under way, work done
+    const std::string line = have ? std::to_string(p.done) + " " + std::to_string(p.bytes) + " " + p.state + " " +
+                                        p.current + " " + std::to_string(p.work_done)
+                                  : std::string("-");
+    if (line != last_ || last_.empty()) {
+        last_ = line;
+        since_ = now;
+        return false;
+    }
+    return now - since_ >= kStallSeconds;
 }
 
 std::wstring time_left_text(double seconds)

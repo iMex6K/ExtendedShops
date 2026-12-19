@@ -43,6 +43,7 @@ struct RuleSettings {
     bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
     bool mod_symbol = false;           // NPC style tiles: symbol.png laid over the logo (bottom right corner)
     bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder
+    bool style_pictures = false;       // test: pictures of the styles taken in the shops on their tiles
     bool npc_tab = true;               // NPC hairstyles in a tab of their own instead of the Special tab
     bool hair_variants_tab = true;     // NPC hairstyles sharing a game hairstyle's 3D model in a tab of their own
     bool hair_variant_native = true;   // The game's own variant groups (menu tree) for those tiles
@@ -54,6 +55,7 @@ struct RuleSettings {
     bool piercing_metal = true;        // NPC piercings without a metal get silver (else the shop shows them black)
     bool remove_all_tiles = true;      // the studios' remove entries hold a second tile for every tattoo / piercing
     bool book_npc_styles = true;       // a bought NPC style goes into the inventory (item_tables.cpp)
+    bool play_as_body = true;          // playing as another character takes its body shape and height too
     bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)
     bool npc_outfits = true;           // keep an outfit of every NPC model loaded that brings NPC styles
     bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos

@@ -56,6 +56,11 @@ constexpr Switch kSwitches[] = {
     {L"logo", nullptr, &RuleSettings::logo,
      "1: the tiles of NPC styles, which have no picture in the game, show logo.png from this folder (PNG, at most\n"
      ";    512 x 512; a changed file is used from the next game start)."},
+    {L"style_pictures", nullptr, &RuleSettings::style_pictures,
+     "1 (test): the mod takes a picture of an NPC style while the shop shows it on its character (fitted, after a\n"
+     ";    moment) and shows it on the style's tile from then on, in place of the logo. Pictures are kept per\n"
+     ";    character in cache\\pictures\\ (about 30 KB each). The mod's menu can step through a shop tab to take\n"
+     ";    all of its pictures."},
     {L"mod_symbol", nullptr, &RuleSettings::mod_symbol,
      "1: with the logo on, symbol.png from this folder is laid over the logo's bottom right corner (a changed file\n"
      ";    is used from the next game start). The game's own yellow tag is drawn at the same place."},
@@ -101,6 +106,9 @@ constexpr Switch kSwitches[] = {
     {L"redress_after_load", nullptr, &RuleSettings::redress_after_load,
      "1: the mod also remembers bought NPC styles itself (data\\KeptStyles.txt) and puts them back on after a saved\n"
      ";    game was loaded."},
+    {L"play_as_body", nullptr, &RuleSettings::play_as_body,
+     "1: a lead that plays as another character takes its body shape and height too, and the clothes are fitted to\n"
+     ";    that body. 0: only its face and skin."},
     {L"npc_outfits", nullptr, &RuleSettings::npc_outfits,
      "1: loads one outfit of an NPC model when a style it holds is shown in a shop or worn (the game only has\n"
      ";    such a style while an NPC outfit with it is loaded). 0: only what face_tattoos asks."},

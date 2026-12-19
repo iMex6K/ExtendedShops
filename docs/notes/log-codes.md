@@ -21,6 +21,8 @@ The same table is in `src/game/log_codes.hpp`.
 | `SHOP-W03` | the shop menu could not be moved off a tile | end of the list both ways | `src/styles/hair_variants.cpp` |
 | `SHOP-W04` | NPC styles were left out of a shop row: their kind does not match the game's items of their kit category | a style filed under the wrong group, or a kit category the mod reads wrong | `src/shop/native_hooks_lists.cpp` |
 | `SHOP-W05` | a purchase the shop started without a press of the player was refused | the game's menu took a confirm right after the mod's own menu keys or the click that brought the window back | `src/shop/native_aliases.cpp` |
+| `SHOP-W06` | style pictures: the game's window read as one colour, no more pictures this session | the game in exclusive full screen or minimised | `src/styles/style_picture_capture.cpp` |
+| `SHOP-W07` | style pictures: a picture could not be put into the game's picture store | the game's texture code or memory | `src/shop/style_pictures.cpp` |
 | `STYL-W01` | kept NPC styles could not be put back on after a load | the character was not ready or the kits were not loaded in time | `src/styles/kept_styles.cpp` |
 | `STYL-W02` | the game's purchase record type was not found | first start without a shop visit yet | `src/styles/kept_styles.cpp` |
 | `STYL-W03` | older NPC make-ups or nails could not be used up | the inventory did not answer | `src/styles/kept_styles.cpp` |
@@ -45,6 +47,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `CONV-W04` | esconvert stood still for 15 minutes and was ended (started again up to twice a session) | a damaged game file, a blocked disk or a converter bug: send convert_errors.txt | `src/fit/convert.cpp` |
 | `CONV-W05` | fitting styles to a face another mod gave the lead stopped with an error: the normal set stays (not tried again this session) | see convert_errors.txt in `converter\faces\<head kit>\` | `src/fit/face_sets.cpp` |
 | `CONV-W06` | fitting the lead's clothes to another body stopped with an error (playing as a big-body character; the garments of that run show without a fitted copy) | see convert_errors.txt in `converter\converted\body\` | `src/fit/copies_body.cpp` |
+| `CONV-W07` | fitting styles to a face stood still for 15 minutes and was ended (not started again this session; its row in the mod's menu starts it again) | a damaged game file, a blocked disk or a converter bug: send convert_errors.txt in `converter\faces\<head kit>\` | `src/fit/face_sets.cpp` |
 | `FIT-E01` | the game cannot open a converted file: the game's own model is used for it | the file is damaged or was deleted while the game ran | `src/fit/body_fit_guard.cpp` |
 | `FIT-W01` | converted styles are off for this version: the last session crashed while a converted file was loading | a crash while the game loaded a converted file (up to 30 s after the mod switched one on, or inside one of the mod's converted-file hooks), or two sessions in a row that ended without a close or crash the mod saw | `src/plugin/plugin_main.cpp` |
 | `FIT-W02` | the game's file opening (CreateFileW, else CreateFile2) was not found: converted files are checked with Windows' own CreateFileW | a runner that loads the game in another way | `src/fit/body_fit_guard.cpp` |
