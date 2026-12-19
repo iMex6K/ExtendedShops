@@ -219,3 +219,20 @@ before that build.
   visit (dev.2235 to dev.2311).
 - Not known yet: what sets a character's voice. Not tried yet: a character switch, a respawn, a big male body.
 
+## Characters the player has met (2026-12-19, 1.2.2-dev.2371, not yet tried in the game)
+
+- The game has its own "identity discovery": names the player has learnt, kept in the save. The scripts mark a story
+  character when it is introduced (shared.cs `func_08A92C`): `_GET_PERSCHAR_MODEL_NAME`, then
+  `PLAYER::_GET_DISCOVERABLE_NAME_HASH_FOR_CHARACTER(model, 0, perschar)` and
+  `PLAYER::_SET_PLAYER_HAS_DISCOVERED_CHARACTER_NAME_SP(GET_PLAYER_INDEX(), 0, name, 0, 0)`. The second argument is
+  the kind of name: 0 for characters (the native script passes 3 for vehicles, and reads it for an entity with
+  `GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY(entity, &kind)`).
+- Reading it: `PLAYER::_GET_DISCOVERABLE_NAME_HASH_FOR_MODEL(model)` (handler `0x3C09650`) gives the name hash,
+  `PLAYER::_GET_HAS_PLAYER_DISCOVERED_CHARACTER_NAME_SP(player, kind, name)` (`0x44FF7A0`) whether it is known,
+  `PLAYER::_GET_DISCOVERABLE_LINKED_NAME_HASH(name)` (`0x3C1AD50`) the text label the HUD shows for it (shared.cs
+  `func_367C47`). Code: `src/game/discovery_calls.cpp`, `src/styles/kept_styles_met.cpp`.
+- Model names of story characters are `cs_<name>` (`cs_vicki` = `63073D1EE4A0783A`, `cs_raina_koleva` =
+  `95FDE9269319160E`). `tools/gen_play_as_people.py` guesses them from the NPC model table and from the style models
+  of named characters (`cs_vicki_hairbun_fr1_...`); a guess the game does not have (`STREAMING::IS_MODEL_IN_CDIMAGE`)
+  or that has no discoverable name is left out at run time. Research: [met probe](../met-probe.md).
+

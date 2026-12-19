@@ -174,6 +174,7 @@ install:
 | **Prices** | an NPC style costs what the game's own style it is based on costs | like Immersive | NPC styles are free |
 | **Shop spread** | like in the original game, each shop sells its own fixed part, so it pays to visit other shops | every shop sells everything | every shop sells everything |
 | **Fitted to your body** | converted from your game files, once, in the background | converted | not converted: no extra disk space, but more hairstyles, piercings and grillz float or sit in the wrong place |
+| **Play as** | only characters you have met | every character | every character |
 
 **Custom** walks you through every setting instead. Nothing is final: switch presets or single settings any time in
 the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Every switch is listed under
@@ -485,6 +486,7 @@ Changes in the ini are read at the next game start.
 | `npc_tiles_always` | 1 | The shop menus list every NPC style from the start, also while its NPC outfit is not loaded yet; the outfit is loaded when the tile is shown |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `play_as_body` | 1 | A lead that plays as another character takes its body shape and height too, and the clothes are fitted to that body; 0: only its face and skin |
+| `play_as_met_only` | 0 (1 with Immersive) | A lead can only play as characters you have already met in this save; the list grows with the story, and a message says **New face found** with the name. 0: every character |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
 | `remove_entry` | 1 | Menu entries that take the mod's styles off the current character again, one at the barbers (tiles for hairstyles, beards, make-up with brows) and three in the tattoo studios (tattoos, piercings, grillz) |
 | `remove_all_tiles` | 1 | With `remove_entry`: **Remove Mod Tattoos** and **Remove Mod Piercings** get a second tile that takes off every tattoo or piercing, the game's own too (they stay in your inventory) |

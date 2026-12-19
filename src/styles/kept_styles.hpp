@@ -58,6 +58,7 @@ struct KeptStylesOptions {
     bool play_as_body = true;  // playing as another character takes its body shape and height too
     // [Developer] play_as_beside_modmee: playing as a character works although Modmee is loaded (test machines)
     bool play_as_beside_modmee = false;
+    bool play_as_met_only = false; // only characters the player has met can be played (preset Immersive)
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
@@ -362,5 +363,16 @@ bool random_look_on();
 std::string play_as_name(uint32_t model);
 // The lead of `model` gets its own face and body back at the next dressing; false when it plays as itself.
 bool play_as_stop(uint32_t model);
+
+// A character a lead can play as (kept_styles_met.cpp): its model, the name the game shows for it, its body, and
+// whether it can be played now (met in this save, or play_as_met_only is off). Script thread; the list is built a
+// moment after the game start and is empty before.
+struct PlayAsPerson {
+    uint64_t model;
+    std::string name;
+    bool female;
+    bool met;
+};
+std::vector<PlayAsPerson> play_as_people();
 
 } // namespace extshops
