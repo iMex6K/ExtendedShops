@@ -100,6 +100,7 @@ Fn game_fn(Fn hooked, uint32_t rva)
 std::atomic<uint32_t> g_lead_marker{0};
 std::atomic<int> g_lead_body{0};
 std::atomic<bool> g_body_copy_missing{false}; // a look of the lead's big body held a model without a copy
+std::atomic<bool> g_body_copy_waited{false};  // ... or one whose copy was listed and not registered yet
 // The lead plays as a character (copies_set_lead_aliases): a look that asks for one of the lead's own face or body
 // kits gets the character's kit object in its place. The look's list and the save keep the lead's own kits.
 SafeMutex g_alias_mutex;
@@ -722,8 +723,12 @@ uint32_t own_kit_for(const CopyList& list, uint32_t store, uint32_t kit, int rig
         std::lock_guard<SafeMutex> g(g_own_mutex);
         made = own_record_locked(list, store, kit, rig, 0, &waiting) != nullptr;
     }
-    if (waiting)
+    if (waiting) {
         note_kit_waiting(kit, rig);
+        // a look of the big body drew the game's own garment: play as builds it anew once the copy is registered
+        if (rig > 2)
+            g_body_copy_waited.store(true, std::memory_order_relaxed);
+    }
     if (tell_kit_outcome(kit, rig, made, waiting))
         tell_kit_parts(list, store, kit, rig);
     return made ? own_kit_hash(kit, rig) : 0;
@@ -1172,6 +1177,8 @@ uint32_t copies_game_kit_of(uint32_t kit)
 }
 
 bool copies_take_body_copy_missing() { return copies_parts::g_body_copy_missing.exchange(false); }
+
+bool copies_take_body_copy_waited() { return copies_parts::g_body_copy_waited.exchange(false); }
 
 void copies_set_lead_body(uint32_t marker_kit, int body)
 {

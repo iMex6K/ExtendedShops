@@ -429,6 +429,35 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
     return changed;
 }
 
+namespace {
+
+// A look of the big body drew a garment as the game's own model because its copy was listed and not registered yet
+// (the first look after a start, a reload or a keep): true once, a moment later, to build the look anew. At most
+// three times a minute, so a copy that never registers cannot dress the lead in a loop.
+bool redress_for_registered_copies(uint32_t model)
+{
+    constexpr uint64_t kWaitMs = 1500, kWindowMs = 60000;
+    constexpr int kMostPerWindow = 3;
+    static uint64_t due_at = 0, window_from = 0;
+    static int in_window = 0;
+    const uint64_t now = GetTickCount64();
+    if (copies_take_body_copy_waited() && !due_at)
+        due_at = now + kWaitMs;
+    if (!due_at || now < due_at || g_state != Dress::Idle || g_dressing.load() || shop_menu_open())
+        return false;
+    due_at = 0;
+    const Played* p = played(model);
+    if (!p || !p->big_body || p->leaving)
+        return false;
+    if (now - window_from > kWindowMs) {
+        window_from = now;
+        in_window = 0;
+    }
+    return ++in_window <= kMostPerWindow;
+}
+
+} // namespace
+
 uint8_t played_character_face_parts(uint32_t)
 {
     return 0; // the look holds the lead's own lashes and brows: they are fitted to the styles like anyone's
@@ -617,6 +646,8 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
     if (g_state == Dress::Idle && !g_dressing.load() && !shop_menu_open() && copies_take_body_fit_ended() &&
         played(model))
         ask_for_dressing("play as: clothes were fitted");
+    if (redress_for_registered_copies(model))
+        ask_for_dressing("play as: fitted clothes were registered");
     if (!g_settle_at || GetTickCount64() < g_settle_at)
         return;
     g_settle_at = 0;

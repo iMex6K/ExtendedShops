@@ -81,6 +81,9 @@ bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string&
 // True once after a look of the lead's big body was built with a garment that has no copy for that body (drawn in
 // the lead's own shape meanwhile): the worn clothes are to be fitted. Any thread.
 bool copies_take_body_copy_missing();
+// True once after a look of a big body held a garment whose copy was listed and not registered yet (it drew the
+// game's own model): the look is built anew a moment later, when the tick has registered the copy.
+bool copies_take_body_copy_waited();
 // A body kit of the big body type (its torso model is the big female or male body's): 3 fb1, 4 mb1, else 0.
 int copies_big_body_of_kit(uint32_t kit);
 // True once after a run of copies_fit_clothes_for_body ended with new copies: the lead's look is to be built anew, so
