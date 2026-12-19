@@ -208,6 +208,12 @@ before that build.
   copy after a hot reload can map the own hashes worn back to their kits.
 - A character's kits leave the kit store with its last ped: `npc_outfit_hold_model` holds the model's first outfit
   while the character is played.
+- An own kit a look or a save still names must always be answered: when nothing of the mod draws it any more
+  (converted styles off, no character played any more, the character's kit out of the store) the lookup answers the
+  game kit's record under the own name (`plain_own_record_locked`, log line "still named ... drawn as the game's
+  kit"). Unanswered, the part was left out: after a respawn as Cal the lead was not drawn at all, also after going
+  back and a restart (dev.2821, 2026-12-19). Records the mod makes from a game record copy its parts array: the
+  store frees it when the kit leaves.
 - The mark of a big body in a look is the lead's own torso kit. The game swaps a look's entry to the own hash once
   its kit object is made, so the mark is looked for under both hashes (`rig_of_look`); with the game hash alone every
   garment made after the torso was drawn unconverted (holes at the straps and the back).
@@ -217,7 +223,20 @@ before that build.
   registered the look is built anew (`redress_for_registered_copies`, at most three times a minute).
 - The body controls stay after one write: seen over a load, a teleport, a hot reload, a barber and a tattoo studio
   visit (dev.2235 to dev.2311).
+- Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
+  data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
+  The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then
+  `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT`), and the look names own kits (the shop preview log of 2026-12-19
+  08:44 showed `310B9A72` / `6C6B1AE4` = Lucia's head and torso under the big female body's bits): both copy natives
+  are hooked and the own kits of playing as someone go back to the game's kits there. Not checked in the game yet:
+  whether the game also writes the stored outfit another way (`PERSCHAR::_UPDATE_PERSCHAR_FROM_PED`).
 - Not known yet: what sets a character's voice. Not tried yet: a character switch, a respawn, a big male body.
+
+- The copies hooks inside a look build run for every kit object of every look, on the game's build threads, several
+  at once. While a lead played as someone, each one asked `VirtualQuery` a few times (through `readable()`) under a
+  lock of the mod: every look build took about a second and the game ran at 0 to 6 frames a second on Vodka and CNF
+  (2026-12-19, found by sampling the build threads' stacks, dev.3106). Code there reads through
+  `readable_remembered()` and holds no lock while it reads the game's memory.
 
 ## Characters the player has met (2026-12-19, 1.2.2-dev.2371 to dev.2581)
 
@@ -238,4 +257,3 @@ before that build.
   `95FDE9269319160E`). `tools/gen_play_as_people.py` guesses them from the NPC model table and from the style models
   of named characters (`cs_vicki_hairbun_fr1_...`); a guess the game does not have (`STREAMING::IS_MODEL_IN_CDIMAGE`)
   is left out at run time (79 of 117 are in the game). Research: [met probe](../met-probe.md).
-

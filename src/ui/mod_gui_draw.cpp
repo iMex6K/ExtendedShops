@@ -35,6 +35,7 @@ using namespace look;
 
 struct Keys {
     std::wstring move, change, select, close, column;
+    std::wstring turn, hide; // the character in the middle: turn the view round them, hide the menu (dev.2781)
 };
 
 Keys keys_for(InputDevice d, PadKind p)
@@ -46,14 +47,20 @@ Keys keys_for(InputDevice d, PadKind p)
         k.select = L"Enter";
         k.close = L"Esc";
         k.column = L"Tab";
+        k.turn = L"Z C";
+        k.hide = L"H";
     } else if (p == PadKind::PlayStation) {
         k.select = L"\x2715";
         k.close = L"\x25CB";
         k.column = L"\x25A1";
+        k.turn = L"R";
+        k.hide = L"\x25B3";
     } else {
         k.select = L"A";
         k.close = L"B";
         k.column = L"X";
+        k.turn = L"RS";
+        k.hide = L"Y";
     }
     return k;
 }
@@ -86,8 +93,9 @@ const wchar_t* const kTips[] = {
 };
 constexpr int kTipCount = static_cast<int>(sizeof kTips / sizeof kTips[0]);
 constexpr ULONGLONG kTipMs = 9000;
-// The shade laid over the game around the mod menu's middle (dev.2001, the draft's rgba(10, 9, 20))
-constexpr COLORREF kShade = RGB(0x0A, 0x09, 0x14);
+// The shade laid over the game around the mod menu's middle (dev.2001, the draft's rgba(10, 9, 20); dev.2411 less
+// violet, Nico: the colours beside the middle were too strong)
+constexpr COLORREF kShade = RGB(0x08, 0x08, 0x0D);
 // Around a popup the game shows through: the mod's ground over it at this alpha (0..255), dark enough to read the card
 constexpr int kGameShowsThroughAlpha = 110;
 
@@ -164,8 +172,9 @@ PageLayout page_layout_for(int W, int H)
     l.help_y = H - u * 104 / 10 - l.help_h;
     l.left_bottom = l.foot_y - u * 3;
     l.right_bottom = l.help_y - u * 2;
-    l.clear_lo = l.left_x + l.left_w + u * 9;
-    l.clear_hi = l.right_x - u * 12;
+    // dev.2552 (Nico 2026-12-19: the gradient on the left was much too short): long soft edges into the middle
+    l.clear_lo = l.left_x + l.left_w + u * 20;
+    l.clear_hi = l.right_x - u * 14;
     return l;
 }
 
@@ -227,19 +236,22 @@ void draw_bar(Canvas& c, const State& s, const PageLayout& l)
     c.art(kGuiArtLogo, l.bar_x - u * 8 / 10, l.logo_y, lw, lh, g_logo);
     int y = l.logo_y + lh + u * 26 / 10;
     const int w = l.bar_w - l.bar_x - u * 3;
+    // dev.3092 (Nico 2026-12-19: hover != active, and one must see whether the cursor is in the bar or the page): the
+    // page under the bar's cursor on the white bar with a pink edge; the open page a pink edge and white letters only
     for (size_t i = 0; i < s.pages.size(); ++i) {
-        const bool on = static_cast<int>(i) == s.page;
-        if (on) {
+        const bool hover = s.in_bar && static_cast<int>(i) == s.bar_cursor;
+        const bool active = static_cast<int>(i) == s.page;
+        const bool on = hover;
+        if (hover)
             c.selected_bar(l.bar_x, y, w, l.nav_h);
-            if (s.in_bar) // the cursor is in the bar: a pink edge, as on a row being changed
-                c.fill(l.bar_x, y, std::max(3, u * 4 / 10), l.nav_h, kAccent);
-        }
-        HFONT f = c.label_font(on ? 20 : 19);
+        if (hover || active)
+            c.fill(l.bar_x, y, std::max(3, u * 4 / 10), l.nav_h, kAccent);
+        HFONT f = c.label_font(hover || active ? 20 : 19);
         std::wstring name = upper(wide(s.pages[i].name));
         if (s.setup)
             name = std::to_wstring(i + 1) + L"  " + name;
         const SIZE ns = c.measure(f, name);
-        c.text(f, on ? kInk : kDim, l.bar_x + u * 16 / 10, y + (l.nav_h - ns.cy) / 2, name);
+        c.text(f, on ? kInk : active ? kWhite : kDim, l.bar_x + u * 16 / 10, y + (l.nav_h - ns.cy) / 2, name);
         y += l.nav_h + l.nav_gap;
     }
     HFONT vf = c.text_font(13, FW_NORMAL);
@@ -314,7 +326,7 @@ int text_row_height(Canvas& c, const std::wstring& t, int w)
            u * 2 / 3;
 }
 
-void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
+void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h, bool editing = false)
 {
     const int u = c.u();
     const std::wstring label = wide(r.label);
@@ -336,12 +348,22 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
         // state) stands before the arrow
         if (sel)
             c.selected_bar(x, y, w, h);
-        HFONT f = c.text_font(18, FW_NORMAL), af = c.text_font(20, FW_NORMAL), vf = c.text_font(15, FW_NORMAL);
+        else if (r.active)
+            c.fill(x, y, w, h, RGB(0x2C, 0x2D, 0x3A));
+        if (r.active)
+            c.fill(x, y, std::max(4, u * 6 / 10), h, kAccent);
+        HFONT f = c.text_font(18, r.active ? FW_BOLD : FW_NORMAL), af = c.text_font(20, FW_NORMAL),
+              vf = c.text_font(15, FW_NORMAL);
         const SIZE as = c.measure(af, L"\x203A");
         const int right = x + w - u * 18 / 10;
         c.text(af, sel ? kInk : kDim, right - as.cx, cy - as.cy / 2, L"\x203A");
         int end = right - as.cx - u;
-        if (!r.value.empty()) {
+        if (r.active) {
+            const int chip_h = c.measure(c.text_font(11, FW_BOLD), L"X").cy + u * 4 / 10;
+            const int cw = c.chip(0, 0, L"ACTIVE", kWhite, kAccent, 11, false);
+            c.chip(end - cw, cy - chip_h / 2, L"ACTIVE", sel ? kAccent : kWhite, sel ? kWhite : kAccent, 11);
+            end -= cw + u;
+        } else if (!r.value.empty()) {
             const std::wstring v = c.fitted(vf, wide(r.value), w / 3);
             const SIZE vs = c.measure(vf, v);
             c.text(vf, sel ? kInk : kDim, end - vs.cx, cy - vs.cy / 2, v);
@@ -354,10 +376,14 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
     default:
         break;
     }
-    if (sel)
+    // dev.3092 (Nico 2026-12-19: a choice being changed must look different from the cursor): a pink row with white
+    // letters while left / right change it
+    if (editing)
+        c.fill(x, y, w, h, kAccent);
+    else if (sel)
         c.selected_bar(x, y, w, h);
     const bool quiet = r.kind == GuiKind::Info || r.kind == GuiKind::Progress;
-    const COLORREF ink = sel ? kInk : (quiet ? kText2 : kText);
+    const COLORREF ink = editing ? kWhite : sel ? kInk : (quiet ? kText2 : kText);
     const int lx = x + u * 2, right = x + w - u * 2;
     // A label and the value beside it share the row: when both do not fit, both get smaller, step by step, before
     // anything is cut (1.1.3-dev.463: "306 fitted, ..." lost its size beside a long label)
@@ -397,9 +423,9 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
         const SIZE as = c.measure(af, L"\x203A");
         const int arrow_w = as.cx + u;
         const int rb = right, lb = rb - arrow_w * 2 - vw;
-        c.text(af, sel ? kInk : kDim, lb, cy - as.cy / 2, L"\x2039");
-        c.text(af, sel ? kInk : kDim, rb - as.cx, cy - as.cy / 2, L"\x203A");
-        c.text(vf, sel ? kInk : kText2, lb + arrow_w + (vw - vs.cx) / 2, cy - vs.cy / 2, v);
+        c.text(af, editing ? kWhite : sel ? kInk : kDim, lb, cy - as.cy / 2, L"\x2039");
+        c.text(af, editing ? kWhite : sel ? kInk : kDim, rb - as.cx, cy - as.cy / 2, L"\x203A");
+        c.text(vf, editing ? kWhite : sel ? kInk : kText2, lb + arrow_w + (vw - vs.cx) / 2, cy - vs.cy / 2, v);
         c.text(lf, ink, lx, cy - ls.cy / 2, c.fitted(lf, label, lb - u - lx));
         return;
     }
@@ -428,22 +454,36 @@ void draw_cards(Canvas& c, const State& s, const GuiRow& r, int x, int y, int w,
     HFONT nf = c.label_font(30), lf = c.text_font(15, FW_NORMAL);
     for (int i = 0; i < n; ++i) {
         const GuiCard& card = r.cards[i];
-        const bool on = i == pick;
+        const bool on = i == pick && !s.in_bar;
         const int ry = y + i * rh;
+        // (Nico 2026-12-19: the cursor must not replace the preset in use, only light it up; no pink
+        // plate): the preset in use is a grey plate with a pink edge and the ACTIVE chip; the cursor lights whatever
+        // plate is there and draws a white frame round it, the pink edge stays
+        const int t = std::max(2, u * 2 / 10);
         if (on)
-            c.selected_bar(x, ry, w, rh);
+            c.fill(x, ry, w, rh, card.active ? RGB(0x4E, 0x4F, 0x62) : RGB(0x44, 0x45, 0x57));
+        else if (card.active)
+            c.fill(x, ry, w, rh, RGB(0x2C, 0x2D, 0x3A));
         else
             c.fill(x, ry + rh - std::max(1, u / 10), w, std::max(1, u / 10), RGB(0x2E, 0x2E, 0x38));
+        if (on) {
+            c.fill(x, ry, w, t, kWhite);
+            c.fill(x, ry + rh - t, w, t, kWhite);
+            c.fill(x + w - t, ry, t, rh, kWhite);
+        }
+        if (on || card.active)
+            c.fill(x, ry, std::max(4, u * 6 / 10), rh, card.active ? kAccent : kWhite);
         const int pic = std::clamp(card.picture, 0, 3);
         const int ph = rh - u / 2,
                   pw = ph * static_cast<int>(kGuiPresetPicWidth) / static_cast<int>(kGuiPresetPicHeight);
-        Picture& keep = g_presets[pic][on ? 0 : 1];
+        const bool coloured = on || card.active;
+        Picture& keep = g_presets[pic][coloured ? 0 : 1];
         if (keep.w != pw || keep.h != ph) {
             keep.w = pw;
             keep.h = ph;
             if (!decode_picture(kGuiPresetPics[pic], kGuiPresetPicSizes[pic], pw, ph, keep.px))
                 keep.px.clear();
-            else if (!on)
+            else if (!coloured)
                 for (size_t p = 0; p + 3 < keep.px.size(); p += 4) {
                     const uint8_t g = static_cast<uint8_t>(
                         (keep.px[p + 2] * 77 + keep.px[p + 1] * 150 + keep.px[p] * 29) * 85 / 25600);
@@ -457,18 +497,18 @@ void draw_cards(Canvas& c, const State& s, const GuiRow& r, int x, int y, int w,
         const SIZE ns = c.measure(nf, name);
         const int line_h = c.measure(lf, L"X").cy;
         int ty = ry + (rh - ns.cy - line_h - u / 2) / 2;
-        c.text(nf, on ? kInk : kWhite, tx, ty, name);
+        c.text(nf, kWhite, tx, ty, name);
         int chip_x = tx + ns.cx + u;
         const int chip_y = ty + (ns.cy - c.measure(c.text_font(11, FW_BOLD), L"X").cy) / 2;
         if (!card.badge.empty())
             chip_x += c.chip(chip_x, chip_y, upper(wide(card.badge)), kTeal, kInk, 11) + u / 2;
         if (card.active)
-            chip_x += c.chip(chip_x, chip_y, L"ACTIVE", kAccent, kWhite, 11) + u / 2;
+            chip_x += c.chip(chip_x, chip_y, L"ACTIVE", kWhite, kAccent, 11) + u / 2;
         if (!card.warning.empty())
-            c.chip(chip_x, chip_y, L"BROKEN STYLES", on ? RGB(0x9A, 0x5B, 0x0B) : kShade, kWarn, 11);
+            c.chip(chip_x, chip_y, L"BROKEN STYLES", kShade, kWarn, 11);
         ty += ns.cy + u / 2;
         const std::wstring line = card.bullets.empty() ? std::wstring() : wide(card.bullets[0]);
-        c.wrapped(lf, on ? RGB(0x3B, 0x38, 0x52) : kText2, RECT{tx, ty, x + w - u, ry + rh}, line);
+        c.wrapped(lf, on || card.active ? kText : kText2, RECT{tx, ty, x + w - u, ry + rh}, line);
     }
 }
 
@@ -507,11 +547,12 @@ const GuiRow* draw_list(Canvas& c, const State& s, const PageLayout& l, const Gu
                 break;
             }
             const int h = l.row_h * row_slots(s.page, i);
-            draw_row(c, r, sel, x, y, w, h);
+            const bool editing = sel && s.editing;
+            draw_row(c, r, sel, x, y, w, h, editing);
             if (!sel && r.kind != GuiKind::Section && r.kind != GuiKind::Text)
                 c.fill(x, y + h - std::max(1, u / 10), w, std::max(1, u / 10), RGB(0x2E, 0x2E, 0x38));
-            if (sel && s.editing && r.kind == GuiKind::Choice) // being changed: a pink edge on the left
-                c.fill(x, y, std::max(3, u * 4 / 10), h, kAccent);
+            if (sel && !editing) // dev.3092 (Nico: the cursor was too quiet): a pink edge beside the white bar
+                c.fill(x, y, std::max(4, u * 6 / 10), h, kAccent);
             y += h;
         }
         const int span_n = span.hi - span.lo;
@@ -530,19 +571,28 @@ const GuiRow* draw_list(Canvas& c, const State& s, const PageLayout& l, const Gu
 }
 
 // The explanation of the row under the cursor, in a box under the right column
-void draw_help(Canvas& c, const PageLayout& l, const GuiRow* selected, int card)
+void draw_help(Canvas& c, const State& s, const PageLayout& l, const GuiRow* selected, int card)
 {
     const int u = l.u;
     const int x = l.right_x, y = l.help_y, w = l.right_w;
-    c.hud_panel(x, y, w, l.help_h);
-    if (!selected)
+    // dev.3092 (Nico 2026-12-19: an empty box stayed while the cursor was in the page bar): in the bar the box tells
+    // what the page under the cursor holds; with nothing to tell it is not drawn
+    const GuiPage* bar_page = s.in_bar && s.bar_cursor >= 0 && s.bar_cursor < static_cast<int>(s.pages.size())
+                                  ? &s.pages[s.bar_cursor]
+                                  : nullptr;
+    if (!selected && !bar_page)
         return;
+    c.hud_panel(x, y, w, l.help_h);
     HFONT hf = c.text_font(20, FW_BOLD);
     const int tx = x + u * 28 / 10, ty = y + u * 2;
     std::wstring head, text, warning;
     std::wstring extra;
     COLORREF extra_c = kPink;
-    if (selected->kind == GuiKind::Cards && card >= 0 && card < static_cast<int>(selected->cards.size())) {
+    if (!selected) {
+        head = wide(bar_page->name);
+        text = wide(bar_page->intro);
+        extra = L"\x00B7 Right goes into it";
+    } else if (selected->kind == GuiKind::Cards && card >= 0 && card < static_cast<int>(selected->cards.size())) {
         const GuiCard& cd = selected->cards[card];
         head = wide(cd.title);
         text = wide(cd.help);
@@ -559,7 +609,7 @@ void draw_help(Canvas& c, const PageLayout& l, const GuiRow* selected, int card)
     if (!extra.empty()) {
         HFONT ef = c.text_font(20, FW_NORMAL);
         c.text(ef, extra_c, hx, ty, extra);
-    } else if (!selected->recommended.empty()) {
+    } else if (selected && !selected->recommended.empty()) {
         const int chip_h = c.measure(c.text_font(11, FW_BOLD), L"X").cy + u * 4 / 10;
         hx +=
             c.chip(hx, ty + (hs.cy - chip_h) / 2, L"Recommended: " + wide(selected->recommended), kTeal, kInk, 11) + u;
@@ -649,10 +699,14 @@ void draw_controls(Canvas& c, const State& s, const Layout& l, const GuiPage* pa
     } else if (s.in_bar) {
         items = {{k.move, L"PAGE"}, {k.select, L"OPEN"}, {k.close, s.setup ? L"DONE" : L"BACK"}};
     } else {
+        if (s.see_through && !s.setup && !(page && page->popup)) {
+            items.push_back({k.turn, L"TURN"});
+            items.push_back({k.hide, L"HIDE"});
+        }
         if (has_button_row(s, s.page))
-            items = {{k.change, L"MOVE"}}; // the buttons stand side by side
+            items.push_back({k.change, L"MOVE"}); // the buttons stand side by side
         else
-            items = {{k.move + k.change, L"MOVE"}};
+            items.push_back({k.move + k.change, L"MOVE"});
         items.push_back({k.select, L"SELECT"});
         items.push_back({k.close, s.setup ? L"DONE" : L"BACK"});
     }
@@ -984,9 +1038,77 @@ void draw_info(Canvas& c, const State& s, const Layout& l)
 
 int tip_index() { return static_cast<int>(GetTickCount64() / kTipMs % kTipCount); }
 
+double middle_centre_share(int W, int H)
+{
+    const PageLayout l = page_layout_for(std::max(640, W), std::max(360, H));
+    return (l.clear_lo + l.clear_hi) / 2.0 / l.W;
+}
+
 namespace {
 
 // A page: the shade, the bar with the pages, the title, the player's line, the two columns, the help box, the controls
+// A page that cannot be used (Nico 2026-12-19): the page darkened right of the bar, a card in the middle with why
+void draw_blocked(Canvas& c, const PageLayout& l, const GuiPage& page)
+{
+    const int u = l.u;
+    const double x0 = l.bar_w + std::max(1, u / 10);
+    c.polygon({{x0, 0}, {double(l.W), 0}, {double(l.W), double(l.foot_y - u)}, {x0, double(l.foot_y - u)}}, kShade,
+              215);
+    const int w = std::min(u * 64, l.W - l.bar_w - u * 8), x = l.bar_w + (l.W - l.bar_w - w) / 2;
+    HFONT tf = c.label_font(30), bf = c.text_font(18, FW_NORMAL);
+    const std::wstring title = upper(wide(page.blocked_title)), text = wide(page.blocked_text);
+    const int pad = u * 4, title_h = c.measure(tf, title).cy;
+    const int text_h = c.wrapped(bf, kText2, RECT{0, 0, w - 2 * pad, 10000}, text, false);
+    const int h = pad * 2 + title_h + u * 2 + text_h, y = (l.foot_y - h) / 2;
+    c.hud_panel(x, y, w, h, true);
+    c.text(tf, kWhite, x + pad, y + pad, c.fitted(tf, title, w - 2 * pad));
+    c.wrapped(bf, kText2, RECT{x + pad, y + pad + title_h + u * 2, x + w - pad, y + h - pad / 2}, text);
+}
+
+// A thin bar whose pink piece runs from left to right and starts again (one run in kRunSteps steps): the loading
+// sign under the logo and under a name (Nico 2026-12-19: no box, the dot ring and the card looked cheap)
+constexpr int kRunSteps = 18;
+void draw_run_bar(Canvas& c, int x, int y, int w, int h, int spin)
+{
+    c.fill(x, y, w, h, RGB(0x3A, 0x3B, 0x4C));
+    const int piece = w * 3 / 10, step = spin % kRunSteps;
+    const int from = -piece + (w + piece) * step / (kRunSteps - 1);
+    const int lo = std::max(x, x + from), hi = std::min(x + w, x + from + piece);
+    if (hi > lo)
+        c.fill(lo, y, hi - lo, h, kPink);
+}
+
+// The look changing in the menu (Nico 2026-12-19: in the middle of the character, the marker title looked odd): a
+// teal kicker, the name in the menu's capitals with a dark edge so it reads on any clothes, and the running bar under
+// it. `text` is "kicker\ntitle".
+void draw_changing_look(Canvas& c, int u, int cx, int cy, int spin, const std::wstring& text)
+{
+    const size_t nl = text.find(L'\n');
+    const std::wstring kicker = upper(nl == std::wstring::npos ? std::wstring() : text.substr(0, nl));
+    const std::wstring title = upper(nl == std::wstring::npos ? text : text.substr(nl + 1));
+    HFONT kf = c.text_font(15, FW_BOLD), tf = c.label_font(44);
+    const SIZE ks = c.measure(kf, kicker), ts = c.measure(tf, title);
+    const int bar_h = std::max(2, u * 4 / 10), bw = std::max(static_cast<int>(ts.cx), u * 12);
+    const int h = (kicker.empty() ? 0 : ks.cy + u / 3) + ts.cy + u + bar_h;
+    int y = cy - h / 2;
+    const int edge = std::max(1, u / 6);
+    const auto outlined = [&](HFONT f, COLORREF ink, int x, int ty, const std::wstring& t) {
+        for (int dx = -edge; dx <= edge; dx += edge)
+            for (int dy = -edge; dy <= edge; dy += edge)
+                if (dx || dy)
+                    c.text(f, kInk, x + dx, ty + dy, t);
+        c.text(f, ink, x, ty, t);
+    };
+    if (!kicker.empty()) {
+        outlined(kf, kTeal, cx - ks.cx / 2, y, kicker);
+        y += ks.cy + u / 3;
+    }
+    outlined(tf, kWhite, cx - ts.cx / 2, y, title);
+    y += ts.cy + u;
+    c.fill(cx - bw / 2 - edge, y - edge, bw + 2 * edge, bar_h + 2 * edge, kInk);
+    draw_run_bar(c, cx - bw / 2, y, bw, bar_h, spin);
+}
+
 void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, const GuiPage* page)
 {
     // the shade over everything; where the game shows through, finish_alpha thins it out
@@ -998,30 +1120,43 @@ void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, cons
     const GuiRow* selected = page ? draw_list(c, s, l, *page, &card) : nullptr;
     if (page && page->start_side)
         draw_start_side(c, px, s, l);
-    draw_help(c, l, selected, card);
+    draw_help(c, s, l, selected, card);
     draw_page_controls(c, s, l, page);
+    if (page && !page->blocked_title.empty())
+        draw_blocked(c, l, *page);
     g_visible = std::max(1, (l.left_bottom - l.list_y) / l.row_h);
     g_visible_right = std::max(1, (l.right_bottom - l.list_y) / l.row_h);
 }
 
-// How much of the shade stays over the game, per column of pixels: nearly all of it under the bar and the columns,
-// none in the middle, a soft edge between (the draft's gradient)
-std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l)
+// How much of the shade stays over the game, per column of pixels: most of it under the bar, less under the columns,
+// none in the middle, a soft edge between. dev.2411 (Nico 2026-12-19: "kaum hindurchsehen" at 0.91 to 0.95): the
+// columns let the game through; their text stays readable because finish_alpha keeps drawn pixels opaque.
+// dev.2781 (Narcissus' vignette strength): Settings > Menu shade picks light, normal or dark
+constexpr double kBarShades[] = {0.70, 0.80, 0.88}, kColumnShades[] = {0.40, 0.58, 0.75};
+std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l, int shade)
 {
+    const double kBarShade = kBarShades[std::clamp(shade, 0, 2)], kColumnShade = kColumnShades[std::clamp(shade, 0, 2)];
     std::vector<uint8_t> a(l.W);
-    const int u = l.u, left_end = l.left_x + l.left_w + u * 3, right_start = l.right_x - u * 3;
+    const int u = l.u, left_end = l.left_x + l.left_w, right_start = l.right_x - u * 2;
+    // a smooth step from the column's shade at `from` to nothing at `to`
+    const auto fade = [kColumnShade](int x, int from, int to) {
+        const double t = to == from ? 1.0 : std::clamp(double(x - from) / (to - from), 0.0, 1.0);
+        return kColumnShade * (1.0 - t * t * (3.0 - 2.0 * t));
+    };
     for (int x = 0; x < l.W; ++x) {
         double v;
-        if (x < left_end)
-            v = 0.95 - 0.04 * x / std::max(1, left_end);
+        if (x < l.bar_w)
+            v = kBarShade;
+        else if (x < left_end)
+            v = kColumnShade + (kBarShade - kColumnShade) * std::max(0.0, 1.0 - double(x - l.bar_w) / (u * 6));
         else if (x < l.clear_lo)
-            v = 0.91 * (l.clear_lo - x) / std::max(1, l.clear_lo - left_end);
+            v = fade(x, left_end, l.clear_lo);
         else if (x < l.clear_hi)
             v = 0.0;
         else if (x < right_start)
-            v = 0.91 * (x - l.clear_hi) / std::max(1, right_start - l.clear_hi);
+            v = fade(x, right_start, l.clear_hi);
         else
-            v = 0.93;
+            v = kColumnShade;
         a[x] = static_cast<uint8_t>(std::clamp(v, 0.0, 1.0) * 255 + 0.5);
     }
     return a;
@@ -1033,13 +1168,40 @@ std::vector<uint8_t> middle_alpha_by_y(const PageLayout& l)
     std::vector<uint8_t> a(l.H);
     for (int y = 0; y < l.H; ++y) {
         const double t = static_cast<double>(y) / std::max(1, l.H);
-        const double v = t < 0.16 ? 0.4 * (0.16 - t) / 0.16 : t > 0.84 ? 0.55 * (t - 0.84) / 0.16 : 0.0;
+        const double v = t < 0.14 ? 0.3 * (0.14 - t) / 0.14 : t > 0.86 ? 0.45 * (t - 0.86) / 0.14 : 0.0;
         a[y] = static_cast<uint8_t>(v * 255 + 0.5);
     }
     return a;
 }
 
 } // namespace
+
+// Opened from the pause menu, while it closes (Nico 2026-12-19: choosing the menu takes 1-2 s, a loading sign in the
+// middle says it is coming): a ring of dots, the brightest one going round, and a line under it
+Picture g_loading_logo; // the logo at the size of the opening sign
+
+// Opened from the pause menu, while it closes (Nico 2026-12-19: the logo looked odd on the bare pause menu): the screen
+// dimmed like a loading screen (kOpeningDim), the mod's logo in the middle and the running bar close under it
+constexpr uint8_t kOpeningDim = 190;
+void draw_opening_sign(Canvas& c, int W, int H, int spin)
+{
+    const int u = page_layout_for(W, H).u;
+    const int lw = u * 26, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
+    const int bar_h = std::max(2, u * 4 / 10), bw = lw / 2;
+    const int y = (H - lh - u - bar_h) / 2;
+    c.art(kGuiArtLogo, (W - lw) / 2, y, lw, lh, g_loading_logo);
+    draw_run_bar(c, (W - bw) / 2, y + lh + u, bw, bar_h, spin);
+}
+
+// Hidden for a screenshot: the logo with a line (dev.3092, Nico 2026-12-19: one must still see that the menu is open)
+void draw_hidden_mark(Canvas& c, const State& s, int W, int H)
+{
+    const PageLayout hl = page_layout_for(W, H);
+    const int lw = hl.u * 16, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
+    c.art(kGuiArtLogo, hl.bar_x - hl.u * 8 / 10, hl.logo_y, lw, lh, g_logo);
+    const Keys k = keys_for(s.device, s.pad);
+    c.chip(hl.bar_x, hl.logo_y + lh + hl.u, L"MENU HIDDEN \x00B7 " + k.hide + L" SHOWS IT", kAccent, kWhite, 11);
+}
 
 void render(const State& s, Drawing& out)
 {
@@ -1081,6 +1243,9 @@ void render(const State& s, Drawing& out)
         } else {
             pl = page_layout_for(W, H);
             draw_page(c, px, s, pl, page);
+            if (!s.busy.empty())
+                draw_changing_look(c, pl.u, static_cast<int>(W * middle_centre_share(W, H)), H * 70 / 100, s.spin,
+                                   wide(s.busy));
         }
         if (s.info_open && !s.notes_open)
             draw_info(c, s, l);
@@ -1089,11 +1254,19 @@ void render(const State& s, Drawing& out)
         // Opaque: the window opens from the game's pause menu, whose side bar and button hints stay drawn under it and
         // showed through at the slightest transparency (1.1.3-dev.461, Nico 2026-12-16). dev.2001: a page leaves its
         // middle to the game once the pause menu is gone (see_through), the info window over it stays whole.
-        if (see_through) {
+        if (s.hidden) {
+            c.fill(0, 0, W, H, kShade);
+            if (s.opening)
+                draw_opening_sign(c, W, H, s.spin);
+            else
+                draw_hidden_mark(c, s, W, H);
+            const uint8_t dim = s.opening ? kOpeningDim : 0;
+            c.finish_alpha(std::vector<uint8_t>(W, dim), std::vector<uint8_t>(H, dim), kShade, {});
+        } else if (see_through) {
             solid.push_back(RECT{0, l.foot_y - l.u, W, H}); // the controls line
             c.finish_alpha(kGameShowsThroughAlpha, solid);
         } else if (pl.W && s.see_through && !s.info_open) {
-            c.finish_alpha(middle_alpha_by_x(pl), middle_alpha_by_y(pl), {});
+            c.finish_alpha(middle_alpha_by_x(pl, s.shade), middle_alpha_by_y(pl), kShade, {});
         } else {
             c.finish_alpha(255);
         }

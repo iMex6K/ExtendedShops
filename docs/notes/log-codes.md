@@ -36,6 +36,9 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W11` | no longer written (up to 1.2.2-dev.1892: the shop priority could not read the game's ped pool) | kept so the code is never used again | `src/styles/kept_styles.cpp` |
 | `STYL-W12` | an NPC lost kits besides its old style when the mod gave it a stand-in: they are put back | the copy of the NPC's look the stand-in went into lacked them (the line names the kits) | `src/styles/kept_styles.cpp` |
 | `STYL-W13` | the nail salon's camera on the feet could not be made | the game refused a scripted camera | `src/styles/kept_styles_toenail_camera.cpp` |
+| `STYL-W14` | the loaded save plays a lead as a character the mod's file does not hold: the lead plays as itself | `data\play_as.txt` was deleted or comes from another PC; pick the character again | `src/styles/kept_styles_play_as.cpp` |
+| `STYL-W15` | the character picked (or the way back) could not be put into the save's data: the next save keeps the pick it had | VISE refused it (a save was being read, or its save data is off) | `src/styles/kept_styles_play_as.cpp` |
+| `STYL-W16` | a character was picked to play as, but VISE offers no save data: no pick is kept | VISE older than 0.5.2 (update it), or VISE could not wrap the game's save API | `src/styles/kept_styles_play_as.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |
@@ -59,6 +62,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `UI-W02` | the banner picture could not be decoded: the window shows without it | damaged mod file | `src/ui/mod_gui.cpp` |
 | `UI-W03` | the mod's row could not be put into the pause menu beside the rows of another mod | another mod or runner (LarpCity) changed the pause list in a way not known, or a game update | `src/dev/ui_research.cpp` |
 | `UI-W04` | the mod's window chosen in the pause menu opened late: the mod's tick did not run in between | the loader (VISE) did not run the mod's tick while the pause menu was open | `src/plugin/plugin_pause_menu.cpp` |
+| `UI-W05` | the mod menu's camera could not be made or the game's camera read: the game's own camera stays | a game update changed the camera calls, or another mod or script holds the camera | `src/styles/kept_styles_menu_stage.cpp` |
 | `UPD-W01` | GitHub could not be reached: no update check this time | offline, firewall or a timeout | `src/plugin/update_check.cpp` |
 | `UPD-W02` | GitHub's answer had no release tag | GitHub changed its answer or limited the requests | `src/plugin/update_check.cpp` |
 | `UPD-W03` | the update check's thread could not start | Windows refused a new thread | `src/plugin/update_check.cpp` |

@@ -12,7 +12,7 @@
 //
 // Controller and keyboard, keys shown for the device in use: up / down move in a column, left / right change the
 // column, A / cross or Enter flips a switch, presses a button or starts changing a choice (then left / right change
-// it, A or B ends that), LB / RB (L1 / R1) or Q / E switch pages, B / circle, Esc or Backspace close. While the window
+// it, A or B ends that; a search row also takes typed letters), LB / RB (L1 / R1) or Q / E switch pages, B / circle, Esc or Backspace close. While the window
 // is open the game gets none of these: every pad button is hidden through VISE's proxy mask and the gameplay controls
 // are switched off each frame (PAD::DISABLE_CONTROL_ACTION, the same list as VISE's ui_kit).
 //
@@ -58,6 +58,12 @@ struct GuiRow {
     int card = 0;               // Cards: picked at first (the window keeps its own pick afterwards)
     bool focus = false;         // Info: the cursor stops on it although there is nothing to change (its help shows)
     bool headline = false;      // Text: one large line in the accent colour ("Update available!")
+    // Choice (dev.2592, Nico 2026-12-19: a search field): while it is changed, typed letters and digits come as
+    // {id, kGuiTyped, "K"} and Backspace as {id, kGuiTyped, "\b"}; left / right still change it, A / B / Enter end it
+    bool typing = false;
+    // Action (Nico 2026-12-19, PLAY AS: the character played now must stand out): drawn like the preset in use, a
+    // grey plate with a pink edge and an ACTIVE chip in place of the value
+    bool active = false;
 };
 
 struct GuiPage {
@@ -78,6 +84,9 @@ struct GuiPage {
     // A popup that comes up while the player plays (not from the pause menu): the game stays to be seen around the
     // card, only darkened (Nico 12-17, the face popup)
     bool game_shows_through = false;
+    // (Nico 2026-12-19, the PLAY AS page while Play as rests): a card over the page says why it cannot be used; the
+    // rows stay to be seen behind it but take no input (only the page bar and Back)
+    std::string blocked_title{}, blocked_text{};
 };
 
 // dev.2001 (Nico 2026-12-18, the menu with the character in the middle): what stands around the pages. The player's
@@ -89,9 +98,12 @@ struct GuiSide {
     bool operator==(const GuiSide&) const = default;
 };
 
+constexpr int kGuiTyped = 2; // GuiInput::dir of a key typed into a typing row
+
 struct GuiInput {
     std::string id;
-    int dir = 0; // 0 select (A / Enter), -1 left, +1 right
+    int dir = 0;        // 0 select (A / Enter), -1 left, +1 right, kGuiTyped a typed key (in `text`)
+    std::string text{}; // kGuiTyped: the letter or digit (capital), "\b" for Backspace
 };
 
 void gui_start(void (*log)(const std::string&));
@@ -133,5 +145,22 @@ void gui_set_side(GuiSide side);
 // the window gets its own pause look (Nico 2026-12-18: the pause menu closes when the mod menu opens from it)
 void gui_left_pause_menu();
 bool gui_over_pause_menu(); // opened over the pause menu and it is still there
+// Any thread: the window is open and its middle shows the game (not over the pause menu): the character is put there
+bool gui_shows_game_middle();
+// Where the middle the game shows through lies, as a share of the game's width (0.5 = the screen's middle), and the
+// game's width / height
+double gui_middle_share();
+double gui_aspect();
+// Any thread, while the middle shows the game: how the player turns the view round the character and moves it
+// nearer (each -1 .. 1, this frame): Z / C and Q / E, or the right stick
+struct GuiStageInput {
+    float turn = 0, zoom = 0;
+};
+GuiStageInput gui_stage_input();
+// How dark the sides of the menu are: 0 light, 1 normal, 2 dark
+void gui_set_shade(int level);
+// Any thread: a loading ring with this line in the middle of the menu while something changes on the character
+// (Nico 2026-12-19: the menu stays open while the look changes), "kicker\ntitle"; "" takes it away
+void gui_set_busy(const std::string& text);
 
 } // namespace extshops
