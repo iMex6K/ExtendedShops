@@ -349,6 +349,8 @@ const char* play_as_save_refusal();
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name);
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading);
+// the shop's own preview ped of the lead's model gets the played character's body controls and height
+void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading);
 void met_characters_tick(EntityHandle player,
                          bool loading); // kept_styles_met.cpp: the list of characters and who is met
 // kept_styles_play_as_stance.cpp: how high the lead stands follows the factor written (copies of the lead's own
