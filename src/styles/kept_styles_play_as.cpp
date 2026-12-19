@@ -387,7 +387,7 @@ bool read_size(EntityHandle ped, float& size)
     return size > -0.5f && size < 0.5f; // real characters are 0.94 to 1.03 times the model's height
 }
 
-void write_size(EntityHandle ped, float size, const char* who = "the lead")
+void write_size(EntityHandle ped, float size)
 {
     size_t written = 0;
     for (float* at : size_places(ped))
@@ -396,7 +396,7 @@ void write_size(EntityHandle ped, float size, const char* who = "the lead")
     size_t stance = 0;
     for (float* at : stance_places(ped))
         stance += write_game_memory(at, &factor, 4) ? 1 : 0;
-    log("play as: height factor %.3f written to %zu places of %s and %zu of its stance", factor, written, who, stance);
+    log("play as: height factor %.3f written to %zu places of the lead and %zu of its stance", factor, written, stance);
 }
 
 // The lead's own controls, and every control only the character set back at nothing: a body of the character has
@@ -875,8 +875,10 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     const int written = set_ped_body_controls(shop, p->controls);
     if (written <= 0)
         return; // its control table is not there yet: the next dressing tries again
+    // only its own height places: the stance places behind it are the lead's (they follow the lead's way there)
     if (p->has_size)
-        write_size(shop, p->size, "the shop's ped");
+        for (float* at : size_places(shop))
+            write_game_memory(at, &p->size, 4);
     if (!(shop == given))
         log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written,
             p->controls.size(), p->name.c_str(), static_cast<unsigned long long>(shop.lo),

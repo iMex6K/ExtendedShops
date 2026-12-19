@@ -236,7 +236,7 @@ before that build.
 - A shop shows its previews on a ped of its own with the lead's model (a clothes shop too; the other lead standing by
   has another model and is left alone). Its looks draw the character's kits through the aliases, but its body
   controls and height are the model's own: the preview showed Jason's or Lucia's body (2026-12-19). Each time the
-  game dresses that ped, the character's controls and height are written to it 250 ms later (`play_as_shop_ped_tick`,
+  game dresses that ped, the character's controls and its own four height places are written to it 250 ms later (the stance places stay the lead's) (`play_as_shop_ped_tick`,
   log line "written to the shop's ped" once per ped). Not checked in the game yet.
 - Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
