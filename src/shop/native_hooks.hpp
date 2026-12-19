@@ -58,6 +58,8 @@ void note_game_dresses_from_look();
 // The studio list node asked for last (log lines).
 uint32_t last_studio_node();
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio);
+// The kind of style shop whose list was asked for last (the play stats' favourite shop); false before the first.
+bool style_shop_listed_last(ResetShop& shop);
 // Whether a tattoo studio's Head & Neck list (any of its tabs) was the list asked for last.
 bool studio_head_neck_open();
 // Hot reload in a studio visit: the studio and its list asked for last (list "studio": studio, node), so the
