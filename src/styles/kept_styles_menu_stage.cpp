@@ -66,7 +66,7 @@ bool gameplay_view(const vise::Host& host, vise::Vec3& eye, vise::Vec3& rot)
     return true;
 }
 
-// The front view: from the side the game's camera was on (it stood in free space), at its distance within limits,
+// The front view: from the side the game's camera was on (it stood in free space), at its distance within 2.8 to 3.4 m,
 // a little above the hips, aimed beside the character so that they stand in the menu's free middle.
 bool front_view(const vise::Host& host, EntityHandle ped, const vise::Vec3& game_eye, vise::Vec3& eye,
                 vise::Vec3& target)
@@ -86,7 +86,7 @@ bool front_view(const vise::Host& host, EntityHandle ped, const vise::Vec3& game
         dx /= flat;
         dy /= flat;
     }
-    const float dist = std::clamp(flat, 2.4f, 3.2f);
+    const float dist = std::clamp(flat, 2.8f, 3.4f);
     eye = {at.x + dx * dist, at.y + dy * dist, at.z + 0.25f};
     // the camera's right is (-dy, dx) when it looks along (-dx, -dy): aim to its left to move the character right
     // (dev.2411 aimed to its right and put the character over the left column)

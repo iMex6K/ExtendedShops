@@ -165,8 +165,9 @@ PageLayout page_layout_for(int W, int H)
     l.help_y = H - u * 104 / 10 - l.help_h;
     l.left_bottom = l.foot_y - u * 3;
     l.right_bottom = l.help_y - u * 2;
-    l.clear_lo = l.left_x + l.left_w + u * 9;
-    l.clear_hi = l.right_x - u * 12;
+    // dev.2552 (Nico 2026-12-19: the gradient on the left was much too short): long soft edges into the middle
+    l.clear_lo = l.left_x + l.left_w + u * 20;
+    l.clear_hi = l.right_x - u * 14;
     return l;
 }
 
@@ -1018,7 +1019,12 @@ constexpr double kBarShade = 0.80, kColumnShade = 0.58;
 std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l)
 {
     std::vector<uint8_t> a(l.W);
-    const int u = l.u, left_end = l.left_x + l.left_w + u * 3, right_start = l.right_x - u * 3;
+    const int u = l.u, left_end = l.left_x + l.left_w, right_start = l.right_x - u * 2;
+    // a smooth step from the column's shade at `from` to nothing at `to`
+    const auto fade = [](int x, int from, int to) {
+        const double t = to == from ? 1.0 : std::clamp(double(x - from) / (to - from), 0.0, 1.0);
+        return kColumnShade * (1.0 - t * t * (3.0 - 2.0 * t));
+    };
     for (int x = 0; x < l.W; ++x) {
         double v;
         if (x < l.bar_w)
@@ -1026,11 +1032,11 @@ std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l)
         else if (x < left_end)
             v = kColumnShade + (kBarShade - kColumnShade) * std::max(0.0, 1.0 - double(x - l.bar_w) / (u * 6));
         else if (x < l.clear_lo)
-            v = kColumnShade * (l.clear_lo - x) / std::max(1, l.clear_lo - left_end);
+            v = fade(x, left_end, l.clear_lo);
         else if (x < l.clear_hi)
             v = 0.0;
         else if (x < right_start)
-            v = kColumnShade * (x - l.clear_hi) / std::max(1, right_start - l.clear_hi);
+            v = fade(x, right_start, l.clear_hi);
         else
             v = kColumnShade;
         a[x] = static_cast<uint8_t>(std::clamp(v, 0.0, 1.0) * 255 + 0.5);
