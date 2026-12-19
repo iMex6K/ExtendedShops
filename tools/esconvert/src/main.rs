@@ -171,7 +171,7 @@ const FIXES: &[(&str, u32)] = &[
 ];
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1284;
+const CONVERTER_BUILD: u32 = 1291;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() {
         Some(b'm') => RULES_M,
@@ -1272,6 +1272,8 @@ fn progress_work(
 ) {
     let tmp = path.with_extension("tmp");
     let cur = if cur.is_empty() { "-" } else { cur };
+    // never more than "x of x", whatever a count gets wrong (1.2.1 wrote 2702 of 2564); total 0 = not known yet
+    let done = if total > 0 { done.min(total) } else { done };
     if std::fs::write(
         &tmp,
         format!(
