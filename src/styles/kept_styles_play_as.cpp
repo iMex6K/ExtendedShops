@@ -47,6 +47,8 @@ struct Played {
     std::string name;
     std::vector<uint32_t> face, body; // the character's kits: eyes, head, brows, lashes / torso, legs
     std::vector<uint32_t> own;        // the lead's kits they took the place of
+    // the lead's kit and the character's kit drawn in its place; found once, when both are in the kit store
+    std::vector<std::pair<uint32_t, uint32_t>> pairs;
     std::vector<BodyControl> controls, own_controls;
     float size = 0.0f, own_size = 0.0f; // height factors minus one, as the ped holds them
     bool has_size = false;
@@ -106,6 +108,10 @@ void save()
         write_kits(f, "face", model, p.face);
         write_kits(f, "body", model, p.body);
         write_kits(f, "own", model, p.own);
+        std::fprintf(f, "pairs %08X", model);
+        for (const auto& [own, theirs] : p.pairs)
+            std::fprintf(f, " %08X=%08X", own, theirs);
+        std::fprintf(f, "\n");
         write_controls(f, "controls", model, p.controls);
         write_controls(f, "own_controls", model, p.own_controls);
     }
@@ -168,7 +174,12 @@ void read()
             p.body = kits_in(rest);
         else if (!std::strcmp(word, "own"))
             p.own = kits_in(rest);
-        else if (!std::strcmp(word, "controls"))
+        else if (!std::strcmp(word, "pairs")) {
+            unsigned own = 0, theirs = 0;
+            int used = 0;
+            for (const char* text = rest; std::sscanf(text, " %x=%x%n", &own, &theirs, &used) == 2; text += used)
+                p.pairs.emplace_back(own, theirs);
+        } else if (!std::strcmp(word, "controls"))
             p.controls = controls_in(rest);
         else if (!std::strcmp(word, "own_controls"))
             p.own_controls = controls_in(rest);
@@ -326,14 +337,14 @@ void settle_look(EntityHandle ped, uint32_t model)
 // kit of the same place (copies_set_lead_aliases), and with a big body the lead's own torso kit tells its looks from
 // every other look of that body, so that they draw the clothes fitted to it. The looks and the save keep the lead's
 // own kits: nothing is lost when the game dresses the lead from the inventory or the mod goes.
-std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool also_leaving)
+// Which of the character's kits is drawn for which kit of the lead. Found once both are in the kit store (a kit
+// names its category only there) and kept in the file: a hot reload and a load need them before the store has them.
+void find_pairs(Played& p)
 {
-    std::vector<std::pair<uint32_t, uint32_t>> pairs;
-    if (p.leaving && !also_leaving)
-        return pairs;
+    if (!p.pairs.empty())
+        return;
     std::vector<uint32_t> theirs = p.face;
-    if (g_options.play_as_body || also_leaving)
-        theirs.insert(theirs.end(), p.body.begin(), p.body.end());
+    theirs.insert(theirs.end(), p.body.begin(), p.body.end());
     for (uint32_t own : p.own) {
         // the kit of the same category; the leads' heads are of another category than other people's
         auto match = std::find_if(theirs.begin(), theirs.end(), [&](uint32_t t) {
@@ -345,18 +356,30 @@ std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool als
                        kit_category(t) != kHeadCategory;
             });
         if (match != theirs.end())
-            pairs.emplace_back(own, *match);
+            p.pairs.emplace_back(own, *match);
     }
+}
+
+std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool also_body)
+{
+    std::vector<std::pair<uint32_t, uint32_t>> pairs = p.pairs;
+    if (!also_body && !g_options.play_as_body)
+        std::erase_if(pairs, [&](const auto& pair) { return has(p.body, pair.second); });
     return pairs;
 }
 
-void mark_lead_body(const Played& p)
+void mark_lead_body(Played& p)
 {
+    if (p.pairs.empty()) {
+        find_pairs(p);
+        if (!p.pairs.empty())
+            save();
+    }
     const std::vector<std::pair<uint32_t, uint32_t>> aliases = alias_pairs(p, p.leaving);
     uint32_t own_torso = 0;
     for (const auto& [own, theirs] : aliases)
-        if (place_of(own) == kHandsCategory)
-            own_torso = own;
+        if (!p.body.empty() && theirs == p.body.front())
+            own_torso = own; // the torso is the first body kit (play_as_keep)
     copies_set_lead_aliases(aliases, !p.leaving);
     const bool big = p.big_body && g_options.play_as_body && !p.leaving && own_torso;
     copies_set_lead_body(big ? own_torso : 0, big ? p.big_body : 0);
@@ -485,6 +508,7 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
         : p.big_body == 4 ? " (big male body)"
                           : "",
         p.controls.size(), p.has_size ? std::to_string(p.size + 1.0f).c_str() : "not read");
+    find_pairs(p);
     g_played[model] = std::move(p);
     g_aliases_changed = true;
     save();
@@ -522,9 +546,21 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
     static bool early = true;
     if (early && is_lead_model(model)) {
         early = false;
-        if (const Played* p = played(model); p && !p->leaving) {
+        if (Played* p = played(model)) {
             npc_outfit_hold_model(p->character);
             mark_lead_body(*p);
+        }
+    }
+    // a record of an older build: its pairs are found once the character's kits are in the kit store
+    static uint64_t pairs_tried_at = 0;
+    if (is_lead_model(model) && GetTickCount64() - pairs_tried_at >= 1000) {
+        pairs_tried_at = GetTickCount64();
+        if (Played* p = played(model); p && p->pairs.empty()) {
+            mark_lead_body(*p);
+            if (!p->pairs.empty() && !loading) {
+                g_aliases_changed = true;
+                ask_for_dressing("play as: the character's kits are known");
+            }
         }
     }
     if (loading || !ped.valid() || !is_lead_model(model))
@@ -534,9 +570,8 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         // this copy of the mod starts (game start or hot reload): the lead's looks are marked again, and what a
         // dressing of the copy before still owed is done at its next dressing
         first = false;
-        if (const Played* p = played(model)) {
-            if (!p->leaving)
-                npc_outfit_hold_model(p->character);
+        if (Played* p = played(model)) {
+            npc_outfit_hold_model(p->character);
             mark_lead_body(*p);
             // a hot reload in the moment between a dressing and its controls: they are written now
             if (!p->leaving) {
