@@ -889,9 +889,6 @@ std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model);
 // Why bought styles left the look (kept_styles_look_loss.cpp): an event to explain, the baseline forgotten at a
 // load or switch, and the tick step that writes the line.
 void note_player_look_event(const char* what, const char* by);
-// How many looks were put on the player since this copy started (by the game, another mod or the mod), and when the
-// last one was.
-uint32_t player_look_events(uint64_t* last_ms);
 void forget_look_baseline();
 void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
 int npc_body(const vise::Host& host, EntityHandle ped); // 2 male, 1 female, 0 not a human ped
