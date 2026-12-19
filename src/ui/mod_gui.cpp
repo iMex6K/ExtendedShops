@@ -539,7 +539,9 @@ unsigned read_buttons(bool* any_pad)
             *any_pad = b != 0;
     }
     if (game_in_front()) {
-        const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+        // dev.2551 (test round 12-19: the first Esc did not close the menu): a key pressed and let go between two
+        // reads counts too (the low bit, "pressed since the last call"), so a short tap is never lost
+        const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8001) != 0; };
         if (down(VK_UP))
             b |= kUp;
         if (down(VK_DOWN))
