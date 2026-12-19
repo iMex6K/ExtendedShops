@@ -328,6 +328,34 @@ void mark_lead_body(const Played& p)
     copies_set_lead_body(big ? p.body.front() : 0, big ? p.big_body : 0);
 }
 
+// The game (a teleport, a mission, the wardrobe) or another mod put a look on the lead: it is built from the
+// inventory, which holds neither the character's kits nor the lead's own face and body (dev.2121 test: after a
+// teleport the lead stood without head and body). That is an event like a load: the dressing puts them back.
+void put_character_back_after_a_look(EntityHandle ped, uint32_t model)
+{
+    constexpr uint64_t kQuietMs = 300;
+    static uint32_t seen = 0;
+    uint64_t last_ms = 0;
+    const uint32_t events = player_look_events(&last_ms);
+    if (events == seen || GetTickCount64() - last_ms < kQuietMs || g_state != Dress::Idle || g_dressing.load() ||
+        shop_menu_open())
+        return;
+    seen = events;
+    const Played* p = played(model);
+    if (!p || p->leaving)
+        return;
+    std::vector<uint32_t> on_ped, parts;
+    if (!ped_worn_kits(ped, on_ped, parts))
+        return;
+    const std::vector<uint32_t> kits = kits_of(*p);
+    const size_t missing = std::count_if(kits.begin(), kits.end(), [&](uint32_t k) { return !has(on_ped, k); });
+    if (!missing)
+        return;
+    log("play as: a look was put on the lead without %zu kits of %s: dressing again", missing, p->name.c_str());
+    ask_for_dressing("play as: a look without the character");
+    g_waited = kSettleSeconds - 0.3; // the lead stands without a body: no long wait
+}
+
 } // namespace
 
 size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off,
@@ -551,6 +579,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
             }
         }
     }
+    put_character_back_after_a_look(ped, model);
     // the game built a look of the lead with a garment not fitted to the big body yet (the wardrobe, a shop): it is
     // fitted once the lead wears it
     if (copies_take_body_copy_missing())

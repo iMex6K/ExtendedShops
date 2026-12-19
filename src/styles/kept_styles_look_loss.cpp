@@ -33,6 +33,7 @@ std::string g_event_what; // the call that changed the look last (guarded by g_e
 std::string g_event_by;   // who made it: "game", another mod's file name, "the mod"
 std::atomic<uint64_t> g_event_ms{0};
 std::atomic<uint32_t> g_events{0}; // events since the last check
+std::atomic<uint32_t> g_all_events{0};
 
 // Script thread only: what the last check saw.
 bool g_known = false;            // a check has run since the last loading screen / character switch
@@ -302,6 +303,13 @@ bool slot_is_other_mods(uint32_t model, uint32_t kit, uint32_t inventory, uint32
     return !count || !inventory_item_worn(inventory, kit);
 }
 
+uint32_t player_look_events(uint64_t* last_ms)
+{
+    if (last_ms)
+        *last_ms = g_event_ms.load(std::memory_order_relaxed);
+    return g_all_events.load(std::memory_order_relaxed);
+}
+
 void note_player_look_event(const char* what, const char* by)
 {
     {
@@ -311,6 +319,7 @@ void note_player_look_event(const char* what, const char* by)
     }
     g_event_ms.store(GetTickCount64(), std::memory_order_relaxed);
     g_events.fetch_add(1, std::memory_order_relaxed);
+    g_all_events.fetch_add(1, std::memory_order_relaxed);
     if (log_wants(LogLevel::Debug, LogArea::Styles))
         log_debug(LogArea::Styles, std::string("dev: a look is put on the player: ") + (what ? what : "?"),
                   {{"by", by ? by : "game"}});
