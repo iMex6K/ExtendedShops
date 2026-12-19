@@ -15,7 +15,8 @@
 // model hash per lead, in VISE's save data (game/save_data.hpp), which the game ignores without the mod. What the mod
 // learnt of each character (its kits, the pairs, the controls, the lead's own kits) is kept per lead and character in
 // data\play_as.txt, so a load, a hot reload and the way back need no memory of this copy.
-// A character is learnt from its ped (play_as_keep); the developer probe hands one over ("look_as_keep.request").
+// A character is learnt from its ped (play_as_keep): the PLAY AS page's pick (kept_styles_play_as_pick.cpp) or the
+// developer probe ("look_as_keep.request") hands one over.
 #include "styles/kept_styles_internal.hpp"
 
 #include "fit/copies.hpp"
@@ -757,6 +758,8 @@ bool play_as_stop(uint32_t model)
     ask_for_dressing("play as: back to the lead's own look");
     return true;
 }
+
+bool play_as_rests() { return other_swap_mod_loaded(); }
 
 std::string play_as_name(uint32_t model)
 {
