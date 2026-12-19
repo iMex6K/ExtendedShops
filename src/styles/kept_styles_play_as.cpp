@@ -345,6 +345,10 @@ void find_pairs(Played& p)
         return;
     std::vector<uint32_t> theirs = p.face;
     theirs.insert(theirs.end(), p.body.begin(), p.body.end());
+    // all or nothing: with some kits still on their way into the store only a part would be paired, for good
+    const auto known = [](uint32_t k) { return kit_category(k) != 0; };
+    if (!std::all_of(theirs.begin(), theirs.end(), known) || !std::all_of(p.own.begin(), p.own.end(), known))
+        return;
     for (uint32_t own : p.own) {
         // the kit of the same category; the leads' heads are of another category than other people's
         auto match = std::find_if(theirs.begin(), theirs.end(), [&](uint32_t t) {
