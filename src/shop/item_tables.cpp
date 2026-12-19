@@ -108,10 +108,11 @@ constexpr uint32_t kUiName = 0x73186832u;
 constexpr uint32_t kUiLine = 0x1E32A1BBu;
 constexpr uint32_t kUiTitle = 0x00DCA6E6u;
 
-// A grill tile has two lines: the set ("Partial Grill Set") and what it is made of ("Gold Canine Panels"). A grill of
-// the mod's kept its template's second line, the same "Gold & Pink Bejeweled" on every tile (Nico 2026-12-18: the
-// line must fit the grill). An own colour shows the set of the game grill it is made from and its own name below; an
-// NPC grill has its name and no second line.
+// A grill tile has two lines: the set ("Full Grill Set") and what it is made of ("Gold & Diamond Bejeweled"). A grill
+// of the mod's kept its template's second line, the same "Gold & Pink Bejeweled" on every tile (Nico 2026-12-18: the
+// line must fit the grill). The second line shows only texts of the game's own (a name of the mod's stayed empty
+// there, round 24): an own colour has its name on top and the set of the game grill it is made from below; an NPC
+// grill has its name and no second line.
 void give_grill_its_second_line(const uint8_t* arr, size_t n, uint32_t key, UiLabel* own, uint32_t* values,
                                 uint16_t count)
 {
@@ -133,12 +134,9 @@ void give_grill_its_second_line(const uint8_t* arr, size_t n, uint32_t key, UiLa
                         set_title = labels[i].values[0];
         }
     for (uint16_t i = 0; i < count; ++i) {
-        if (own[i].type == kUiTitle && set_title)
-            values[i] = set_title;
-        else if (own[i].type == kUiName)
-            values[i] = set_title ? name_label_of(key) : kEmptyPromptLabel;
-        else
+        if (own[i].type != kUiName)
             continue;
+        values[i] = set_title ? set_title : kEmptyPromptLabel;
         own[i].values = &values[i];
         own[i].count = own[i].capacity = 1;
     }
