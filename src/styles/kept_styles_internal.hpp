@@ -338,6 +338,8 @@ void play_as_note_dressed(EntityHandle ped);
 bool play_as_takes_head_change(uint32_t model, uint32_t head);
 // The lead takes the look of `character` (a ped in the world, its look loaded) from the next dressing on; false
 // when its kits could not be read or another mod swaps the lead's look.
+// Why a pick cannot go into the loaded save now (VISE too old, a save being read), nullptr when it can. Script thread.
+const char* play_as_save_refusal();
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name);
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading);
@@ -836,6 +838,9 @@ void aim_script_cam(const vise::Host& host, int32_t cam, const vise::Vec3& eye, 
 // Inactive, script cameras no longer rendered, destroyed. cam 0 = the one named under mark (an earlier instance's).
 void drop_script_cam(const vise::Host& host, int32_t cam, const wchar_t* mark);
 bool offset_from_ped(const vise::Host& host, EntityHandle ped, const vise::Vec3& offset, vise::Vec3& out);
+// While the mod menu shows the game in its middle: a camera on the character standing there, the HUD hidden
+// (kept_styles_menu_stage.cpp)
+void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game);
 
 // ---- 1.1.3-dev.481: the nail salon's Toenails tab shows the feet (Nico 2026-12-16) ----
 // The game sells only fingernails, so the salon's own camera always shows the hands. While an NPC toenail is the
