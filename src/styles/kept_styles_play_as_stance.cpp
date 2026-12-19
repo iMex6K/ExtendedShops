@@ -11,7 +11,8 @@
 // feet came down to 0.09 m at the first step (CNF dev.3445, docs/notes/dressing.md "Stance"). Their way through the
 // blocks changes from one game start to the next (dev.3592: the way of dev.3445 led nowhere), so they are found by
 // value: every float up to three pointers from the ped that holds exactly the lead's own factor or one written since
-// (the ped can outlive a load). The walk reads a little each tick; the places found are kept and checked by value before each write.
+// (the ped can outlive a load). The walk reads a little each tick at every write; the places of the last walk get the
+// factor at once first.
 #include "styles/kept_styles_internal.hpp"
 
 #include "game/game_image.hpp"
@@ -125,12 +126,11 @@ void stance_follow(EntityHandle ped, float factor, std::initializer_list<float> 
         if (!is_known(v))
             g_stance.values.push_back(v);
     g_stance.wanted = factor;
-    // the places found before, while each still holds a factor of the lead
-    if (!g_stance.walking && !g_stance.places.empty() &&
-        std::all_of(g_stance.places.begin(), g_stance.places.end(), holds_known)) {
+    // the places found before get it at once (each while it still holds a factor of the lead); the walk runs every
+    // time all the same: right after a load the ped's blocks are not all made yet (dev.3933: 2 places found at the
+    // spawn, 9 to 13 a few seconds later, and the feet stayed up)
+    if (!g_stance.walking && !g_stance.places.empty())
         write_places();
-        return;
-    }
     start_walk(ped);
 }
 
