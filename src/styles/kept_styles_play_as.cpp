@@ -854,27 +854,32 @@ namespace {
 
 // The ped a clothes shop, barber or studio shows its previews on is a ped of the lead's model of its own: the looks
 // it gets draw the character's kits (the aliases answer any look), but its body controls and height are the model's
-// own, so the preview showed Jason's or Lucia's body (Nico 2026-12-19). Each time the game dresses it, the
-// character's controls and height are written to it a moment later (a new ped has no control table before its first
-// look is drawn): a few hundred floats, and the game's dressing is the event, no timer.
+// own, so the preview showed Jason's or Lucia's body (Nico 2026-12-19). The game sets them back to the model's own
+// when it draws a new look on it, some frames after it dressed the ped: written once 250 ms later, Jason's body
+// showed for a moment at every tile (tattoo studio as Cal, dev.3933). So for a while after each dressing they are
+// written every tick, from the dressing on: a few hundred floats a tick, and the game's dressing is the event.
 void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
 {
-    constexpr uint64_t kAfterDressingMs = 250;
-    static uint64_t handled_at = 0;
-    static EntityHandle given{};
+    constexpr uint64_t kAfterDressingMs = 1500;
+    static EntityHandle checked{}, given{};
+    static bool is_lead_copy = false;
     const uint64_t dressed_at = g_other_ped_ms.load(std::memory_order_relaxed);
-    if (!dressed_at || dressed_at == handled_at || GetTickCount64() - dressed_at < kAfterDressingMs)
+    if (!dressed_at || GetTickCount64() - dressed_at > kAfterDressingMs)
         return;
-    handled_at = dressed_at;
     const Played* p = played(model);
     const EntityHandle shop = shop_ped();
-    if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() || !shop.valid() ||
-        entity_model(host, shop) != model)
+    if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() || !shop.valid())
+        return;
+    if (!(shop == checked)) {
+        checked = shop;
+        is_lead_copy = entity_model(host, shop) == model;
+    }
+    if (!is_lead_copy)
         return;
     const GameCallMark mark("styles", "play as: shop ped's body");
     const int written = set_ped_body_controls(shop, p->controls);
     if (written <= 0)
-        return; // its control table is not there yet: the next dressing tries again
+        return; // its control table is not there yet: the next tick tries again
     // only its own height places: the stance places behind it are the lead's (they follow the lead's way there)
     if (p->has_size)
         for (float* at : size_places(shop))
