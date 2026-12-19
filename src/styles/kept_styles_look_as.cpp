@@ -519,10 +519,8 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         return i < words.size() ? (words[i] == "fb1" ? 3 : words[i] == "mb1" ? 4 : 0) : 0;
     };
     if (words[0] == "fit" && body_of(1)) {
-        // "fit fb1 grow 1.2": the copies made bigger, to see that the game draws them
-        const float grow = words.size() >= 4 && words[2] == "grow" ? std::strtof(words[3].c_str(), nullptr) : 0.0f;
-        tell("body: fitting the lead's garments to %s%s: %s", words[1].c_str(), grow > 0.0f ? " (grown)" : "",
-             copies_fit_clothes_for_body(player, body_of(1), "the probe", grow) ? "started" : "nothing to fit or busy");
+        tell("body: fitting the lead's garments to %s: %s", words[1].c_str(),
+             copies_fit_clothes_for_body(player, body_of(1), "the probe") ? "started" : "nothing to fit or busy");
     } else if (words[0] == "kit" && words.size() >= 3 && body_of(2)) {
         const uint32_t kit = static_cast<uint32_t>(std::strtoul(words[1].c_str(), nullptr, 16));
         copies_set_lead_body(kit, body_of(2));
@@ -558,8 +556,33 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         copies_set_lead_body(0, 0);
         tell("body: no look draws body copies");
     } else {
-        tell("body: request not understood (fit fb1|mb1 [grow F], kit <hex> fb1|mb1, off, wear|held <item hex> ...)");
+        tell("body: request not understood (fit fb1|mb1, kit <hex> fb1|mb1, off, wear|held <item hex> ...)");
     }
+}
+
+// look_as_keep.request "<name>": the feature takes the spawned character over (play_as_keep): the lead plays as it
+// from the next dressing on, through loads and character switches, until look_as_leave.request. The probe ends and
+// its character goes.
+bool keep_request(const vise::Host& host)
+{
+    const std::vector<std::string> words = take_request(L"look_as_keep.request");
+    if (words.empty())
+        return false;
+    LookAs& p = g_look_as;
+    std::string name;
+    for (const std::string& w : words)
+        if (w != "-")
+            name += (name.empty() ? "" : " ") + w;
+    const bool kept = play_as_keep(p.ped, p.model, p.source, p.source_model, name);
+    tell("keep: %s", kept ? "the lead plays as the character from the next dressing on" : "NOT kept");
+    if (!kept)
+        return false;
+    end_size_test();
+    remove_test_peds(host);
+    if (p.saved)
+        release_outfit_collection(p.saved);
+    p = LookAs{};
+    return true;
 }
 
 } // namespace
@@ -578,6 +601,8 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
         find_look_links(player, copies_recent_looks(), &log_line);
     if (const std::vector<std::string> body = take_request(L"look_as_body.request"); !body.empty())
         body_request(player, model, body);
+    if (!take_request(L"look_as_leave.request").empty())
+        tell("leave: %s", play_as_stop(model) ? "the lead gets its own look back" : "the lead plays as itself");
     if (p.step == Step::Idle) {
         if (g_state == Dress::Idle && !g_dressing.load() && !shop_menu_open())
             start(host, player, model);
@@ -595,6 +620,8 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
         p.load = LookLoad{};
         p.step = Step::PuttingBack;
     }
+    if (p.step == Step::Dumped && keep_request(host))
+        return;
     if (p.step == Step::Dumped) {
         const std::vector<std::string> words = take_request(L"look_as_apply.request");
         if (!words.empty())

@@ -2352,9 +2352,9 @@ fn run() -> Result<()> {
                     };
                     // cloth or not is told on the model as the game has it. Cloth goes to the big body's surface and
                     // takes that body's skin there. What hangs on the ped's bones alone (a bikini, a watch, a hat)
-                    // only moves with the surface and keeps its skin: a rigid piece stays rigid. Such a piece needs
-                    // its copy all the same, a look for a big body draws nothing for a model without one (the bikini's
-                    // straps lay in the big back, round 25 of 2026-12-19)
+                    // only moves with the surface and keeps its skin: a rigid piece stays rigid. Without its copy the
+                    // game draws such a piece in the lead's own shape (the bikini's straps lay in the big back, round 25
+                    // of 2026-12-19)
                     if s.is_empty() {
                         cloth = reskin::hangs_on_own_bones(&d, virt, bones)?;
                     }

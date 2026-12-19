@@ -72,8 +72,15 @@ void copies_hide_body_zones(const std::vector<int>& zones);
 // The lead plays as a character of the big body type `body` (3, 4): its garments without a copy for that body yet are
 // fitted to it in the background (esconvert, a busy notice with the character's `name`); the copies join the list
 // when the run ends. Game thread. False: nothing to fit, or another run is going (ask again at the next event).
-// `grow` (developer, 0 = off): the copies are made that many times bigger, to see that the game draws them.
-bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name, float grow = 0.0f);
+bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name);
+// True once after a look of the lead's big body was built with a garment that has no copy for that body (drawn in
+// the lead's own shape meanwhile): the worn clothes are to be fitted. Any thread.
+bool copies_take_body_copy_missing();
+// A body kit of the big body type (its torso model is the big female or male body's): 3 fb1, 4 mb1, else 0.
+int copies_big_body_of_kit(uint32_t kit);
+// True once after a run of copies_fit_clothes_for_body ended with new copies: the lead's look is to be built anew, so
+// that it draws them. Any thread.
+bool copies_take_body_fit_ended();
 // Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
 // 0 neither). Any thread.
 std::vector<std::pair<uintptr_t, int>> copies_recent_looks();

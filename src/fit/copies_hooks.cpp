@@ -99,6 +99,7 @@ Fn game_fn(Fn hooked, uint32_t rva)
 // (round 18, 2026-12-18: no pointer either way within a hop), but the lead's look lists 40 of the 42 kits it wears.
 std::atomic<uint32_t> g_lead_marker{0};
 std::atomic<int> g_lead_body{0};
+std::atomic<bool> g_body_copy_missing{false}; // a look of the lead's big body held a model without a copy
 
 // The look's items (u32 count at +0x350, blocks of 16 8-byte entries from +0x358; kind 4 = a kit): what the build
 // makes the kit list from, so a kit put on just now is there before the list names it (round 21: the list still held
@@ -430,6 +431,9 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
         for (uint32_t i = 0; i < count; ++i) {
             const uint64_t model = model_at(i);
             const bool has_copy = list.copy_rig(model, rig) != 0;
+            // a garment of the lead not fitted to the big body yet (bought or put on since): drawn as it is for now
+            if (!has_copy && rig > 2)
+                g_body_copy_missing.store(true, std::memory_order_relaxed);
             uint64_t drawn_model = stand_in_model(model, base_rig(rig), has_copy, other_body);
             if (!drawn_model && has_copy) {
                 if (const CopyEntry* c = list.ready_model(model, rig))
@@ -1132,6 +1136,8 @@ uint32_t copies_game_kit_of(uint32_t kit)
     }
     return 0;
 }
+
+bool copies_take_body_copy_missing() { return copies_parts::g_body_copy_missing.exchange(false); }
 
 void copies_set_lead_body(uint32_t marker_kit, int body)
 {
