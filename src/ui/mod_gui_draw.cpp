@@ -1055,48 +1055,36 @@ void draw_blocked(Canvas& c, const PageLayout& l, const GuiPage& page)
     c.wrapped(bf, kText2, RECT{x + pad, y + pad + title_h + u * 2, x + w - pad, y + h - pad / 2}, text);
 }
 
-// A loading card centred at (cx, cy) (Nico 2026-12-19: the ring of square dots looked cheap): a HUD panel in the
-// menu's look, a soft ring at its left whose pink arc runs round (one turn in kRingSteps steps), and two lines beside
-// it: a small teal kicker and the big title. `text` is "kicker\ntitle".
-constexpr int kRingSteps = 18;
-void draw_ring(Canvas& c, int u, int cx, int cy, int spin, const std::wstring& text)
+// A thin bar whose pink piece runs from left to right and starts again (one run in kRunSteps steps): the loading
+// sign under the logo and under a name (Nico 2026-12-19: no box, the dot ring and the card looked cheap)
+constexpr int kRunSteps = 18;
+void draw_run_bar(Canvas& c, int x, int y, int w, int h, int spin)
+{
+    c.fill(x, y, w, h, RGB(0x3A, 0x3B, 0x4C));
+    const int piece = w * 3 / 10, step = spin % kRunSteps;
+    const int from = -piece + (w + piece) * step / (kRunSteps - 1);
+    const int lo = std::max(x, x + from), hi = std::min(x + w, x + from + piece);
+    if (hi > lo)
+        c.fill(lo, y, hi - lo, h, kPink);
+}
+
+// The look changing in the menu: in the lower third of the middle, a teal kicker, the name in the marker title over
+// the pink brush, and the running bar under it. `text` is "kicker\ntitle".
+void draw_changing_look(Canvas& c, int u, int cx, int cy, int spin, const std::wstring& text)
 {
     const size_t nl = text.find(L'\n');
     const std::wstring kicker = upper(nl == std::wstring::npos ? std::wstring() : text.substr(0, nl));
-    const std::wstring title = upper(nl == std::wstring::npos ? text : text.substr(nl + 1));
-    HFONT kf = c.text_font(14, FW_MEDIUM), tf = c.label_font(34);
-    const SIZE ks = c.measure(kf, kicker), ts = c.measure(tf, title);
-    const int ring = u * 7, pad = u * 26 / 10, gap = u * 2;
-    const int text_w = std::max(ks.cx, ts.cx), text_h = (kicker.empty() ? 0 : ks.cy + u / 3) + ts.cy;
-    const int w = pad * 2 + ring + gap + text_w, h = pad * 2 + std::max(ring, text_h);
-    const int x = cx - w / 2, y = cy - h / 2;
-    c.hud_panel(x, y, w, h, true);
-    // the ring: a dim track, and an arc of a quarter turn fading from pink at its head to the track at its tail
-    const double rx = x + pad + ring / 2.0, ry = y + h / 2.0, outer = ring / 2.0,
-                 inner = outer - std::max(2, u * 7 / 10);
-    constexpr int kSegments = 72;
-    constexpr double kTau = 6.283185307179586;
-    const double head = kTau * (spin % kRingSteps) / kRingSteps;
-    for (int i = 0; i < kSegments; ++i) {
-        const double a0 = kTau * i / kSegments, a1 = kTau * (i + 1) / kSegments + 0.004;
-        const double behind = std::fmod(head - a0 + kTau, kTau); // how far this piece trails the head
-        const double arc = kTau / 4;
-        COLORREF col = RGB(0x3A, 0x3B, 0x4C);
-        if (behind < arc) {
-            const double t = 1.0 - behind / arc; // 1 at the head
-            col = RGB(0x3A + static_cast<int>((0xFF - 0x3A) * t), 0x3B + static_cast<int>((0x4F - 0x3B) * t),
-                      0x4C + static_cast<int>((0x87 - 0x4C) * t));
-        }
-        const auto at = [&](double a, double r) { return PointF{rx + r * std::sin(a), ry - r * std::cos(a)}; };
-        c.polygon({at(a0, outer), at(a1, outer), at(a1, inner), at(a0, inner)}, col);
-    }
-    int ty = y + (h - text_h) / 2;
-    const int tx = x + pad + ring + gap;
-    if (!kicker.empty()) {
-        c.text(kf, kTeal, tx, ty, kicker);
-        ty += ks.cy + u / 3;
-    }
-    c.text(tf, kWhite, tx, ty, title);
+    const std::wstring title = nl == std::wstring::npos ? text : text.substr(nl + 1);
+    HFONT kf = c.text_font(15, FW_BOLD);
+    const SIZE ks = c.measure(kf, kicker);
+    const SIZE ts = c.marker_title(0, 0, title, 52, false);
+    const int y = cy;
+    if (!kicker.empty())
+        c.text(kf, kTeal, cx - ks.cx / 2, y, kicker);
+    const int ty = y + ks.cy + u / 2;
+    c.marker_title(cx - ts.cx / 2, ty, title, 52);
+    const int bw = std::max(static_cast<int>(ts.cx), u * 16);
+    draw_run_bar(c, cx - bw / 2, ty + ts.cy + u, bw, std::max(2, u * 4 / 10), spin);
 }
 
 void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, const GuiPage* page)
@@ -1168,9 +1156,18 @@ std::vector<uint8_t> middle_alpha_by_y(const PageLayout& l)
 
 // Opened from the pause menu, while it closes (Nico 2026-12-19: choosing the menu takes 1-2 s, a loading sign in the
 // middle says it is coming): a ring of dots, the brightest one going round, and a line under it
-void draw_opening_ring(Canvas& c, int W, int H, int spin)
+Picture g_loading_logo; // the logo at the size of the opening sign
+
+// Opened from the pause menu, while it closes: the mod's logo in the middle of the screen and the running bar under
+// it, nothing else
+void draw_opening_sign(Canvas& c, int W, int H, int spin)
 {
-    draw_ring(c, page_layout_for(W, H).u, W / 2, H / 2, spin, L"ExtendedShops\nOpening");
+    const int u = page_layout_for(W, H).u;
+    const int lw = u * 30, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
+    const int x = (W - lw) / 2, y = H / 2 - lh / 2 - u * 2;
+    c.art(kGuiArtLogo, x, y, lw, lh, g_loading_logo);
+    const int bw = u * 18;
+    draw_run_bar(c, (W - bw) / 2, y + lh + u * 2, bw, std::max(2, u * 4 / 10), spin);
 }
 
 // Hidden for a screenshot: the logo with a line (dev.3092, Nico 2026-12-19: one must still see that the menu is open)
@@ -1224,7 +1221,8 @@ void render(const State& s, Drawing& out)
             pl = page_layout_for(W, H);
             draw_page(c, px, s, pl, page);
             if (!s.busy.empty())
-                draw_ring(c, pl.u, static_cast<int>(W * middle_centre_share(W, H)), H / 2, s.spin, wide(s.busy));
+                draw_changing_look(c, pl.u, static_cast<int>(W * middle_centre_share(W, H)), H * 70 / 100, s.spin,
+                                   wide(s.busy));
         }
         if (s.info_open && !s.notes_open)
             draw_info(c, s, l);
@@ -1236,7 +1234,7 @@ void render(const State& s, Drawing& out)
         if (s.hidden) {
             c.fill(0, 0, W, H, kShade);
             if (s.opening)
-                draw_opening_ring(c, W, H, s.spin);
+                draw_opening_sign(c, W, H, s.spin);
             else
                 draw_hidden_mark(c, s, W, H);
             c.finish_alpha(std::vector<uint8_t>(W, 0), std::vector<uint8_t>(H, 0), kShade, {});
