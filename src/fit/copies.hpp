@@ -61,7 +61,8 @@ void copies_set_lead_body(uint32_t marker_kit, int body);
 // draws the second (the character's) instead; the look's list keeps the lead's kit. `drawn` false: looks built from
 // now on draw the lead's own kit again, the looks built before still find theirs (the way back). Empty ends it.
 // Any thread.
-void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn);
+// `lead_rig`: the lead's own body, 1 female, 2 male (its looks name none while they are built).
+void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn, int lead_rig);
 // Developer research: the layers (hashes of a kit part's hide list) no garment of a body copy look hides any more;
 // one 0 = every layer, empty = the game's lists again. Any thread.
 void copies_show_layers(const std::vector<uint32_t>& layers);
