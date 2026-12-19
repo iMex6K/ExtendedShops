@@ -66,9 +66,9 @@ void copies_empty_part_lists(int which);
 // Developer research (the dark band at the neck of a big body): a body copy look draws part model `to` wherever a kit
 // part names `from` (the hidden head poly first); from 0 = the game's models again. Any thread.
 void copies_swap_part_model(uint64_t from, uint64_t to);
-// Developer research: a body copy look for fb1 hides the big body's own chest zones where its garments hide the lead
-// body's zones there (on by default; off for a comparison). Any thread.
-void copies_hide_big_body_zones(bool on);
+// Developer research: body zones (0-255) every garment of a body copy look that hides some of the body hides too;
+// empty = the game's lists. Any thread.
+void copies_hide_body_zones(const std::vector<int>& zones);
 // The lead plays as a character of the big body type `body` (3, 4): its garments without a copy for that body yet are
 // fitted to it in the background (esconvert, a busy notice with the character's `name`); the copies join the list
 // when the run ends. Game thread. False: nothing to fit, or another run is going (ask again at the next event).
