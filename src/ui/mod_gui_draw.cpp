@@ -446,14 +446,14 @@ void draw_cards(Canvas& c, const State& s, const GuiRow& r, int x, int y, int w,
         const GuiCard& card = r.cards[i];
         const bool on = i == pick && !s.in_bar;
         const int ry = y + i * rh;
-        // dev.3094 (Nico 2026-12-19: the cursor must not replace the preset in use, only light it up): the preset in
-        // use is a pink-tinted plate with a pink edge; the cursor lights whatever plate is there and draws a white
-        // frame round it, so a card in use under the cursor stays pink
+        // dev.3094/3095 (Nico 2026-12-19: the cursor must not replace the preset in use, only light it up; no pink
+        // plate): the preset in use is a grey plate with a pink edge and the ACTIVE chip; the cursor lights whatever
+        // plate is there and draws a white frame round it, the pink edge stays
         const int t = std::max(2, u * 2 / 10);
-        if (card.active)
-            c.fill(x, ry, w, rh, on ? RGB(0x8A, 0x26, 0x5C) : RGB(0x4E, 0x1A, 0x36));
-        else if (on)
-            c.fill(x, ry, w, rh, RGB(0x4A, 0x4B, 0x5E));
+        if (on)
+            c.fill(x, ry, w, rh, card.active ? RGB(0x4E, 0x4F, 0x62) : RGB(0x44, 0x45, 0x57));
+        else if (card.active)
+            c.fill(x, ry, w, rh, RGB(0x2C, 0x2D, 0x3A));
         else
             c.fill(x, ry + rh - std::max(1, u / 10), w, std::max(1, u / 10), RGB(0x2E, 0x2E, 0x38));
         if (on) {
@@ -581,10 +581,7 @@ void draw_help(Canvas& c, const State& s, const PageLayout& l, const GuiRow* sel
     if (!selected) {
         head = wide(bar_page->name);
         text = wide(bar_page->intro);
-        if (s.bar_cursor != s.page)
-            extra = L"\x00B7 Select opens it";
-        else
-            extra = L"\x00B7 open now";
+        extra = L"\x00B7 Right goes into it";
     } else if (selected->kind == GuiKind::Cards && card >= 0 && card < static_cast<int>(selected->cards.size())) {
         const GuiCard& cd = selected->cards[card];
         head = wide(cd.title);

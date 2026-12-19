@@ -740,11 +740,14 @@ unsigned g_was = 0;
 // menu's blur is stopped so the middle shows the game as it is.
 std::atomic<bool> g_open_without_look{false};
 std::atomic<uint64_t> g_opened_over_pause_ms{
-    0};                                // the window waits hidden for the pause menu to go (show_if_pause_menu_stays)
-std::atomic<bool> g_over_pause{false}; // opened over the game's pause menu, which is still there
-std::atomic<bool> g_pause_esc_sent{false}; // Esc already held for this opening (close_pause_menu_by_key)
-std::atomic<bool> g_pause_gone{false};     // gui_left_pause_menu: for the next tick
-std::atomic<uint64_t> g_last_tick_ms{0};   // when gui_tick last ran (the plugin's tick)
+    0};                                  // the window waits hidden for the pause menu to go (show_if_pause_menu_stays)
+std::atomic<bool> g_over_pause{false};   // opened over the game's pause menu, which is still there
+std::atomic<int> g_pause_esc_presses{0}; // Esc presses for this opening (close_pause_menu_by_key)
+std::atomic<uint64_t> g_pause_esc_next_ms{0}; // when the next one is due (0: none planned yet)
+// the window waits hidden this long for the pause menu to go, then shows over it (after the last Esc press)
+constexpr uint64_t kPauseShowAfterMs = 2600;
+std::atomic<bool> g_pause_gone{false};   // gui_left_pause_menu: for the next tick
+std::atomic<uint64_t> g_last_tick_ms{0}; // when gui_tick last ran (the plugin's tick)
 std::mutex g_input_mutex;               // the input state below: gui_tick, or the window's thread while the tick stands
 std::vector<GuiInput> g_pending_inputs; // chosen while the tick stood still, handed out by the next tick
 std::atomic<void (*)()> g_on_closed_while_still{nullptr}; // the pause row gives the pause menu its commands back
@@ -783,21 +786,16 @@ bool can_enter_bar(const State& s)
 // the page. LB / RB do nothing in the menu (Nico 2026-12-18: kept free).
 void bar_buttons(State& s, unsigned fire)
 {
-    // dev.3092 (Nico 2026-12-19: hover != active in the page bar): up / down move the cursor over the pages, Select or
-    // right opens the page under it
+    // dev.3095 (Nico 2026-12-19: going through the pages in the bar must show each page at once, no confirm): up /
+    // down open the page above or below; right or Select go into it
     const int pages = static_cast<int>(s.pages.size());
     if (pages && (fire & (kUp | kDown))) {
         s.bar_cursor = (std::clamp(s.bar_cursor, 0, pages - 1) + ((fire & kDown) ? 1 : -1) + pages) % pages;
-        menu_sound(MenuSound::kMove);
+        s.page = s.bar_cursor;
+        fix_cursor(s, s.page, 1);
+        menu_sound(MenuSound::kTab);
     } else if (pages && (fire & (kRight | kA))) {
-        const int to = std::clamp(s.bar_cursor, 0, pages - 1);
-        if (to != s.page) {
-            s.page = to;
-            fix_cursor(s, s.page, 1);
-            menu_sound(MenuSound::kTab);
-        } else {
-            menu_sound(MenuSound::kMove);
-        }
+        menu_sound(MenuSound::kMove);
         s.in_bar = false;
     } else {
         return;
@@ -1001,7 +999,8 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
             g_state.hidden = g_over_pause.load();
             g_opened_over_pause_ms = g_over_pause.load() ? now_ms : 0;
             // every opening over the pause menu holds Esc again (dev.3092 held it only on the first one)
-            g_pause_esc_sent = false;
+            g_pause_esc_presses = 0;
+            g_pause_esc_next_ms = 0;
         }
         g_state.waiting_vise = vise_menu_open;
         g_state.device = last_input_device();
@@ -1038,10 +1037,10 @@ std::vector<GuiInput> take_pending_inputs()
 // values changed wait for the tick (after the pause menu). Nothing here calls the game.
 constexpr uint64_t kTickStillMs = 150;
 
-// Opened over the pause menu, the window waits hidden for the pause menu to go; after 1.5 s it shows over it
+// Opened over the pause menu, the window waits hidden for the pause menu to go; after kPauseShowAfterMs it shows over it
 void show_if_pause_menu_stays(uint64_t now_ms)
 {
-    if (!g_over_pause.load() || !g_opened_over_pause_ms || now_ms - g_opened_over_pause_ms.load() < 1500)
+    if (!g_over_pause.load() || !g_opened_over_pause_ms || now_ms - g_opened_over_pause_ms.load() < kPauseShowAfterMs)
         return;
     g_opened_over_pause_ms = 0;
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -1049,26 +1048,37 @@ void show_if_pause_menu_stays(uint64_t now_ms)
         g_state.hidden = false;
         ++g_state.serial;
         poke();
-        log("the pause menu is still there 1.5 s after the mod menu was chosen: the window shows over it");
+        log("the pause menu is still there after all Esc presses: the window shows over it");
     }
 }
 
 // Opened over the pause menu while the tick stands still: the pause menu gets its commands back (they are swallowed
-// for 400 ms more), then Esc is held for the game for 120 ms, which closes it. The window stays hidden until the pause
-// menu is gone (gui_left_pause_menu), at most 1.5 s.
+// for 400 ms more), then Esc is held for the game for 120 ms, which closes it. dev.3095 (Nico 2026-12-19, CNF ui.log
+// 11:12: one Esc went by while the game hitched): as long as the tick still stands 650 ms after a press, Esc is held
+// again, at most kPauseEscPresses times. A tick that runs means the pause menu is gone, so no press can open it anew.
+// The window stays hidden until the pause menu is gone (gui_left_pause_menu), at most kPauseShowAfterMs.
+constexpr int kPauseEscPresses = 4;
+constexpr uint64_t kPauseEscFirstMs = 450, kPauseEscEveryMs = 650, kPauseEscHoldMs = 120;
 void close_pause_menu_by_key(uint64_t now_ms)
 {
     if (!g_over_pause.load()) {
-        g_pause_esc_sent = false;
+        g_pause_esc_presses = 0;
         return;
     }
-    if (!g_pause_esc_sent) {
-        g_pause_esc_sent = true;
+    if (g_pause_esc_presses == 0 && g_pause_esc_next_ms == 0) {
         if (void (*then)() = g_on_closed_while_still.load())
             then(); // the pause row lets the pause menu have its commands again
-        g_game_esc_from = now_ms + 450;
-        g_game_esc_until = now_ms + 570;
+        g_pause_esc_next_ms = now_ms + kPauseEscFirstMs;
         log("opened over the pause menu while the mod's tick stands still: Esc held for the game to close it");
+    }
+    if (g_pause_esc_presses < kPauseEscPresses && now_ms >= g_pause_esc_next_ms.load()) {
+        if (g_pause_esc_presses > 0)
+            log("the pause menu is still there: Esc held again (press " + std::to_string(g_pause_esc_presses + 1) +
+                ")");
+        ++g_pause_esc_presses;
+        g_game_esc_from = now_ms;
+        g_game_esc_until = now_ms + kPauseEscHoldMs;
+        g_pause_esc_next_ms = now_ms + kPauseEscEveryMs;
     }
     show_if_pause_menu_stays(now_ms);
 }
