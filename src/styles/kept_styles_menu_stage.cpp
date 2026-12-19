@@ -408,6 +408,39 @@ void keep_character_speed(const vise::Host& host, EntityHandle ped, float speed)
     }
 }
 
+// Research (developer=1, [Developer] menu_slow_ability=1, Nico 2026-12-19: the time scale slows the character too):
+// the player's special ability, which in the earlier games slowed the world around the player. Called with the
+// argument shapes of those games (player index, 0); the log says whether the game calls it active. Removed once
+// answered (docs/notes/menu-stage.md).
+void set_special_ability(const vise::Host& host, bool on)
+{
+    static const uint64_t id = native_of(host, "PLAYER::PLAYER_ID"),
+                          start = native_of(host, "PLAYER::_SPECIAL_ABILITY_ACTIVATE"),
+                          stop = native_of(host, "PLAYER::_SPECIAL_ABILITY_DEACTIVATE"),
+                          active = native_of(host, "PLAYER::IS_SPECIAL_ABILITY_ACTIVE");
+    if (!id || !start || !stop || !active) {
+        log("dev: mod menu stage: special ability calls not all found");
+        return;
+    }
+    vise::NativeCall who;
+    if (invoke_marked(host, "styles", id, who) != VISE_OK)
+        return;
+    const int32_t player = who.return_i32();
+    vise::NativeCall c;
+    c.push_i32(player);
+    c.push_i32(0);
+    const bool sent = invoke_marked(host, "styles", on ? start : stop, c) == VISE_OK;
+    vise::NativeCall q;
+    q.push_i32(player);
+    q.push_i32(0);
+    const bool asked = invoke_marked(host, "styles", active, q) == VISE_OK;
+    log("dev: mod menu stage: special ability %s (%s), the game calls it %s", on ? "on" : "off",
+        sent ? "sent" : "NOT sent",
+        !asked           ? "unknown"
+        : q.return_i32() ? "active"
+                         : "not active");
+}
+
 void finish_leaving(const vise::Host& host, bool now)
 {
     if (!g_leaving_cam || (!now && GetTickCount64() < g_leaving_until))
@@ -432,7 +465,9 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
     }
     const bool want = gui_shows_game_middle() && in_game && player.valid() && !shop_menu_open();
     if (!want) {
-        if (g_slowed) {
+        if (g_slowed && g_options.menu_slow_ability) {
+            set_special_ability(host, false);
+        } else if (g_slowed) {
             set_world_speed(host, player, 1.0f);
             keep_character_speed(host, player, 1.0f);
         }
@@ -448,9 +483,12 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
     hide_hud(host);
     if (g_menu_cam > 0 && !g_slowed && g_slow_from && GetTickCount64() >= g_slow_from && g_options.menu_slow_world) {
         g_slowed = true;
-        set_world_speed(host, player, kWorldSpeed);
+        if (g_options.menu_slow_ability)
+            set_special_ability(host, true);
+        else
+            set_world_speed(host, player, kWorldSpeed);
     }
-    if (g_slowed)
+    if (g_slowed && !g_options.menu_slow_ability)
         keep_character_speed(host, player, kWorldSpeed);
     if (g_menu_cam) {
         move_orbit(host, player);

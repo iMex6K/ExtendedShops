@@ -103,7 +103,8 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             s.enabled && s.cross_character && s.missing_tabs,
             s.play_as_body,
             s.developer && g_play_as_beside_modmee,
-            s.menu_slow_world};
+            s.menu_slow_world,
+            s.developer && GetPrivateProfileIntW(L"Developer", L"menu_slow_ability", 0, g_ini.c_str()) != 0};
 }
 
 namespace {

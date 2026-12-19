@@ -60,6 +60,9 @@ struct KeptStylesOptions {
     // (test machines)
     bool play_as_beside_modmee = false;
     bool menu_slow_world = false; // ini menu_slow_world: the world slower around the character while the menu is open
+    // [Developer] menu_slow_ability (developer=1, research 2026-12-19): the slow world by the player's special ability
+    // instead of the time scale, to see whether the character keeps its speed then
+    bool menu_slow_ability = false;
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
