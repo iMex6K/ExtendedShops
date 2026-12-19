@@ -21,6 +21,7 @@
 
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
+#include "dev/dev_triggers.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "game/mod_files.hpp"
@@ -393,6 +394,33 @@ size_t write_stance(EntityHandle ped, float factor)
     return stance;
 }
 
+// Developer: where the way to the stance ends when its places are not found (a pointer, a block, the value there).
+void log_stance_way(EntityHandle ped)
+{
+    const uint8_t* object = game_ped_object(ped);
+    const auto hop = [](const uint8_t* from, uint32_t at) -> const uint8_t* {
+        const uint8_t* to = nullptr;
+        if (from && readable(from + at, 8))
+            std::memcpy(&to, from + at, sizeof to);
+        return to;
+    };
+    const uint8_t* source = hop(object, 0x38);
+    const uint8_t* shared = hop(source, 0x8);
+    const uint8_t* blocks[2] = {hop(shared, 0x158), hop(shared, 0x20)};
+    const uint32_t at[2] = {0x298, 0x358};
+    float v[2] = {};
+    bool can_read[2] = {};
+    for (int i = 0; i < 2; ++i) {
+        can_read[i] = blocks[i] && readable(blocks[i] + at[i], 4, true);
+        if (can_read[i])
+            std::memcpy(&v[i], blocks[i] + at[i], 4);
+    }
+    log("dev: stance way: ped %p, +0x38 %p, +0x8 %p, +0x158 %p +0x298 %s %.4f, +0x20 %p +0x358 %s %.4f",
+        static_cast<const void*>(object), static_cast<const void*>(source), static_cast<const void*>(shared),
+        static_cast<const void*>(blocks[0]), can_read[0] ? "holds" : "unreadable", v[0],
+        static_cast<const void*>(blocks[1]), can_read[1] ? "holds" : "unreadable", v[1]);
+}
+
 bool read_size(EntityHandle ped, float& size)
 {
     const std::vector<float*> places = size_places(ped);
@@ -410,6 +438,8 @@ void write_size(EntityHandle ped, float size)
     const float factor = 1.0f + size;
     const size_t stance = write_stance(ped, factor);
     log("play as: height factor %.3f written to %zu places of the lead and %zu of its stance", factor, written, stance);
+    if (stance < kStancePlaces && dev_triggers())
+        log_stance_way(ped);
     g_stance_factor = factor;
     g_stance_until = stance < kStancePlaces ? GetTickCount64() + kStanceWaitMs : 0;
 }
