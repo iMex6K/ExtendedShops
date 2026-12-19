@@ -366,12 +366,15 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
     size_t changed = 0;
     for (const std::vector<uint32_t>* theirs : {&p->face, &p->body})
         for (uint32_t k : *theirs)
-            if (has(on_ped, k) && !has(p->own, k) && !has(take_off, k)) {
+            if (has(on_ped, k) && !has(p->own, k) && !has(take_off, k) && kit_category(k) != kHeadCategory) {
                 take_off.push_back(k);
                 ++changed;
             }
     for (uint32_t k : p->own)
-        if (!has(on_ped, k) && !has(put_extra, k)) {
+        if (!has(put_extra, k) && (!has(on_ped, k) || p->leaving)) {
+            // on the way back the kit goes in anew: the look held it as the own kit that drew the character
+            if (has(on_ped, k) && !has(take_off, k))
+                take_off.push_back(k);
             put_extra.push_back(k);
             ++changed;
         }

@@ -547,7 +547,11 @@ const uint8_t* game_record(uint32_t store, uint32_t kit)
 // g_own_mutex held. `waiting`: the kit has copies that are not registered yet.
 uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, int rig, int depth, bool* waiting)
 {
-    const uint8_t* const game = game_record(store, kit);
+    // The lead plays as a character: the own record of the lead's kit is made from the character's kit, so the look
+    // draws the character and still names the lead's kit (as an own kit, like every kit that draws copies).
+    const uint32_t alias = depth == 0 ? lead_alias_of(kit) : 0;
+    const uint8_t* const drawn_as = alias ? game_record(store, alias) : nullptr;
+    const uint8_t* const game = drawn_as ? drawn_as : game_record(store, kit);
     if (!game)
         return nullptr;
     const uint64_t key = uint64_t(store) << 40 | uint64_t(rig) << 32 | kit;
@@ -564,7 +568,16 @@ uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, i
     }
     bool still_waiting = false;
     // made before the entry is written: the base kit's entry may be added meanwhile (the map then moves its entries)
-    uint8_t* const own = make_own_record(list, store, kit, rig, game, before, still_waiting, depth);
+    uint8_t* own = make_own_record(list, store, drawn_as ? alias : kit, rig, game, before, still_waiting, depth);
+    if (drawn_as) {
+        // the character's record as it is where none of its parts draws a copy; it answers for the lead's kit
+        if (!own && (own = lasting_bytes(kRecordSize)) != nullptr)
+            std::memcpy(own, game, kRecordSize);
+        if (own) {
+            const uint32_t own_name = own_kit_hash(kit, rig);
+            std::memcpy(own, &own_name, 4);
+        }
+    }
     OwnKit& e = g_own[key];
     e.game = game;
     e.generation = generation;
@@ -975,11 +988,6 @@ void detour_look_build(void* look)
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
-    if (const uint32_t alias = t_look ? lead_alias_of(kit) : 0; alias && game_record(store & 0xFF, alias)) {
-        if (t_look_rig <= 0)
-            t_look_rig = rig_of_look(t_look);
-        return g_orig_fill_kit_object(store, alias, part, kit_object);
-    }
     uint32_t own = 0;
     // read until the look names its body (0 before that: kept as 0 for the whole build, Jason drew a style bought by
     // Lucia without its copy, the female hidden head poly across his cheeks, 1.2.2-dev.1965)
