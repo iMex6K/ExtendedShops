@@ -850,8 +850,9 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
 // Between the ped's foot bones (else a little above the ground under it), and how high they stand above the ground.
 bool feet_of(const vise::Host& host, EntityHandle ped, vise::Vec3& out, const char*& how);
 float feet_above_ground(const vise::Host& host, EntityHandle ped);
-// kept_styles_ground_probe.cpp (developer=1): what keeps a smaller lead floating on tiptoe after its height factor was
-// written. Asked by play as with the written factor and the lead's own (both minus one).
+// kept_styles_ground_probe.cpp (developer=1, reads only): feet and origin height of the lead after play as wrote its
+// height factor, and whenever they change while it stands (why a smaller lead floats on tiptoe). Asked with the factor
+// written and the lead's own (both minus one); equal: one line of the lead's own heights.
 void ground_probe_ask(float size, float own_size);
 void ground_probe_tick(const vise::Host& host, EntityHandle player, bool loading);
 // The item of the tile a shop menu has the focus on (the player's blackboard), 0 outside a menu

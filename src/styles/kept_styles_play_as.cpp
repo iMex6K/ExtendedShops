@@ -395,8 +395,10 @@ void settle_look(EntityHandle ped, uint32_t model)
     if (p.leaving) {
         if (!p.own_controls.empty())
             set_ped_body_controls(ped, own_controls_back(p));
-        if (p.has_size)
+        if (p.has_size) {
             write_size(ped, p.own_size);
+            ground_probe_ask(p.own_size, p.own_size);
+        }
         copies_set_lead_body(0, 0);
         copies_set_lead_aliases({}, false, 0);
         log("play as: the lead of model %08X is itself again (was %s)", model, p.name.c_str());
