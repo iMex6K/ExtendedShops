@@ -48,6 +48,7 @@ constexpr uint32_t kHandsCategory = 0x3817131Du, kFeetCategory = 0x44925BFDu; //
 constexpr uint64_t kSettleMs = 1500; // the look is on for this long before the controls are written (probe rounds)
 constexpr const char* kNoticeKey = "play_as";
 constexpr const char* kSaveName = "ExtendedShops.play_as"; // the name of the mod's blob in the story saves
+constexpr const char* kViseTooOld = "VISE is too old: update it to 0.5.2 or newer";
 
 struct Played {
     uint64_t character = 0; // its 64-bit model hash
@@ -461,7 +462,7 @@ PlayAsPicks current_picks()
 bool save_takes_picks(SaveData& data, const char*& why_not)
 {
     data = save_data_read(kSaveName);
-    why_not = data.state == SaveDataState::Missing ? "It needs VISE 0.5.2 or newer"
+    why_not = data.state == SaveDataState::Missing ? kViseTooOld
               : data.state == SaveDataState::NotRead || data.state == SaveDataState::Busy ||
                       data.generation != g_save_generation
                   ? "The save is not ready yet: try again in a moment"
@@ -658,6 +659,15 @@ bool play_as_takes_head_change(uint32_t model, uint32_t head)
     return own;
 }
 
+const char* play_as_save_refusal()
+{
+    if (!g_read)
+        read();
+    SaveData data;
+    const char* why_not = nullptr;
+    return save_takes_picks(data, why_not) ? nullptr : why_not;
+}
+
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name)
 {
@@ -669,6 +679,8 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
     const char* why_not = nullptr;
     if (!save_takes_picks(save_data, why_not)) {
         log("play as: not kept, the save cannot hold the pick (%s)", why_not);
+        if (why_not == kViseTooOld)
+            warn(LogArea::Styles, "STYL-W16", "play as: VISE offers no save data (older than 0.5.2): no pick is kept");
         overlay_show("Cannot play as " + (name.empty() ? std::string("this character") : name), why_not, 6.0f,
                      kNoticeKey, OverlayTone::Problem);
         return false;

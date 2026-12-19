@@ -93,6 +93,8 @@ inline constexpr LogCode kLogCodes[] = {
      "the character picked (or the way back) could not be put into the save's data: the next save keeps "
      "the pick it had",
      "VISE refused it (a save was being read, or its save data is off)", "styles/kept_styles_play_as.cpp"},
+    {"STYL-W16", "a character was picked to play as, but VISE offers no save data: no pick is kept",
+     "VISE older than 0.5.2 (update it), or VISE could not wrap the game's save API", "styles/kept_styles_play_as.cpp"},
     {"RAND-W01", "the random look's face camera could not be made", "the game refused a scripted camera",
      "styles/kept_styles_face_camera.cpp"},
     {"RAND-W02", "the clothes could not be saved: nothing was taken off for underwear", "the outfit was not readable",
