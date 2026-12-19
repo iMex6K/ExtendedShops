@@ -27,8 +27,9 @@ constexpr wchar_t kMenuCamMark[] = L"EXTSHOPS_MENU_CAM";
 // Nico 2026-12-19: opening and closing must be quick
 constexpr int kBlendInMs = 350, kBlendOutMs = 250;
 // Nico 2026-12-19: the world around the character slows down while the menu is open, the character moves on at
-// normal speed (their animations run faster by the same factor)
-constexpr float kWorldSpeed = 0.35f;
+// normal speed (their move rate runs faster by the same factor). Nico 11:47: the world as near to standing as can be;
+// 0 would stop the character too (nothing speeds up a world that stands), 0.1 is the move rate override's 10 times.
+constexpr float kWorldSpeed = 0.1f;
 constexpr wchar_t kMenuSlowMark[] = L"EXTSHOPS_MENU_SLOW";
 constexpr float kFov = 45.0f;
 

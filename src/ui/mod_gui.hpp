@@ -157,7 +157,7 @@ GuiStageInput gui_stage_input();
 // How dark the sides of the menu are: 0 light, 1 normal, 2 dark
 void gui_set_shade(int level);
 // Any thread: a loading ring with this line in the middle of the menu while something changes on the character
-// (Nico 2026-12-19: the menu stays open while the look changes); "" takes it away
+// (Nico 2026-12-19: the menu stays open while the look changes), "kicker\ntitle"; "" takes it away
 void gui_set_busy(const std::string& text);
 
 } // namespace extshops

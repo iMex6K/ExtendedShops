@@ -100,7 +100,7 @@ void change_look_in_menu(void (*change)(), const std::string& to)
     g_changing_to = to;
     g_changing_since = GetTickCount64();
     change();
-    extshops::gui_set_busy("Changing to " + to);
+    extshops::gui_set_busy("Play as\n" + to);
 }
 
 // The lead played now ("Jason" / "Lucia"), from the log's character name; None outside the game

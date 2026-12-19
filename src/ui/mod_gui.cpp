@@ -360,7 +360,7 @@ void keep_above_other_windows()
     }
 }
 
-constexpr uint64_t kSpinStepMs = 100;
+constexpr uint64_t kSpinStepMs = 66; // the loading ring's step: one turn in 18 steps, 1.2 s
 
 void ui_update()
 {

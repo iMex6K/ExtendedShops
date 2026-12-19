@@ -847,10 +847,10 @@ void add_message_rows(extshops::GuiPage& page)
                                    "How dark this menu's sides are over the game. Light shows more of the game, dark "
                                    "makes the text stand out more.",
                                    kMenuShadeNames[menu_shade_level()], "Normal"));
-    page.rows.push_back(toggle_row("menu_slow", "Slow world while this menu is open (test)",
+    page.rows.push_back(toggle_row("menu_slow", "Slow world while this menu is open",
                                    "On: while this menu is open the world around your character runs slower; your "
                                    "character moves on at normal speed.",
-                                   g_rules.settings().menu_slow_world, false));
+                                   g_rules.settings().menu_slow_world, true));
 }
 
 // Nico 12-17: every face from another mod the mod has seen, the state of its fitting, and a start for it

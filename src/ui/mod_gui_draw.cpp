@@ -1055,23 +1055,48 @@ void draw_blocked(Canvas& c, const PageLayout& l, const GuiPage& page)
     c.wrapped(bf, kText2, RECT{x + pad, y + pad + title_h + u * 2, x + w - pad, y + h - pad / 2}, text);
 }
 
-// A loading ring with a line under it at (cx, cy): the brightest dot goes round (opening from the pause menu, a look
-// changing on the character)
-void draw_ring(Canvas& c, int u, int cx, int cy, int spin, const std::wstring& line)
+// A loading card centred at (cx, cy) (Nico 2026-12-19: the ring of square dots looked cheap): a HUD panel in the
+// menu's look, a soft ring at its left whose pink arc runs round (one turn in kRingSteps steps), and two lines beside
+// it: a small teal kicker and the big title. `text` is "kicker\ntitle".
+constexpr int kRingSteps = 18;
+void draw_ring(Canvas& c, int u, int cx, int cy, int spin, const std::wstring& text)
 {
-    const int n = 12, r = u * 3, dot = std::max(3, u * 7 / 10);
-    for (int i = 0; i < n; ++i) {
-        const double a = 2 * 3.14159265358979 * i / n;
-        const int age = ((spin - i) % n + n) % n; // 0: the head of the ring
-        const COLORREF col = age == 0 ? kWhite : age < 4 ? kPink : RGB(0x4A, 0x4B, 0x5E);
-        const int x = cx + static_cast<int>(r * std::sin(a)) - dot / 2;
-        const int y = cy - static_cast<int>(r * std::cos(a)) - dot / 2;
-        c.plate(x, y, dot, dot, col, 0);
+    const size_t nl = text.find(L'\n');
+    const std::wstring kicker = upper(nl == std::wstring::npos ? std::wstring() : text.substr(0, nl));
+    const std::wstring title = upper(nl == std::wstring::npos ? text : text.substr(nl + 1));
+    HFONT kf = c.text_font(14, FW_MEDIUM), tf = c.label_font(34);
+    const SIZE ks = c.measure(kf, kicker), ts = c.measure(tf, title);
+    const int ring = u * 7, pad = u * 26 / 10, gap = u * 2;
+    const int text_w = std::max(ks.cx, ts.cx), text_h = (kicker.empty() ? 0 : ks.cy + u / 3) + ts.cy;
+    const int w = pad * 2 + ring + gap + text_w, h = pad * 2 + std::max(ring, text_h);
+    const int x = cx - w / 2, y = cy - h / 2;
+    c.hud_panel(x, y, w, h, true);
+    // the ring: a dim track, and an arc of a quarter turn fading from pink at its head to the track at its tail
+    const double rx = x + pad + ring / 2.0, ry = y + h / 2.0, outer = ring / 2.0,
+                 inner = outer - std::max(2, u * 7 / 10);
+    constexpr int kSegments = 72;
+    constexpr double kTau = 6.283185307179586;
+    const double head = kTau * (spin % kRingSteps) / kRingSteps;
+    for (int i = 0; i < kSegments; ++i) {
+        const double a0 = kTau * i / kSegments, a1 = kTau * (i + 1) / kSegments + 0.004;
+        const double behind = std::fmod(head - a0 + kTau, kTau); // how far this piece trails the head
+        const double arc = kTau / 4;
+        COLORREF col = RGB(0x3A, 0x3B, 0x4C);
+        if (behind < arc) {
+            const double t = 1.0 - behind / arc; // 1 at the head
+            col = RGB(0x3A + static_cast<int>((0xFF - 0x3A) * t), 0x3B + static_cast<int>((0x4F - 0x3B) * t),
+                      0x4C + static_cast<int>((0x87 - 0x4C) * t));
+        }
+        const auto at = [&](double a, double r) { return PointF{rx + r * std::sin(a), ry - r * std::cos(a)}; };
+        c.polygon({at(a0, outer), at(a1, outer), at(a1, inner), at(a0, inner)}, col);
     }
-    HFONT f = c.label_font(16);
-    const std::wstring t = upper(line);
-    const SIZE ts = c.measure(f, t);
-    c.text(f, kWhite, cx - ts.cx / 2, cy + r + u * 2, t);
+    int ty = y + (h - text_h) / 2;
+    const int tx = x + pad + ring + gap;
+    if (!kicker.empty()) {
+        c.text(kf, kTeal, tx, ty, kicker);
+        ty += ks.cy + u / 3;
+    }
+    c.text(tf, kWhite, tx, ty, title);
 }
 
 void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, const GuiPage* page)
@@ -1145,7 +1170,7 @@ std::vector<uint8_t> middle_alpha_by_y(const PageLayout& l)
 // middle says it is coming): a ring of dots, the brightest one going round, and a line under it
 void draw_opening_ring(Canvas& c, int W, int H, int spin)
 {
-    draw_ring(c, page_layout_for(W, H).u, W / 2, H / 2, spin, L"Opening ExtendedShops");
+    draw_ring(c, page_layout_for(W, H).u, W / 2, H / 2, spin, L"ExtendedShops\nOpening");
 }
 
 // Hidden for a screenshot: the logo with a line (dev.3092, Nico 2026-12-19: one must still see that the menu is open)
