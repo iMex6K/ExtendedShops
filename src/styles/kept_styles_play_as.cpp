@@ -311,7 +311,7 @@ void settle_look(EntityHandle ped, uint32_t model)
         if (p.has_size)
             write_size(ped, p.own_size);
         copies_set_lead_body(0, 0);
-        copies_set_lead_aliases({}, false);
+        copies_set_lead_aliases({}, false, 0);
         log("play as: the lead of model %08X is itself again (was %s)", model, p.name.c_str());
         overlay_show("Playing as yourself", p.name + "'s look is off", 5.0f, kNoticeKey, OverlayTone::Done);
         g_played.erase(it);
@@ -387,7 +387,11 @@ void mark_lead_body(Played& p)
     for (const auto& [own, theirs] : aliases)
         if (!p.body.empty() && theirs == p.body.front())
             own_torso = own; // the torso is the first body kit (play_as_keep)
-    copies_set_lead_aliases(aliases, !p.leaving);
+    int lead_rig = 0;
+    for (const auto& [model, played] : g_played)
+        if (&played == &p)
+            lead_rig = is_lucia_model(model) ? 1 : 2;
+    copies_set_lead_aliases(aliases, !p.leaving, lead_rig);
     const bool big = p.big_body && g_options.play_as_body && !p.leaving && own_torso;
     copies_set_lead_body(big ? own_torso : 0, big ? p.big_body : 0);
 }
