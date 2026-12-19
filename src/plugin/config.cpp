@@ -110,8 +110,7 @@ constexpr Switch kSwitches[] = {
      "1: a lead that plays as another character takes its body shape and height too, and the clothes are fitted to\n"
      ";    that body. 0: only its face and skin."},
     {L"menu_slow_world", nullptr, &RuleSettings::menu_slow_world,
-     "1: while the mod menu is open the world around your character nearly stands still; your character moves on at\n"
-     ";    normal speed."},
+     "1 (test): while the mod menu is open the world nearly stands still (the character too, for now)."},
     {L"npc_outfits", nullptr, &RuleSettings::npc_outfits,
      "1: loads one outfit of an NPC model when a style it holds is shown in a shop or worn (the game only has\n"
      ";    such a style while an NPC outfit with it is loaded). 0: only what face_tattoos asks."},
