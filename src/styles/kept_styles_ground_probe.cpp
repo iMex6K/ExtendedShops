@@ -10,19 +10,26 @@
 // (dev.3164 to 3201): putting the lead down in place; scaling any float of the ped's own 0x100 bytes and of the blocks
 // one and two pointers away (model data left out) moved the feet within 0.8 s (that search wrote thousands of floats
 // and the game crashed after it: it is gone).
+// The origin stands 1 m times the lead's own factor above the ground (1.027 m for Jason) in every stance, and writing
+// the model data's factor (ped +0x20 -> +0x1CC) did not move it, not even over a save load (CNF 3257).
 // This one only reads, developer=1, removed once answered: a moment after play as wrote the factor (or put the lead's
 // own back) the feet, the origin's height, the game's ped height and a block of floats that looks like shape data
 // (ped +0x10 -> +0x210 -> +0x2D0..+0x2FC) are logged, then again whenever feet or origin change while the lead stands,
-// to learn whether one of the game's own events (car, jump, fall, teleport) sets the height anew.
+// to learn whether one of the game's own events (car, jump, fall, teleport) sets the height anew. After the first
+// line, a walk up to three pointers away from the ped (model data included) lists every place that still holds the
+// lead's own height (factor, factor minus one, or the game's ped height): copies made when the ped was made.
 #include "styles/kept_styles_internal.hpp"
 #include "dev/dev_triggers.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -94,6 +101,8 @@ bool measure(const vise::Host& host, EntityHandle player, float& feet, float& or
     return true;
 }
 
+void start_walk(EntityHandle player, float ped_height_now);
+
 void watch_step(const vise::Host& host, EntityHandle player)
 {
     g_watch.due = GetTickCount64() + 1000;
@@ -109,8 +118,102 @@ void watch_step(const vise::Host& host, EntityHandle player)
         "%.3f, shape %s",
         g_watch.size + 1.0f, g_watch.own_size + 1.0f, feet, origin, ped_height(host, player),
         shape_floats(player).c_str());
+    if (g_watch.lines == 1 && !g_watch.once)
+        start_walk(player, ped_height(host, player));
     if (g_watch.once || g_watch.lines >= kMostLines)
         g_watch.on = false;
+}
+
+// ---- places holding the lead's own height, three pointers deep ----
+constexpr uint32_t kWalkBlockBytes = 0x400;
+constexpr int kWalkDepth = 3;
+constexpr size_t kMostPlaces = 120;
+
+struct WalkItem {
+    const uint8_t* block;
+    uint32_t bytes;
+    int depth;
+    std::string path;
+};
+
+struct Walk {
+    bool on = false;
+    std::vector<WalkItem> stack;
+    std::vector<const uint8_t*> seen;
+    float targets[3] = {0.0f, 0.0f, 0.0f}; // own factor, own factor minus one, ped height
+    size_t places = 0, blocks = 0;
+};
+Walk g_walk;
+
+bool seen_before(const uint8_t* b)
+{
+    // sorted: binary search, insert in place
+    const auto it = std::lower_bound(g_walk.seen.begin(), g_walk.seen.end(), b);
+    if (it != g_walk.seen.end() && *it == b)
+        return true;
+    g_walk.seen.insert(it, b);
+    return false;
+}
+
+void start_walk(EntityHandle player, float ped_height_now)
+{
+    const uint8_t* ped = game_ped_object(player);
+    if (!ped || !readable(ped, 0x100))
+        return;
+    g_walk = Walk{};
+    g_walk.on = true;
+    g_walk.targets[0] = 1.0f + g_watch.own_size;
+    g_walk.targets[1] = g_watch.own_size;
+    g_walk.targets[2] = ped_height_now;
+    g_walk.stack.push_back({ped, 0x100, 0, "ped"});
+    seen_before(ped);
+    log("dev: ground places: looking for %.4f, %.4f and %.4f up to %d pointers from the ped", g_walk.targets[0],
+        g_walk.targets[1], g_walk.targets[2], kWalkDepth);
+}
+
+void look_at_block(const WalkItem& item)
+{
+    char at[160];
+    for (uint32_t o = 0; o + 4 <= item.bytes; o += 4) {
+        float v = 0.0f;
+        std::memcpy(&v, item.block + o, 4);
+        for (int t = 0; t < 3; ++t) {
+            const float want = g_walk.targets[t];
+            if (want == 0.0f || std::fabs(v - want) > 2e-4f * std::max(1.0f, std::fabs(want)))
+                continue;
+            if (g_walk.places++ < kMostPlaces)
+                log("dev: ground places: %s+0x%X = %.4f (%s)", item.path.c_str(), o, v,
+                    t == 0   ? "own factor"
+                    : t == 1 ? "own factor - 1"
+                             : "ped height");
+        }
+        if (item.depth >= kWalkDepth || (o & 7) != 0 || o + 8 > item.bytes)
+            continue;
+        const uint8_t* to = nullptr;
+        std::memcpy(&to, item.block + o, sizeof to);
+        const auto v64 = reinterpret_cast<uintptr_t>(to);
+        if (v64 < 0x10000 || v64 >= 0x7FFFFFFF0000ull || (v64 & 7) != 0 || seen_before(to) ||
+            !readable_remembered(to, kWalkBlockBytes))
+            continue;
+        std::snprintf(at, sizeof at, "%s+0x%X->", item.path.c_str(), o);
+        g_walk.stack.push_back({to, kWalkBlockBytes, item.depth + 1, at});
+    }
+}
+
+void walk_step()
+{
+    const auto start = std::chrono::steady_clock::now();
+    while (!g_walk.stack.empty() && std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2)) {
+        const WalkItem item = g_walk.stack.back();
+        g_walk.stack.pop_back();
+        ++g_walk.blocks;
+        if (readable_remembered(item.block, item.bytes))
+            look_at_block(item);
+    }
+    if (g_walk.stack.empty()) {
+        g_walk.on = false;
+        log("dev: ground places: done, %zu blocks read, %zu places found", g_walk.blocks, g_walk.places);
+    }
 }
 
 } // namespace
@@ -129,6 +232,8 @@ void ground_probe_ask(float size, float own_size)
 
 void ground_probe_tick(const vise::Host& host, EntityHandle player, bool loading)
 {
+    if (g_walk.on && !loading)
+        walk_step();
     if (!g_watch.on || loading || !player.valid() || GetTickCount64() < g_watch.due)
         return;
     const GameCallMark mark("styles", "dev: ground watch");
