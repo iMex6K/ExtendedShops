@@ -109,6 +109,7 @@ SafeMutex g_alias_mutex;
 std::vector<std::pair<uint32_t, uint32_t>> g_lead_aliases;
 std::atomic<bool> g_has_aliases{false};
 std::atomic<bool> g_aliases_drawn{false}; // false: only looks built before still name them (the way back)
+std::atomic<int> g_alias_rig{0};          // the lead's own body (1 female, 2 male) while it plays as a character
 
 uint32_t lead_alias_of(uint32_t kit)
 {
@@ -156,6 +157,21 @@ bool look_lists_kit(const uint8_t* look, uint32_t kit)
 
 uint32_t own_kit_hash(uint32_t kit, int rig) { return kit ^ kOwnKitBits[rig]; }
 
+// The lead's own look names no body while it is built. A lead that plays as a character of its own body type has
+// no marker either: the look is known by one of the lead's kits that draw the character, under its game hash or its
+// own hash, and is of the lead's body.
+int rig_of_alias_look(const uint8_t* look)
+{
+    const int rig = g_alias_rig.load(std::memory_order_relaxed);
+    if (!rig || !g_has_aliases.load(std::memory_order_relaxed))
+        return 0;
+    std::lock_guard<SafeMutex> g(g_alias_mutex);
+    for (const auto& [own, theirs] : g_lead_aliases)
+        if (look_lists_kit(look, own) || look_lists_kit(look, own_kit_hash(own, rig)))
+            return rig;
+    return 0;
+}
+
 int rig_of_look(const uint8_t* look)
 {
     const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
@@ -165,7 +181,7 @@ int rig_of_look(const uint8_t* look)
     // of the body once its kit object is made, and the look is still the lead's
     const uint32_t marker = g_lead_marker.load();
     if (!body || (!look_lists_kit(look, marker) && !look_lists_kit(look, own_kit_hash(marker, body))))
-        return rig;
+        return rig ? rig : rig_of_alias_look(look);
     // developer research (round 21): which body key the lead's look carries with the character's kits on
     static std::atomic<uint64_t> told{0};
     if (told.exchange(key) != key && log_wants(LogLevel::Debug, LogArea::Fit)) {
@@ -1313,10 +1329,11 @@ void copies_set_lead_body(uint32_t marker_kit, int body)
     copies_parts::g_lead_body.store(body > 2 && body < copies_parts::kRigs ? body : 0);
 }
 
-void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn)
+void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn, int lead_rig)
 {
     std::lock_guard<SafeMutex> g(copies_parts::g_alias_mutex);
     copies_parts::g_lead_aliases = aliases;
+    copies_parts::g_alias_rig.store(aliases.empty() ? 0 : lead_rig);
     copies_parts::g_has_aliases.store(!aliases.empty());
     copies_parts::g_aliases_drawn.store(drawn && !aliases.empty());
 }

@@ -194,6 +194,18 @@ int copies_big_body_of_kit(uint32_t kit)
         for (uint64_t m : models)
             if (m == kBigFemaleTorso || m == kBigMaleTorso)
                 return m == kBigFemaleTorso ? 3 : 4;
+    // developer research: what a body kit draws that is of no big body known here (said twice per kit)
+    static std::atomic<int> told{0};
+    if (log_wants(LogLevel::Debug, LogArea::Fit) && told.fetch_add(1) < 16) {
+        char text[24];
+        std::snprintf(text, sizeof text, "%08X", kit);
+        std::string line = std::string("dev: copies: kit ") + text + " is of no big body, it draws";
+        for (uint64_t m : models) {
+            std::snprintf(text, sizeof text, " %016llX", static_cast<unsigned long long>(m));
+            line += text;
+        }
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line.c_str());
+    }
     return 0;
 }
 
