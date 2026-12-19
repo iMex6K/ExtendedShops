@@ -741,7 +741,7 @@ std::string face_sets_lead_name() { return g_worn_rig == 1 ? "Lucia" : "Jason"; 
 void stop_stuck_run(const ConvertProgress& p)
 {
     const uint32_t head = g_run_head;
-    log_warn(LogArea::Convert, "CONV-W06", "fitting styles to a face stood still and was ended",
+    log_warn(LogArea::Convert, "CONV-W07", "fitting styles to a face stood still and was ended",
              {{"face", narrow(hex(head))},
               {"minutes", std::to_string(int(kStallSeconds / 60.0))},
               {"at", std::to_string(p.done) + " of " + std::to_string(p.total) + " " + p.current}});
