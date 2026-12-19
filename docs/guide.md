@@ -414,7 +414,7 @@ cursor with its recommended value.
 
 | Page | What it holds |
 |---|---|
-| **Start** | The four presets: Immersive, Complete, Lite, Custom. Right: the Random look and its combos, your play stats (play time in total and as Jason and as Lucia, styles bought, random looks) |
+| **Start** | The four presets: Immersive, Complete, Lite, Custom. Right: the Random look and its combos, your play stats (play time in total and as Jason and as Lucia, styles bought, random looks, the kind of shop you buy most in) |
 | **Settings** | Left: what the barbers, tattoo studios and nail salons sell (locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop). Right: how many messages the mod shows and where (in a small window of the mod's own), button symbols, menu sounds, updates (look for them, download, install) |
 | **Controls** | The keys and controller buttons of the mod: the combos that open this menu and Random look, reporting a wrong style in a shop, the keys in the shops and inside the Random look panel |
 | **Conversion** | Left: why and what, which kinds are fitted to your body. Right: start, switch off, convert again or delete, the progress, and the faces another mod (e.g. Modmee) gave Jason or Lucia with a start for each |
@@ -902,7 +902,7 @@ scripts in `tools/`).
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
 | `game_call_mark.cpp`, `thread_stop.cpp` | The last game call (named at a crash, a hang and the unload); stopping the mod's threads at an unload with a time limit |
 | `process_end.cpp` | Tells a normal close of the game from a crash (hook on the process end), so converted styles stay on after a close |
-| `log.cpp`, `log_codes.hpp`, `plugin_log_pages.cpp` | The one logger (levels, areas, codes, rotation, summary), its code table, the Status and Logs pages |
+| `log.cpp`, `log_codes.hpp`, `plugin_log_pages.cpp` | The one logger (levels, areas, codes, rotation, summary), its code table, the status and log rows of the Help page |
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
 | `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |
 | `hook_target.hpp` | What stands where a hook goes: the game's code, another mod's jump with the game's code behind it (hooked over, both run), or an unknown build (left alone) |

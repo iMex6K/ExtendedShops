@@ -76,7 +76,7 @@ Restart needed: yes
 - Ctrl+M or R3 + D-pad right opens the menu anywhere in the game (Controls page)
 - Opening the menu from the pause menu closes the pause menu
 - The D-pad moves through rows, columns and the page bar; LB / RB and the column button are no longer used in the menu
-- Start shows your play stats: play time in total and as Jason and as Lucia, styles bought, random looks
+- Start shows your play stats: play time in total and as Jason and as Lucia, styles bought, random looks, favourite shop
 - Settings holds all update rows
 - The menu uses Roboto for all its text, and slanted edges are smoother
 - Every key and controller combo on the Controls tab can be switched off one by one

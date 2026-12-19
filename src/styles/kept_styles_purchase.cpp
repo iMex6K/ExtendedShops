@@ -1544,7 +1544,8 @@ void on_purchase_applied(bool ok)
     }
     const uint32_t model = purchase_model();
     log("purchase applied: the game put in item %08X (%s)", item, is_virtual_item(item) ? "NPC style" : "game item");
-    play_stats_count_purchase();
+    ResetShop shop{};
+    play_stats_count_purchase(style_shop_listed_last(shop) ? static_cast<int>(shop) : -1);
     {
         std::lock_guard<SafeMutex> g(g_removed_mutex);
         g_removed_in_shop.erase(item);

@@ -166,8 +166,6 @@ const GuiSwitch kGuiSwitches[] = {
 
 const char* kStyleKeys[] = {"clean", "natural", "balanced", "glam", "bold", "inked", "punk", "wild"};
 
-const int kLoopSteps[] = {3, 5, 10, 20, 30};
-
 const char* kNotifyNames[] = {"Off", "Problems only", "Problems and actions"};
 
 const char* kCornerNames[] = {"Top right", "Top left", "Bottom right", "Bottom left"};
@@ -1234,16 +1232,6 @@ void reset_to_recommended()
     log_line("menu window: everything reset to the recommended settings");
 }
 
-int step_in(const int* steps, int n, int now, int dir)
-{
-    int i = 0;
-    while (i < n - 1 && steps[i] < now)
-        ++i;
-    if (steps[i] != now && dir > 0)
-        return steps[i];
-    return steps[std::clamp(i + dir, 0, n - 1)];
-}
-
 } // namespace
 
 // The end of a file for the problem report (plugin_report.cpp packs it); nothing is sent anywhere.
@@ -1369,57 +1357,13 @@ void gui_do(const extshops::GuiInput& in)
         g_gui_build_wait = 0.0;
         return;
     }
-    if (id == "random_panel_open") {
-        g_info_random_on = true;
-        close_window_into_game([] { extshops::kept_styles_open_panel(); }); // the panel takes the keys
-        return;
-    }
-    if (id == "random_mode") {
-        const bool on = flip(g_info_random_on.load());
-        g_info_random_on = on;
-        extshops::kept_styles_random_mode(on);
-    } else if (id == "random_new") {
-        extshops::kept_styles_random_look();
-    } else if (id == "random_loop") {
-        const bool on = flip(g_info_random_loop.load());
-        g_info_random_loop = on;
-        extshops::kept_styles_random_loop(on);
-    } else if (id == "underwear") {
-        extshops::kept_styles_underwear(flip(extshops::kept_styles_underwear_on()));
-    } else if (id == "random_style") {
-        for (int i = 0; i < (dir < 0 ? 7 : 1); ++i)
-            extshops::kept_styles_random_style_next();
-        const std::string key = kStyleKeys[style_index()];
-        ini_write(L"Random", L"style", std::wstring(key.begin(), key.end()));
-    } else if (id == "loop_speed") {
-        const int next = step_in(kLoopSteps, 5, extshops::kept_styles_loop_seconds(), dir < 0 ? -1 : 1);
-        extshops::kept_styles_set_loop_seconds(next);
-        ini_write(L"Random", L"loop_seconds", std::to_wstring(next));
-    } else if (id == "random_panel") {
-        g_random.panel = flip(g_random.panel);
-        extshops::kept_styles_set_random(g_random);
-        ini_write(L"Random", L"panel", g_random.panel ? L"1" : L"0");
-    } else if (id == "menu_sounds") {
+    if (id == "menu_sounds") {
         set_menu_sound_level((menu_sound_level() + (dir < 0 ? 3 : 1)) % 4);
     } else if (id == "pad_symbols") {
         g_pad_symbols = (g_pad_symbols + (dir < 0 ? 2 : 1)) % 3;
         extshops::set_pad_symbols(g_pad_symbols);
         static const wchar_t* keys[] = {L"auto", L"xbox", L"playstation"};
         ini_write(L"Random", L"pad_symbols", keys[g_pad_symbols]);
-    } else if (id == "tags_all") {
-        int on_count = 0;
-        for (int i = 0; i < extshops::kRandomTagCount; ++i)
-            on_count += extshops::kept_styles_random_tag(i) ? 1 : 0;
-        const bool on = on_count != extshops::kRandomTagCount;
-        for (int i = 0; i < extshops::kRandomTagCount; ++i)
-            extshops::kept_styles_set_random_tag(i, on);
-        write_tags_off();
-    } else if (id.rfind("tag", 0) == 0) {
-        const int i = std::atoi(id.c_str() + 3);
-        if (i >= 0 && i < extshops::kRandomTagCount) {
-            extshops::kept_styles_set_random_tag(i, flip(extshops::kept_styles_random_tag(i)));
-            write_tags_off();
-        }
     } else if (id == "body_fit") {
         on_body_fit(nullptr, flip(g_body_fit != 0) ? 1 : 0);
     } else if (id.rfind("conv", 0) == 0 && id.size() == 5) {
@@ -1722,7 +1666,8 @@ extshops::GuiSide side_info()
                   {"Styles bought", std::to_string(st.styles_bought)},
                   {"As Jason", extshops::play_time_text(st.seconds_jason)},
                   {"As Lucia", extshops::play_time_text(st.seconds_lucia)},
-                  {"Random looks", std::to_string(st.random_looks)}};
+                  {"Random looks", std::to_string(st.random_looks)},
+                  {"Favourite shop", st.favourite_shop()}};
     return side;
 }
 

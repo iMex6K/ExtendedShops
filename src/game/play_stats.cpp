@@ -18,6 +18,7 @@ namespace extshops {
 namespace {
 
 std::atomic<uint64_t> g_jason{0}, g_lucia{0}, g_other{0}, g_bought{0}, g_random{0};
+std::atomic<uint64_t> g_bought_at[kPlayStatsShops] = {};
 std::atomic<bool> g_changed{false};
 double g_part = 0.0;  // a second not full yet (plugin thread)
 double g_since = 0.0; // since the last writing (plugin thread)
@@ -32,7 +33,10 @@ const Field kFields[] = {{"seconds_jason", &g_jason},
                          {"seconds_lucia", &g_lucia},
                          {"seconds_other", &g_other},
                          {"styles_bought", &g_bought},
-                         {"random_looks", &g_random}};
+                         {"random_looks", &g_random},
+                         {"bought_barber", &g_bought_at[0]},
+                         {"bought_tattoo_studio", &g_bought_at[1]},
+                         {"bought_nail_salon", &g_bought_at[2]}};
 
 } // namespace
 
@@ -80,9 +84,11 @@ void play_stats_tick(bool in_game, const std::string& who, double dt)
     }
 }
 
-void play_stats_count_purchase()
+void play_stats_count_purchase(int shop)
 {
     ++g_bought;
+    if (shop >= 0 && shop < kPlayStatsShops)
+        ++g_bought_at[shop];
     g_changed = true;
 }
 
@@ -100,7 +106,19 @@ PlayStats play_stats_now()
     s.seconds_other = g_other.load();
     s.styles_bought = g_bought.load();
     s.random_looks = g_random.load();
+    for (int i = 0; i < kPlayStatsShops; ++i)
+        s.bought_at[i] = g_bought_at[i].load();
     return s;
+}
+
+std::string PlayStats::favourite_shop() const
+{
+    static const char* const kNames[kPlayStatsShops] = {"Barber", "Tattoo studio", "Nail salon"};
+    int best = -1;
+    for (int i = 0; i < kPlayStatsShops; ++i)
+        if (bought_at[i] > 0 && (best < 0 || bought_at[i] > bought_at[best]))
+            best = i;
+    return best < 0 ? std::string("-") : std::string(kNames[best]);
 }
 
 std::string play_time_text(uint64_t seconds)
