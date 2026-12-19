@@ -94,8 +94,17 @@ Restart needed: yes
 ### Mod Menu
 
 - <details><summary>Menu shows the game in the middle, pages on the left</summary>
-  <sub><i>Pages in a bar on the left, the game visible in the middle, help for each row at the bottom right, Roboto
-  for all text.</i></sub>
+  <sub><i>Pages in a bar on the left, your character in the middle with the camera held on them, help for each row
+  at the bottom right, Roboto for all text. The sides are see-through. In a car the camera goes round the car; in water or
+  falling it stays where it was.</i></sub>
+  </details>
+- <details><summary>Added turning and zooming the view of your character in the menu</summary>
+  <sub><i>Z / C or the right stick turn the view round your character, Q / E or the right stick move it nearer or
+  further. H or Y / triangle hides the menu for a screenshot.</i></sub>
+  </details>
+- <details><summary>Added Menu shade setting</summary>
+  <sub><i>Settings > Menu shade: light, normal or dark sides. "Slow world while this menu is open" (test, off by
+  default) slows the world around your character.</i></sub>
   </details>
 - <details><summary>Pages regrouped into Start, Settings, Controls, Conversion, Styles, Help</summary>
   <sub><i>Start, Settings, Controls, Conversion, Styles and Help: Faces moved to Conversion, Remove styles and Sort &
@@ -130,6 +139,10 @@ Restart needed: yes
   row. Rows are shorter; Show details opens the rest.</i></sub>
   </details>
 - Setup can update VISE
+- <details><summary>Needs VISE 0.7.1 or newer</summary>
+  <sub><i>The Setup installs or updates it. With an older VISE the mod still starts but asks at every start to
+  update.</i></sub>
+  </details>
 - Setup checks its own files before installing them
 
 ### Bug Fixes
@@ -184,6 +197,10 @@ Restart needed: yes
     faces.</i></sub>
     </details>
   - Fixed the fitted files' folders growing with every run
+  - <details><summary>Fixed parts of the look vanishing when converted styles are off</summary>
+    <sub><i>After the crash guard turned converted styles off, a fitted style still in the look or the save was not
+    drawn at all; it is now drawn as the game has it.</i></sub>
+    </details>
 - **Other mods**
   - Fixed the ExtendedShops row missing from LarpCity's pause menu
   - <details><summary>Fixed bought styles coming off</summary>
@@ -205,6 +222,7 @@ Restart needed: yes
     </details>
 - **Random look**
   - Fixed "Underwear only" sometimes not switching while a look was still loading
+  - Fixed a saved random look getting the other character's hairstyle a moment later
 
 ## [1.2.1] - 2026-12-16
 

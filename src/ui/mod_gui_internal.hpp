@@ -54,8 +54,14 @@ struct State {
     GuiSide side;                   // the player's line and the stats
     bool editing = false;           // a Choice row is being changed: left / right change its value (dev.2001)
     bool in_bar = false;            // the cursor is in the page bar: up / down change the page (Nico 2026-12-18)
+    int bar_cursor = 0;             // the page the cursor is on in the bar; Select opens it (dev.3092, hover != active)
     bool see_through = false;       // the middle shows the game (not when opened over the pause menu)
-    uint64_t serial = 0;            // + 1 on every change the window must draw
+    bool hidden = false;            // hidden for a screenshot, the camera stays on the character (dev.2781)
+    bool opening = false; // hidden while the pause menu under it closes: a loading ring in the middle (Nico 2026-12-19)
+    int spin = 0;         // the ring's step
+    std::string busy;     // gui_set_busy: the line under a loading ring in the middle, "" none
+    int shade = 1;        // how dark the sides are: 0 light, 1 normal, 2 dark (Settings > Menu shade)
+    uint64_t serial = 0;  // + 1 on every change the window must draw
 };
 
 bool selectable(const GuiRow& r);
@@ -95,5 +101,7 @@ void render(const State& s, Drawing& out);
 void release_drawing(Drawing& d);
 // Which of the tips on the Start page shows now (each stays a few seconds): a new one is a reason to draw again
 int tip_index();
+// Where the middle of a page's free part lies on a W x H window, as a share of its width (0.5 = the screen's middle)
+double middle_centre_share(int W, int H);
 
 } // namespace extshops::mod_gui_parts

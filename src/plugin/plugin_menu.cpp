@@ -8,6 +8,7 @@
 #include "plugin/plugin_internal.hpp"
 
 #include "game/play_stats.hpp"
+#include "game/played_body.hpp"
 #include "plugin/release_info.hpp"
 #include "game/mod_files.hpp"
 #include "shop/style_pictures.hpp"
@@ -186,6 +187,7 @@ const char* kCornerNames[] = {"Top right", "Top left", "Bottom right", "Bottom l
 const char* kPadNames[] = {"Automatic", "Xbox", "PlayStation"};
 // The mod window's sounds: [ExtendedShops] menu_sound_volume (0 = off) per level of the menu choice.
 const char* kMenuSoundNames[] = {"Off", "Quiet", "Normal", "Loud"};
+const char* kMenuShadeNames[] = {"Light", "Normal", "Dark"};
 constexpr int kMenuSoundVolumes[] = {0, 12, 20, 35};
 
 // "report a wrong style" buttons (with R3 held) and keys
@@ -546,16 +548,24 @@ extshops::GuiPage face_popup_page()
     headline.kind = extshops::GuiKind::Text;
     headline.headline = true;
     const std::string name = extshops::face_sets_name(g_face_popup);
-    headline.label = name.empty() ? "New face found" : "New face found: " + name;
+    const std::string lead = extshops::face_sets_lead_name();
+    // the face of a character the player plays as through this mod (no other mod gave it)
+    const extshops::Lead lead_id = lead == "Jason"   ? extshops::Lead::Jason
+                                   : lead == "Lucia" ? extshops::Lead::Lucia
+                                                     : extshops::Lead::None;
+    const bool played = !name.empty() && extshops::play_as_name(extshops::model_of(lead_id)) == name;
+    headline.label = played         ? "Your styles on " + name + "'s face"
+                     : name.empty() ? "A new face"
+                                    : "A new face: " + name;
     page.rows.push_back(headline);
     extshops::GuiRow t;
     t.kind = extshops::GuiKind::Text;
     // Nico 12-17: say which face it is (the name the other mod gave it, else its head kit) and on whom
-    const std::string lead = extshops::face_sets_lead_name();
     char kit[16];
     std::snprintf(kit, sizeof kit, "%08X", g_face_popup);
-    t.label = (name.empty() ? "Another mod gave " + lead + " a new face (head " + std::string(kit) + ")"
-                            : "Another mod gave " + lead + " the face of " + name) +
+    t.label = (played         ? lead + " plays as " + name
+               : name.empty() ? "Another mod gave " + lead + " a new face (head " + std::string(kit) + ")"
+                              : "Another mod gave " + lead + " the face of " + name) +
               ". NPC hairstyles, beards and piercings are fitted to " + lead +
               "'s own face, so on this one they can sit a little off. The mod can fit them to this face in the "
               "background while you play.";
@@ -807,6 +817,12 @@ void set_menu_sound_level(int level)
     extshops::menu_sound_set_on(v > 0);
 }
 
+// [ExtendedShops] menu_shade: how dark the menu's sides are over the game (0 light, 1 normal, 2 dark)
+int menu_shade_level()
+{
+    return std::clamp(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_shade", 1, g_ini.c_str())), 0, 2);
+}
+
 // The message rows (the old Messages tab, dev.152 on the Settings page): the small window and its buttons
 void add_message_rows(extshops::GuiPage& page)
 {
@@ -827,6 +843,14 @@ void add_message_rows(extshops::GuiPage& page)
                                    "Short sounds when this menu opens and closes and when you move, switch tabs, "
                                    "pick or go back.",
                                    kMenuSoundNames[menu_sound_level()], "Normal"));
+    page.rows.push_back(choice_row("menu_shade", "Menu shade",
+                                   "How dark this menu's sides are over the game. Light shows more of the game, dark "
+                                   "makes the text stand out more.",
+                                   kMenuShadeNames[menu_shade_level()], "Normal"));
+    page.rows.push_back(toggle_row("menu_slow", "Slow world while this menu is open (test)",
+                                   "On: while this menu is open the world around your character runs slower; your "
+                                   "character moves on at normal speed.",
+                                   g_rules.settings().menu_slow_world, false));
 }
 
 // Nico 12-17: every face from another mod the mod has seen, the state of its fitting, and a start for it
@@ -1078,6 +1102,16 @@ extshops::GuiPage controls_page()
     // The keys inside the Random look panel: fixed keys, but each can be switched off (Nico 2026-12-17)
     ctl.rows.push_back(section_row("In the Random look panel"));
     add_key_switch_rows(ctl, kPanelKeySwitches, std::size(kPanelKeySwitches), hold);
+    // dev.2781 (Nico 2026-12-19, from Narcissus): the view of the character in this menu's middle
+    ctl.rows.push_back(section_row("In this menu"));
+    for (extshops::GuiRow r : {info_row("Turn the view", "Z / C or right stick left / right"),
+                               info_row("Nearer / further", "Q / E or right stick up / down"),
+                               info_row("Hide the menu", "H or Y / triangle")}) {
+        r.focus = true;
+        r.help = "Fixed keys while this menu shows your character. Hiding the menu leaves the view for a screenshot; "
+                 "the same key, Select or Back shows it again.";
+        ctl.rows.push_back(r);
+    }
     return ctl;
 }
 
@@ -1170,7 +1204,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     if (g_folder_popup && !setup)
         pages.push_back(game_folder_popup_page());
     pages.push_back(start_page(setup));
-    // dev.2001: PLAY AS comes after Start once playing as someone else is done (Nico 2026-12-18: hidden until then)
+    if (!setup && play_as_page_shown())
+        pages.push_back(play_as_page());
     pages.push_back(settings_page(setup));
     if (!setup)
         pages.push_back(controls_page());
@@ -1337,7 +1372,7 @@ void finish_setup()
 
 void gui_do(const extshops::GuiInput& in)
 {
-    if (log_pages_do(in) || install_page_do(in) || style_tools_page_do(in)) {
+    if (log_pages_do(in) || install_page_do(in) || style_tools_page_do(in) || play_as_page_do(in)) {
         g_gui_build_wait = 0.0; // show the change at once
         return;
     }
@@ -1363,7 +1398,8 @@ void gui_do(const extshops::GuiInput& in)
     if (id == "preset") {
         const int i = dir;
         if (i == 3) {
-            extshops::gui_set_page(1); // Custom: on to the settings
+            // Custom: on to the settings (behind Play as, when it is shown)
+            extshops::gui_set_page(!extshops::gui_in_setup() && play_as_page_shown() ? 2 : 1);
         } else {
             apply_preset(i);
             if (kPresets[i].convert) {
@@ -1380,6 +1416,14 @@ void gui_do(const extshops::GuiInput& in)
     }
     if (id == "menu_sounds") {
         set_menu_sound_level((menu_sound_level() + (dir < 0 ? 3 : 1)) % 4);
+    } else if (id == "menu_shade") {
+        const int level = (menu_shade_level() + (dir < 0 ? 2 : 1)) % 3;
+        ini_write(L"ExtendedShops", L"menu_shade", std::to_wstring(level));
+        extshops::gui_set_shade(level);
+    } else if (id == "menu_slow") {
+        auto s = g_rules.settings();
+        s.menu_slow_world = flip(s.menu_slow_world);
+        apply_settings(s);
     } else if (id == "pad_symbols") {
         g_pad_symbols = (g_pad_symbols + (dir < 0 ? 2 : 1)) % 3;
         extshops::set_pad_symbols(g_pad_symbols);
@@ -1704,6 +1748,7 @@ void set_gui_content()
     extshops::gui_set_random_hint(g_random.key_mod == 5 ? std::string() : random_key_text(),
                                   g_random.pad_toggle == 0 ? std::string() : random_pad_text());
     extshops::gui_set_side(side_info());
+    extshops::gui_set_shade(menu_shade_level());
     extshops::gui_set_content("ExtendedShops", kVersion, build_gui_pages(extshops::gui_in_setup()));
     static uint64_t slowest = 4;
     if (const uint64_t took = GetTickCount64() - t0; took > slowest) {
@@ -1757,6 +1802,7 @@ void gui_main_tick(double dt)
                            g_menu_ext->is_menu_open() != 0;
     for (const extshops::GuiInput& in : extshops::gui_tick(host, dt, vise_open))
         gui_do(in);
+    play_as_page_tick();
     pause_entry_tick();
     open_menu_on_combo(host);
     if (!extshops::gui_is_open()) {
