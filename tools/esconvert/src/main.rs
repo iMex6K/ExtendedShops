@@ -171,7 +171,7 @@ const FIXES: &[(&str, u32)] = &[
 ];
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1283;
+const CONVERTER_BUILD: u32 = 1284;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() {
         Some(b'm') => RULES_M,

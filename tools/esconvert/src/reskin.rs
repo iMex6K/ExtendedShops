@@ -494,6 +494,7 @@ pub struct Shift {
 const LEAST_CLEARANCE: f64 = 0.0025;
 const LIFT: f64 = 0.004;
 const DEEP: f64 = -0.020;
+const DEPTH_FALL: f64 = 0.004;
 const BOUND_WITHIN: f64 = 0.020;
 /// Neighbours share their moves: a little near the body (`FINE`: within, bell width, passes), more where the cloth
 /// hangs free (`LOOSE`, from `FREE_FROM` on, wholly at `FREE_AT` from the body), where the nearest piece of the body
@@ -673,6 +674,16 @@ fn shared_moves(at: &[V3], moves: &[V3], (within, width, passes): (f64, f64, usi
     moves
 }
 
+/// Where a vertex under the lead's surface (`depth` < 0) lies over the big body's: `LIFT` at the surface, falling to
+/// `LEAST_CLEARANCE` at `DEEP`, most of it in the first millimetres. Garments worn over each other lie there, a
+/// millimetre or two apart: spread evenly over the 2 cm they came out a tenth of a millimetre apart, and a T-shirt
+/// showed through the hoodie over it in patches (round 25, 2026-12-19).
+fn height_of_depth(depth: f64) -> f64 {
+    let d = depth.max(DEEP);
+    let fall = |d: f64| 1.0 - (d / DEPTH_FALL).exp();
+    LIFT - (LIFT - LEAST_CLEARANCE) * fall(d) / fall(DEEP)
+}
+
 impl Shift {
     pub fn between(from: Body, to: Body) -> Result<Shift> {
         let mut twin: HashMap<&[u8], usize> = HashMap::new();
@@ -807,7 +818,7 @@ impl Shift {
             return carried;
         }
         let height = if bound.height < 0.0 {
-            LEAST_CLEARANCE + (bound.height.max(DEEP) - DEEP) * (LIFT - LEAST_CLEARANCE) / -DEEP
+            height_of_depth(bound.height)
         } else {
             bound.height + LIFT * (1.0 - bound.height / BOUND_WITHIN).powi(2)
         };
@@ -1049,4 +1060,24 @@ fn quantize(w: HashMap<u32, f64>, most: usize) -> Vec<(u32, u8)> {
     out[0].1 = out[0].1.saturating_add(rest as u8);
     out.retain(|x| x.1 > 0);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layers_under_the_surface_keep_their_order_and_stay_apart() {
+        assert!((height_of_depth(0.0) - LIFT).abs() < 1e-9);
+        assert!((height_of_depth(DEEP) - LEAST_CLEARANCE).abs() < 1e-9);
+        assert!((height_of_depth(-1.0) - LEAST_CLEARANCE).abs() < 1e-9);
+        let mut last = height_of_depth(0.0);
+        for mm in 1..=20 {
+            let h = height_of_depth(-(mm as f64) / 1000.0);
+            assert!(h < last, "{mm} mm");
+            last = h;
+        }
+        // an inner garment 3 mm under the surface and an outer one 1 mm under it
+        assert!(height_of_depth(-0.001) - height_of_depth(-0.003) > 0.0004);
+    }
 }
