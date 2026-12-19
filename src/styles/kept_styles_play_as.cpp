@@ -177,6 +177,8 @@ void read()
 // a character through this mod rests while it is loaded (Nico 2026-12-18).
 bool other_swap_mod_loaded()
 {
+    if (g_options.play_as_beside_modmee)
+        return false;
     if (g_other_mod >= 0)
         return g_other_mod == 1;
     g_other_mod = 0;
