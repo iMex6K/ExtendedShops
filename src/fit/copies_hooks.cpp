@@ -227,27 +227,17 @@ bool read_record(const uint8_t* at, size_t size, void* out)
     return at && ReadProcessMemory(GetCurrentProcess(), at, out, size, &got) && got == size;
 }
 
-// A game record under an own kit's name, with its parts array copied: the kit store frees a record's parts when the
-// kit leaves the store, and a look may still hold this record then. nullptr when it cannot be read.
+// A game record under an own kit's name. Its parts array stays the game's: the game frees a record's parts with its
+// own allocator, and a parts array in the mod's memory stopped it (+0x3BF4, the game's free found no owner: three
+// crashes as Cal in a shop, 12-19, as on 12-18 with template parts). nullptr when it cannot be read.
 uint8_t* copy_game_record(const uint8_t* game, uint32_t own_name)
 {
     uint8_t rec[kRecordSize];
     if (!read_record(game, kRecordSize, rec))
         return nullptr;
-    uint32_t count = 0;
-    uint64_t parts = 0;
-    std::memcpy(&count, rec + 8, 4);
-    std::memcpy(&parts, rec + 0x10, 8);
-    const size_t parts_size = parts && count && count <= 32 ? size_t(count) * kPartSize : 0;
-    uint8_t* const at = lasting_bytes(kRecordSize + parts_size);
+    uint8_t* const at = lasting_bytes(kRecordSize);
     if (!at)
         return nullptr;
-    if (parts_size) {
-        if (!read_record(reinterpret_cast<const uint8_t*>(parts), parts_size, at + kRecordSize))
-            return nullptr; // the bytes stay unused: lasting memory is never given back
-        const uint64_t own_parts_at = reinterpret_cast<uintptr_t>(at + kRecordSize);
-        std::memcpy(rec + 0x10, &own_parts_at, 8);
-    }
     std::memcpy(rec, &own_name, 4);
     std::memcpy(at, rec, kRecordSize);
     return at;
@@ -1163,11 +1153,11 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
 // outfit, and that goes into the save: without the mod the own kits are nothing, the lead had no head, body or
 // clothes there. So such a copy gets the game's kit in place of each own kit; with the mod the lead's kits draw the
 // character again, as they do when the game dresses the lead from the inventory.
-// A copy of the ped's appearance (_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION) is left alone: a shop makes such copies
-// as it opens and puts them straight back on the lead, and with the game's kits there the lead drew the character's
-// own kits on its rig and the game stopped (three crashes in a shop as Cal, 12-19).
 constexpr NativeSite kCopyPedOutfitSite{"MISC::_COPY_PED_OUTFIT_TO_COLLECTION", 0xB50C7619AE6B8700ull, 0x03E83710u};
+constexpr NativeSite kCopyAppearanceSite{"MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION", 0xC4A66B60B1AB2291ull,
+                                         0x03E835F0u};
 Handler g_orig_copy_ped_outfit = nullptr;
+Handler g_orig_copy_appearance = nullptr;
 
 // The game's kit an own kit of playing as a character stands for, 0 for any other kit. Per-character copies of the
 // mod's styles (the two leads' bodies) stay as they are: their game kit is an NPC style, which leaves the save without
@@ -1221,6 +1211,14 @@ void detour_copy_ped_outfit(NativeCallContext* c)
     g_orig_copy_ped_outfit(c);
     if (c->arg_count >= 3)
         put_game_kits_into_copy("look copied", c->args[0], c->args[1], static_cast<uint32_t>(c->args[2]));
+}
+
+void detour_copy_appearance(NativeCallContext* c)
+{
+    const GameCallMark mark("fit", "copies: ped appearance copied");
+    g_orig_copy_appearance(c);
+    if (c->arg_count >= 3)
+        put_game_kits_into_copy("appearance copied", c->args[0], c->args[1], static_cast<uint32_t>(c->args[2]));
 }
 
 bool hook_native(uintptr_t base, const NativeSite& site, void* detour, Handler* original, std::string& details)
@@ -1348,6 +1346,8 @@ HookTally copies_hook(uintptr_t image_base, std::string& details)
                          &detour_fill_kit_object, &g_orig_fill_kit_object, "copies: kit object fill", details));
     placed.add(hook_native(image_base, kCopyPedOutfitSite, reinterpret_cast<void*>(&detour_copy_ped_outfit),
                            &g_orig_copy_ped_outfit, details));
+    placed.add(hook_native(image_base, kCopyAppearanceSite, reinterpret_cast<void*>(&detour_copy_appearance),
+                           &g_orig_copy_appearance, details));
     return placed;
 }
 
