@@ -7,10 +7,9 @@ What the game did when the mod menu put the character in its middle.
 - `MISC::SET_TIME_SCALE(float)` slows everything, the player too (tested at 0.35 and 0.1 on LarpCity).
 - `TASK::SET_ANIM_RATE(ped, rate, 0, false)` and `PED::SET_PED_MOVE_RATE_OVERRIDE(ped, rate)` (every frame) both
   return without error but change nothing visible on the slowed player.
-- Open: the player's special ability (`PLAYER::_SPECIAL_ABILITY_ACTIVATE`, `_SPECIAL_ABILITY_DEACTIVATE`,
-  `IS_SPECIAL_ABILITY_ACTIVE`, called as `(player index, 0)`). Research switch: `developer=1` and
-  `[Developer] menu_slow_ability=1` with `menu_slow_world=1`; the styles log says "dev: mod menu stage: special
-  ability ...".
+- `PLAYER::_SPECIAL_ABILITY_ACTIVATE(player index, 0)`: the world runs on at normal speed (1.2.2-dev.3170).
+- No call that slows only the world is known, so the slow-world test was removed in 1.2.2-dev.3201 (Nico: maybe
+  later).
 
 ## Wall check
 

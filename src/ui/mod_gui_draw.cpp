@@ -1068,23 +1068,35 @@ void draw_run_bar(Canvas& c, int x, int y, int w, int h, int spin)
         c.fill(lo, y, hi - lo, h, kPink);
 }
 
-// The look changing in the menu: in the lower third of the middle, a teal kicker, the name in the marker title over
-// the pink brush, and the running bar under it. `text` is "kicker\ntitle".
+// The look changing in the menu (Nico 2026-12-19: in the middle of the character, the marker title looked odd): a
+// teal kicker, the name in the menu's capitals with a dark edge so it reads on any clothes, and the running bar under
+// it. `text` is "kicker\ntitle".
 void draw_changing_look(Canvas& c, int u, int cx, int cy, int spin, const std::wstring& text)
 {
     const size_t nl = text.find(L'\n');
     const std::wstring kicker = upper(nl == std::wstring::npos ? std::wstring() : text.substr(0, nl));
-    const std::wstring title = nl == std::wstring::npos ? text : text.substr(nl + 1);
-    HFONT kf = c.text_font(15, FW_BOLD);
-    const SIZE ks = c.measure(kf, kicker);
-    const SIZE ts = c.marker_title(0, 0, title, 52, false);
-    const int y = cy;
-    if (!kicker.empty())
-        c.text(kf, kTeal, cx - ks.cx / 2, y, kicker);
-    const int ty = y + ks.cy + u / 2;
-    c.marker_title(cx - ts.cx / 2, ty, title, 52);
-    const int bw = std::max(static_cast<int>(ts.cx), u * 16);
-    draw_run_bar(c, cx - bw / 2, ty + ts.cy + u, bw, std::max(2, u * 4 / 10), spin);
+    const std::wstring title = upper(nl == std::wstring::npos ? text : text.substr(nl + 1));
+    HFONT kf = c.text_font(15, FW_BOLD), tf = c.label_font(44);
+    const SIZE ks = c.measure(kf, kicker), ts = c.measure(tf, title);
+    const int bar_h = std::max(2, u * 4 / 10), bw = std::max(static_cast<int>(ts.cx), u * 12);
+    const int h = (kicker.empty() ? 0 : ks.cy + u / 3) + ts.cy + u + bar_h;
+    int y = cy - h / 2;
+    const int edge = std::max(1, u / 6);
+    const auto outlined = [&](HFONT f, COLORREF ink, int x, int ty, const std::wstring& t) {
+        for (int dx = -edge; dx <= edge; dx += edge)
+            for (int dy = -edge; dy <= edge; dy += edge)
+                if (dx || dy)
+                    c.text(f, kInk, x + dx, ty + dy, t);
+        c.text(f, ink, x, ty, t);
+    };
+    if (!kicker.empty()) {
+        outlined(kf, kTeal, cx - ks.cx / 2, y, kicker);
+        y += ks.cy + u / 3;
+    }
+    outlined(tf, kWhite, cx - ts.cx / 2, y, title);
+    y += ts.cy + u;
+    c.fill(cx - bw / 2 - edge, y - edge, bw + 2 * edge, bar_h + 2 * edge, kInk);
+    draw_run_bar(c, cx - bw / 2, y, bw, bar_h, spin);
 }
 
 void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, const GuiPage* page)
@@ -1158,16 +1170,17 @@ std::vector<uint8_t> middle_alpha_by_y(const PageLayout& l)
 // middle says it is coming): a ring of dots, the brightest one going round, and a line under it
 Picture g_loading_logo; // the logo at the size of the opening sign
 
-// Opened from the pause menu, while it closes: the mod's logo in the middle of the screen and the running bar under
-// it, nothing else
+// Opened from the pause menu, while it closes (Nico 2026-12-19: the logo looked odd on the bare pause menu): the screen
+// dimmed like a loading screen (kOpeningDim), the mod's logo in the middle and the running bar close under it
+constexpr uint8_t kOpeningDim = 190;
 void draw_opening_sign(Canvas& c, int W, int H, int spin)
 {
     const int u = page_layout_for(W, H).u;
-    const int lw = u * 30, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
-    const int x = (W - lw) / 2, y = H / 2 - lh / 2 - u * 2;
-    c.art(kGuiArtLogo, x, y, lw, lh, g_loading_logo);
-    const int bw = u * 18;
-    draw_run_bar(c, (W - bw) / 2, y + lh + u * 2, bw, std::max(2, u * 4 / 10), spin);
+    const int lw = u * 26, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
+    const int bar_h = std::max(2, u * 4 / 10), bw = lw / 2;
+    const int y = (H - lh - u - bar_h) / 2;
+    c.art(kGuiArtLogo, (W - lw) / 2, y, lw, lh, g_loading_logo);
+    draw_run_bar(c, (W - bw) / 2, y + lh + u, bw, bar_h, spin);
 }
 
 // Hidden for a screenshot: the logo with a line (dev.3092, Nico 2026-12-19: one must still see that the menu is open)
@@ -1237,7 +1250,8 @@ void render(const State& s, Drawing& out)
                 draw_opening_sign(c, W, H, s.spin);
             else
                 draw_hidden_mark(c, s, W, H);
-            c.finish_alpha(std::vector<uint8_t>(W, 0), std::vector<uint8_t>(H, 0), kShade, {});
+            const uint8_t dim = s.opening ? kOpeningDim : 0;
+            c.finish_alpha(std::vector<uint8_t>(W, dim), std::vector<uint8_t>(H, dim), kShade, {});
         } else if (see_through) {
             solid.push_back(RECT{0, l.foot_y - l.u, W, H}); // the controls line
             c.finish_alpha(kGameShowsThroughAlpha, solid);
