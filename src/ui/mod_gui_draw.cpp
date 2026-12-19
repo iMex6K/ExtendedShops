@@ -1037,6 +1037,43 @@ double middle_centre_share(int W, int H)
 namespace {
 
 // A page: the shade, the bar with the pages, the title, the player's line, the two columns, the help box, the controls
+// A page that cannot be used (Nico 2026-12-19): the page darkened right of the bar, a card in the middle with why
+void draw_blocked(Canvas& c, const PageLayout& l, const GuiPage& page)
+{
+    const int u = l.u;
+    const double x0 = l.bar_w + std::max(1, u / 10);
+    c.polygon({{x0, 0}, {double(l.W), 0}, {double(l.W), double(l.foot_y - u)}, {x0, double(l.foot_y - u)}}, kShade,
+              215);
+    const int w = std::min(u * 64, l.W - l.bar_w - u * 8), x = l.bar_w + (l.W - l.bar_w - w) / 2;
+    HFONT tf = c.label_font(30), bf = c.text_font(18, FW_NORMAL);
+    const std::wstring title = upper(wide(page.blocked_title)), text = wide(page.blocked_text);
+    const int pad = u * 4, title_h = c.measure(tf, title).cy;
+    const int text_h = c.wrapped(bf, kText2, RECT{0, 0, w - 2 * pad, 10000}, text, false);
+    const int h = pad * 2 + title_h + u * 2 + text_h, y = (l.foot_y - h) / 2;
+    c.hud_panel(x, y, w, h, true);
+    c.text(tf, kWhite, x + pad, y + pad, c.fitted(tf, title, w - 2 * pad));
+    c.wrapped(bf, kText2, RECT{x + pad, y + pad + title_h + u * 2, x + w - pad, y + h - pad / 2}, text);
+}
+
+// A loading ring with a line under it at (cx, cy): the brightest dot goes round (opening from the pause menu, a look
+// changing on the character)
+void draw_ring(Canvas& c, int u, int cx, int cy, int spin, const std::wstring& line)
+{
+    const int n = 12, r = u * 3, dot = std::max(3, u * 7 / 10);
+    for (int i = 0; i < n; ++i) {
+        const double a = 2 * 3.14159265358979 * i / n;
+        const int age = ((spin - i) % n + n) % n; // 0: the head of the ring
+        const COLORREF col = age == 0 ? kWhite : age < 4 ? kPink : RGB(0x4A, 0x4B, 0x5E);
+        const int x = cx + static_cast<int>(r * std::sin(a)) - dot / 2;
+        const int y = cy - static_cast<int>(r * std::cos(a)) - dot / 2;
+        c.plate(x, y, dot, dot, col, 0);
+    }
+    HFONT f = c.label_font(16);
+    const std::wstring t = upper(line);
+    const SIZE ts = c.measure(f, t);
+    c.text(f, kWhite, cx - ts.cx / 2, cy + r + u * 2, t);
+}
+
 void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, const GuiPage* page)
 {
     // the shade over everything; where the game shows through, finish_alpha thins it out
@@ -1050,6 +1087,8 @@ void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, cons
         draw_start_side(c, px, s, l);
     draw_help(c, s, l, selected, card);
     draw_page_controls(c, s, l, page);
+    if (page && !page->blocked_title.empty())
+        draw_blocked(c, l, *page);
     g_visible = std::max(1, (l.left_bottom - l.list_y) / l.row_h);
     g_visible_right = std::max(1, (l.right_bottom - l.list_y) / l.row_h);
 }
@@ -1106,21 +1145,7 @@ std::vector<uint8_t> middle_alpha_by_y(const PageLayout& l)
 // middle says it is coming): a ring of dots, the brightest one going round, and a line under it
 void draw_opening_ring(Canvas& c, int W, int H, int spin)
 {
-    const PageLayout l = page_layout_for(W, H);
-    const int u = l.u, n = 12, r = u * 3, dot = std::max(3, u * 7 / 10);
-    const int cx = W / 2, cy = H / 2;
-    for (int i = 0; i < n; ++i) {
-        const double a = 2 * 3.14159265358979 * i / n;
-        const int age = ((spin - i) % n + n) % n; // 0: the head of the ring
-        const COLORREF col = age == 0 ? kWhite : age < 4 ? kPink : RGB(0x4A, 0x4B, 0x5E);
-        const int x = cx + static_cast<int>(r * std::sin(a)) - dot / 2;
-        const int y = cy - static_cast<int>(r * std::cos(a)) - dot / 2;
-        c.plate(x, y, dot, dot, col, 0);
-    }
-    HFONT f = c.label_font(16);
-    const std::wstring t = L"OPENING EXTENDEDSHOPS";
-    const SIZE ts = c.measure(f, t);
-    c.text(f, kWhite, cx - ts.cx / 2, cy + r + u * 2, t);
+    draw_ring(c, page_layout_for(W, H).u, W / 2, H / 2, spin, L"Opening ExtendedShops");
 }
 
 // Hidden for a screenshot: the logo with a line (dev.3092, Nico 2026-12-19: one must still see that the menu is open)
@@ -1173,6 +1198,8 @@ void render(const State& s, Drawing& out)
         } else {
             pl = page_layout_for(W, H);
             draw_page(c, px, s, pl, page);
+            if (!s.busy.empty())
+                draw_ring(c, pl.u, static_cast<int>(W * middle_centre_share(W, H)), H / 2, s.spin, wide(s.busy));
         }
         if (s.info_open && !s.notes_open)
             draw_info(c, s, l);

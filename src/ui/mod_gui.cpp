@@ -377,7 +377,8 @@ void ui_update()
         }
         // the loading ring turns while the pause menu under the window closes
         static uint64_t spun_ms = 0;
-        if (const uint64_t now = GetTickCount64(); g_state.opening && now - spun_ms >= kSpinStepMs) {
+        if (const uint64_t now = GetTickCount64();
+            (g_state.opening || !g_state.busy.empty()) && now - spun_ms >= kSpinStepMs) {
             spun_ms = now;
             ++g_state.spin;
             ++g_state.serial;
@@ -941,6 +942,17 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         poke();
         return;
     }
+    if (s.page >= 0 && s.page < static_cast<int>(s.pages.size()) && !s.pages[s.page].blocked_title.empty()) {
+        // a page that cannot be used: only left into the page bar (Back closed the menu above)
+        if ((fire & kLeft) && can_enter_bar(s)) {
+            s.in_bar = true;
+            s.bar_cursor = s.page;
+            menu_sound(MenuSound::kMove);
+            ++s.serial;
+        }
+        poke();
+        return;
+    }
     if (has_button_row(s, s.page)) {
         if (fire & (kLeft | kRight)) {
             move_cursor(s, (fire & kLeft) ? -1 : 1);
@@ -1226,6 +1238,15 @@ void gui_set_shade(int level)
     if (g_state.shade == level)
         return;
     g_state.shade = std::clamp(level, 0, 2);
+    ++g_state.serial;
+    poke();
+}
+void gui_set_busy(const std::string& text)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_state.busy == text)
+        return;
+    g_state.busy = text;
     ++g_state.serial;
     poke();
 }

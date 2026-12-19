@@ -59,6 +59,7 @@ struct State {
     bool hidden = false;            // hidden for a screenshot, the camera stays on the character (dev.2781)
     bool opening = false; // hidden while the pause menu under it closes: a loading ring in the middle (Nico 2026-12-19)
     int spin = 0;         // the ring's step
+    std::string busy;     // gui_set_busy: the line under a loading ring in the middle, "" none
     int shade = 1;        // how dark the sides are: 0 light, 1 normal, 2 dark (Settings > Menu shade)
     uint64_t serial = 0;  // + 1 on every change the window must draw
 };
