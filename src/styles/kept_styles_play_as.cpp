@@ -82,6 +82,10 @@ uint64_t g_kits_asked_at = 0;
 bool g_aliases_changed = false; // the next dressing loads the look anew although no kit of it changes
 int g_other_mod = -1;           // 1: a mod that swaps the lead's look itself is loaded
 std::string g_swap_mod_name;    // its name for the menu ("Modmee", "Protagonist Swap")
+// The stance's height factor still owed to the lead: right after a load its two places are not there yet, the game
+// makes them a little later (CNF 2026-12-19: "0 of its stance" at the load, Cal on tiptoe until the next pick)
+float g_stance_factor = 0.0f;
+uint64_t g_stance_until = 0; // when the mod stops looking for them (0: nothing owed)
 
 bool has(const std::vector<uint32_t>& list, uint32_t k) { return std::find(list.begin(), list.end(), k) != list.end(); }
 
@@ -378,6 +382,17 @@ std::vector<float*> stance_places(EntityHandle ped)
     return places;
 }
 
+constexpr size_t kStancePlaces = 2;
+constexpr uint64_t kStanceWaitMs = 120000;
+
+size_t write_stance(EntityHandle ped, float factor)
+{
+    size_t stance = 0;
+    for (float* at : stance_places(ped))
+        stance += write_game_memory(at, &factor, 4) ? 1 : 0;
+    return stance;
+}
+
 bool read_size(EntityHandle ped, float& size)
 {
     const std::vector<float*> places = size_places(ped);
@@ -393,10 +408,29 @@ void write_size(EntityHandle ped, float size)
     for (float* at : size_places(ped))
         written += write_game_memory(at, &size, 4) ? 1 : 0;
     const float factor = 1.0f + size;
-    size_t stance = 0;
-    for (float* at : stance_places(ped))
-        stance += write_game_memory(at, &factor, 4) ? 1 : 0;
+    const size_t stance = write_stance(ped, factor);
     log("play as: height factor %.3f written to %zu places of the lead and %zu of its stance", factor, written, stance);
+    g_stance_factor = factor;
+    g_stance_until = stance < kStancePlaces ? GetTickCount64() + kStanceWaitMs : 0;
+}
+
+// Once a second while the stance is owed: written as soon as both its places are there.
+void write_owed_stance(EntityHandle ped)
+{
+    static uint64_t tried_at = 0;
+    const uint64_t now = GetTickCount64();
+    if (!g_stance_until || now - tried_at < 1000)
+        return;
+    tried_at = now;
+    const size_t stance = write_stance(ped, g_stance_factor);
+    if (stance >= kStancePlaces) {
+        log("play as: height factor %.3f written to the lead's stance once it was there", g_stance_factor);
+        g_stance_until = 0;
+    } else if (now > g_stance_until) {
+        log("play as: the lead's stance did not come within %llu s, %zu of %zu places hold height factor %.3f",
+            static_cast<unsigned long long>(kStanceWaitMs / 1000), stance, kStancePlaces, g_stance_factor);
+        g_stance_until = 0;
+    }
 }
 
 // The lead's own controls, and every control only the character set back at nothing: a body of the character has
@@ -879,6 +913,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
     }
     if (loading || !ped.valid() || !is_lead_model(model))
         return;
+    write_owed_stance(ped);
     static bool first = true;
     if (first) {
         // this copy of the mod starts (game start or hot reload): the lead's looks are marked again, and what a
