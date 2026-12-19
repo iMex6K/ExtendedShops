@@ -798,33 +798,24 @@ void add_message_rows(extshops::GuiPage& page)
 // body are taken care of by the mod. Left: why and the two settings; right: the progress and the few buttons.
 extshops::GuiPage conversion_page()
 {
-    extshops::GuiPage fit{
-        "Fit NPC styles", "Hair, beards, piercings and grillz made for the other body, fitted to Jason or Lucia.", {}};
+    // Nico 12-19: short and clear, one sentence per row
+    extshops::GuiPage fit{"Fit NPC styles", "NPC hair, beards, piercings and grillz, fitted to your character.", {}};
     {
         extshops::GuiRow t;
         t.kind = extshops::GuiKind::Text;
-        t.label =
-            "Why: many NPC hairstyles, beards, piercings and grillz exist only for a man's or a woman's head. On the "
-            "other character they float, clip or sit in the wrong place.";
-        fit.rows.push_back(t);
-        t.label = "How: the mod fits them from your own game files, in the background, also to a face another mod "
-                  "gives your character. Nothing is downloaded or shared. Clothes are not part of this: when you "
-                  "play as another character, your clothes are fitted to that body by themselves.";
+        t.label = "Many NPC styles are made for the other body and float or clip without fitting. Not for clothes.";
         fit.rows.push_back(t);
     }
     fit.rows.push_back(section_row("Fit NPC styles"));
     const bool on = extshops::convert_fitting_on();
-    fit.rows.push_back(toggle_row("fitting", "Fit NPC styles",
-                                  "On: NPC styles made for the other body are fitted to your character. Off: they are "
-                                  "shown as the game has them (they can float or clip) and nothing is fitted.",
-                                  on, true));
+    fit.rows.push_back(
+        toggle_row("fitting", "Fit NPC styles", "Off: nothing is fitted, styles may float or clip.", on, true));
     if (on)
-        fit.rows.push_back(choice_row(
-            "fit_mode", "Styles other than clothes",
-            "On demand (recommended): a style you wear or look at in a shop is fitted then, it takes a few seconds. "
-            "All in advance: every style is fitted once in the background (takes a while, needs more disk space), "
-            "and again after an update that improves the fitting.",
-            extshops::convert_fit_all() ? "All in advance" : "On demand", "On demand"));
+        fit.rows.push_back(
+            choice_row("fit_mode", "Styles other than clothes",
+                       "On demand: fitted when you wear or look at a style. All in advance: all at once, "
+                       "in the background.",
+                       extshops::convert_fit_all() ? "All in advance" : "On demand", "On demand"));
     fit.right_from = static_cast<int>(fit.rows.size());
     fit.rows.push_back(section_row("Fitting"));
     if (extshops::convert_running()) {
@@ -836,21 +827,13 @@ extshops::GuiPage conversion_page()
         fit.rows.push_back(r);
     }
     if (g_body_fit == 0) // a crash paused them for this version (body_fit_guard): the one way back
-        fit.rows.push_back(action_row("body_fit_on", "Use fitted styles again",
-                                      "Fitted styles were switched off after a crash. This puts them on again at "
-                                      "once."));
+        fit.rows.push_back(
+            action_row("body_fit_on", "Use fitted styles again", "They were switched off after a crash."));
     if (on && extshops::convert_fit_all())
-        fit.rows.push_back(action_row("conv_redo", "Fit all again",
-                                      "Deletes every fitted style and fits all of them anew from your game files "
-                                      "(e.g. after a game update). Runs in the background."));
-    fit.rows.push_back(action_row(
-        "conv_wipe", "Delete fitted files",
-        on ? (extshops::convert_fit_all()
-                  ? std::string("Deletes every fitted style; the files on disk go at the next game start. They are "
-                                "fitted again in the background.")
-                  : std::string("Deletes every fitted style; the files on disk go at the next game start. Styles are "
-                                "fitted again when you wear or look at them."))
-           : std::string("Frees the disk space the fitted styles take; the files go at the next game start.")));
+        fit.rows.push_back(action_row("conv_redo", "Fit all again", "Deletes the fitted styles and fits them anew."));
+    fit.rows.push_back(action_row("conv_wipe", "Delete fitted files",
+                                  on ? "Frees disk space. Styles are fitted again when needed."
+                                     : "Frees the disk space the fitted styles take."));
     return fit;
 }
 

@@ -4298,15 +4298,9 @@ void draw_fit(Graphics& gc, float W, float H) {
                          L"Lucia's heads. Clothes are not part of this.");
     std::wstring hint = g_fit.game_running
                             ? L"The game fits the styles itself while it runs. Close the game to fit them here."
-                            : !g_fit.fitting_on
-                            ? L"Off: nothing is fitted, NPC styles made for the other body are shown as the game has them "
-                              L"(they can float or clip)."
-                            : !g_fit.fit_all
-                            ? L"On demand (recommended): the game fits each style when you wear or look at it, it takes a "
-                              L"few seconds. Nothing more to do here."
-                            : L"All in advance: every style is fitted once, here or by the game in the background. It takes "
-                              L"a while on slower PCs; you can close this window or start the game at any time, the game "
-                              L"takes over and goes on where it stopped.";
+                            : !g_fit.fitting_on ? L"Off: nothing is fitted, styles may float or clip."
+                            : !g_fit.fit_all    ? L"On demand: the game fits a style when you wear or look at it. Nothing to do here."
+                                                : L"All in advance: fit every style here now, or let the game do it in the background.";
     y = draw_fit_settings(gc, c, y);
     y += text(gc, hint, g_fonts.small.get(), g_fit.game_running ? kWarn : kMuted, RectF(c.x, y, c.w, g.s(60))) + g.s(10);
     if (g_fit.targets.empty()) {
