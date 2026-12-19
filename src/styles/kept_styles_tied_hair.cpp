@@ -391,12 +391,17 @@ std::vector<uint32_t> tied_kits_configured(uint32_t model)
 uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off)
 {
     const uint32_t coll = request_outfit_collection();
-    if (!coll || !copy_ped_to_collection(who, coll)) {
-        if (coll)
-            release_outfit_collection(coll);
+    if (!coll)
+        return 0;
+    // Marked as the mod's own from the copy on: every kit the copy put in counted as a shop preview, and the ready
+    // looks made anew every 8 s kept the studio "open" after leaving it, so the tied hair and the beard stayed off
+    // (Nico 2026-12-19 15:27, log 15:26:54 on: "shop preview" of the player's whole look every 8 s).
+    const bool was = g_dressing.exchange(true);
+    if (!copy_ped_to_collection(who, coll)) {
+        g_dressing = was;
+        release_outfit_collection(coll);
         return 0;
     }
-    const bool was = g_dressing.exchange(true);
     for (uint32_t k : off)
         remove_collection_item(coll, k);
     for (uint32_t k : want)
