@@ -152,12 +152,17 @@ bool look_lists_kit(const uint8_t* look, uint32_t kit)
     return false;
 }
 
+uint32_t own_kit_hash(uint32_t kit, int rig) { return kit ^ kOwnKitBits[rig]; }
+
 int rig_of_look(const uint8_t* look)
 {
     const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
     const int rig = key == kFemaleLookKey ? 1 : key == kMaleLookKey ? 2 : 0;
     const int body = g_lead_body.load(std::memory_order_relaxed);
-    if (!body || !look_lists_kit(look, g_lead_marker.load()))
+    // the marker is one of the lead's own kits while it plays as a character: its entry is swapped for the own kit
+    // of the body once its kit object is made, and the look is still the lead's
+    const uint32_t marker = g_lead_marker.load();
+    if (!body || (!look_lists_kit(look, marker) && !look_lists_kit(look, own_kit_hash(marker, body))))
         return rig;
     // developer research (round 21): which body key the lead's look carries with the character's kits on
     static std::atomic<uint64_t> told{0};
@@ -171,8 +176,6 @@ int rig_of_look(const uint8_t* look)
     // character's look named one), so the marker alone decides there
     return !rig || base_rig(body) == rig ? body : rig;
 }
-
-uint32_t own_kit_hash(uint32_t kit, int rig) { return kit ^ kOwnKitBits[rig]; }
 
 // ---- own kits ----------------------------------------------------------------------------------------------------
 // A game kit of a body whose parts draw ready copies gets an own record: the game's record with the copies in its
