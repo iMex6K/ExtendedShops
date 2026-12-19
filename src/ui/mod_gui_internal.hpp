@@ -54,6 +54,7 @@ struct State {
     GuiSide side;                   // the player's line and the stats
     bool editing = false;           // a Choice row is being changed: left / right change its value (dev.2001)
     bool in_bar = false;            // the cursor is in the page bar: up / down change the page (Nico 2026-12-18)
+    int bar_cursor = 0;             // the page the cursor is on in the bar; Select opens it (dev.3092, hover != active)
     bool see_through = false;       // the middle shows the game (not when opened over the pause menu)
     bool hidden = false;            // hidden for a screenshot, the camera stays on the character (dev.2781)
     int shade = 1;                  // how dark the sides are: 0 light, 1 normal, 2 dark (Settings > Menu shade)

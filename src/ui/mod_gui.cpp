@@ -782,14 +782,22 @@ bool can_enter_bar(const State& s)
 // the page. LB / RB do nothing in the menu (Nico 2026-12-18: kept free).
 void bar_buttons(State& s, unsigned fire)
 {
+    // dev.3092 (Nico 2026-12-19: hover != active in the page bar): up / down move the cursor over the pages, Select or
+    // right opens the page under it
     const int pages = static_cast<int>(s.pages.size());
     if (pages && (fire & (kUp | kDown))) {
-        s.page = (s.page + ((fire & kDown) ? 1 : -1) + pages) % pages;
-        fix_cursor(s, s.page, 1);
-        menu_sound(MenuSound::kTab);
-    } else if (fire & (kRight | kA)) {
-        s.in_bar = false;
+        s.bar_cursor = (std::clamp(s.bar_cursor, 0, pages - 1) + ((fire & kDown) ? 1 : -1) + pages) % pages;
         menu_sound(MenuSound::kMove);
+    } else if (pages && (fire & (kRight | kA))) {
+        const int to = std::clamp(s.bar_cursor, 0, pages - 1);
+        if (to != s.page) {
+            s.page = to;
+            fix_cursor(s, s.page, 1);
+            menu_sound(MenuSound::kTab);
+        } else {
+            menu_sound(MenuSound::kMove);
+        }
+        s.in_bar = false;
     } else {
         return;
     }
@@ -961,6 +969,7 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         menu_sound(MenuSound::kMove);
     } else if ((fire & kLeft) && can_enter_bar(s)) {
         s.in_bar = true;
+        s.bar_cursor = s.page;
         menu_sound(MenuSound::kMove);
     }
     ++s.serial;
