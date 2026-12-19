@@ -815,6 +815,24 @@ std::string play_as_name(uint32_t model)
     return p && !p->leaving ? p->name : std::string();
 }
 
+// The first moment after a load the lead stands in the world: its height and stance follow the character at once, so
+// it is not seen floating until the look is dressed some seconds later (Nico 2026-12-19). The dressing writes them
+// again; the stance places are then found already.
+void write_height_at_spawn(EntityHandle ped, uint32_t model, bool loading)
+{
+    static bool owed = true;
+    if (loading) {
+        owed = true;
+        return;
+    }
+    if (!owed || !ped.valid() || !is_lead_model(model))
+        return;
+    owed = false;
+    const Played* p = played(model);
+    if (p && !p->leaving && p->has_size && g_options.play_as_body)
+        write_size(ped, p->size, *p);
+}
+
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
 {
     if (!g_read)
@@ -843,6 +861,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         }
     }
     stance_tick(loading);
+    write_height_at_spawn(ped, model, loading);
     if (loading || !ped.valid() || !is_lead_model(model))
         return;
     static bool first = true;

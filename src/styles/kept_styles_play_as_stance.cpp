@@ -144,7 +144,7 @@ void stance_tick(bool loading)
     if (!g_stance.walking)
         return;
     const auto start = std::chrono::steady_clock::now();
-    while (!g_stance.stack.empty() && std::chrono::steady_clock::now() - start < std::chrono::milliseconds(1)) {
+    while (!g_stance.stack.empty() && std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2)) {
         const Item item = g_stance.stack.back();
         g_stance.stack.pop_back();
         ++g_stance.blocks;
