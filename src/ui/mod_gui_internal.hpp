@@ -95,5 +95,7 @@ void render(const State& s, Drawing& out);
 void release_drawing(Drawing& d);
 // Which of the tips on the Start page shows now (each stays a few seconds): a new one is a reason to draw again
 int tip_index();
+// Where the middle of a page's free part lies on a W x H window, as a share of its width (0.5 = the screen's middle)
+double middle_centre_share(int W, int H);
 
 } // namespace extshops::mod_gui_parts

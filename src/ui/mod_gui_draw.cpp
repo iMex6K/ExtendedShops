@@ -86,8 +86,9 @@ const wchar_t* const kTips[] = {
 };
 constexpr int kTipCount = static_cast<int>(sizeof kTips / sizeof kTips[0]);
 constexpr ULONGLONG kTipMs = 9000;
-// The shade laid over the game around the mod menu's middle (dev.2001, the draft's rgba(10, 9, 20))
-constexpr COLORREF kShade = RGB(0x0A, 0x09, 0x14);
+// The shade laid over the game around the mod menu's middle (dev.2001, the draft's rgba(10, 9, 20); dev.2411 less
+// violet, Nico: the colours beside the middle were too strong)
+constexpr COLORREF kShade = RGB(0x08, 0x08, 0x0D);
 // Around a popup the game shows through: the mod's ground over it at this alpha (0..255), dark enough to read the card
 constexpr int kGameShowsThroughAlpha = 110;
 
@@ -984,6 +985,12 @@ void draw_info(Canvas& c, const State& s, const Layout& l)
 
 int tip_index() { return static_cast<int>(GetTickCount64() / kTipMs % kTipCount); }
 
+double middle_centre_share(int W, int H)
+{
+    const PageLayout l = page_layout_for(std::max(640, W), std::max(360, H));
+    return (l.clear_lo + l.clear_hi) / 2.0 / l.W;
+}
+
 namespace {
 
 // A page: the shade, the bar with the pages, the title, the player's line, the two columns, the help box, the controls
@@ -1004,24 +1011,28 @@ void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, cons
     g_visible_right = std::max(1, (l.right_bottom - l.list_y) / l.row_h);
 }
 
-// How much of the shade stays over the game, per column of pixels: nearly all of it under the bar and the columns,
-// none in the middle, a soft edge between (the draft's gradient)
+// How much of the shade stays over the game, per column of pixels: most of it under the bar, less under the columns,
+// none in the middle, a soft edge between. dev.2411 (Nico 2026-12-19: "kaum hindurchsehen" at 0.91 to 0.95): the
+// columns let the game through; their text stays readable because finish_alpha keeps drawn pixels opaque.
+constexpr double kBarShade = 0.80, kColumnShade = 0.58;
 std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l)
 {
     std::vector<uint8_t> a(l.W);
     const int u = l.u, left_end = l.left_x + l.left_w + u * 3, right_start = l.right_x - u * 3;
     for (int x = 0; x < l.W; ++x) {
         double v;
-        if (x < left_end)
-            v = 0.95 - 0.04 * x / std::max(1, left_end);
+        if (x < l.bar_w)
+            v = kBarShade;
+        else if (x < left_end)
+            v = kColumnShade + (kBarShade - kColumnShade) * std::max(0.0, 1.0 - double(x - l.bar_w) / (u * 6));
         else if (x < l.clear_lo)
-            v = 0.91 * (l.clear_lo - x) / std::max(1, l.clear_lo - left_end);
+            v = kColumnShade * (l.clear_lo - x) / std::max(1, l.clear_lo - left_end);
         else if (x < l.clear_hi)
             v = 0.0;
         else if (x < right_start)
-            v = 0.91 * (x - l.clear_hi) / std::max(1, right_start - l.clear_hi);
+            v = kColumnShade * (x - l.clear_hi) / std::max(1, right_start - l.clear_hi);
         else
-            v = 0.93;
+            v = kColumnShade;
         a[x] = static_cast<uint8_t>(std::clamp(v, 0.0, 1.0) * 255 + 0.5);
     }
     return a;
@@ -1033,7 +1044,7 @@ std::vector<uint8_t> middle_alpha_by_y(const PageLayout& l)
     std::vector<uint8_t> a(l.H);
     for (int y = 0; y < l.H; ++y) {
         const double t = static_cast<double>(y) / std::max(1, l.H);
-        const double v = t < 0.16 ? 0.4 * (0.16 - t) / 0.16 : t > 0.84 ? 0.55 * (t - 0.84) / 0.16 : 0.0;
+        const double v = t < 0.14 ? 0.3 * (0.14 - t) / 0.14 : t > 0.86 ? 0.45 * (t - 0.86) / 0.14 : 0.0;
         a[y] = static_cast<uint8_t>(v * 255 + 0.5);
     }
     return a;
@@ -1093,7 +1104,7 @@ void render(const State& s, Drawing& out)
             solid.push_back(RECT{0, l.foot_y - l.u, W, H}); // the controls line
             c.finish_alpha(kGameShowsThroughAlpha, solid);
         } else if (pl.W && s.see_through && !s.info_open) {
-            c.finish_alpha(middle_alpha_by_x(pl), middle_alpha_by_y(pl), {});
+            c.finish_alpha(middle_alpha_by_x(pl), middle_alpha_by_y(pl), kShade, {});
         } else {
             c.finish_alpha(255);
         }

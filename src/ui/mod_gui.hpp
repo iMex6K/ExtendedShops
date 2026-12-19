@@ -133,5 +133,11 @@ void gui_set_side(GuiSide side);
 // the window gets its own pause look (Nico 2026-12-18: the pause menu closes when the mod menu opens from it)
 void gui_left_pause_menu();
 bool gui_over_pause_menu(); // opened over the pause menu and it is still there
+// Any thread: the window is open and its middle shows the game (not over the pause menu): the character is put there
+bool gui_shows_game_middle();
+// Where the middle the game shows through lies, as a share of the game's width (0.5 = the screen's middle), and the
+// game's width / height
+double gui_middle_share();
+double gui_aspect();
 
 } // namespace extshops

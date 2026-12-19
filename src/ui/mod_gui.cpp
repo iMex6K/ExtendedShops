@@ -1018,6 +1018,21 @@ bool gui_shows_window()
     std::lock_guard<std::mutex> lock(g_mutex);
     return g_state.open;
 }
+bool gui_shows_game_middle()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_state.open && g_state.see_through;
+}
+double gui_middle_share()
+{
+    const RECT r = game_client_area();
+    return mod_gui_parts::middle_centre_share(r.right - r.left, r.bottom - r.top);
+}
+double gui_aspect()
+{
+    const RECT r = game_client_area();
+    return r.bottom > r.top ? double(r.right - r.left) / (r.bottom - r.top) : 16.0 / 9.0;
+}
 bool gui_in_setup()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
