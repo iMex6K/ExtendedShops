@@ -593,12 +593,15 @@ unsigned read_buttons(bool* any_pad)
 
 // Gameplay actions switched off on pad 0 each frame while the window is open (VISE 0.4.0 scripts/lib/ui_kit_game.luau,
 // traced there for 1.0.2.1); the pad buttons are hidden by the mask anyway, this covers the sticks and the keyboard.
+// The last 17 (Nico 2026-12-19: the car could be driven with the menu open): driving, flying and riding.
 constexpr uint32_t kBlock[] = {
-    0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666, 0xAC4BD4F1, 0xD9D0E1C0,
-    0x8FFC75D6, 0xCEFD9220, 0x07CE1E61, 0xF84FA74F, 0xB2F377E8, 0xE30CD707, 0xDE794E3E, 0xDB096B85,
-    0x06052D11, 0x7DCA9C75, 0xB73BCA77, 0xF19BE385, 0x9469BE68, 0xCEE12B50, 0xD0842EDF, 0xF78D7337,
-    0x7F8D09B8, 0x9959A6F0, 0xF8982F00, 0xF63A17F9, 0x26A18F47, 0x09A92B8B, 0xF6BB7378, 0x424BD2D2,
-    0xFEFAB9B4, 0x63A0D258, 0x65D24C98, 0x22E0F7E7, 0x9785CE13, 0x889A626F, 0x4D8FB4C1, 0xFDA83190,
+    0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666, 0xAC4BD4F1, 0xD9D0E1C0, 0x8FFC75D6,
+    0xCEFD9220, 0x07CE1E61, 0xF84FA74F, 0xB2F377E8, 0xE30CD707, 0xDE794E3E, 0xDB096B85, 0x06052D11, 0x7DCA9C75,
+    0xB73BCA77, 0xF19BE385, 0x9469BE68, 0xCEE12B50, 0xD0842EDF, 0xF78D7337, 0x7F8D09B8, 0x9959A6F0, 0xF8982F00,
+    0xF63A17F9, 0x26A18F47, 0x09A92B8B, 0xF6BB7378, 0x424BD2D2, 0xFEFAB9B4, 0x63A0D258, 0x65D24C98, 0x22E0F7E7,
+    0x9785CE13, 0x889A626F, 0x4D8FB4C1, 0xFDA83190, 0x5B9FD4E2, 0x6E1F639B, 0xF1E2852C, 0x8A81C00C, 0xF4330038,
+    0xD7CAFCEF, 0xCAE9B017, 0xD3D76761, 0x4915AC0A, 0x5B3690F2, 0x7232BAB3, 0x084DFF95, 0x31589AD1, 0xBD143FC6,
+    0xFD8D64A7, 0x493919DB, 0x3E7CF9A4,
 };
 constexpr uint32_t kPauseLook = 0xF4089660; // joaat("HUD_PauseMenu"), the game's pause look over the world
 
@@ -786,7 +789,7 @@ bool can_enter_bar(const State& s)
 // the page. LB / RB do nothing in the menu (Nico 2026-12-18: kept free).
 void bar_buttons(State& s, unsigned fire)
 {
-    // dev.3095 (Nico 2026-12-19: going through the pages in the bar must show each page at once, no confirm): up /
+    // (Nico 2026-12-19: going through the pages in the bar must show each page at once, no confirm): up /
     // down open the page above or below; right or Select go into it
     const int pages = static_cast<int>(s.pages.size());
     if (pages && (fire & (kUp | kDown))) {

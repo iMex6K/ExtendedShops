@@ -379,6 +379,33 @@ void set_world_speed(const vise::Host& host, EntityHandle ped, float speed)
         rate_ok ? "sped up to match" : "not sped up (no call)");
 }
 
+// (Nico 2026-12-19, 11:28: with the world slowed Jason was slow too; SET_ANIM_RATE went through but changed
+// nothing): the game's move rate override speeds up the character's own motion; the game forgets it after a frame,
+// so it is set every tick while the world is slowed and cleared when it ends.
+void keep_character_speed(const vise::Host& host, EntityHandle ped, float speed)
+{
+    static const uint64_t set = native_of(host, "PED::SET_PED_MOVE_RATE_OVERRIDE"),
+                          clear = native_of(host, "PED::_CLEAR_PED_MOVE_RATE_OVERRIDE");
+    static bool told = false;
+    if (!ped.valid())
+        return;
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    vise_status_t st = VISE_OK;
+    if (speed < 1.0f && set) {
+        c.push_f32(1.0f / speed);
+        st = invoke_marked(host, "styles", set, c);
+    } else if (speed >= 1.0f && clear) {
+        st = invoke_marked(host, "styles", clear, c);
+    }
+    if (!told && speed < 1.0f) {
+        told = true;
+        log("mod menu stage: character's move rate %s", !set            ? "not kept (no call)"
+                                                        : st == VISE_OK ? "kept at 1/world speed"
+                                                                        : "NOT kept (call failed)");
+    }
+}
+
 void finish_leaving(const vise::Host& host, bool now)
 {
     if (!g_leaving_cam || (!now && GetTickCount64() < g_leaving_until))
@@ -403,8 +430,10 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
     }
     const bool want = gui_shows_game_middle() && in_game && player.valid() && !shop_menu_open();
     if (!want) {
-        if (g_slowed)
+        if (g_slowed) {
             set_world_speed(host, player, 1.0f);
+            keep_character_speed(host, player, 1.0f);
+        }
         g_slowed = false;
         g_slow_from = 0;
         g_orbit = Orbit{};
@@ -419,6 +448,8 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
         g_slowed = true;
         set_world_speed(host, player, kWorldSpeed);
     }
+    if (g_slowed)
+        keep_character_speed(host, player, kWorldSpeed);
     if (g_menu_cam) {
         move_orbit(host, player);
         return;

@@ -446,7 +446,7 @@ void draw_cards(Canvas& c, const State& s, const GuiRow& r, int x, int y, int w,
         const GuiCard& card = r.cards[i];
         const bool on = i == pick && !s.in_bar;
         const int ry = y + i * rh;
-        // dev.3094/3095 (Nico 2026-12-19: the cursor must not replace the preset in use, only light it up; no pink
+        // (Nico 2026-12-19: the cursor must not replace the preset in use, only light it up; no pink
         // plate): the preset in use is a grey plate with a pink edge and the ACTIVE chip; the cursor lights whatever
         // plate is there and draws a white frame round it, the pink edge stays
         const int t = std::max(2, u * 2 / 10);
