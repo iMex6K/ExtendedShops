@@ -446,20 +446,23 @@ void draw_cards(Canvas& c, const State& s, const GuiRow& r, int x, int y, int w,
         const GuiCard& card = r.cards[i];
         const bool on = i == pick && !s.in_bar;
         const int ry = y + i * rh;
-        // dev.3092 (Nico 2026-12-19: the preset in use and the cursor looked alike): the cursor is the white bar with a
-        // pink edge; the preset in use keeps its colours and gets a pink frame
-        if (on)
-            c.selected_bar(x, ry, w, rh);
+        // dev.3094 (Nico 2026-12-19: the cursor must not replace the preset in use, only light it up): the preset in
+        // use is a pink-tinted plate with a pink edge; the cursor lights whatever plate is there and draws a white
+        // frame round it, so a card in use under the cursor stays pink
+        const int t = std::max(2, u * 2 / 10);
+        if (card.active)
+            c.fill(x, ry, w, rh, on ? RGB(0x8A, 0x26, 0x5C) : RGB(0x4E, 0x1A, 0x36));
+        else if (on)
+            c.fill(x, ry, w, rh, RGB(0x4A, 0x4B, 0x5E));
         else
             c.fill(x, ry + rh - std::max(1, u / 10), w, std::max(1, u / 10), RGB(0x2E, 0x2E, 0x38));
-        if (card.active && !on) {
-            const int t = std::max(2, u * 2 / 10);
-            c.fill(x, ry, w, t, kAccent);
-            c.fill(x, ry + rh - t, w, t, kAccent);
-            c.fill(x + w - t, ry, t, rh, kAccent);
+        if (on) {
+            c.fill(x, ry, w, t, kWhite);
+            c.fill(x, ry + rh - t, w, t, kWhite);
+            c.fill(x + w - t, ry, t, rh, kWhite);
         }
         if (on || card.active)
-            c.fill(x, ry, std::max(4, u * 6 / 10), rh, kAccent);
+            c.fill(x, ry, std::max(4, u * 6 / 10), rh, card.active ? kAccent : kWhite);
         const int pic = std::clamp(card.picture, 0, 3);
         const int ph = rh - u / 2,
                   pw = ph * static_cast<int>(kGuiPresetPicWidth) / static_cast<int>(kGuiPresetPicHeight);
@@ -484,18 +487,18 @@ void draw_cards(Canvas& c, const State& s, const GuiRow& r, int x, int y, int w,
         const SIZE ns = c.measure(nf, name);
         const int line_h = c.measure(lf, L"X").cy;
         int ty = ry + (rh - ns.cy - line_h - u / 2) / 2;
-        c.text(nf, on ? kInk : kWhite, tx, ty, name);
+        c.text(nf, kWhite, tx, ty, name);
         int chip_x = tx + ns.cx + u;
         const int chip_y = ty + (ns.cy - c.measure(c.text_font(11, FW_BOLD), L"X").cy) / 2;
         if (!card.badge.empty())
             chip_x += c.chip(chip_x, chip_y, upper(wide(card.badge)), kTeal, kInk, 11) + u / 2;
         if (card.active)
-            chip_x += c.chip(chip_x, chip_y, L"ACTIVE", kAccent, kWhite, 11) + u / 2;
+            chip_x += c.chip(chip_x, chip_y, L"ACTIVE", kWhite, kAccent, 11) + u / 2;
         if (!card.warning.empty())
-            c.chip(chip_x, chip_y, L"BROKEN STYLES", on ? RGB(0x9A, 0x5B, 0x0B) : kShade, kWarn, 11);
+            c.chip(chip_x, chip_y, L"BROKEN STYLES", kShade, kWarn, 11);
         ty += ns.cy + u / 2;
         const std::wstring line = card.bullets.empty() ? std::wstring() : wide(card.bullets[0]);
-        c.wrapped(lf, on ? RGB(0x3B, 0x38, 0x52) : kText2, RECT{tx, ty, x + w - u, ry + rh}, line);
+        c.wrapped(lf, on || card.active ? kText : kText2, RECT{tx, ty, x + w - u, ry + rh}, line);
     }
 }
 
