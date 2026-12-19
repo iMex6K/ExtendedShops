@@ -8,7 +8,8 @@
 // player's own character; 2026-12-19: the camera stayed free and nobody stood in the gap). While the menu shows the
 // game in its middle, a script camera holds the view: on foot it swings round to the front of the character, who turns
 // to it and idles there, placed so that they stand in the menu's free middle; in a car, in water or falling the view
-// is held where it was (Nico 12-18: open anyway with another view). The HUD is hidden. On close the camera blends back.
+// is held where it was (Nico 12-18: open anyway with another view). The world runs slower around the character. On
+// close the camera blends back.
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
 #include "ui/mod_gui.hpp"
@@ -21,12 +22,19 @@ namespace extshops {
 namespace {
 
 constexpr wchar_t kMenuCamMark[] = L"EXTSHOPS_MENU_CAM";
-constexpr int kBlendInMs = 900, kBlendOutMs = 600;
+// Nico 2026-12-19: opening and closing must be quick
+constexpr int kBlendInMs = 350, kBlendOutMs = 250;
+// Nico 2026-12-19: the world around the character slows down while the menu is open, the character moves on at
+// normal speed (their animations run faster by the same factor)
+constexpr float kWorldSpeed = 0.35f;
+constexpr wchar_t kMenuSlowMark[] = L"EXTSHOPS_MENU_SLOW";
 constexpr float kFov = 45.0f;
 
 int32_t g_menu_cam = 0;
 int32_t g_leaving_cam = 0;    // blending back to the game's camera, destroyed at g_leaving_until
 uint64_t g_leaving_until = 0; // GetTickCount64
+uint64_t g_slow_from = 0;     // the world slows down once the camera has arrived (a slowed world may slow the blend)
+bool g_slowed = false;
 
 bool ask_ped(const vise::Host& host, const char* name, EntityHandle ped, int extra = -1)
 {
@@ -174,6 +182,30 @@ void blend_back(const vise::Host& host)
     g_menu_cam = 0;
 }
 
+// The world at `speed` (1 = normal), the character's animations at 1 / speed so they look normal
+void set_world_speed(const vise::Host& host, EntityHandle ped, float speed)
+{
+    static const uint64_t scale = native_of(host, "MISC::SET_TIME_SCALE"),
+                          rate = native_of(host, "TASK::SET_ANIM_RATE");
+    if (!scale)
+        return;
+    vise::NativeCall c;
+    c.push_f32(speed);
+    const bool ok = invoke_marked(host, "styles", scale, c) == VISE_OK;
+    bool rate_ok = false;
+    if (rate && ped.valid()) {
+        vise::NativeCall r;
+        r.push_handle({ped.lo, ped.hi});
+        r.push_f32(1.0f / speed);
+        r.push_i32(0);
+        r.push_bool(false);
+        rate_ok = invoke_marked(host, "styles", rate, r) == VISE_OK;
+    }
+    SetEnvironmentVariableW(kMenuSlowMark, speed < 1.0f && ok ? L"1" : nullptr);
+    log("mod menu stage: world speed %.2f (%s), character's animations %s", speed, ok ? "set" : "NOT set",
+        rate_ok ? "sped up to match" : "not sped up (no call)");
+}
+
 void finish_leaving(const vise::Host& host, bool now)
 {
     if (!g_leaving_cam || (!now && GetTickCount64() < g_leaving_until))
@@ -193,9 +225,15 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
             drop_script_cam(host, 0, kMenuCamMark);
             log("mod menu stage: camera of the instance before the reload switched off");
         }
+        if (GetEnvironmentVariableW(kMenuSlowMark, nullptr, 0))
+            set_world_speed(host, player, 1.0f);
     }
     const bool want = gui_shows_game_middle() && in_game && player.valid() && !shop_menu_open();
     if (!want) {
+        if (g_slowed)
+            set_world_speed(host, player, 1.0f);
+        g_slowed = false;
+        g_slow_from = 0;
         if (g_menu_cam > 0)
             blend_back(host);
         g_menu_cam = 0;
@@ -203,10 +241,16 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
         return;
     }
     hide_hud(host);
+    if (g_menu_cam > 0 && !g_slowed && g_slow_from && GetTickCount64() >= g_slow_from) {
+        g_slowed = true;
+        set_world_speed(host, player, kWorldSpeed);
+    }
     if (g_menu_cam)
         return;
     finish_leaving(host, true); // opened again while blending back
     put_camera(host, player);
+    if (g_menu_cam > 0)
+        g_slow_from = GetTickCount64() + kBlendInMs;
 }
 
 } // namespace extshops
