@@ -62,7 +62,8 @@ uint32_t g_settle_model = 0;
 bool g_own_head_change = false; // the mod's own dressing changed the lead's head (no swap mod did)
 bool g_kits_awaited = false;    // the character's kits are not in the kit store yet: no dressing takes them
 uint64_t g_kits_asked_at = 0;
-int g_other_mod = -1; // 1: a mod that swaps the lead's look itself is loaded
+bool g_aliases_changed = false; // the next dressing loads the look anew although no kit of it changes
+int g_other_mod = -1;           // 1: a mod that swaps the lead's look itself is loaded
 
 bool has(const std::vector<uint32_t>& list, uint32_t k) { return std::find(list.begin(), list.end(), k) != list.end(); }
 
@@ -320,40 +321,36 @@ void settle_look(EntityHandle ped, uint32_t model)
         copies_fit_clothes_for_body(ped, p.big_body, p.name);
 }
 
-// The character's torso kit tells the lead's looks from every other look of the lead's body: they draw the clothes
-// fitted to the big body.
+// The lead's looks draw the character: each of the lead's own face and body kits is answered with the character's
+// kit of the same place (copies_set_lead_aliases), and with a big body the lead's own torso kit tells its looks from
+// every other look of that body, so that they draw the clothes fitted to it. The looks and the save keep the lead's
+// own kits: nothing is lost when the game dresses the lead from the inventory or the mod goes.
 void mark_lead_body(const Played& p)
 {
-    const bool big = p.big_body && g_options.play_as_body && !p.leaving && !p.body.empty();
-    copies_set_lead_body(big ? p.body.front() : 0, big ? p.big_body : 0);
-}
-
-// The game (a teleport, a mission, the wardrobe) or another mod put a look on the lead: it is built from the
-// inventory, which holds neither the character's kits nor the lead's own face and body (dev.2121 test: after a
-// teleport the lead stood without head and body). That is an event like a load: the dressing puts them back.
-void put_character_back_after_a_look(EntityHandle ped, uint32_t model)
-{
-    constexpr uint64_t kQuietMs = 300;
-    static uint32_t seen = 0;
-    uint64_t last_ms = 0;
-    const uint32_t events = player_look_events(&last_ms);
-    if (events == seen || GetTickCount64() - last_ms < kQuietMs || g_state != Dress::Idle || g_dressing.load() ||
-        shop_menu_open())
-        return;
-    seen = events;
-    const Played* p = played(model);
-    if (!p || p->leaving)
-        return;
-    std::vector<uint32_t> on_ped, parts;
-    if (!ped_worn_kits(ped, on_ped, parts))
-        return;
-    const std::vector<uint32_t> kits = kits_of(*p);
-    const size_t missing = std::count_if(kits.begin(), kits.end(), [&](uint32_t k) { return !has(on_ped, k); });
-    if (!missing)
-        return;
-    log("play as: a look was put on the lead without %zu kits of %s: dressing again", missing, p->name.c_str());
-    ask_for_dressing("play as: a look without the character");
-    g_waited = kSettleSeconds - 0.3; // the lead stands without a body: no long wait
+    std::vector<std::pair<uint32_t, uint32_t>> aliases;
+    uint32_t own_torso = 0;
+    if (!p.leaving) {
+        const std::vector<uint32_t> theirs = kits_of(p);
+        for (uint32_t own : p.own) {
+            // the kit of the same category; the leads' heads are of another category than other people's
+            auto match = std::find_if(theirs.begin(), theirs.end(), [&](uint32_t t) {
+                return t != own && kit_category(t) && kit_category(t) == kit_category(own);
+            });
+            if (match == theirs.end())
+                match = std::find_if(theirs.begin(), theirs.end(), [&](uint32_t t) {
+                    return t != own && !has(p.own, t) && place_of(t) && place_of(t) == place_of(own) &&
+                           kit_category(t) != kHeadCategory;
+                });
+            if (match == theirs.end())
+                continue;
+            aliases.emplace_back(own, *match);
+            if (place_of(own) == kHandsCategory)
+                own_torso = own;
+        }
+    }
+    copies_set_lead_aliases(aliases);
+    const bool big = p.big_body && g_options.play_as_body && !p.leaving && own_torso;
+    copies_set_lead_body(big ? own_torso : 0, big ? p.big_body : 0);
 }
 
 } // namespace
@@ -364,82 +361,39 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
     Played* p = played(model);
     if (!p)
         return 0;
+    // The look itself holds the lead's own kits: a character's kit an older build put into it goes out, the lead's
+    // own kit of that place goes back in.
     size_t changed = 0;
-    const std::vector<uint32_t> theirs = kits_of(*p);
-    if (p->leaving) {
-        for (uint32_t k : p->face)
-            if (has(on_ped, k) && !has(take_off, k)) {
+    for (const std::vector<uint32_t>* theirs : {&p->face, &p->body})
+        for (uint32_t k : *theirs)
+            if (has(on_ped, k) && !has(p->own, k) && !has(take_off, k)) {
                 take_off.push_back(k);
                 ++changed;
             }
-        for (uint32_t k : p->body)
-            if (has(on_ped, k) && !has(take_off, k)) {
-                take_off.push_back(k);
-                ++changed;
-            }
-        for (uint32_t k : p->own)
-            if (!has(on_ped, k) && !has(put_extra, k)) {
-                put_extra.push_back(k);
-                ++changed;
-            }
-    } else {
-        if (!character_kits_ready(*p, theirs))
-            return 0;
-        bool own_noted = false;
-        for (uint32_t k : theirs) {
-            const uint32_t place = place_of(k);
-            for (uint32_t worn : on_ped)
-                if (place && worn != k && !has(theirs, worn) && place_of(worn) == place && !has(take_off, worn)) {
-                    take_off.push_back(worn);
-                    if (!has(p->own, worn)) {
-                        p->own.push_back(worn);
-                        own_noted = true;
-                    }
-                }
-            if (!has(on_ped, k) && !has(put_extra, k)) {
-                put_extra.push_back(k);
-                ++changed;
-            }
+    for (uint32_t k : p->own)
+        if (!has(on_ped, k) && !has(put_extra, k)) {
+            put_extra.push_back(k);
+            ++changed;
         }
-        // with play_as_body off the character's body kits come off again and the lead's own go back
-        if (!g_options.play_as_body)
-            for (uint32_t k : p->body)
-                if (has(on_ped, k) && !has(take_off, k)) {
-                    take_off.push_back(k);
-                    ++changed;
-                    for (uint32_t own : p->own)
-                        if (place_of(own) == place_of(k) && !has(put_extra, own))
-                            put_extra.push_back(own);
-                }
-        if (own_noted)
-            save();
+    const bool ready = p->leaving || character_kits_ready(*p, kits_of(*p));
+    mark_lead_body(*p);
+    if (g_aliases_changed && ready) {
+        g_aliases_changed = false;
+        ++changed; // the look is loaded anew: its kit objects are asked for again
     }
+    g_settle_model = model;
+    g_settle_at = 0; // set when the look is on (play_as_note_dressed)
     if (changed) {
-        mark_lead_body(*p);
-        g_settle_model = model;
-        g_settle_at = 0; // set when the look is on (play_as_note_dressed)
         g_own_head_change = true;
-        log("play as: %zu kits change in this look of model %08X (%s%s)", changed, model, p->name.c_str(),
+        log("play as: this look of model %08X is built anew (%s%s)", model, p->name.c_str(),
             p->leaving ? ", going back to the lead's own" : "");
     }
     return changed;
 }
 
-uint8_t played_character_face_parts(uint32_t model)
+uint8_t played_character_face_parts(uint32_t)
 {
-    const Played* p = played(model);
-    if (!p || p->leaving)
-        return 0;
-    const bool jason = model == kJasonModel;
-    const uint32_t lashes = kit_category(jason ? 0x5D08BCE5u : 0x5305781Bu);
-    const uint32_t brows = kit_category(jason ? 0x025F155Au : 0x2E50B2E8u);
-    uint8_t face = 0;
-    for (uint32_t k : p->face) {
-        const uint32_t category = kit_category(k);
-        face |= category && category == lashes ? 1 : 0;
-        face |= category && category == brows ? 2 : 0;
-    }
-    return face;
+    return 0; // the look holds the lead's own lashes and brows: they are fitted to the styles like anyone's
 }
 
 void play_as_note_dressed(EntityHandle ped)
@@ -492,6 +446,13 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
         else if (category == kHandsCategory || category == kFeetCategory)
             p.body.push_back(k);
     }
+    for (uint32_t k : mine)
+        if (!has(theirs, k) && !has(p.own, k) && place_of(k) &&
+            std::any_of(theirs.begin(), theirs.end(), [&](uint32_t t) { return place_of(t) == place_of(k); }) &&
+            (has(p.face, k) || has(p.body, k) || place_of(k) == kEyesCategory || place_of(k) == kHeadCategory ||
+             place_of(k) == lashes || place_of(k) == brows || place_of(k) == kHandsCategory ||
+             place_of(k) == kFeetCategory))
+            p.own.push_back(k);
     if (p.face.empty()) {
         log("play as: the character of model %016llX wears no face kits the mod knows, not kept",
             static_cast<unsigned long long>(character_model));
@@ -514,6 +475,7 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
                           : "",
         p.controls.size(), p.has_size ? std::to_string(p.size + 1.0f).c_str() : "not read");
     g_played[model] = std::move(p);
+    g_aliases_changed = true;
     save();
     overlay_show("Playing as " + g_played[model].name, "Your clothes, hair and styles stay yours", 6.0f, kNoticeKey,
                  OverlayTone::Done);
@@ -529,6 +491,8 @@ bool play_as_stop(uint32_t model)
     if (it == g_played.end() || it->second.leaving)
         return false;
     it->second.leaving = true;
+    g_aliases_changed = true;
+    mark_lead_body(it->second);
     save();
     ask_for_dressing("play as: back to the lead's own look");
     return true;
@@ -554,7 +518,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
                 npc_outfit_hold_model(p->character);
             mark_lead_body(*p);
             // a hot reload in the moment between a dressing and its controls: they are written now
-            if (!p->leaving && has(p->face, worn_head_kit(ped))) {
+            if (!p->leaving) {
                 g_settle_model = model;
                 g_settle_at = GetTickCount64() + kSettleMs;
             }
@@ -575,11 +539,11 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
             const std::vector<uint32_t> kits = kits_of(*p);
             if (std::all_of(kits.begin(), kits.end(), [](uint32_t k) { return kit_in_store_now(k); })) {
                 g_kits_awaited = false;
+                g_aliases_changed = true;
                 ask_for_dressing("play as: the character's kits came");
             }
         }
     }
-    put_character_back_after_a_look(ped, model);
     // the game built a look of the lead with a garment not fitted to the big body yet (the wardrobe, a shop): it is
     // fitted once the lead wears it
     if (copies_take_body_copy_missing())

@@ -100,6 +100,22 @@ Fn game_fn(Fn hooked, uint32_t rva)
 std::atomic<uint32_t> g_lead_marker{0};
 std::atomic<int> g_lead_body{0};
 std::atomic<bool> g_body_copy_missing{false}; // a look of the lead's big body held a model without a copy
+// The lead plays as a character (copies_set_lead_aliases): a look that asks for one of the lead's own face or body
+// kits gets the character's kit object in its place. The look's list and the save keep the lead's own kits.
+SafeMutex g_alias_mutex;
+std::vector<std::pair<uint32_t, uint32_t>> g_lead_aliases;
+std::atomic<bool> g_has_aliases{false};
+
+uint32_t lead_alias_of(uint32_t kit)
+{
+    if (!g_has_aliases.load(std::memory_order_relaxed))
+        return 0;
+    std::lock_guard<SafeMutex> g(g_alias_mutex);
+    for (const auto& [own, theirs] : g_lead_aliases)
+        if (own == kit)
+            return theirs;
+    return 0;
+}
 
 // The look's items (u32 count at +0x350, blocks of 16 8-byte entries from +0x358; kind 4 = a kit): what the build
 // makes the kit list from, so a kit put on just now is there before the list names it (round 21: the list still held
@@ -959,6 +975,11 @@ void detour_look_build(void* look)
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
+    if (const uint32_t alias = t_look ? lead_alias_of(kit) : 0; alias && game_record(store & 0xFF, alias)) {
+        if (t_look_rig <= 0)
+            t_look_rig = rig_of_look(t_look);
+        return g_orig_fill_kit_object(store, alias, part, kit_object);
+    }
     uint32_t own = 0;
     // read until the look names its body (0 before that: kept as 0 for the whole build, Jason drew a style bought by
     // Lucia without its copy, the female hidden head poly across his cheeks, 1.2.2-dev.1965)
@@ -1143,6 +1164,13 @@ void copies_set_lead_body(uint32_t marker_kit, int body)
 {
     copies_parts::g_lead_marker.store(body ? marker_kit : 0);
     copies_parts::g_lead_body.store(body > 2 && body < copies_parts::kRigs ? body : 0);
+}
+
+void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases)
+{
+    std::lock_guard<SafeMutex> g(copies_parts::g_alias_mutex);
+    copies_parts::g_lead_aliases = aliases;
+    copies_parts::g_has_aliases.store(!aliases.empty());
 }
 
 void copies_show_layers(const std::vector<uint32_t>& layers)
