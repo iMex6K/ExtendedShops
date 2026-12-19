@@ -63,6 +63,7 @@ uint64_t g_settle_at = 0; // when the controls and the height are written (0: no
 uint32_t g_settle_model = 0;
 bool g_own_head_change = false; // the mod's own dressing changed the lead's head (no swap mod did)
 bool g_kits_awaited = false;    // the character's kits are not in the kit store yet: no dressing takes them
+bool g_look_drawn = true;       // the last dressing drew the character (false: its kits were not there yet)
 uint64_t g_kits_asked_at = 0;
 bool g_aliases_changed = false; // the next dressing loads the look anew although no kit of it changes
 int g_other_mod = -1;           // 1: a mod that swaps the lead's look itself is loaded
@@ -310,7 +311,7 @@ void settle_look(EntityHandle ped, uint32_t model)
         if (p.has_size)
             write_size(ped, p.own_size);
         copies_set_lead_body(0, 0);
-        copies_set_lead_aliases({}, false);
+        copies_set_lead_aliases({}, false, 0);
         log("play as: the lead of model %08X is itself again (was %s)", model, p.name.c_str());
         overlay_show("Playing as yourself", p.name + "'s look is off", 5.0f, kNoticeKey, OverlayTone::Done);
         g_played.erase(it);
@@ -325,6 +326,8 @@ void settle_look(EntityHandle ped, uint32_t model)
             write_size(ped, p.own_size);
         return;
     }
+    if (!g_look_drawn)
+        return; // the lead still wears its own body: shape and height follow the dressing that draws the character
     const int written = p.controls.empty() ? 0 : set_ped_body_controls(ped, p.controls);
     log("play as: %d of %zu body controls of %s written to the lead", written, p.controls.size(), p.name.c_str());
     if (p.has_size)
@@ -384,7 +387,11 @@ void mark_lead_body(Played& p)
     for (const auto& [own, theirs] : aliases)
         if (!p.body.empty() && theirs == p.body.front())
             own_torso = own; // the torso is the first body kit (play_as_keep)
-    copies_set_lead_aliases(aliases, !p.leaving);
+    int lead_rig = 0;
+    for (const auto& [model, played] : g_played)
+        if (&played == &p)
+            lead_rig = is_lucia_model(model) ? 1 : 2;
+    copies_set_lead_aliases(aliases, !p.leaving, lead_rig);
     const bool big = p.big_body && g_options.play_as_body && !p.leaving && own_torso;
     copies_set_lead_body(big ? own_torso : 0, big ? p.big_body : 0);
 }
@@ -414,6 +421,17 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
             ++changed;
         }
     const bool ready = p->leaving || character_kits_ready(*p, kits_of(*p));
+    g_look_drawn = ready;
+    if (ready && !p->leaving && !p->big_body) {
+        // a torso kit names its models only in the kit store: at the keep the character's kits may be out of it
+        for (uint32_t k : p->body)
+            if (const int big = copies_big_body_of_kit(k))
+                p->big_body = big;
+        if (p->big_body) {
+            log("play as: %s has a big %s body", p->name.c_str(), p->big_body == 3 ? "female" : "male");
+            save();
+        }
+    }
     mark_lead_body(*p);
     if (g_aliases_changed && ready) {
         g_aliases_changed = false;

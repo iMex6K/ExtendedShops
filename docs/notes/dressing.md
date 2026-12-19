@@ -219,7 +219,7 @@ before that build.
   visit (dev.2235 to dev.2311).
 - Not known yet: what sets a character's voice. Not tried yet: a character switch, a respawn, a big male body.
 
-## Characters the player has met (2026-12-19, 1.2.2-dev.2371, not yet tried in the game)
+## Characters the player has met (2026-12-19, 1.2.2-dev.2371 to dev.2581)
 
 - The game has its own "identity discovery": names the player has learnt, kept in the save. The scripts mark a story
   character when it is introduced (shared.cs `func_08A92C`): `_GET_PERSCHAR_MODEL_NAME`, then

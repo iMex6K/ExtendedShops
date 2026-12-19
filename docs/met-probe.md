@@ -1,7 +1,7 @@
 # Met probe (developer tool)
 
 Playing as another character with `play_as_met_only=1` (preset Immersive) offers only characters the player has met.
-"Met" is the game's own list of discovered names ([notes](notes/dressing.md#characters-the-player-has-met-2026-12-19-122-dev2371-not-yet-tried-in-the-game)).
+"Met" is the game's own list of discovered names ([notes](notes/dressing.md#characters-the-player-has-met-2026-12-19-122-dev2371-to-dev2581)).
 The probe shows what the game answers for every character the mod knows of, to check that list against the story.
 
 Only with `developer=1`. Drop an empty file `met_probe.request` beside `ExtendedShops.ini` while in the world; within
