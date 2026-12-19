@@ -872,7 +872,7 @@ constexpr int kGridStretch = 16;
 constexpr int kGridGraft = 32;
 std::atomic<const void*> g_grid_scroll{
     nullptr};                                // the game's full-list grid viewer (SV_List under GRD_List_and_ScrollBar)
-constexpr int kGridDefaultWidth = 424;       // about three tiles of the row (1432 holds about ten) with their padding
+constexpr int kGridDefaultWidth = 712;       // three tiles: the row holds six in its 1432 (about 230 each with padding)
 constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
 std::atomic<int> g_tile_grid_width{0};
 SafeMutex g_tile_row_mutex;

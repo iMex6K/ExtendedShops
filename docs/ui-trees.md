@@ -62,5 +62,5 @@ The game's own grid sets `scrollHorizontally` 0, so part `1` turns the row's onl
 (`hScrollBarVisibility`) into that yes/no leaf (name, hash `454894AE`, flags, one `value` of kind 3 whose name is the
 game's own `value` string, as the game's grid has it). 1.2.2-dev.2971 with all parts still stopped the game the same
 way, so the parts are now tried one at a time. `[Developer] tile_grid_width` (pixels) sets that fixed
-width with part `8` (0 = 424, about three tiles), without it the row's `maxWidth` (0 = the game's 1432). Part 1 alone
+width with part `8` (0 = 712, three tiles: the row holds six in 1432), without it the row's `maxWidth` (0 = the game's 1432). Part 1 alone
 and parts 4 and 7 ran without a crash in 1.2.2-dev.3411; 7 put the tiles into one column.
