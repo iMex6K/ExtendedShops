@@ -141,6 +141,11 @@ extern std::atomic<uint32_t> g_player_model;
 // The played body (game/played_body.hpp): a lead's model gives its own, any other model PED::IS_PED_MALE.
 extern std::atomic<int> g_player_body;
 extern std::atomic<uint64_t> g_player_lo, g_player_hi;
+// The player's ped as the tick last saw it (g_dress_ped is the ped dressed last, which can be the companion).
+inline EntityHandle current_player_ped()
+{
+    return EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+}
 extern uint64_t g_look_event_ms; // script thread
 extern bool g_dirty;
 extern std::vector<uint32_t> g_test_styles; // developer: put on with every dressing like kept styles
@@ -343,6 +348,8 @@ const char* play_as_save_refusal();
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name);
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading);
+void met_characters_tick(EntityHandle player,
+                         bool loading); // kept_styles_met.cpp: the list of characters and who is met
 // kept_styles_play_as_pick.cpp: the pick of the PLAY AS page, one step per tick; its hidden ped across a hot reload.
 void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
 void play_as_pick_hand_over(std::vector<uint64_t>& out);

@@ -42,7 +42,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.3259";
+constexpr const char* kVersion = "1.2.2-dev.3353";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -103,7 +103,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             s.enabled && s.cross_character && s.missing_tabs,
             s.play_as_body,
             s.developer && g_play_as_beside_modmee,
-            s.menu_slow_world};
+            s.play_as_met_only};
 }
 
 namespace {

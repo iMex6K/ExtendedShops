@@ -37,6 +37,7 @@
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
 #include "fit/convert_files.hpp"
+#include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
 #include "game/state_file.hpp"
@@ -160,6 +161,41 @@ void ini_is_written_with_defaults_and_keeps_changes()
     CHECK(load_hair_template(ini) == 0x1234ABCDu);
     CHECK(describe_switches(again).find("prices") != std::string::npos);
     DeleteFileW(ini.c_str());
+}
+
+// An ini from before play_as_met_only: the switch is on exactly when the other switches are the preset Immersive's.
+void play_as_met_only_follows_immersive_in_an_old_ini()
+{
+    const std::wstring ini = temp_folder() + L"ExtendedShops.ini", none = temp_folder() + L"no_such_AllStyles.ini";
+    DeleteFileW(ini.c_str());
+    RuleSettings s = load_settings(ini, none);
+    s.cross_character = false;
+    s.all_styles_everywhere = false;
+    s.prices = true;
+    save_switches(ini, s);
+    WritePrivateProfileStringW(L"ExtendedShops", L"play_as_met_only", nullptr, ini.c_str());
+    CHECK(load_settings(ini, none).play_as_met_only);
+    s.all_styles_everywhere = true; // Complete
+    save_switches(ini, s);
+    WritePrivateProfileStringW(L"ExtendedShops", L"play_as_met_only", nullptr, ini.c_str());
+    CHECK(!load_settings(ini, none).play_as_met_only);
+    s.all_styles_everywhere = false; // Immersive's switches, but the player turned it off: stays off
+    s.play_as_met_only = false;
+    save_switches(ini, s);
+    CHECK(!load_settings(ini, none).play_as_met_only);
+    DeleteFileW(ini.c_str());
+}
+
+// The generated characters' model hashes are the game's hashes of their names (cs_vicki = 63073D1EE4A0783A, seen in
+// the game).
+void play_as_candidates_carry_their_model_hash()
+{
+    bool vicki = false;
+    for (const PlayAsCandidate& c : kPlayAsCandidates) {
+        CHECK(model_hash(c.name) == c.model);
+        vicki = vicki || (c.model == 0x63073D1EE4A0783Aull && c.female);
+    }
+    CHECK(vicki);
 }
 
 void handover_reaches_the_next_copy()
@@ -666,6 +702,12 @@ void copies_leave_one_style_of_each_look()
     CHECK(extshops::original_of_copy(0x207B02A2u) == 0x100FFEBAu);
     CHECK(extshops::original_of_copy(0x331C43CEu) == 0x100FFEBAu);
     CHECK(!extshops::is_left_out_copy(0x2E8DF06Du));
+    // A save of an older version holds the copy: the kept original finds it (1.2.1 -> 1.2.2 piercing copies)
+    const auto marked = extshops::copies_of_original(0x100FFEBAu);
+    CHECK(marked.size() == 2);
+    const auto proven = extshops::copies_of_original(0x000E713Eu);
+    CHECK(std::find(proven.begin(), proven.end(), 0x01277490u) != proven.end());
+    CHECK(extshops::copies_of_original(0x2E8DF06Du).empty());
 }
 
 // The problem report's zip (plugin/plugin_report.cpp): CRC-32 as zip wants it, text shrinks, the archive's frame
@@ -1186,6 +1228,8 @@ int main()
     game_folder_is_found_from_a_picked_folder();
     game_folder_is_found_above_the_runner();
     ini_is_written_with_defaults_and_keeps_changes();
+    play_as_met_only_follows_immersive_in_an_old_ini();
+    play_as_candidates_carry_their_model_hash();
     handover_reaches_the_next_copy();
     log_line_has_fixed_columns();
     log_repeats_are_counted_not_written();
