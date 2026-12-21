@@ -419,6 +419,12 @@ void note_tile_places(const void* entries, uint32_t count, size_t stride, bool l
     tile_wheels_want(wheels ? highest : 0);
 }
 
+void note_garment_stock(uint32_t item, bool sold)
+{
+    std::lock_guard<SafeMutex> g(g_places_mutex);
+    g_places.note_stock(item, sold);
+}
+
 namespace {
 // Developer research: a game tile with a switch group (the denim shirts' "Show tank top (1/2)") is the game's own
 // way to show a variant count and key on a tile; its model bytes tell which fields drive it.

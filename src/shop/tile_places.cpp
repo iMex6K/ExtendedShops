@@ -103,15 +103,32 @@ void TilePlaces::note_bound(uint32_t item)
     v->places_valid = false;
 }
 
+void TilePlaces::note_stock(uint32_t item, bool sold)
+{
+    const auto [it, added] = sold_.emplace(item, sold);
+    if (!added && it->second == sold)
+        return;
+    it->second = sold;
+    ++stock_changes_;
+}
+
 void TilePlaces::count_places(View& v)
 {
     const bool any_game_seen = std::find(v.state.begin(), v.state.end(), kGameSeen) != v.state.end();
     v.places.assign(v.count, 0);
     uint32_t n = 0;
+    const auto shown = [&](uint32_t i) {
+        if (v.state[i] != kGameUnseen)
+            return true;
+        if (const auto answer = sold_.find(v.keys[i]); answer != sold_.end())
+            return answer->second;
+        return !any_game_seen && (v.first_bound == UINT32_MAX || i > v.first_bound);
+    };
     for (uint32_t i = 0; i < v.count; ++i)
-        if (v.state[i] != kGameUnseen || (!any_game_seen && (v.first_bound == UINT32_MAX || i > v.first_bound)))
+        if (shown(i))
             v.places[i] = ++n;
     v.places_valid = true;
+    v.stock_seen = stock_changes_;
 }
 
 uint32_t TilePlaces::place(uint32_t item)
@@ -122,7 +139,7 @@ uint32_t TilePlaces::place(uint32_t item)
         v = holding(tile_of_(item), &i);
     if (!v)
         return 0;
-    if (!v->places_valid)
+    if (!v->places_valid || v->stock_seen != stock_changes_)
         count_places(*v);
     return v->places[i];
 }

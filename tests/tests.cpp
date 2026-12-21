@@ -1370,6 +1370,19 @@ void tile_places_count_per_view()
     places.note_bound(1700);
     CHECK(places.place(1700) == 1);
     CHECK(places.place(1702) == 4); // game item 32 after the first tile still counts until game tiles are seen
+    // The store's own answers count before that: one step left binds the last tile, the others stay counted.
+    std::vector<Entry> stocked = {{40, {}}, {1800, {}}, {41, {}}, {42, {}}, {43, {}}, {1801, {}}};
+    places.note_list(stocked.data(), uint32_t(stocked.size()), sizeof(Entry), false);
+    places.note_bound(1800);
+    CHECK(places.place(1801) == 5);
+    places.note_stock(40, false);
+    places.note_stock(41, true);
+    places.note_stock(42, false);
+    places.note_stock(43, true);
+    CHECK(places.place(1801) == 4);
+    places.note_bound(43);
+    CHECK(places.place(1801) == 4);
+    CHECK(places.place(1800) == 1);
 }
 
 int main()
