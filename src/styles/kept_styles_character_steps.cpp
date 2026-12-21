@@ -885,8 +885,14 @@ void follow_up_bought_garment(uint32_t model)
 
 void mark_bought_piercing_or_grill_worn(uint32_t model)
 {
-    recheck_garment_after_shop(model);
-    recheck_newest_garment(model);
+    // Until the dressing after a load is through, the lead wears what the game's stored look held: no pick of the
+    // player's (round 4229: 0.5 s after the world was there the bought crop top was forgotten and lost its mark).
+    if (g_after_load) {
+        g_garment_recheck = {};
+    } else {
+        recheck_garment_after_shop(model);
+        recheck_newest_garment(model);
+    }
     if (g_options.developer)
         follow_up_bought_garment(model);
     WearMark job;
