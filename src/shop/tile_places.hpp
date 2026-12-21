@@ -68,6 +68,7 @@ private:
     // and their tabs at once: with 48 kept, the opened rack's "All" was gone and its end counted as its last tab's
     // (round 4226: 30 instead of 107).
     static constexpr size_t kMostViews = 1024, kMostEntries = 200000;
+    // The view that holds the item: the one on screen, else the one asked last.
     View* holding(uint32_t item, int* index);
     void follow_tab(uint32_t item);
     uint32_t place_in(View& v, uint32_t item);

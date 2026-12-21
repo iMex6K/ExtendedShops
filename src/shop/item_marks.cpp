@@ -482,8 +482,10 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
     std::memcpy(&current, model + kPictureAfterKey, 8);
     if (model[kSwitchAfterKey] > 1 && developer_tile_research())
         log_switch_tile(key, model);
-    if (size == 8 && number)
-        note_bound_tile(key); // the view follows the tiles the menu binds, the game's as the mod's
+    // The view follows the tiles the menu binds, the game's as the mod's. With either value, as the number is asked for
+    // with either: a tile's switch bound first asked for a number no view was told of (round 4228: 30 for 107).
+    if (number)
+        note_bound_tile(key);
     // NPC garments on a clothing rack are the game's items, without a picture of their own: they get the logo too.
     const bool garment = is_npc_garment(key);
     if (!is_virtual_item(key) && !garment)

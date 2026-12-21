@@ -86,8 +86,6 @@ TilePlaces::View* TilePlaces::holding(uint32_t item, int* index)
             *index = i;
         }
     }
-    if (best)
-        current_ = static_cast<size_t>(best - views_.data());
     return best;
 }
 
@@ -148,6 +146,7 @@ void TilePlaces::note_bound(uint32_t item)
     View* v = holding(item, &i);
     if (!v)
         return;
+    current_ = static_cast<size_t>(v - views_.data());
     if (static_cast<uint32_t>(i) < v->first_bound) {
         v->first_bound = static_cast<uint32_t>(i);
         v->places_valid = false;

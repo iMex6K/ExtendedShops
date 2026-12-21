@@ -332,6 +332,16 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
     for (uint32_t k : worn_style_kits(ped, kRandomGroups))
         if (!g_rolled.count(k))
             b.ped_npc.push_back(k);
+    // The game's own hairstyles are in no table of styles: a roll took the bought one for good (round 4227: E2796878).
+    std::vector<uint32_t> on, parts;
+    if (ped_worn_kits(ped, on, parts))
+        for (uint32_t k : on)
+            if (is_game_hairstyle(k)) {
+                if (std::find(b.ped_npc.begin(), b.ped_npc.end(), k) == b.ped_npc.end())
+                    b.ped_npc.push_back(k);
+                if (inventory && inventory_calls_ready() && inventory_item_count(inventory, k) > 0)
+                    b.owned.push_back(k);
+            }
     for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
         if (is_virtual_item(k) && !g_rolled.count(k))
             b.inv_npc.push_back(k);
@@ -563,10 +573,11 @@ bool restore_look(EntityHandle ped, uint32_t model)
     // after the put-back takes it off if it is still there.
     // 0.32.82 (Nico: still no hair, then the random hair, then the right one): the rolled hair comes out of the same
     // outfit load that puts the old hair on (one swap), not off the ped before it.
-    const std::vector<uint32_t> snapshot_hair = worn_style_kits_of(b.ped_npc, group_bit(StyleGroup::Hair));
+    const bool snapshot_hair = !worn_style_kits_of(b.ped_npc, group_bit(StyleGroup::Hair)).empty() ||
+                               std::any_of(b.ped_npc.begin(), b.ped_npc.end(), is_game_hairstyle);
     for (uint32_t k : worn_style_kits(ped, kRandomGroups))
         if (!in(b.ped_npc, k) && !in(b.kept, k) && (b.own_known || g_rolled.count(k) || is_virtual_item(k))) {
-            if (!snapshot_hair.empty() && !worn_style_kits_of({k}, group_bit(StyleGroup::Hair)).empty()) {
+            if (snapshot_hair && !worn_style_kits_of({k}, group_bit(StyleGroup::Hair)).empty()) {
                 if (!in(g_take_off, k))
                     g_take_off.push_back(k);
                 ++ped_off;

@@ -565,6 +565,8 @@ uint32_t booking_template(uint32_t item)
 {
     if (const uint32_t t = virtual_template(item))
         return t;
+    if (is_game_hairstyle(item))
+        return item;
     AppearanceItem a{};
     if (!describe(item, a))
         return 0;
