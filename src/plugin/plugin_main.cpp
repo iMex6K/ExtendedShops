@@ -22,6 +22,7 @@
 #include "dev/shop_open_probe.hpp"
 #include "dev/shop_trigger_probe.hpp"
 #include "dev/sound_probe.hpp"
+#include "dev/test_state.hpp"
 #include "game/frontend_sound.hpp"
 #include "game/mod_files.hpp"
 #include "game/play_stats.hpp"
@@ -778,6 +779,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::store_trace_tick(dt);
     extshops::item_kit_probe_tick(dt);
     extshops::shop_menu_probe_tick(vise::Host(g_host), dt);
+    extshops::test_state_tick(vise::Host(g_host));
     extshops::rack_colours_tick(vise::Host(g_host));
     extshops::shop_open_probe_tick(vise::Host(g_host), dt);
     extshops::shop_trigger_probe_tick(vise::Host(g_host), dt);
