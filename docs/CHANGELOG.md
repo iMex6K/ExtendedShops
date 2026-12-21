@@ -282,7 +282,8 @@ Restart needed: yes
   - Fixed the stance not following when playing as a character of another height whose factor is exactly 1 (Vicki)
   - Fixed watches and other jewellery lying on the floor when playing as a character with a bigger body
   - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
-  - Fixed wrong numbers on clothing rack tiles (the first crop top read 70, the last one 416 instead of 531)
+  - Fixed wrong numbers on clothing rack tiles, also in the look tabs
+  - Fixed racks showing NPC clothes twice, every color as a tile of its own beside the tile with all colors
   - Fixed remove tiles showing "Currently sold out"
   - Fixed five women, such as Zaria, being offered to Jason instead of Lucia under Play as
   - Fixed Ctrl+M also opening the game's map

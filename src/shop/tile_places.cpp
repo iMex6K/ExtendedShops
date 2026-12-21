@@ -20,7 +20,7 @@ int TilePlaces::View::find(uint32_t item) const
     return it == index.end() ? -1 : static_cast<int>(it->second);
 }
 
-uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t stride, bool look_tab)
+uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack)
 {
     // Menus ask for the same lists again and again: a known list is only marked as asked.
     auto known = std::find_if(views_.begin(), views_.end(),
@@ -31,6 +31,8 @@ uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t strid
         View v;
         v.entries = entries;
         v.count = count;
+        v.rack = rack;
+        v.look_tab = look_tab;
         v.keys.resize(count);
         v.state.resize(count);
         const auto* at = static_cast<const uint8_t*>(entries);
@@ -87,8 +89,49 @@ TilePlaces::View* TilePlaces::holding(uint32_t item, int* index)
     return best;
 }
 
+uint32_t TilePlaces::place_in(View& v, uint32_t item)
+{
+    const int i = v.find(item);
+    if (i < 0)
+        return 0;
+    if (!v.places_valid || v.stock_seen != stock_changes_)
+        count_places(v);
+    return v.places[i];
+}
+
+void TilePlaces::follow_tab(uint32_t item)
+{
+    if (current_ >= views_.size() || !views_[current_].rack || item == last_bound_)
+        return;
+    const View& now = views_[current_];
+    if (now.look_tab && now.find(item) >= 0)
+        return;
+    size_t all = SIZE_MAX, tab = SIZE_MAX;
+    for (size_t i = 0; i < views_.size(); ++i) {
+        if (views_[i].rack != now.rack)
+            continue;
+        if (!views_[i].look_tab)
+            all = i;
+        else if (views_[i].count && views_[i].keys[0] == item)
+            tab = i;
+    }
+    if (all == SIZE_MAX)
+        return;
+    const uint32_t place = place_in(views_[all], item);
+    if (!place)
+        return; // a tile of another list
+    // The first tile of "All" can be a tab's first as well: their numbers are the same.
+    const uint32_t before = now.look_tab ? 0 : place_in(views_[all], last_bound_);
+    const bool scrolled = before && (before + 1 == place || place + 1 == before);
+    current_ = tab != SIZE_MAX && place != 1 && !scrolled ? tab : all;
+}
+
 void TilePlaces::note_bound(uint32_t item)
 {
+    if (in_views_.count(item)) {
+        follow_tab(item);
+        last_bound_ = item;
+    }
     int i = -1;
     View* v = holding(item, &i);
     if (!v)
@@ -139,9 +182,7 @@ uint32_t TilePlaces::place(uint32_t item)
         v = holding(tile_of_(item), &i);
     if (!v)
         return 0;
-    if (!v->places_valid || v->stock_seen != stock_changes_)
-        count_places(*v);
-    return v->places[i];
+    return place_in(*v, v->keys[i]);
 }
 
 } // namespace extshops

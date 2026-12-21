@@ -16,6 +16,9 @@
 // with 69 game items the store does not stock, its first tile, a garment, read 70). A clothing rack asks for each game
 // garment whether the store sells it, right after it got its lists: that answer counts before any of this (one step
 // left from the first crop top bound the last tile, a game item, and the 115 others not bound yet stopped counting).
+// A look tab's garments are in its rack's "All" too, and nothing is asked when the player changes the tab. A tab that
+// opens binds its tiles from its first: the first garment of a tab, bound without its neighbour in "All" bound before
+// it, is that tab opening (round 4223: CASUAL read 10 11 12 14 ...).
 #pragma once
 
 #include <cstddef>
@@ -35,8 +38,9 @@ public:
 
     // A list as the menu got it: `count` records of `stride` bytes, each starting with an item's key. `look_tab`: a
     // look tab of a rack, asked with its rack's "All" when the rack opens; it never becomes the view on its own ask.
+    // `rack`: the same for a rack's "All" and its look tabs, 0 for every other list.
     // Returns the highest place of a mod item in it (the numbers to make).
-    uint32_t note_list(const void* entries, uint32_t count, size_t stride, bool look_tab);
+    uint32_t note_list(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack);
     // The menu bound a tile of `item`: the view follows it.
     void note_bound(uint32_t item);
     // The store's answer whether it sells a game item.
@@ -48,6 +52,8 @@ private:
     struct View {
         const void* entries = nullptr;
         uint32_t count = 0;
+        uint32_t rack = 0;
+        bool look_tab = false;
         std::vector<uint32_t> keys;
         std::unordered_map<uint32_t, uint32_t> index; // item -> its first entry
         std::vector<uint8_t> state;                   // per entry: kMod, kGameUnseen, kGameSeen
@@ -60,6 +66,8 @@ private:
     };
     static constexpr size_t kMostViews = 48; // the oldest asked list goes when a new one comes
     View* holding(uint32_t item, int* index);
+    void follow_tab(uint32_t item);
+    uint32_t place_in(View& v, uint32_t item);
     void forget_oldest();
     void count_places(View& v);
 
@@ -70,6 +78,7 @@ private:
     std::unordered_map<uint32_t, bool> sold_;         // game item -> the store's last answer
     uint32_t stock_changes_ = 0;
     size_t current_ = SIZE_MAX;
+    uint32_t last_bound_ = 0;
     uint64_t asks_ = 0;
 };
 

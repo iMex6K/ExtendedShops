@@ -400,12 +400,12 @@ void note_bound_tile(uint32_t key)
 
 } // namespace
 
-void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab)
+void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack)
 {
     uint32_t highest = 0;
     {
         std::lock_guard<SafeMutex> g(g_places_mutex);
-        highest = g_places.note_list(entries, count, stride, look_tab);
+        highest = g_places.note_list(entries, count, stride, look_tab, rack);
     }
     g_bound_lines.store(400);
     bool wheels = false;
