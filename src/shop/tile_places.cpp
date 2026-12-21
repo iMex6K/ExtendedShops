@@ -26,8 +26,9 @@ uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t strid
     auto known = std::find_if(views_.begin(), views_.end(),
                               [&](const View& v) { return v.entries == entries && v.count == count; });
     if (known == views_.end()) {
-        if (views_.size() >= kMostViews)
+        while (!views_.empty() && (views_.size() >= kMostViews || entries_ + count > kMostEntries))
             forget_oldest();
+        entries_ += count;
         View v;
         v.entries = entries;
         v.count = count;
@@ -64,6 +65,7 @@ void TilePlaces::forget_oldest()
         if (const auto it = in_views_.find(item); it != in_views_.end() && --it->second == 0)
             in_views_.erase(it);
     current_ = current_ == at ? SIZE_MAX : current_ > at && current_ != SIZE_MAX ? current_ - 1 : current_;
+    entries_ -= oldest->count;
     views_.erase(oldest);
 }
 
@@ -101,29 +103,39 @@ uint32_t TilePlaces::place_in(View& v, uint32_t item)
 
 void TilePlaces::follow_tab(uint32_t item)
 {
-    if (current_ >= views_.size() || !views_[current_].rack || item == last_bound_)
+    if (item == last_bound_)
         return;
-    const View& now = views_[current_];
-    if (now.look_tab && now.find(item) >= 0)
+    const auto rack_all = [&](uint32_t rack) {
+        size_t all = 0;
+        while (all < views_.size() && (views_[all].rack != rack || views_[all].look_tab))
+            ++all;
+        return all;
+    };
+    // Other racks' lists are asked after the one on screen: the item tells the rack first.
+    size_t all = SIZE_MAX;
+    if (current_ < views_.size() && views_[current_].rack)
+        all = rack_all(views_[current_].rack);
+    const bool same_rack = all < views_.size() && views_[all].find(item) >= 0;
+    if (!same_rack) {
+        int i = -1;
+        const View* const v = holding(item, &i);
+        if (!v || !v->rack)
+            return;
+        all = rack_all(v->rack);
+        if (all >= views_.size())
+            return;
+    } else if (views_[current_].look_tab && views_[current_].find(item) >= 0) {
         return;
-    size_t all = SIZE_MAX, tab = SIZE_MAX;
-    for (size_t i = 0; i < views_.size(); ++i) {
-        if (views_[i].rack != now.rack)
-            continue;
-        if (!views_[i].look_tab)
-            all = i;
-        else if (views_[i].count && views_[i].keys[0] == item)
-            tab = i;
     }
-    if (all == SIZE_MAX)
-        return;
-    const uint32_t place = place_in(views_[all], item);
-    if (!place)
-        return; // a tile of another list
+    size_t tab = 0;
+    while (tab < views_.size() && (views_[tab].rack != views_[all].rack || !views_[tab].look_tab ||
+                                   !views_[tab].count || views_[tab].keys[0] != item))
+        ++tab;
     // The first tile of "All" can be a tab's first as well: their numbers are the same.
-    const uint32_t before = now.look_tab ? 0 : place_in(views_[all], last_bound_);
+    const uint32_t place = place_in(views_[all], item);
+    const uint32_t before = !same_rack || views_[current_].look_tab ? 0 : place_in(views_[all], last_bound_);
     const bool scrolled = before && (before + 1 == place || place + 1 == before);
-    current_ = tab != SIZE_MAX && place != 1 && !scrolled ? tab : all;
+    current_ = tab < views_.size() && place != 1 && !scrolled ? tab : all;
 }
 
 void TilePlaces::note_bound(uint32_t item)

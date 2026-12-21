@@ -64,7 +64,10 @@ private:
         uint64_t asked = 0;
         int find(uint32_t item) const;
     };
-    static constexpr size_t kMostViews = 48; // the oldest asked list goes when a new one comes
+    // The oldest asked lists go when a new one needs their room. A clothing store asks for the lists of all its racks
+    // and their tabs at once: with 48 kept, the opened rack's "All" was gone and its end counted as its last tab's
+    // (round 4226: 30 instead of 107).
+    static constexpr size_t kMostViews = 1024, kMostEntries = 200000;
     View* holding(uint32_t item, int* index);
     void follow_tab(uint32_t item);
     uint32_t place_in(View& v, uint32_t item);
@@ -77,6 +80,7 @@ private:
     std::unordered_map<uint32_t, uint32_t> in_views_; // item -> how many lists hold it: most bound values are none
     std::unordered_map<uint32_t, bool> sold_;         // game item -> the store's last answer
     uint32_t stock_changes_ = 0;
+    size_t entries_ = 0; // of all views together
     size_t current_ = SIZE_MAX;
     uint32_t last_bound_ = 0;
     uint64_t asks_ = 0;

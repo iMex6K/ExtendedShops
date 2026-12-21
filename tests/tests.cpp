@@ -1413,6 +1413,15 @@ void tile_places_count_per_view()
     CHECK(places.place(1900) == 2);
     bind(1938, 1939); // one step left from its first tile: the last ones
     CHECK(places.place(1939) == 41);
+    // The store asks for the lists of its other racks as well: this rack's stay known.
+    std::vector<std::vector<Entry>> others(300, std::vector<Entry>{{60, {}}, {3000, {}}});
+    for (const auto& other : others)
+        places.note_list(other.data(), uint32_t(other.size()), sizeof(Entry), false, 0);
+    places.note_bound(50);
+    bind(1900, 1910);
+    CHECK(places.place(1910) == 12);
+    bind(1938, 1939);
+    CHECK(places.place(1939) == 41);
 }
 
 int main()
