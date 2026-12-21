@@ -945,7 +945,7 @@ pub struct Report {
     pub own_share_before: f64, // weight on garment-own bones, all vertices
     pub models_skipped: usize, // palette too small for the bones needed (model left as it was)
     pub bones_dropped: usize,  // light bones left out so the rest fit the palette
-    pub bare_vertices: usize,  // vertices left with no bone by that, given their nearest vertex's skin
+    pub bare_vertices: usize, // vertices left with no bone by that, given their nearest vertex's skin
 }
 
 /// Whether a model has weight on bones outside the ped skeleton somewhere: cloth has (its own garment bones);
@@ -1093,7 +1093,12 @@ pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -
     Ok(rep)
 }
 
-fn give_bare_vertices_nearest_skin(d: &[u8], s: &Stream, skins: &mut [Vec<(u32, u8)>], rep: &mut Report) {
+fn give_bare_vertices_nearest_skin(
+    d: &[u8],
+    s: &Stream,
+    skins: &mut [Vec<(u32, u8)>],
+    rep: &mut Report,
+) {
     let bare: Vec<usize> = (0..skins.len()).filter(|v| skins[*v].is_empty()).collect();
     if bare.is_empty() {
         return;
