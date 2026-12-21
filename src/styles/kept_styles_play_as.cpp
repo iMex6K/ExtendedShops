@@ -643,6 +643,18 @@ std::vector<uint32_t> own_kits_of_lead(uint32_t model)
     return own;
 }
 
+// `worn` (game kit `k`) comes off, the first of the lead's `own` kits of its place goes on.
+void take_off_for_own(uint32_t worn, uint32_t k, const std::vector<uint32_t>& own, const std::vector<uint32_t>& on_ped,
+                      std::vector<uint32_t>& take_off, std::vector<uint32_t>& put_extra)
+{
+    take_off.push_back(worn);
+    for (uint32_t back : own)
+        if (place_of(back) == place_of(k) && !has(on_ped, back) && !has(put_extra, back)) {
+            put_extra.push_back(back);
+            return;
+        }
+}
+
 } // namespace
 
 // A face or body kit of a character a lead played as, worn by a lead that does not play as that character now: a save
@@ -650,7 +662,6 @@ std::vector<uint32_t> own_kits_of_lead(uint32_t model)
 // lead's character (LarpCity self-test 2026-12-21: Jason came back from a switch with Raina's face, brows and Lucia's
 // top; as Lucia's companion his look then hung the game while Lucia played as Vicki). The kit goes, the lead's own kit
 // of that place comes back. The lead's own kits and its kept styles stay. A mod that swaps looks itself is left alone.
-
 size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t>& on_ped,
                                       std::vector<uint32_t>& take_off, std::vector<uint32_t>& put_extra)
 {
@@ -667,6 +678,18 @@ size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t
         if (const auto it = g_kept.find(model); it != g_kept.end())
             kept = it->second;
     }
+    // the other lead's own face and body kits (Lucia's brows EA56DA3A on Jason, drawn from copies for a man's body
+    // while his look hung the game, same self-test)
+    const std::vector<uint32_t> others_own =
+        own_kits_of_lead(model_of(lead_of_model(model) == Lead::Jason ? Lead::Lucia : Lead::Jason));
+    for (uint32_t worn : on_ped) {
+        const uint32_t k = game_kit_of(worn);
+        if (!is_lead_model(model) || has(take_off, worn) || has(own, k) || has(kept, k) || !has(others_own, k))
+            continue;
+        take_off_for_own(worn, k, own, on_ped, take_off, put_extra);
+        ++changed;
+        log("play as: the lead of model %08X wore %08X of the other lead: its own kit is back", model, worn);
+    }
     for (const auto& [key, p] : g_known) {
         if (now && key.first == model && key.second == now->character)
             continue; // the character played now: add_played_character looks after its kits
@@ -677,13 +700,8 @@ size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t
             if (!has(theirs, k) || has(take_off, worn) || has(own, k) || has(own, worn) || has(kept, k) ||
                 (now && (has(now->face, k) || has(now->body, k))))
                 continue;
-            take_off.push_back(worn);
+            take_off_for_own(worn, k, own, on_ped, take_off, put_extra);
             ++changed;
-            for (uint32_t back : own)
-                if (place_of(back) == place_of(k) && !has(on_ped, back) && !has(put_extra, back)) {
-                    put_extra.push_back(back);
-                    break;
-                }
             log("play as: the lead of model %08X wore %08X of %s, whom it does not play as now: its own kit is back",
                 model, worn, p.name.c_str());
         }
