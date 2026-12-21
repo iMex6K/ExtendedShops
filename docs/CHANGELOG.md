@@ -276,6 +276,7 @@ Restart needed: yes
 - **Random look**
   - Fixed "Underwear only" sometimes not switching while a look was still loading
   - Fixed a saved random look getting the other character's hairstyle a moment later
+  - Fixed bought NPC tattoos being gone for good after a random look
   - Fixed make-ups lost after a game start when the game was saved during a random look
 - **Mod menu and play as**
   - Fixed the game freezing and crashing when playing as Vicki
