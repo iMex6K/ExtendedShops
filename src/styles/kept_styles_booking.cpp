@@ -127,6 +127,19 @@ void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items)
             g_book_job.items.push_back(k);
     g_book_job.next_at = 0;
 }
+
+// The game takes hairstyles, hair colours and beards into the inventory only when the character wears them (the add
+// record leaves them at count 0). Kept 2 s after a roll, Jason's rolled hairstyle was not on yet (CNF log 2026-12-14
+// 13:05:07): left out at count 0, never worn, never booked, bald. Until the inventory holds them they count as held for
+// a minute, so the dressing puts them on and the game books them.
+void book_into_save(uint32_t model, uint32_t inventory, const std::vector<uint32_t>& items)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_booked_back_mutex);
+        g_booked_back[model] = {items, GetTickCount64() + 60000};
+    }
+    queue_booking(inventory, items);
+}
 } // namespace kept_styles_parts
 
 namespace {
