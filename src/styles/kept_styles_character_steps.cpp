@@ -16,6 +16,7 @@
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/rack_overview.hpp"
 #include "shop/style_copies.hpp"
 #include "styles/npc_outfits.hpp"
 
@@ -611,9 +612,18 @@ std::vector<uint32_t> tops_left_out_of_look(EntityHandle ped, uint32_t model, co
     // Nico 2026-12-21: a crop T-shirt (the game's C0AF643D) in Jason's look under his casual shirt drew as a white
     // bra-shaped band through it, also while playing as someone: a crop top has no way of being worn under another top,
     // so beside one it stays out.
+    // Unless it is the garment just picked to wear: then the other tops go (self-test 2026-12-22, 05D26CC3 worn over
+    // the denim shirt 07B7F0D7 never went on).
+    uint32_t picked = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (g_wear_mark.kit && g_wear_mark.model == model && is_crop_top(g_wear_mark.kit) &&
+            std::find(tops.begin(), tops.end(), g_wear_mark.kit) != tops.end())
+            picked = g_wear_mark.kit;
+    }
     const bool other_top = std::any_of(tops.begin(), tops.end(), [](uint32_t k) { return !is_crop_top(k); });
     for (uint32_t kit : tops)
-        if (other_top && is_crop_top(kit))
+        if (picked ? kit != picked : other_top && is_crop_top(kit))
             out.push_back(kit);
     std::erase_if(tops, [&](uint32_t k) { return std::find(out.begin(), out.end(), k) != out.end(); });
     const auto npc = std::find_if(tops.begin(), tops.end(), is_npc_top_without_under_top);
@@ -884,7 +894,7 @@ void follow_up_bought_garment(uint32_t model)
 // "Buy and wear" or "wear" at a rack: the store dresses the lead itself then. Over some tops the game's look came
 // without the NPC garment and it got no worn mark (self-test 2026-12-22: a denim shirt over an NPC crop top, 3 of 3;
 // Lucia left without a top). The garment is noted here and put on once the shop has closed, if it is not on by then.
-void note_garment_the_rack_puts_on(uint32_t model)
+void note_garment_the_rack_puts_on(const vise::Host& host, uint32_t model)
 {
     // Whether the garment asked for was worn before the press: the same press then takes it off.
     static uint32_t looked_at = 0;
@@ -900,6 +910,14 @@ void note_garment_the_rack_puts_on(uint32_t model)
     }
     if (!dressed)
         return;
+    // The game's own garments are not named by the preview call: the one asked for is then an earlier tile's
+    // (self-test 2026-12-22: WEAR on the game shirt FA8E0210 brought the NPC garment looked at before it).
+    const uint32_t focused = focused_tile(host, current_player_ped());
+    uint32_t tile = 0;
+    const std::vector<uint32_t>* const colours = cut_colours(kit, &tile);
+    if (focused && focused != kit &&
+        (!colours || std::find(colours->begin(), colours->end(), focused) == colours->end()))
+        kit = focused;
     const bool taken_off = kit == looked_at && was_worn;
     looked_at = kit;
     was_worn = !taken_off;
@@ -944,9 +962,9 @@ bool put_on_garment_the_rack_lost(const WearMark& job, uint32_t inv)
 
 } // namespace
 
-void mark_bought_piercing_or_grill_worn(uint32_t model)
+void mark_bought_piercing_or_grill_worn(const vise::Host& host, uint32_t model)
 {
-    note_garment_the_rack_puts_on(model);
+    note_garment_the_rack_puts_on(host, model);
     // Until the dressing after a load is through, the lead wears what the game's stored look held: no pick of the
     // player's (round 4229: 0.5 s after the world was there the bought crop top was forgotten and lost its mark).
     if (g_after_load) {
