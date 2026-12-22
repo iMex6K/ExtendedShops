@@ -1764,6 +1764,81 @@ uint32_t copies_game_kit_of(uint32_t kit)
     return 0;
 }
 
+namespace {
+
+// The way a kit is worn now (knotted, open, sleeves up: the variant tag of the part drawn), from the ped's list entry:
+// one of the kit's own tags stands in it. The one it was last drawn with, else the base tag, when none does.
+uint32_t worn_tag_of(EntityHandle ped, uint32_t drawn, uint32_t game)
+{
+    const uint32_t known = own_kit_tag(drawn);
+    uint8_t entry[0x28], rec[kRecordSize];
+    const uint8_t* const record = game_record(0, game);
+    if (known != kKitRefTag || !ped_kit_entry_bytes(ped, drawn, entry) || !record ||
+        !read_record(record, kRecordSize, rec))
+        return known;
+    uint32_t count = 0;
+    uint64_t parts = 0;
+    std::memcpy(&count, rec + 8, 4);
+    std::memcpy(&parts, rec + 0x10, 8);
+    for (uint32_t i = 0; parts && i < count && i < 32; ++i) {
+        uint32_t tag = 0;
+        if (!read_record(reinterpret_cast<const uint8_t*>(parts + size_t(i) * kPartSize), 4, &tag) || !tag ||
+            tag == kKitRefTag)
+            continue;
+        for (size_t at = 0; at < sizeof entry; at += 4)
+            if (!std::memcmp(entry + at, &tag, 4))
+                return tag;
+    }
+    return known;
+}
+
+// The kit has a copy made for this big body
+bool has_body_copy(uint32_t game, int body)
+{
+    const CopyList* const list = list_now();
+    std::vector<uint64_t> models;
+    return list && kit_models(game, models) &&
+           std::any_of(models.begin(), models.end(), [&](uint64_t m) { return list->copy_rig(m, body) == body; });
+}
+
+} // namespace
+
+size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig)
+{
+    const int body = g_lead_bodies[lead_index(lead_rig)].load(std::memory_order_relaxed);
+    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    std::vector<uint32_t> kits, parts;
+    if (!coll || !g_base || !player.valid() || !ped_drawn_kits(player, kits, parts))
+        return 0;
+    size_t anew = 0;
+    std::string names;
+    for (uint32_t drawn : kits) {
+        const uint32_t own_of = copies_game_kit_of(drawn);
+        const uint32_t game = own_of ? own_of : drawn;
+        if (lead_alias_of(game))
+            continue; // the lead's face and body: under the game's name the lead shows for a moment
+        const bool big_name = drawn != game && (drawn == own_kit_hash(game, 3) || drawn == own_kit_hash(game, 4));
+        if (!big_name && !(body && has_body_copy(game, body)))
+            continue;
+        const uint32_t name = big_name ? game : own_kit_hash(game, body); // both are asked as the game's kit
+        const uint32_t tag = worn_tag_of(player, drawn, game);
+        if (!remove_collection_item(coll, drawn))
+            continue; // the look leaves it out
+        if (!insert_kit_with_tag(coll, name, tag)) {
+            insert_kit_with_tag(coll, drawn, tag);
+            continue;
+        }
+        ++anew;
+        char word[24];
+        std::snprintf(word, sizeof word, " %08X:%08X", game, tag);
+        names += word;
+    }
+    if (anew)
+        copies_log("copies: " + std::to_string(anew) +
+                   " worn clothes are asked for anew for the body drawn now:" + names);
+    return anew;
+}
+
 bool copies_take_body_copy_missing() { return copies_parts::g_body_copy_missing.exchange(false); }
 
 bool copies_take_body_copy_waited() { return copies_parts::g_body_copy_waited.exchange(false); }
