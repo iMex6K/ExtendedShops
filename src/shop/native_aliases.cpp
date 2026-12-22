@@ -299,6 +299,16 @@ uint64_t g_rack_call_args[8] = {};
 int g_rack_call_count = 0;
 // The garment the last rack preview that went through put on (a held one leaves the one before on the ped).
 std::atomic<uint32_t> g_rack_shown_kit{0};
+std::atomic<uint32_t> g_rack_asked_kit{0};        // the garment the last preview call names, held or not
+std::atomic<uint32_t> g_rack_dressed_lead_kit{0}; // see take_rack_dressed_lead
+
+void note_rack_dresses_lead(const NativeCallContext* c)
+{
+    const uint32_t kit = g_rack_asked_kit.load(std::memory_order_relaxed);
+    if (kit && c->args[0] == g_rack_ped_lo.load(std::memory_order_relaxed) &&
+        c->args[1] == g_rack_ped_hi.load(std::memory_order_relaxed))
+        g_rack_dressed_lead_kit.store(kit, std::memory_order_relaxed);
+}
 
 void note_rack_preview_ped(const NativeCallContext* c)
 {
@@ -1160,6 +1170,8 @@ bool is_own_code(const void* address)
     if (I == g_add_to_ped && removed_style_put_back(c))
         return;
     if (I == g_add_to_ped && c->arg_count >= 3 && c->args) {
+        if (!is_own_code(caller))
+            note_rack_dresses_lead(c);
         // the look's own styles first, then the tied-back hair of the tattoo studio has the last word on the hair
         refresh_shop_look(c->args[0], c->args[1], low(c->args[2]));
         note_shop_look_put_on(c->args[0], c->args[1], low(c->args[2]));
@@ -1570,6 +1582,8 @@ bool is_own_code(const void* address)
     if (I == g_apply_with_overrides) {
         note_look_overrides(c);
         note_rack_preview_ped(c);
+        if (c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+            g_rack_asked_kit.store(low(c->args[1]), std::memory_order_relaxed);
         if (hold_garment_preview_without_kit(c))
             return;
         if (c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
@@ -1838,7 +1852,19 @@ bool put_rack_look_on(uint32_t coll, uint32_t kit, bool plain, uint64_t* answer)
 
 uint32_t last_rack_preview_kit() { return g_rack_shown_kit.load(std::memory_order_relaxed); }
 
-void note_rack_preview_kit(uint32_t kit) { g_rack_shown_kit.store(kit, std::memory_order_relaxed); }
+void note_rack_preview_kit(uint32_t kit)
+{
+    g_rack_shown_kit.store(kit, std::memory_order_relaxed);
+    g_rack_asked_kit.store(kit, std::memory_order_relaxed);
+}
+
+uint32_t rack_kit_asked_for() { return g_rack_asked_kit.load(std::memory_order_relaxed); }
+
+bool take_rack_dressed_lead(uint32_t* kit)
+{
+    *kit = g_rack_dressed_lead_kit.exchange(0, std::memory_order_relaxed);
+    return *kit != 0;
+}
 
 void last_rack_preview_ped(uint64_t* lo, uint64_t* hi)
 {
@@ -1850,6 +1876,7 @@ void forget_held_garment_previews()
 {
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
     g_held_previews.clear();
+    g_rack_asked_kit.store(0, std::memory_order_relaxed);
 }
 
 void set_fillout_as_template(bool on) { g_fillout_as_template.store(on, std::memory_order_relaxed); }

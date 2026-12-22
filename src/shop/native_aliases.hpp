@@ -85,6 +85,11 @@ void note_rack_preview_kit(uint32_t kit);
 void last_rack_preview_ped(uint64_t* lo, uint64_t* hi);
 // The rack menu closed: the held previews are dropped (their looks may be gone).
 void forget_held_garment_previews();
+// The garment the open rack's last preview call names (a held call too), 0 without one. Any thread.
+uint32_t rack_kit_asked_for();
+// The store put a look on the lead itself since the last call: only its "buy and wear", "wear" and "take off" do (a
+// tile dresses the store's own ped, a plain buy nobody). `kit` gets the garment that was asked for then.
+bool take_rack_dressed_lead(uint32_t* kit);
 
 // Developer (fillout_as_template.request): an NPC garment's item info carries its template's cell 2.
 void set_fillout_as_template(bool on);
