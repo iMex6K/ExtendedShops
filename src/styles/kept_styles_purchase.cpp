@@ -13,6 +13,7 @@
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
+#include "shop/garment_models.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_colours.hpp"
@@ -341,7 +342,7 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 
 // A clothing rack's tile is an NPC garment: the outfit of an NPC that wears it is asked for, so its kit is there for
 // the preview (the racks put a garment on the preview without the outfit collection the style shops use).
-constexpr size_t kGarmentsAhead = 4;
+constexpr size_t kGarmentsAhead = 6;
 constexpr uint64_t kStayBeforeShowMs = 200; // a late kit's garment is put on only once the player stays on the tile
 
 void want_focused_garment(const vise::Host& host, EntityHandle player)
@@ -350,6 +351,7 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     if (!shop_menu_open() || !player.valid()) {
         if (last)
             forget_held_garment_previews();
+        release_garment_models();
         last = 0;
         return;
     }
@@ -360,14 +362,21 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     const uint32_t focused = focused_tile(host, player);
     note_rack_look_of_tile(focused);
     // A rack builds a tile's preview once (when it opens or the tile comes up): the next tiles' outfits ahead.
+    static std::vector<uint32_t> near_tiles; // the focused garment first
     if (focused && focused != last) {
+        near_tiles.clear();
+        if (is_npc_garment(focused))
+            near_tiles.push_back(focused);
         for (uint32_t ahead : garments_near(focused, kGarmentsAhead)) {
+            near_tiles.push_back(ahead);
             npc_garment_holder_wanted(garment_holder_model(ahead), ahead, false);
             want_garment_fitted(ahead);
         }
         if (is_npc_garment(focused) || is_game_garment(focused))
             want_garment_fitted(focused);
     }
+    if (focused)
+        hold_garment_models(player, near_tiles);
     if (!focused || !is_npc_garment(focused)) {
         last = focused;
         return;
@@ -399,8 +408,8 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     // every tick, not only after the focus moved: a tab opened again names the same tile as before.
     if (there) {
         const bool held = take_held_garment_preview(focused);
-        // Only once the player stays on the tile: the next tile previews itself anyway.
-        const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs;
+        // Models still to be loaded: only once the player stays on the tile, the next tile previews itself anyway.
+        const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs || copies_kit_models_loaded(focused);
         const bool shown = (held || undrawn) && stays && rack_show_in_place(focused);
         if (undrawn && shown)
             log("rack tile %08X: its kit was in the store without its models, it is put on the preview in place",

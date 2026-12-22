@@ -338,7 +338,7 @@ before that build.
   of named characters (`cs_vicki_hairbun_fr1_...`); a guess the game does not have (`STREAMING::IS_MODEL_IN_CDIMAGE`)
   is left out at run time (79 of 117 are in the game). Research: [met probe](../met-probe.md).
 
-## Clothing racks: who draws what (2026-12-22, 1.2.2-dev.4239 to dev.4248)
+## Clothing racks: who draws what (2026-12-22, 1.2.2-dev.4239 to dev.4249)
 
 - About 80 ms after a key the rack puts the new tile's look on its own ped with `INVENTORY::_ADD_INVENTORY_ITEM_TO_PED`;
   the focus key on the player's blackboard reads 0 during that call and names the new tile about 13 ms later. The
@@ -360,3 +360,6 @@ before that build.
 - The rack's `_ADD_INVENTORY_ITEM_TO_PED` answers with a pointer into the script's memory, not a yes or no: a made-up
   answer crashes the script. Of the `_FORCE_APPLY_...` looks built in the same burst the first one is the focused tile's.
 - A garment that is in no NPC outfit asks for the outfit of an NPC with the same model (`garment_holder_model`).
+- Every flicker left in dev.4248 (8 of 25 first visits) was a tile whose models were missing at the focus. An outfit
+  collection with the garment in it, loaded by the mod, brings them (47-125 ms), so `shop/garment_models.cpp` loads one
+  for the focused tile and the six after it.
