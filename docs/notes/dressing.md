@@ -297,6 +297,14 @@ before that build.
   (2026-12-19, found by sampling the build threads' stacks, dev.3106). Code there reads through
   `readable_remembered()` and holds no lock while it reads the game's memory.
 
+### High heels on a big body: bare flat feet (2026-12-22, 1.2.2-dev.4233 to dev.4238)
+
+- Lucia's courts E89C5F5F (parts from 61A3B7F3, `shoescourts_fw5_003_low_hh_full`, base 6FD1581B = flat slippers in the
+  same three slots) on Raina: right while drawn from the game's model, bare flat feet and a scrap of the shoe behind
+  the heel from the fitted copy. Not the cause: the hidden zones (the shoe hides none of the body layer), the emptied
+  model data list, the slippers' own record. The converter hangs the shoe on the flat foot of the big body; the copies
+  of `_hh_` models are left out of the list.
+
 ### A watch of the lead on a big body lies at the ped's root (2026-12-21, 1.2.2-dev.4206 to dev.4211)
 
 - Lucia playing as Raina: her watch `147077F4` (`s01_watchcrowex_fr1_002`) drawn from its `fb1` body copy lies flat on
