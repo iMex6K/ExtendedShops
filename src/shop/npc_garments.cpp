@@ -94,12 +94,16 @@ const std::vector<GroupSale>& group_sales()
     return sales;
 }
 
-// Garments whose 3D models no outfit of the game brings (round 4142: Tourist Shirt 8 bought with WEAR left the lead
-// naked, every holder outfit tried). Nico 12-20: take them out of the racks. 992CD979 (naked too, night of
-// 2026-12-22) and D801AEA1 are 36A40AF1's model in other colours, which no NPC wears. The last five are the game's
-// "invisible" bra and shorts, whose models are in none of its files.
-constexpr uint32_t kGarmentsWithoutModels[] = {0x074D7686u, 0x36A40AF1u, 0x992CD979u, 0xD801AEA1u, 0x7289D0E5u,
-                                               0xCBED6043u, 0xE9045A2Au, 0x58DCFB15u, 0xB6776EF6u};
+// Garments that stay undrawn on the lead (round 4142: Tourist Shirt 8 bought with WEAR left the lead naked, every
+// holder outfit tried). Nico 2026-12-20 and 12-22: take them out of the racks.
+constexpr uint32_t kGarmentsWithoutModels[] = {
+    0x074D7686u,                           // Tourist Shirt 8
+    0x36A40AF1u, 0x992CD979u, 0xD801AEA1u, // one tank top in three colours, its model is in no NPC outfit
+    0x18B2F3A2u,                           // all 14 outfits of its holder tried, night of 2026-12-22
+    0x21F1B161u,                           // undrawn although its other colours draw, same night
+    0x7289D0E5u, 0xCBED6043u, 0xE9045A2Au, // the game's "invisible" bra: its model is in none of the game's files
+    0x58DCFB15u, 0xB6776EF6u,              // the "invisible" shorts, the same
+};
 
 } // namespace
 

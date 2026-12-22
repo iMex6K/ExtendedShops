@@ -385,6 +385,15 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
                 static_cast<unsigned long long>(garment_holder_model(focused)),
                 there ? "in the store" : "not in the store yet");
     }
+    static uint32_t told_models = 0; // research: garments whose models never come are left out of the racks
+    if (focused != last)
+        told_models = 0;
+    if (g_options.developer && told_models != focused && GetTickCount64() - focused_since > 2000) {
+        told_models = focused;
+        log("dev: rack tile %08X after 2 s: kit %s, models %s (holder %016llX)", focused,
+            there ? "in the store" : "NOT in the store", copies_kit_models_loaded(focused) ? "loaded" : "NOT loaded",
+            static_cast<unsigned long long>(garment_holder_model(focused)));
+    }
     // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): the mod puts the garment
     // on the preview ped itself, the focus stays (Nico 2026-12-20 13:50: no hop off the tile and back, ever). Asked on
     // every tick, not only after the focus moved: a tab opened again names the same tile as before.

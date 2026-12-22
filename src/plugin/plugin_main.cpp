@@ -52,7 +52,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4247";
+constexpr const char* kVersion = "1.2.2-dev.4248";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
