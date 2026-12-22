@@ -278,6 +278,7 @@ Restart needed: yes
   - Fixed a saved random look getting the other character's hairstyle a moment later
   - Fixed bought tattoos and hairstyles being gone for good after a random look
   - Fixed another owned grill being on after a random look
+  - Fixed worn lash make-up being gone after only looking at a remove tile
   - Fixed a bought tattoo going off again when a character has bought very many styles
   - Fixed a worn piece of NPC clothing being swapped for another after a game start
   - Fixed make-ups lost after a game start when the game was saved during a random look

@@ -2300,8 +2300,23 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
         for (uint32_t kit : took) {
             const bool owned = std::find(kept.begin(), kept.end(), kit) != kept.end() ||
                                (inventory_ready && inventory_item_count(inventory, kit));
-            if (owned && !wears(on, parts, kit))
-                ++missing;
+            if (!owned || wears(on, parts, kit))
+                continue;
+            ++missing;
+            // Owned and worn, but not on the kept list: the dressing would leave it off and put the own lashes in its
+            // place (self-test 2026-12-22, Jason's lash make-up 4B479D8E).
+            // One bought meanwhile, or kept, in the same place stays instead.
+            const auto takes_its_place = [&](uint32_t k) {
+                return k != kit && is_virtual_item(k) && !is_base_face_kit(k) && slot_of(k) == slot_of(kit);
+            };
+            if (is_virtual_item(kit) && std::find(kept.begin(), kept.end(), kit) == kept.end() &&
+                std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end() &&
+                std::none_of(on.begin(), on.end(), takes_its_place) &&
+                std::none_of(kept.begin(), kept.end(), takes_its_place)) {
+                g_put_on_extra.push_back(kit);
+                log("the owned style %08X a remove tile's preview took off is not on the kept list: it goes back on",
+                    kit);
+            }
         }
     if (!missing) {
         log("a remove tile was looked at but not bought: the shop has closed, nothing it took off is missing");
