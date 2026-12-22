@@ -81,6 +81,7 @@ bool g_kits_awaited = false;    // the character's kits are not in the kit store
 bool g_look_drawn = true;       // the last dressing drew the character (false: its kits were not there yet)
 uint64_t g_kits_asked_at = 0;
 bool g_aliases_changed = false; // the next dressing loads the look anew although no kit of it changes
+bool g_clothes_twice = false;   // a big body came on: its clothes are asked for once more when the look is on
 bool g_clothes_anew = false;    // ... and the clothes in it are asked for anew (another body, copies that came)
 int g_other_mod = -1;           // 1: a mod that swaps the lead's look itself is loaded
 std::string g_swap_mod_name;    // its name for the menu ("Modmee", "Protagonist Swap")
@@ -783,6 +784,7 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
     if (g_aliases_changed && ready) {
         g_aliases_changed = false;
         g_clothes_anew = true;
+        g_clothes_twice = p->big_body && !p->leaving;
         ++changed; // the look is loaded anew: its kit objects are asked for again
     }
     g_settle_model = model;
@@ -1256,6 +1258,12 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
     settle_look(ped, model);
     if (g_options.developer)
         copies_tell_worn_kits();
+    // The first look after the change still drew the sleeves of the body before, the next one did not (self-test
+    // 2026-12-22, states 2 and 4 of Raina)
+    if (std::exchange(g_clothes_twice, false) && g_state == Dress::Idle && !shop_menu_open()) {
+        g_clothes_anew = true;
+        ask_for_dressing("play as: the clothes of the big body");
+    }
 }
 
 } // namespace extshops

@@ -199,6 +199,14 @@ bool register_strand(const CopyList& l, uint32_t idx, int depth)
     return true;
 }
 
+// Shoes and boots, by the game's file name (shoescourts_fw5_..., bootsankle_...)
+bool is_footwear_file(const std::string& path)
+{
+    const size_t slash = path.find_last_of("\\/");
+    const std::string name = path.substr(slash == std::string::npos ? 0 : slash + 1);
+    return name.find("shoes") != std::string::npos || name.find("boots") != std::string::npos;
+}
+
 // The original's model data object with the copies' strand parts in its list (dev.231: object +0x10 -> u32 header,
 // then the part hashes; a copy of 0x40 + 0x110 bytes was proven); nullptr when the original has none.
 uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
@@ -237,8 +245,9 @@ uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
     }
     // a garment for another body: its list names its cloth parts (particles and springs in the shape of the lead's
     // body, which pull the garment back under the bigger body's skin: the skin under a T-shirt's collar on a big
-    // body, 2026-12-18); the copy hangs on the body's bones alone
-    if (c.rig > 2)
+    // body, 2026-12-18); the copy hangs on the body's bones alone. Not the shoes' list: without it the feet stood flat
+    // and bare in Lucia's heels (self-test 2026-12-22)
+    if (c.rig > 2 && !is_footwear_file(c.path))
         std::memset(own_list, 0, 4);
     const uint64_t own_list_at = reinterpret_cast<uintptr_t>(own_list);
     std::memcpy(object + 0x10, &own_list_at, 8);
