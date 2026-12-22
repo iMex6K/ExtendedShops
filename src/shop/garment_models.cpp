@@ -46,8 +46,11 @@ GarmentLook load_look_with(EntityHandle lead, uint32_t kit, uint64_t now)
     if (!look.coll)
         return look;
     const bool marked = mark_own_collection_calls(true);
-    const bool ok =
-        copy_ped_to_collection(lead, look.coll) && insert_kit(look.coll, kit) && load_outfit_collection(look.coll);
+    bool ok = copy_ped_to_collection(lead, look.coll);
+    if (ok) {
+        remove_collection_item(look.coll, kit); // worn already: put in a second time it was refused (052AE6B1)
+        ok = insert_kit(look.coll, kit) && load_outfit_collection(look.coll);
+    }
     mark_own_collection_calls(marked);
     if (!ok) {
         if (dev_triggers()) {

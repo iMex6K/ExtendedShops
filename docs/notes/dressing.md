@@ -368,5 +368,13 @@ before that build.
   Whether a garment can be put on is told by the request of the look the mod holds for it (`garment_models_ready`).
 - A big body's rack (play as) flickered up to a second after a step: each fitting run for the tiles ahead ended in a
   tile hop. The hop is only made when the tile looked at got a copy itself (dev.4252).
+- An NPC's outfit is only needed for the garment's kit record; the look the mod loads brings the models, whichever outfit
+  it was (garment check: 13875 of 13879 of Lucia's, dev.4252). Asking outfit after outfit until the model data map
+  said yes kept dozens of them going, 12 to 19 given back and asked for in one tick, and the game stopped itself
+  (+0xB46F7C, twice as Jason). From dev.4253 an outfit counts as soon as the kit is in the store.
+- A garment the lead wears is taken out of the copied look before it is put in: a second insert is refused, and the
+  garment read "NOT loaded" (`052AE6B1`).
+- After a game start the first switch to the other lead puts the game's own outfit on them (`_ADD_INVENTORY_ITEM_TO_PED`
+  by the game, Jason in swim shorts `8303B5E0`), not the clothes worn at the save.
 - `garments_near` reads the list as the game asked for it, not the overview's tiles, so up to dev.4250 nothing the next
   tiles need was loaded ahead (0 of 113 looks ready at the focus). `rack_tiles_near` reads the tiles as shown.

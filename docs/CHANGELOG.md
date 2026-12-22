@@ -314,6 +314,7 @@ Restart needed: yes
   - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
   - Fixed wrong numbers on clothing rack tiles, also in the look tabs
   - Fixed clothes on a rack disappearing for a moment while playing as another character
+  - Fixed a crash after looking at many NPC clothes
   - Fixed racks showing NPC clothes twice, every color as a tile of its own beside the tile with all colors
   - Fixed remove tiles showing "Currently sold out"
   - Fixed seven women, such as Zaria, being offered to Jason instead of Lucia under Play as
