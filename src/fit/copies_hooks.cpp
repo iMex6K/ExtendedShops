@@ -1805,30 +1805,54 @@ uint32_t copies_game_kit_of(uint32_t kit)
 
 namespace {
 
-// The way a kit is worn now (knotted, open, sleeves up: the variant tag of the part drawn), from the ped's list entry:
-// one of the kit's own tags stands in it. The one it was last drawn with, else the base tag, when none does.
+// The way a kit is worn now (knotted, open, sleeves up: the variant tag of the part drawn): the kit object the ped's
+// list entry points to is made for one part and holds its tag. The tag it was last drawn with when none is found.
 uint32_t worn_tag_of(EntityHandle ped, uint32_t drawn, uint32_t game)
 {
     const uint32_t known = own_kit_tag(drawn);
-    uint8_t entry[0x28], rec[kRecordSize];
+    uint8_t entry[0x28], object[0x100], rec[kRecordSize];
+    uint64_t object_at = 0;
     const uint8_t* const record = game_record(0, game);
-    if (known != kKitRefTag || !ped_kit_entry_bytes(ped, drawn, entry) || !record ||
-        !read_record(record, kRecordSize, rec))
+    if (!ped_kit_entry_bytes(ped, drawn, entry) || !record || !read_record(record, kRecordSize, rec))
         return known;
-    uint32_t count = 0;
-    uint64_t parts = 0;
-    std::memcpy(&count, rec + 8, 4);
-    std::memcpy(&parts, rec + 0x10, 8);
-    for (uint32_t i = 0; parts && i < count && i < 32; ++i) {
-        uint32_t tag = 0;
-        if (!read_record(reinterpret_cast<const uint8_t*>(parts + size_t(i) * kPartSize), 4, &tag) || !tag ||
-            tag == kKitRefTag)
-            continue;
-        for (size_t at = 0; at < sizeof entry; at += 4)
-            if (!std::memcmp(entry + at, &tag, 4))
-                return tag;
+    std::memcpy(&object_at, entry, 8);
+    if (!read_record(reinterpret_cast<const uint8_t*>(object_at), sizeof object, object))
+        return known;
+    uint32_t found = 0;
+    std::string text;
+    // the ways of wearing are parts of the kit or of a kit it is based on
+    for (int depth = 0; depth < 4; ++depth) {
+        uint32_t base = 0, count = 0;
+        uint64_t parts = 0;
+        std::memcpy(&base, rec + 4, 4);
+        std::memcpy(&count, rec + 8, 4);
+        std::memcpy(&parts, rec + 0x10, 8);
+        for (uint32_t i = 0; parts && i < count && i < 32; ++i) {
+            uint32_t tag = 0;
+            if (!read_record(reinterpret_cast<const uint8_t*>(parts + size_t(i) * kPartSize), 4, &tag) || !tag)
+                continue;
+            for (size_t at = 0; at < sizeof object; at += 4)
+                if (!std::memcmp(object + at, &tag, 4)) {
+                    char word[32];
+                    std::snprintf(word, sizeof word, " %08X at +%zX", tag, at);
+                    text += word;
+                    if (!found || found == kKitRefTag)
+                        found = tag;
+                    break;
+                }
+        }
+        const uint8_t* const next = base ? game_record(0, base) : nullptr;
+        if (!next || !read_record(next, kRecordSize, rec))
+            break;
     }
-    return known;
+    if (log_wants(LogLevel::Debug, LogArea::Fit)) {
+        char head[96];
+        std::snprintf(head, sizeof head, "dev: copies: way of wearing of %08X (last drawn %08X):", game, known);
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr,
+                  head + (text.empty() ? " not found, object " : text) +
+                      (text.empty() ? hex_of(object, sizeof object) : ""));
+    }
+    return found ? found : known;
 }
 
 // The kit has a copy made for this big body
