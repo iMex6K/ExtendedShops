@@ -1254,6 +1254,8 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
     g_settle_model = 0;
     const GameCallMark mark("styles", "play as: controls and height");
     settle_look(ped, model);
+    if (g_options.developer)
+        copies_tell_worn_kits();
 }
 
 } // namespace extshops

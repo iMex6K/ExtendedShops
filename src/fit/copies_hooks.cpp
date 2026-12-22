@@ -1381,6 +1381,8 @@ uint32_t game_kit_of_own(uint32_t store, uint32_t kit)
     return kit;
 }
 
+std::atomic<uint32_t> g_look_round{0}; // looks whose clothes were asked for anew (copies_ask_clothes_anew)
+
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
@@ -1405,7 +1407,8 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
             if (t_look_rig > 0)
                 own = own_kit_for(*list, store & 0xFF, kit, t_look_rig);
     if (g_lead_body.load(std::memory_order_relaxed) && log_wants(LogLevel::Debug, LogArea::Fit)) {
-        // developer research: every kit object asked for while the lead plays as a big body, each said twice
+        // developer research: every kit object asked for while the lead plays as a big body, each said twice after
+        // each change of the body (g_look_round)
         static SafeMutex mutex;
         static std::map<std::tuple<uint32_t, uint32_t, int, uint32_t>, int> told;
         bool tell = false;
@@ -1413,6 +1416,11 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
             std::lock_guard<SafeMutex> g(mutex);
             // the big body's looks get their own share: the NPCs' looks at a load used up all 400 (round 4166)
             static size_t big_told = 0;
+            static uint32_t round = 0;
+            if (const uint32_t now = g_look_round.load(std::memory_order_relaxed); std::exchange(round, now) != now) {
+                told.clear();
+                big_told = 0;
+            }
             const bool big = t_look && t_look_rig > 2;
             if (big ? big_told < 300 : told.size() < 400)
                 tell = ++told[{kit, part, t_look ? t_look_rig : -9, own}] <= 2;
@@ -1810,17 +1818,26 @@ size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig)
     std::vector<uint32_t> kits, parts;
     if (!coll || !g_base || !player.valid() || !ped_drawn_kits(player, kits, parts))
         return 0;
+    g_look_round.fetch_add(1, std::memory_order_relaxed);
     size_t anew = 0;
     std::string names;
     for (uint32_t drawn : kits) {
         const uint32_t own_of = copies_game_kit_of(drawn);
         const uint32_t game = own_of ? own_of : drawn;
-        if (lead_alias_of(game))
-            continue; // the lead's face and body: under the game's name the lead shows for a moment
         const bool big_name = drawn != game && (drawn == own_kit_hash(game, 3) || drawn == own_kit_hash(game, 4));
-        if (!big_name && !(body && has_body_copy(game, body)))
+        uint32_t name = 0; // each of the names is asked as the game's kit
+        if (bool character = false; lead_alias_of(game, &character)) {
+            // The lead's face and body: never the game's name while a character is played, it draws the lead for a
+            // moment. Body and clothes of a big body are cut for each other: with the body kept from the character
+            // before an arm came through the sleeve (self-test 2026-12-22).
+            name = character ? own_kit_hash(game, body ? body : lead_rig) : game;
+            if (name == drawn)
+                continue;
+        } else if (big_name || (body && has_body_copy(game, body))) {
+            name = big_name ? game : own_kit_hash(game, body);
+        } else {
             continue;
-        const uint32_t name = big_name ? game : own_kit_hash(game, body); // both are asked as the game's kit
+        }
         const uint32_t tag = worn_tag_of(player, drawn, game);
         if (!remove_collection_item(coll, drawn))
             continue; // the look leaves it out
@@ -1837,6 +1854,44 @@ size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig)
         copies_log("copies: " + std::to_string(anew) +
                    " worn clothes are asked for anew for the body drawn now:" + names);
     return anew;
+}
+
+void copies_tell_worn_kits()
+{
+    if (!log_wants(LogLevel::Debug, LogArea::Fit))
+        return;
+    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    std::vector<uint32_t> kits, parts;
+    const CopyList* const list = list_now();
+    if (!g_base || !list || !player.valid() || !ped_drawn_kits(player, kits, parts))
+        return;
+    for (uint32_t drawn : kits) {
+        const uint32_t own_of = copies_game_kit_of(drawn);
+        const uint32_t game = own_of ? own_of : drawn;
+        const bool body = lead_alias_of(game) != 0;
+        std::string models_text;
+        std::vector<uint64_t> models;
+        if (kit_models(game, models))
+            for (uint64_t m : models)
+                for (int rig = 3; rig < kRigs; ++rig)
+                    if (const auto it = list->model_of_original[rig].find(m);
+                        it != list->model_of_original[rig].end()) {
+                        const ModelCopyState& state = list->model_state[it->second];
+                        char word[48];
+                        std::snprintf(word, sizeof word, " %016llX:%d%s", static_cast<unsigned long long>(m),
+                                      int(state.state.load()), state.data.load() ? "d" : "-");
+                        models_text += word;
+                    }
+        if (!body && models_text.empty())
+            continue;
+        uint8_t entry[0x28] = {};
+        const bool read = ped_kit_entry_bytes(player, drawn, entry);
+        char head[96];
+        std::snprintf(head, sizeof head, "dev: copies: worn %08X as %08X%s, entry ", game, drawn,
+                      body ? " (body)" : "");
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr,
+                  head + (read ? hex_of(entry, sizeof entry) : std::string("not read")) + ", copies" + models_text);
+    }
 }
 
 bool copies_take_body_copy_missing() { return copies_parts::g_body_copy_missing.exchange(false); }

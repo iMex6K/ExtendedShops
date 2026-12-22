@@ -96,6 +96,9 @@ bool copies_take_body_copy_waited();
 // the player's look): the game keeps a kit's finished parts from look to look as long as its name stays the same.
 // How many. Game thread.
 size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig);
+// Developer research (2026-12-22: a big body's feet stand bare and flat in heels after some dressings): the player's
+// body and clothes as drawn now, the name, the ped's list entry and the state of the copies. Goes once answered.
+void copies_tell_worn_kits();
 // A body kit of the big body type (its torso model is the big female or male body's): 3 fb1, 4 mb1, else 0.
 int copies_big_body_of_kit(uint32_t kit);
 // True once after a run of copies_fit_clothes_for_body ended with new copies: the lead's look is to be built anew, so
