@@ -17,6 +17,7 @@
 #include "shop/native_hooks.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_colours.hpp"
+#include "shop/rack_overview.hpp"
 #include "shop/remove_prompt.hpp"
 #include "ui/notify.hpp"
 
@@ -367,7 +368,7 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         near_tiles.clear();
         if (is_npc_garment(focused))
             near_tiles.push_back(focused);
-        for (uint32_t ahead : garments_near(focused, kGarmentsAhead)) {
+        for (uint32_t ahead : rack_tiles_near(focused, kGarmentsAhead)) {
             near_tiles.push_back(ahead);
             npc_garment_holder_wanted(garment_holder_model(ahead), ahead, false);
             want_garment_fitted(ahead);
