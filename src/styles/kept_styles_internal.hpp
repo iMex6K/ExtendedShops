@@ -948,6 +948,9 @@ std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model);
 void note_player_look_event(const char* what, const char* by);
 void forget_look_baseline();
 void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
+// Bought styles a clothing store's look took off, owed back once the rack has closed (hot reload).
+void lost_at_rack_hand_over(std::vector<uint64_t>& out);
+size_t lost_at_rack_take_over(const std::vector<uint64_t>& in);
 int npc_body(const vise::Host& host, EntityHandle ped); // 2 male, 1 female, 0 not a human ped
 // The kits of `worn` (other than `leaving`) the game's kit store does not hold: a copy of the ped's look applied to it
 // would lose them (an NPC's own clothes or head can be such kits). Asks the game for each kit.

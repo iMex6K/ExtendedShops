@@ -374,6 +374,13 @@ before that build.
   (+0xB46F7C, twice as Jason). From dev.4253 an outfit counts as soon as the kit is in the store.
 - A garment the lead wears is taken out of the copied look before it is put in: a second insert is refused, and the
   garment read "NOT loaded" (`052AE6B1`).
+- The rack asks for the lists of all its tabs, so the list asked for last does not name the open tab. Up to dev.4253
+  `rack_tiles_near` took it for that and named the neighbours of another tab: `00D82766` followed `00BE8414` on the
+  screen and its look was only asked for at the focus (187 ms). Now the neighbours in every tab holding the tile count.
+- The kits of `9B98DC25`, `43D76491` and `CD122B19` never come: the game refuses the only outfit that has them.
+  `761EC031` has its kit and its look never reads loaded; not seen whether it draws, so it stays on sale.
+- Buying a garment with wear dresses the lead anew and can take off a bought piercing (`07686BAD`, with the set
+  `061117DD` owned as well, which excludes it). The mod puts it on again once the rack has closed.
 - After a game start the first switch to the other lead puts the game's own outfit on them (`_ADD_INVENTORY_ITEM_TO_PED`
   by the game, Jason in swim shorts `8303B5E0`), not the clothes worn at the save.
 - `garments_near` reads the list as the game asked for it, not the overview's tiles, so up to dev.4250 nothing the next

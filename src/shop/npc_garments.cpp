@@ -105,6 +105,7 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
     0x21F1B161u,                           // undrawn although its other colours draw, same night
     0x7289D0E5u, 0xCBED6043u, 0xE9045A2Au, // the game's "invisible" bra: its model is in none of the game's files
     0x58DCFB15u, 0xB6776EF6u,              // the "invisible" shorts, the same
+    0x9B98DC25u, 0x43D76491u, 0xCD122B19u, // the game refuses the only outfit that brings their kits, 2026-12-22
 };
 
 } // namespace

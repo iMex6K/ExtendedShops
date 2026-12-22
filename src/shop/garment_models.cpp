@@ -19,7 +19,7 @@ namespace extshops {
 
 namespace {
 
-constexpr size_t kMostLooks = 12;
+constexpr size_t kMostLooks = 18; // the focused tile, one before and six after it in two tabs, and some just left
 constexpr uint64_t kKeepMs = 15000;
 constexpr uint64_t kAskAgainMs = 5000; // a load the game refused is not tried on every tick
 
