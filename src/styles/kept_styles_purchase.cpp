@@ -358,7 +358,7 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     // a second time: Tourist Shirt 8 "kit in the store", outfit "models NOT loaded", the store ped without a top).
     static bool undrawn = false;
     const uint32_t focused = focused_tile(host, player);
-    put_on_waiting_rack_look(focused);
+    note_rack_look_of_tile(focused);
     // A rack builds a tile's preview once (when it opens or the tile comes up): the next tiles' outfits ahead.
     if (focused && focused != last) {
         for (uint32_t ahead : garments_near(focused, kGarmentsAhead)) {

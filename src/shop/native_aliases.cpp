@@ -483,49 +483,31 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
     return true;
 }
 
-// The rack puts the focused tile's look on its own ped, the one the player sees. A look made while the garment had no
-// kit, or whose models are not loaded, draws no garment: the body stood bare, or in the lead's own top, for a third of
-// a second until the mod put the garment on (frames of 2026-12-22, 07B7F0D7 and 092A9973). Which tile the look is for
-// is told a moment later only (the focus key reads 0 during the call, dev.4244), so the call is kept and made by the
-// next tick that knows it: at once for a garment that can be drawn, never for one that cannot (the tile before stays
-// on until the mod puts the garment on in place). The first look of a visit goes on at once.
-struct WaitingRackLook {
-    bool waits = false;
-    int count = 0;
-    uint64_t args[8] = {};
-    uint64_t item[4] = {}; // what the last argument points to (the script's own memory)
-    int item_arg = -1;
-    uint64_t since = 0;
-};
-WaitingRackLook g_waiting_look;        // script thread
-uint64_t g_rack_look_answer = 1;       // what the game answered to such a call last
-constexpr uint64_t kFocusWaitMs = 200; // the focus not told by then: the look goes on
+// The rack puts the focused tile's look on its own ped, the one the player sees. Which tile it is for is told a moment
+// later only (the focus key reads 0 during the call): note_rack_look_of_tile. The call always goes through as the store
+// made it: kept back and made a tick later, the game crashed as the rack opened (dev.4245, 2 of 2).
+std::atomic<bool> g_rack_look_put_on{false};
 
-bool keep_rack_look_until_tile_is_known(const NativeCallContext* c)
+void note_store_ped_dressed(const NativeCallContext* c)
 {
-    if (!rack_kit_asked_for() || !shop_menu_open() || c->arg_count < 3 || c->arg_count > 8 || !c->args ||
-        !npc_clothing_on() ||
+    if (!rack_kit_asked_for() || c->arg_count < 3 || !c->args ||
         (c->args[0] == g_rack_ped_lo.load(std::memory_order_relaxed) &&
          c->args[1] == g_rack_ped_hi.load(std::memory_order_relaxed)))
-        return false; // no rack is open, or the lead itself is dressed (wear, take off)
-    uint64_t lo = 0, hi = 0;
-    store_look_shown(&lo, &hi);
-    if (lo != c->args[0] || hi != c->args[1])
-        return false;
-    WaitingRackLook w;
-    w.waits = true;
-    w.count = c->arg_count;
-    w.since = GetTickCount64();
-    std::memcpy(w.args, c->args, sizeof(uint64_t) * static_cast<size_t>(c->arg_count));
-    const uint64_t at = c->arg_count > 3 ? c->args[3] : 0;
-    if (at > 0x10000 && !(at >> 47) && readable(reinterpret_cast<const void*>(at), sizeof w.item)) {
-        std::memcpy(w.item, reinterpret_cast<const void*>(at), sizeof w.item);
-        w.item_arg = 3;
-    }
-    g_waiting_look = w;
-    if (c->result)
-        c->result[0] = g_rack_look_answer;
-    return true;
+        return; // no rack is open, or the lead itself is dressed (wear, take off)
+    g_rack_look_put_on.store(true, std::memory_order_relaxed);
+}
+
+// Developer: which look a rack builds for which garment and which one it puts on its ped, with the game's answers.
+void log_rack_look_call(const char* what, const NativeCallContext* c)
+{
+    if (!g_dev_log || !rack_kit_asked_for() || c->arg_count < 3 || !c->args)
+        return;
+    char line[180];
+    std::snprintf(line, sizeof line, "dev: rack look %s: %llX %llX %llX -> %llX", what,
+                  static_cast<unsigned long long>(c->args[0]), static_cast<unsigned long long>(c->args[1]),
+                  static_cast<unsigned long long>(c->args[2]),
+                  static_cast<unsigned long long>(c->result ? c->result[0] : 0));
+    g_dev_log(line);
 }
 
 void before_look_is_put_on(const NativeCallContext* c)
@@ -1210,12 +1192,13 @@ bool is_own_code(const void* address)
         trace_call(I, c);
     if (I == g_is_equipped && answered_as_unworn(c))
         return;
-    if (I == g_add_to_ped &&
-        (removed_style_put_back(c) || (!is_own_code(caller) && keep_rack_look_until_tile_is_known(c))))
+    if (I == g_add_to_ped && removed_style_put_back(c))
         return;
     if (I == g_add_to_ped && c->arg_count >= 3 && c->args) {
-        if (!is_own_code(caller))
+        if (!is_own_code(caller)) {
             note_rack_dresses_lead(c);
+            note_store_ped_dressed(c);
+        }
         before_look_is_put_on(c);
     }
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
@@ -1662,8 +1645,10 @@ bool is_own_code(const void* address)
         }
         c->args[2] = asked;
     }
-    if (I == g_add_to_ped && c->result && rack_kit_asked_for())
-        g_rack_look_answer = c->result[0];
+    if (I == g_add_to_ped)
+        log_rack_look_call("put on", c);
+    if (I == g_apply_with_overrides)
+        log_rack_look_call("built", c);
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
     if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
         on_ped_dressed(c->args[0], c->args[1], other_caller(caller));
@@ -1913,44 +1898,18 @@ void last_rack_preview_ped(uint64_t* lo, uint64_t* hi)
     *hi = g_rack_ped_hi.load(std::memory_order_relaxed);
 }
 
-void put_on_waiting_rack_look(uint32_t focused)
+void note_rack_look_of_tile(uint32_t focused)
 {
-    WaitingRackLook& w = g_waiting_look;
-    if (!w.waits && focused && !g_rack_shown_kit.load(std::memory_order_relaxed))
-        g_rack_shown_kit.store(focused, std::memory_order_relaxed); // the visit's first look
-    if (!w.waits || (!focused && GetTickCount64() - w.since < kFocusWaitMs))
+    if (!focused || !g_rack_look_put_on.exchange(false, std::memory_order_relaxed))
         return;
-    w.waits = false;
-    const bool drawn =
-        !is_npc_garment(focused) || (!garment_preview_is_held(focused) && copies_kit_models_loaded(focused));
-    if (g_dev_log) {
-        char line[180];
-        std::snprintf(line, sizeof line, "dev: rack look %08X for the store's ped, tile %08X, after %llu ms: %s",
-                      low(w.args[2]), focused, static_cast<unsigned long long>(GetTickCount64() - w.since),
-                      drawn ? "goes on" : "its garment cannot be drawn yet, the tile before stays on");
-        g_dev_log(line);
-    }
-    if (!drawn) {
-        hold_garment_preview_again(focused);
-        return;
-    }
-    if (g_add_to_ped == SIZE_MAX || !g_orig[g_add_to_ped])
-        return;
-    if (w.item_arg >= 0)
-        w.args[w.item_arg] = reinterpret_cast<uint64_t>(w.item);
-    uint64_t res[4] = {};
-    NativeCallContext c{w.args, res, w.count, 0};
-    const GameCallMark mark("shop", "a rack tile's look put on the store's ped");
-    before_look_is_put_on(&c);
-    call_with_alias(g_add_to_ped, &c);
-    on_ped_dressed(w.args[0], w.args[1], nullptr);
-    if (focused)
+    // One that cannot be drawn is not on the ped: it counts once the mod puts it on in place.
+    if (!is_npc_garment(focused) || (!garment_preview_is_held(focused) && copies_kit_models_loaded(focused)))
         g_rack_shown_kit.store(focused, std::memory_order_relaxed);
 }
 
 void forget_held_garment_previews()
 {
-    g_waiting_look = {};
+    g_rack_look_put_on.store(false, std::memory_order_relaxed);
     g_rack_shown_kit.store(0, std::memory_order_relaxed);
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
     g_held_previews.clear();

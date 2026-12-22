@@ -338,7 +338,7 @@ before that build.
   of named characters (`cs_vicki_hairbun_fr1_...`); a guess the game does not have (`STREAMING::IS_MODEL_IN_CDIMAGE`)
   is left out at run time (79 of 117 are in the game). Research: [met probe](../met-probe.md).
 
-## Clothing racks: who draws what (2026-12-22, 1.2.2-dev.4239 to dev.4245)
+## Clothing racks: who draws what (2026-12-22, 1.2.2-dev.4239 to dev.4246)
 
 - About 80 ms after a key the rack puts the new tile's look on its own ped with `INVENTORY::_ADD_INVENTORY_ITEM_TO_PED`;
   the focus key on the player's blackboard reads 0 during that call and names the new tile about 13 ms later. The
@@ -351,3 +351,9 @@ before that build.
 - A garment kit that holds one part with a tag other than `base` is made for that way of wearing only (shirt
   `1D30FFF6`: `CEF342B1`, sleeves rolled up). Worn as `base` it gets the hidden zones of its base record, there for
   long sleeves (zones 167-170 and 207-210 more than its own way hides): no forearms.
+  Other garments have a way of their own that hides far more than the plain one (model `DDCA264D1771B370`, way
+  `05C36E72`: 168 zones), so the mod draws a garment in its own way only when that hides less of the body.
+- The rack's `_ADD_INVENTORY_ITEM_TO_PED` call cannot be kept back and made a tick later: the game crashed as the rack
+  opened (dev.4245, 2 of 2: +0x3DF4D9C, then the assert trap +0x22106E0). The call always goes through.
+- Six models that sold garments name are in none of the game's files (all archives searched): the "invisible" bra and
+  shorts (5 garments, left out: `kGarmentsWithoutModels`), two stockings, a thong and a novelty glove (25 garments).

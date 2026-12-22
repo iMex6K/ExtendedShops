@@ -95,8 +95,10 @@ const std::vector<GroupSale>& group_sales()
 }
 
 // Garments whose 3D models no outfit of the game brings (round 4142: Tourist Shirt 8 bought with WEAR left the lead
-// naked, every holder outfit tried). Nico 12-20: take them out of the racks.
-constexpr uint32_t kGarmentsWithoutModels[] = {0x074D7686u, 0x36A40AF1u};
+// naked, every holder outfit tried). Nico 12-20: take them out of the racks. The last five are the game's "invisible"
+// bra and shorts, whose models are in none of its files.
+constexpr uint32_t kGarmentsWithoutModels[] = {0x074D7686u, 0x36A40AF1u, 0x7289D0E5u, 0xCBED6043u,
+                                               0xE9045A2Au, 0x58DCFB15u, 0xB6776EF6u};
 
 } // namespace
 
