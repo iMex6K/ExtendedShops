@@ -491,11 +491,15 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
 // the garment is in the look: put on in place as well, it flickered (Jason's trousers 0E03654F, 2026-12-22).
 void note_garment_look_built(const NativeCallContext* c)
 {
-    if (c->arg_count < 2 || !c->args || (c->args[1] >> 32) != kKitRefTag || !c->result || !(c->result[0] & 0xFF))
+    if (c->arg_count < 2 || !c->args || !c->result || !(c->result[0] & 0xFF))
+        return;
+    // The high half names the way of wearing (44E21C90, 5C36E720, CB405BB8 ...): any of them holds the garment
+    const uint32_t kit = low(c->args[1]);
+    if (!garment_preview_is_held(kit) || !kit_in_store_now(kit))
         return;
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
     for (HeldPreview& h : g_held_previews)
-        if (h.kit == low(c->args[1]))
+        if (h.kit == kit)
             h.built_since = true;
 }
 
@@ -1664,7 +1668,7 @@ bool is_own_code(const void* address)
     if (I == g_add_to_ped)
         log_rack_look_call("put on", c);
     if (I == g_apply_with_overrides) {
-        note_garment_look_built(c); // reached only with the kit in the store (hold_garment_preview_without_kit)
+        note_garment_look_built(c);
         log_rack_look_call("built", c);
     }
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
