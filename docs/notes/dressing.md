@@ -337,3 +337,17 @@ before that build.
   `95FDE9269319160E`). `tools/gen_play_as_people.py` guesses them from the NPC model table and from the style models
   of named characters (`cs_vicki_hairbun_fr1_...`); a guess the game does not have (`STREAMING::IS_MODEL_IN_CDIMAGE`)
   is left out at run time (79 of 117 are in the game). Research: [met probe](../met-probe.md).
+
+## Clothing racks: who draws what (2026-12-22, 1.2.2-dev.4239 to dev.4245)
+
+- About 80 ms after a key the rack puts the new tile's look on its own ped with `INVENTORY::_ADD_INVENTORY_ITEM_TO_PED`;
+  the focus key on the player's blackboard reads 0 during that call and names the new tile about 13 ms later. The
+  picture changes about 180 ms after the call. In the same script step three
+  `_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED` calls on the lead build the looks of the focused tile and
+  the ones beside it, so the garment such a call names is often a neighbour's.
+- A look whose garment has a kit record but no loaded models draws nothing in that place: bare body, or the lead's own
+  top, until the mod puts the garment on (seen for about 330 ms in frames).
+- `_ADD_INVENTORY_ITEM_TO_PED` on the lead itself while a rack is open is "buy and wear" / "wear"; a plain buy has none.
+- A garment kit that holds one part with a tag other than `base` is made for that way of wearing only (shirt
+  `1D30FFF6`: `CEF342B1`, sleeves rolled up). Worn as `base` it gets the hidden zones of its base record, there for
+  long sleeves (zones 167-170 and 207-210 more than its own way hides): no forearms.
