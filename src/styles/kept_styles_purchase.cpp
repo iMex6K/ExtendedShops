@@ -17,7 +17,7 @@
 #include "shop/native_hooks.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_colours.hpp"
-#include "shop/rack_overview.hpp"
+#include "shop/item_marks.hpp"
 #include "shop/remove_prompt.hpp"
 #include "ui/notify.hpp"
 
@@ -368,7 +368,8 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     // Asked on every tick: at the rack's opening its list is made a moment after the first tile has the focus, and the
     // third tile's outfit was asked for only once the second one had it (00D82766, night of 2026-12-22).
     if (focused) {
-        std::vector<uint32_t> now_near = rack_tiles_near(focused, kGarmentsAhead);
+        std::vector<uint32_t> now_near = tiles_beside(focused, kGarmentsAhead);
+        std::erase_if(now_near, [](uint32_t item) { return !is_npc_garment(item); });
         if (is_npc_garment(focused))
             now_near.insert(now_near.begin(), focused);
         if (now_near != near_tiles || focused != last) {
