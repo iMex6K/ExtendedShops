@@ -372,6 +372,8 @@ before that build.
   game yet: with `developer=1` the styles log names the callers ("dev: body controls of ... set").
 - The control table is built anew by `0x54F9A40` (only caller `0x2BA9DA0`): it saves the values into the body's map
   (`+0xA8`) first and takes them from there, so it does not reset anything.
+- The lead standing by gets its
+  character's controls, height and stance too, each ped with its own places (`g_stances`, 1.2.2-dev.4273).
 - A bare template (`640582EB`) is dropped before the ped is dressed: the look names it, the ped has no top. So the call
   that builds the look names the garment made from it (`garment_to_name`); swapping the kit object is too late.
 - 270 NPC tops name no ways at all, so they are worn plain, and their plain way hides the body's neck and chest zones
