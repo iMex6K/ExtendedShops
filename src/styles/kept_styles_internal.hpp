@@ -452,6 +452,10 @@ uint64_t ms_since_last_preview();
 uint32_t purchase_model();
 extern std::atomic<uint32_t> g_clean_in;
 void clean_kind_leftovers(EntityHandle ped, uint32_t model);
+// The tattoo the game took out for the purchase just made leaves the player, at the first tick after it.
+void take_off_tattoo_the_game_took_out(EntityHandle ped, uint32_t model);
+// Takes `kit` off the kept list as replaced by a purchase (take_off_replaced_styles does the rest); false: not on it.
+bool replace_kept_style(uint32_t model, uint32_t kit);
 void watch_out_item_tick();
 // kept_styles_purchase.cpp: a tile's look built before its kit was in ("Loading hairstyle...", then on again)
 void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player);

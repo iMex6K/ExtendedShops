@@ -366,5 +366,7 @@ before that build.
 - `copies_kit_models_loaded` is no loading check: 37 of the crop rack's 106 garments read "loaded" and 69 "not loaded" on
   two builds and after two starts alike, and garments of both groups are drawn. The model data map holds some models only.
   Whether a garment can be put on is told by the request of the look the mod holds for it (`garment_models_ready`).
+- A big body's rack (play as) flickered up to a second after a step: each fitting run for the tiles ahead ended in a
+  tile hop. The hop is only made when the tile looked at got a copy itself (dev.4252).
 - `garments_near` reads the list as the game asked for it, not the overview's tiles, so up to dev.4250 nothing the next
   tiles need was loaded ahead (0 of 113 looks ready at the focus). `rack_tiles_near` reads the tiles as shown.
