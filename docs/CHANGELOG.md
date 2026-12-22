@@ -277,6 +277,8 @@ Restart needed: yes
   - Fixed "Underwear only" sometimes not switching while a look was still loading
   - Fixed a saved random look getting the other character's hairstyle a moment later
   - Fixed bought tattoos and hairstyles being gone for good after a random look
+  - Fixed another owned grill being on after a random look
+  - Fixed a bought tattoo going off again when a character has bought very many styles
   - Fixed a worn piece of NPC clothing being swapped for another after a game start
   - Fixed make-ups lost after a game start when the game was saved during a random look
 - **Mod menu and play as**
