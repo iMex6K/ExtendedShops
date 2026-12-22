@@ -23,6 +23,7 @@ constexpr uint64_t kAskAgainMs = 5000; // a load the game refused is not tried o
 struct GarmentLook {
     uint32_t kit = 0;
     uint32_t coll = 0; // 0: the game refused it
+    OutfitRequest request{};
     uint64_t made_ms = 0;
     uint64_t wanted_ms = 0;
 };
@@ -37,7 +38,7 @@ void give_back(const GarmentLook& look)
 
 GarmentLook load_look_with(EntityHandle lead, uint32_t kit, uint64_t now)
 {
-    GarmentLook look{kit, request_outfit_collection(), now, now};
+    GarmentLook look{kit, request_outfit_collection(), {}, now, now};
     if (!look.coll)
         return look;
     const bool marked = mark_own_collection_calls(true);
@@ -82,6 +83,17 @@ void hold_garment_models(EntityHandle lead, const std::vector<uint32_t>& kits)
         }
     }
     drop_old_looks(now);
+}
+
+bool garment_models_ready(uint32_t kit)
+{
+    const auto it =
+        std::find_if(g_looks.begin(), g_looks.end(), [&](const GarmentLook& look) { return look.kit == kit; });
+    if (it == g_looks.end() || !it->coll)
+        return false;
+    if (!it->request.lo && !it->request.hi)
+        it->request = outfit_request(it->coll);
+    return (it->request.lo || it->request.hi) && outfit_request_loaded(it->request);
 }
 
 void release_garment_models()

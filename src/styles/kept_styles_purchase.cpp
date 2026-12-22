@@ -390,17 +390,18 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         waits = !there;
         undrawn = there && !copies_kit_models_loaded(focused);
         if (g_options.developer)
-            log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s)", focused,
+            log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s, its look %s)", focused,
                 static_cast<unsigned long long>(garment_holder_model(focused)),
-                there ? "in the store" : "not in the store yet");
+                there ? "in the store" : "not in the store yet",
+                garment_models_ready(focused) ? "loaded" : "not loaded yet");
     }
-    static uint32_t told_models = 0; // research: garments whose models never come are left out of the racks
+    static uint32_t told_models = 0; // research: garments whose look never loads
     if (focused != last)
         told_models = 0;
     if (g_options.developer && told_models != focused && GetTickCount64() - focused_since > 2000) {
         told_models = focused;
-        log("dev: rack tile %08X after 2 s: kit %s, models %s (holder %016llX)", focused,
-            there ? "in the store" : "NOT in the store", copies_kit_models_loaded(focused) ? "loaded" : "NOT loaded",
+        log("dev: rack tile %08X after 2 s: kit %s, its look %s (holder %016llX)", focused,
+            there ? "in the store" : "NOT in the store", garment_models_ready(focused) ? "loaded" : "NOT loaded",
             static_cast<unsigned long long>(garment_holder_model(focused)));
     }
     // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): the mod puts the garment
@@ -408,8 +409,8 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     // every tick, not only after the focus moved: a tab opened again names the same tile as before.
     if (there) {
         const bool held = take_held_garment_preview(focused);
-        // Models still to be loaded: only once the player stays on the tile, the next tile previews itself anyway.
-        const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs || copies_kit_models_loaded(focused);
+        // Still to be loaded: only once the player stays on the tile, the next tile previews itself anyway.
+        const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs || garment_models_ready(focused);
         const bool shown = (held || undrawn) && stays && rack_show_in_place(focused);
         if (undrawn && shown)
             log("rack tile %08X: its kit was in the store without its models, it is put on the preview in place",

@@ -22,6 +22,8 @@ namespace extshops {
 // Script thread, every tick while a rack is open: `kits` are the garments wanted now, the most wanted first. Starts at
 // most one load per tick.
 void hold_garment_models(EntityHandle lead, const std::vector<uint32_t>& kits);
+// The look held for `kit` has loaded: the garment can be put on at once. Script thread.
+bool garment_models_ready(uint32_t kit);
 void release_garment_models(); // the rack closed
 
 } // namespace extshops
