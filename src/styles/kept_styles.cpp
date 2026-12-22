@@ -497,6 +497,12 @@ void kept_styles_note_garment_bought(uint32_t kit)
     g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, true, false, {}};
 }
 
+bool kept_styles_is_garment_being_bought(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    return kit && g_wear_mark.kit == kit && g_wear_mark.only_if_on_ped;
+}
+
 void note_bought(uint32_t model, uint32_t kit, bool rolled)
 {
     const uint64_t slot = slot_of(kit);

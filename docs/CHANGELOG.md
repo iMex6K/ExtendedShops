@@ -281,6 +281,7 @@ Restart needed: yes
   - Fixed worn lash make-up being gone after only looking at a remove tile
   - Fixed a bought tattoo going off again when a character has bought very many styles
   - Fixed a worn piece of NPC clothing being swapped for another after a game start
+  - Fixed the upper body or legs being bare for a moment when moving to another piece of NPC clothing
   - Fixed make-ups lost after a game start when the game was saved during a random look
 - **Mod menu and play as**
   - Fixed the game freezing and crashing when playing as Vicki

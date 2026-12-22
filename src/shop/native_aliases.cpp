@@ -285,7 +285,7 @@ uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 // A clothing rack builds each tile's preview with _FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED(look,
 // 44E21C90'kit, ped ...) and keeps what it got: a garment whose kit was not in the store then stayed empty for the
 // rest of the visit (round 2026-12-20, tile 4 at Slinger; it showed after the rack was opened again). Such a call is
-// held back until the kit came (its holder outfit is asked for at once); then the mod puts it on the preview ped in
+// held back until the kit and its models came (its holder outfit is asked for at once); then the mod puts it on the preview ped in
 // place (kept_styles_purchase.cpp, rack_colours.cpp: the call made again by the mod itself showed nothing, round 4069).
 SafeMutex g_held_previews_mutex;
 std::vector<uint32_t> g_held_previews; // kits
@@ -464,7 +464,12 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
     if (c->arg_count < 2 || !c->args || (c->args[1] >> 32) != kKitRefTag)
         return false;
     const uint32_t kit = low(c->args[1]);
-    if (!is_npc_garment(kit) || !npc_clothing_on() || kit_in_store_now(kit))
+    if (!is_npc_garment(kit) || !npc_clothing_on())
+        return false;
+    // A kit record without its models drew nothing: the garment before went, and the body stood bare for a third of a
+    // second until the mod put the tile's garment on (frames of 2026-12-22, 07B7F0D7 and 164E605B). Held as well, the
+    // garment before stays on until the new one can be drawn. Not the call of a purchase: the lead must get it.
+    if (kit_in_store_now(kit) && (copies_kit_models_loaded(kit) || kept_styles_is_garment_being_bought(kit)))
         return false;
     npc_garment_holder_wanted(garment_holder_model(kit), kit, false);
     {

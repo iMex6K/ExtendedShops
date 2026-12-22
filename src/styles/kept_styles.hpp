@@ -169,6 +169,8 @@ void kept_styles_set_random(const RandomLookOptions& o);
 // An NPC garment is being bought (purchase hook, any thread): once the purchase is through and the lead wears it
 // (buy and wear), its worn mark in the inventory is asked for, which the game leaves off for NPC garments.
 void kept_styles_note_garment_bought(uint32_t kit);
+// Whether that garment is the one bought last, its worn mark not settled yet. Any thread.
+bool kept_styles_is_garment_being_bought(uint32_t kit);
 void kept_styles_set_report_keys(uint16_t pad, int key); // 0.32.210
 bool kept_styles_take_menu_combo(); // the combo that opens the mod menu was pressed since the last call (dev.2001)
 void kept_styles_random_look();     // asks for one; done on the next tick outside a loading screen
