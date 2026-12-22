@@ -497,12 +497,6 @@ void kept_styles_note_garment_bought(uint32_t kit)
     g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, true, false, {}};
 }
 
-bool kept_styles_is_garment_being_bought(uint32_t kit)
-{
-    std::lock_guard<SafeMutex> g(g_mutex);
-    return kit && g_wear_mark.kit == kit && g_wear_mark.only_if_on_ped;
-}
-
 void note_bought(uint32_t model, uint32_t kit, bool rolled)
 {
     const uint64_t slot = slot_of(kit);
@@ -1080,7 +1074,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     remember_own_hairstyle(ped, model);
     remember_own_face(ped, model);
     mark_bought_makeup_or_nails_worn(ped, model);
-    mark_bought_piercing_or_grill_worn(host, model);
+    mark_bought_piercing_or_grill_worn(model);
     tick_step("look: stored look, companion");
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
         g_store_due = 0;

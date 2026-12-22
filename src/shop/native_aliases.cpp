@@ -285,7 +285,7 @@ uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 // A clothing rack builds each tile's preview with _FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED(look,
 // 44E21C90'kit, ped ...) and keeps what it got: a garment whose kit was not in the store then stayed empty for the
 // rest of the visit (round 2026-12-20, tile 4 at Slinger; it showed after the rack was opened again). Such a call is
-// held back until the kit and its models came (its holder outfit is asked for at once); then the mod puts it on the preview ped in
+// held back until the kit came (its holder outfit is asked for at once); then the mod puts it on the preview ped in
 // place (kept_styles_purchase.cpp, rack_colours.cpp: the call made again by the mod itself showed nothing, round 4069).
 SafeMutex g_held_previews_mutex;
 std::vector<uint32_t> g_held_previews; // kits
@@ -297,17 +297,17 @@ std::atomic<uint64_t> g_rack_ped_lo{0}, g_rack_ped_hi{0};
 SafeMutex g_rack_call_mutex;
 uint64_t g_rack_call_args[8] = {};
 int g_rack_call_count = 0;
-// The garment the last rack preview that went through put on (a held one leaves the one before on the ped).
+// The garment on the store's own ped (a held look leaves the one before on it).
 std::atomic<uint32_t> g_rack_shown_kit{0};
-std::atomic<uint32_t> g_rack_asked_kit{0};        // the garment the last preview call names, held or not
-std::atomic<uint32_t> g_rack_dressed_lead_kit{0}; // see take_rack_dressed_lead
+std::atomic<uint32_t> g_rack_asked_kit{0}; // the garment the last preview call names (a neighbour's too), held or not
+std::atomic<bool> g_rack_dressed_lead{false}; // see take_rack_dressed_lead
 
 void note_rack_dresses_lead(const NativeCallContext* c)
 {
-    const uint32_t kit = g_rack_asked_kit.load(std::memory_order_relaxed);
-    if (kit && c->args[0] == g_rack_ped_lo.load(std::memory_order_relaxed) &&
+    if (g_rack_asked_kit.load(std::memory_order_relaxed) &&
+        c->args[0] == g_rack_ped_lo.load(std::memory_order_relaxed) &&
         c->args[1] == g_rack_ped_hi.load(std::memory_order_relaxed))
-        g_rack_dressed_lead_kit.store(kit, std::memory_order_relaxed);
+        g_rack_dressed_lead.store(true, std::memory_order_relaxed);
 }
 
 void note_rack_preview_ped(const NativeCallContext* c)
@@ -474,24 +474,49 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
     if (c->arg_count < 2 || !c->args || (c->args[1] >> 32) != kKitRefTag)
         return false;
     const uint32_t kit = low(c->args[1]);
-    if (!is_npc_garment(kit) || !npc_clothing_on())
-        return false;
-    // A kit record without its models drew nothing: the garment before went, and the body stood bare for a third of a
-    // second until the mod put the tile's garment on (frames of 2026-12-22, 07B7F0D7 and 164E605B). Held as well, the
-    // garment before stays on until the new one can be drawn. Not the call of a purchase: the lead must get it.
-    if (kit_in_store_now(kit) && (copies_kit_models_loaded(kit) || kept_styles_is_garment_being_bought(kit)))
+    if (!is_npc_garment(kit) || !npc_clothing_on() || kit_in_store_now(kit))
         return false;
     npc_garment_holder_wanted(garment_holder_model(kit), kit, false);
-    {
-        std::lock_guard<SafeMutex> g(g_held_previews_mutex);
-        auto& held = g_held_previews;
-        held.erase(std::remove(held.begin(), held.end(), kit), held.end());
-        if (held.size() >= kHeldPreviewsKept)
-            held.erase(held.begin());
-        held.push_back(kit);
-    }
+    hold_garment_preview_again(kit);
     if (c->result)
         c->result[0] = 1;
+    return true;
+}
+
+// The rack puts the focused tile's look on its own ped, the one the player sees. A look made while the garment had no
+// kit, or whose models are not loaded, draws no garment: the body stood bare, or in the lead's own top, for a third of
+// a second until the mod put the garment on (frames of 2026-12-22, 07B7F0D7 and 092A9973). Such a look is left out:
+// the tile before stays on until the mod puts the garment on in place. The first look of a visit always goes on.
+bool hold_rack_look_without_garment(const NativeCallContext* c)
+{
+    if (!rack_kit_asked_for() || c->arg_count < 3 || !c->args ||
+        (c->args[0] == g_rack_ped_lo.load(std::memory_order_relaxed) &&
+         c->args[1] == g_rack_ped_hi.load(std::memory_order_relaxed)))
+        return false; // no rack is open, or the lead itself is dressed (wear, take off)
+    const uint32_t focused = focused_shop_tile(
+        EntityHandle{g_rack_ped_lo.load(std::memory_order_relaxed), g_rack_ped_hi.load(std::memory_order_relaxed)});
+    uint64_t lo = 0, hi = 0;
+    store_look_shown(&lo, &hi);
+    const bool first = lo != c->args[0] || hi != c->args[1];
+    const bool drawn = !is_npc_garment(focused) || !npc_clothing_on() ||
+                       (!garment_preview_is_held(focused) && copies_kit_models_loaded(focused));
+    if (g_dev_log) {
+        char line[180];
+        std::snprintf(line, sizeof line, "dev: rack look %08X for the store's ped, tile %08X (asked last %08X): %s",
+                      low(c->args[2]), focused, rack_kit_asked_for(),
+                      drawn   ? "goes on"
+                      : first ? "its garment is not drawable yet, the first look of the visit goes on"
+                              : "its garment is not drawable yet, the tile before stays on");
+        g_dev_log(line);
+    }
+    if (drawn || first) {
+        if (focused)
+            g_rack_shown_kit.store(focused, std::memory_order_relaxed);
+        return false;
+    }
+    hold_garment_preview_again(focused);
+    if (c->result)
+        c->result[0] = 0;
     return true;
 }
 
@@ -1167,7 +1192,7 @@ bool is_own_code(const void* address)
         trace_call(I, c);
     if (I == g_is_equipped && answered_as_unworn(c))
         return;
-    if (I == g_add_to_ped && removed_style_put_back(c))
+    if (I == g_add_to_ped && (removed_style_put_back(c) || (!is_own_code(caller) && hold_rack_look_without_garment(c))))
         return;
     if (I == g_add_to_ped && c->arg_count >= 3 && c->args) {
         if (!is_own_code(caller))
@@ -1586,8 +1611,6 @@ bool is_own_code(const void* address)
             g_rack_asked_kit.store(low(c->args[1]), std::memory_order_relaxed);
         if (hold_garment_preview_without_kit(c))
             return;
-        if (c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
-            g_rack_shown_kit.store(low(c->args[1]), std::memory_order_relaxed);
     }
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
@@ -1799,6 +1822,12 @@ void set_npc_style_prices(bool on, bool range)
     g_price_range.store(range, std::memory_order_relaxed);
 }
 
+bool garment_preview_is_held(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_held_previews_mutex);
+    return std::find(g_held_previews.begin(), g_held_previews.end(), kit) != g_held_previews.end();
+}
+
 bool take_held_garment_preview(uint32_t kit)
 {
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
@@ -1860,11 +1889,7 @@ void note_rack_preview_kit(uint32_t kit)
 
 uint32_t rack_kit_asked_for() { return g_rack_asked_kit.load(std::memory_order_relaxed); }
 
-bool take_rack_dressed_lead(uint32_t* kit)
-{
-    *kit = g_rack_dressed_lead_kit.exchange(0, std::memory_order_relaxed);
-    return *kit != 0;
-}
+bool take_rack_dressed_lead() { return g_rack_dressed_lead.exchange(false, std::memory_order_relaxed); }
 
 void last_rack_preview_ped(uint64_t* lo, uint64_t* hi)
 {

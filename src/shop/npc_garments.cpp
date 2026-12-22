@@ -96,7 +96,7 @@ const std::vector<GroupSale>& group_sales()
 
 // Garments whose 3D models no outfit of the game brings (round 4142: Tourist Shirt 8 bought with WEAR left the lead
 // naked, every holder outfit tried). Nico 12-20: take them out of the racks.
-constexpr uint32_t kGarmentsWithoutModels[] = {0x074D7686u};
+constexpr uint32_t kGarmentsWithoutModels[] = {0x074D7686u, 0x36A40AF1u};
 
 } // namespace
 
