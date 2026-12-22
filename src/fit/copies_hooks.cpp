@@ -173,6 +173,19 @@ bool look_lists_kit(const uint8_t* look, uint32_t kit)
 
 uint32_t own_kit_hash(uint32_t kit, int rig) { return kit ^ kOwnKitBits[rig]; }
 
+// A look built from what the ped wears names a lead's kit under the own hash of the body it was drawn for last. After
+// a change between a character of the lead's body type and one of the big body that is the other body's hash: Raina
+// after Yvonne was taken for a look of the lead's body and her clothes stayed unfitted (self-test 2026-12-22).
+bool look_lists_leads_kit(const uint8_t* look, uint32_t kit, int lead_rig)
+{
+    if (look_lists_kit(look, kit))
+        return true;
+    for (int rig = 1; rig < kRigs; ++rig)
+        if (base_rig(rig) == lead_rig && look_lists_kit(look, own_kit_hash(kit, rig)))
+            return true;
+    return false;
+}
+
 // The lead's own look names no body while it is built. A lead that plays as a character of its own body type has
 // no marker either: the look is known by one of the lead's kits that draw the character, under its game hash or its
 // own hash, and is of the lead's body.
@@ -194,7 +207,7 @@ int rig_of_alias_look(const uint8_t* look)
                     own_kits[count++] = pair.first;
         }
         for (size_t i = 0; i < count; ++i)
-            if (look_lists_kit(look, own_kits[i]) || look_lists_kit(look, own_kit_hash(own_kits[i], rig)))
+            if (look_lists_leads_kit(look, own_kits[i], rig))
                 return rig;
     }
     return 0;
@@ -206,7 +219,7 @@ int marked_body_of(const uint8_t* look)
     for (int lead = 0; lead < kLeads; ++lead) {
         const int body = g_lead_bodies[lead].load(std::memory_order_relaxed);
         const uint32_t marker = g_lead_marker[lead].load();
-        if (body && (look_lists_kit(look, marker) || look_lists_kit(look, own_kit_hash(marker, body))))
+        if (body && look_lists_leads_kit(look, marker, lead + 1))
             return body;
     }
     return 0;
@@ -1357,6 +1370,17 @@ uint32_t own_kit_tag(uint32_t own)
     return it != g_own_kit_tags.end() ? it->second : kKitRefTag;
 }
 
+// The game kit an own kit of any body stands for; a kit the store holds itself (every other one) stays as it is.
+uint32_t game_kit_of_own(uint32_t store, uint32_t kit)
+{
+    if (game_record(store, kit))
+        return kit;
+    for (int rig = 1; rig < kRigs; ++rig)
+        if (game_record(store, kit ^ kOwnKitBits[rig]))
+            return kit ^ kOwnKitBits[rig];
+    return kit;
+}
+
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
@@ -1369,8 +1393,10 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     // own record is made from the copies registered by now (the store may still hold one made while they were not,
     // which draws the game's models: the holes of 2026-12-19 after a hot reload and after a shop visit).
     const uint32_t asked = kit;
-    if (t_look && t_look_rig > 2 && game_record(store & 0xFF, kit ^ kOwnKitBits[t_look_rig]))
-        kit ^= kOwnKitBits[t_look_rig];
+    // Also an own kit of another body (a piece the lead wore as the character before): the shoes fitted to the big body
+    // stayed on the next character's feet (self-test 2026-12-22).
+    if (t_look && t_look_rig > 0 && (t_look_rig > 2 || g_has_aliases.load(std::memory_order_relaxed)))
+        kit = game_kit_of_own(store & 0xFF, kit);
     // on the way back from a character the lead's kits are drawn as the game holds them again
     bool drawn = false;
     const bool plain = lead_alias_of(kit, &drawn) && !drawn;

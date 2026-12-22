@@ -245,6 +245,10 @@ before that build.
 - The mark of a big body in a look is the lead's own torso kit. The game swaps a look's entry to the own hash once
   its kit object is made, so the mark is looked for under both hashes (`rig_of_look`); with the game hash alone every
   garment made after the torso was drawn unconverted (holes at the straps and the back).
+- The same swap leaves the own hash of the body worn BEFORE in the next look: Raina after a character of the lead's
+  body type named the torso under that type's bits, was built for body 1 and her clothes stayed unfitted; the other
+  way round a big body's shoes stayed on the next feet (2026-12-22, 1.2.2-dev.4233). A lead's kits are looked for under
+  every hash of the lead's bodies, and each own kit is asked as its game kit first.
 - After a hot reload the body copies are listed, but not registered for some seconds. A garment asked for in that
   time gets a placeholder record with its own name (it stays on, drawn as the game has it); a placeholder is never
   answered from the cache, own hashes of a big-body look are asked as their game kits, and once the copies are
