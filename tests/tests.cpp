@@ -2613,6 +2613,7 @@ int main()
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     saved_state_survives_a_held_file();
+    emptied_saved_state_comes_back_from_its_copy();
     kept_lists_round_trip();
     body_of_a_character_is_compared();
     broken_kept_lists_keep_what_is_readable();
