@@ -506,18 +506,22 @@ ItemLookupFn g_orig_item_lookup = nullptr;
 // kit is its item, so when the shop dressed the player from its look after the purchase, the engine found an item
 // for that kit, put it into the beard slot and the bought game beard left the save: paid, count 0 (rounds 17 to 23).
 // While the game dresses from a look, the kits of the game items worn are no items of their own.
+// Per lead: a load dresses both within a second, and the second one's list took the first one's place before the game had
+// booked their look.
 constexpr size_t kGameWornKits = 8;
-std::atomic<uint32_t> g_game_worn_kits[kGameWornKits];
+std::atomic<uint32_t> g_game_worn_kits[2][kGameWornKits];
 std::atomic<uint64_t> g_game_dresses_until{0};
-constexpr uint64_t kGameDressingMs = 1500; // the inventory follows the look within a few frames
+constexpr uint64_t kGameDressingMs = 1500;       // the inventory follows the look within a few frames
+constexpr uint64_t kGameDressingInLoadMs = 6000; // behind a loading screen frames are few and long
 
 bool is_hidden_kit_of_worn_game_item(uint32_t key)
 {
     if (GetTickCount64() >= g_game_dresses_until.load(std::memory_order_relaxed))
         return false;
-    for (const auto& kit : g_game_worn_kits)
-        if (kit.load(std::memory_order_relaxed) == key)
-            return true;
+    for (const auto& kits : g_game_worn_kits)
+        for (const auto& kit : kits)
+            if (kit.load(std::memory_order_relaxed) == key)
+                return true;
     return false;
 }
 
@@ -821,15 +825,20 @@ void remove_hooks()
     MH_DisableHook(MH_ALL_HOOKS);
 }
 
-void set_kits_of_worn_game_items(const std::vector<uint32_t>& kits)
+void set_kits_of_worn_game_items(Lead lead, const std::vector<uint32_t>& kits)
 {
+    if (lead == Lead::None)
+        return;
+    auto& of_lead = g_game_worn_kits[lead == Lead::Lucia ? 1 : 0];
     for (size_t i = 0; i < kGameWornKits; ++i)
-        g_game_worn_kits[i].store(i < kits.size() ? kits[i] : 0, std::memory_order_relaxed);
+        of_lead[i].store(i < kits.size() ? kits[i] : 0, std::memory_order_relaxed);
 }
 
-void note_game_dresses_from_look()
+void note_game_dresses_from_look(bool in_loading)
 {
-    g_game_dresses_until.store(GetTickCount64() + kGameDressingMs, std::memory_order_relaxed);
+    const uint64_t until = GetTickCount64() + (in_loading ? kGameDressingInLoadMs : kGameDressingMs);
+    if (until > g_game_dresses_until.load(std::memory_order_relaxed))
+        g_game_dresses_until.store(until, std::memory_order_relaxed);
 }
 
 } // namespace extshops
