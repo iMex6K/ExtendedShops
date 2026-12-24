@@ -924,7 +924,7 @@ bool give_back_toenails_taken_off(EntityHandle ped, uint32_t model)
     const uint32_t head = worn_head_kit(ped);
     if (!head || head != own_head_of(lead_of_model(model)))
         return false; // later, once she looks like herself
-    const bool back = put_own_toenails_back(ped, model);
+    const bool back = put_own_toenails_back(ped, model, g_take_off);
     std::lock_guard<SafeMutex> g(g_mutex);
     if (marked()) {
         std::vector<uint32_t>& off = g_off[model];

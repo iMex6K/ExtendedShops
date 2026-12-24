@@ -251,7 +251,7 @@ void clear_styles_the_shop_used_up(EntityHandle ped)
         g_dressing = false;
         note_just_taken_off(model, used);
         put_own_brows_and_lashes_back(ped, model, used);
-        if (std::any_of(used.begin(), used.end(), is_toenail_style) && put_own_toenails_back(ped, model))
+        if (std::any_of(used.begin(), used.end(), is_toenail_style) && put_own_toenails_back(ped, model, used))
             start_dressing(ped, model, true);
     }
 }

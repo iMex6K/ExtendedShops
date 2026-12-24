@@ -652,7 +652,8 @@ std::vector<uint32_t> take_kits_put_back_by_request();
 void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask);
 // Lucia without any toenails gets her own ones into the next look. True: start a dressing for it.
 bool is_toenail_style(uint32_t kit);
-bool put_own_toenails_back(EntityHandle ped, uint32_t model);
+// `taken_off`: kits taken off the ped a moment ago, which its list still shows.
+bool put_own_toenails_back(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& taken_off);
 bool take_nails_off_jason(const vise::Host& host, EntityHandle ped, uint32_t model); // a tick step
 // kept_styles_garments_off.cpp: the NPC clothing the character wears goes into g_take_off (start a dressing after it);
 // false when some of it stays on because no clothing of the game is owned for its place.
