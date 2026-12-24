@@ -72,16 +72,16 @@ bool is_of_page(const AppearanceItem& style, int sub)
 
 } // namespace
 
-void set_beard_off_item(uint32_t item) { g_beard_off_item.store(item, std::memory_order_relaxed); }
-
-namespace {
-
 const ShopItemKind* shop_item_kind(uint32_t item)
 {
     const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), item,
                                      [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
     return k != std::end(kShopItemKinds) && k->item == item ? k : nullptr;
 }
+
+void set_beard_off_item(uint32_t item) { g_beard_off_item.store(item, std::memory_order_relaxed); }
+
+namespace {
 
 bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
 {
@@ -1489,6 +1489,14 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
     return groups != 0;
 }
 
+// A beard to buy, the game's shave item among them
+bool is_a_beard(uint32_t item)
+{
+    uint32_t groups = 0;
+    int sub = -1;
+    return bought_kind(item, groups, sub) && groups == group_bit(StyleGroup::FacialHair) && sub == 3;
+}
+
 // An NPC beard colour is worn beside a kept moustache colour and the other way round. One no list holds came with the
 // game's colour worn before and goes with it: left in the shop's look, it took the inventory's one place back from the
 // colour just bought (2026-12-23, D78B3D56 of 0F893530 over 0025EDAB: paid, count 0 after 0.14 s).
@@ -1627,6 +1635,8 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
                                                                (groups & group_bit(k.group)) && is_of_page(k, sub))
                 remove_collection_item(stored, k.hash);
     g_dressing = was;
+    if (is_a_beard(in))
+        take_beard_parts_off(ped, model, parts_of_replaced_beard());
     use_up_worn_leftovers_no_list_holds(model, off);
     std::string words;
     for (uint32_t kit : off) {
@@ -1692,6 +1702,9 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
             remove_collection_item(coll, k.hash);
             ++n;
         }
+    if (is_a_beard(in))
+        for (uint32_t part : parts_of_replaced_beard())
+            n += remove_collection_item(coll, part) ? 1 : 0;
     g_dressing = false;
     return n;
 }
@@ -2198,6 +2211,7 @@ void on_purchase_applied(bool ok)
                                        : 0,
                                    std::memory_order_relaxed);
             g_wo_pending_in.store(item, std::memory_order_relaxed);
+            note_replaced_beard(item == kBeardOffTile ? g_wo_pending_out.load(std::memory_order_relaxed) : 0, item);
             // The barber's tile takes the hair slot: the game's hairstyle it took out is the character's own hair,
             // which the removal puts back into the look (log 07:51:00: out BF6FF707 count 0, in the tile worn)
             if (item == kBarberOffTile)
@@ -2222,6 +2236,7 @@ void on_purchase_applied(bool ok)
     g_wo_pending_out.store(g_after_out.load(std::memory_order_relaxed), std::memory_order_relaxed);
     g_wo_pending_in.store(item, std::memory_order_relaxed);
     const uint32_t taken_out = g_after_out.load(std::memory_order_relaxed);
+    note_replaced_beard(is_a_beard(item) ? taken_out : 0, item);
     AppearanceItem replaced{};
     g_record_taken_out.store(taken_out != item && is_virtual_item(taken_out) && !is_reset_item(taken_out) &&
                                      describe(taken_out, replaced) && replaced.group == StyleGroup::Tattoos

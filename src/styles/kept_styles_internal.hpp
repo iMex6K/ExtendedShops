@@ -629,6 +629,13 @@ struct RemoveFilter {
     }
 };
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false);
+// kept_styles_beard_parts.cpp: stubble, side whiskers and chin hair some game beards bring beside their hair
+std::vector<uint32_t> beard_parts_of(uint32_t item); // of a game beard; empty for everything else
+bool is_part_of_a_game_beard(uint32_t kit);
+const ShopItemKind* shop_item_kind(uint32_t item); // the price table's entry of a game item, null: none
+void note_replaced_beard(uint32_t out, uint32_t in);
+std::vector<uint32_t> parts_of_replaced_beard(); // by the last purchase, without what the new beard brings
+void take_beard_parts_off(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& parts);
 // The mod's styles of a remove tile's kinds the character owns (keys; for NPC styles key == kit): the one list the
 // tile's Sold Out, preview and purchase go by. Asked anew after note_owned_styles_changed (a purchase, a removal).
 std::vector<uint32_t> owned_mod_styles_of(uint32_t model, const ResetAction& action, bool all);

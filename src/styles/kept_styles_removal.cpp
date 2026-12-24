@@ -1006,6 +1006,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                     add(a.hash);
         }
     }
+    if (tile == kBeardOffTile)
+        take_beard_parts_off(ped, model, parts_of_replaced_beard());
     // Off the player at once. Dressing a look only puts kits on, so each is taken off the ped by the game's own call.
     g_dressing = true;
     for (uint32_t kit : g_take_off)

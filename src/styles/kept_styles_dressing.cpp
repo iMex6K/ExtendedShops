@@ -965,8 +965,13 @@ size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& 
     size_t changed = 0;
     for (uint32_t k : on_ped) {
         AppearanceItem a{};
-        if (is_base_face_kit(k) || is_own_toenail_kit(k) || !describe(k, a))
+        if (is_base_face_kit(k) || is_own_toenail_kit(k))
             continue;
+        if (!describe(k, a)) {
+            if (model != kLuciaModel || !is_part_of_a_game_beard(k))
+                continue;
+            a.group = StyleGroup::FacialHair;
+        }
         if (!is_virtual_item(k)) {
             if (!has(kept, k) && !has(other_mod, k) && !has(take_off, k) && !is_played_character_kit(model, k) &&
                 is_game_beard_of_jason_on_lucia(model, inv, other_inv, k, a)) {

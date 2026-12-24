@@ -1,0 +1,93 @@
+// The skin under a beard (issue 854): some of the game's beards bring stubble, side whiskers or chin hair as kits of
+// their own beside the beard's hair (34AF6B37 is made of four). No shop sells those kits and the style tables do not
+// name them, so what took such a beard off or put another in its place left a dark layer on the face. Whoever takes a
+// beard off or changes it asks here for these parts; nothing looks for them at any other time.
+#include "styles/kept_styles_internal.hpp"
+
+#include <algorithm>
+
+namespace extshops {
+using namespace kept_styles_parts;
+
+namespace {
+
+constexpr uint32_t kStubbleCategory = 0x129C4311, kSideWhiskersCategory = 0xF693CF81, kChinHairCategory = 0x5A0F0F72;
+
+bool is_beard_part_category(uint32_t category)
+{
+    return category == kStubbleCategory || category == kSideWhiskersCategory || category == kChinHairCategory;
+}
+
+bool is_game_beard(uint32_t item)
+{
+    const ShopItemKind* const kind = shop_item_kind(item);
+    return kind && kind->kind == PriceKind::FacialHair && !kind->by_shop_name_only && !is_virtual_item(item);
+}
+
+// Of the beard a purchase took out a moment ago, without what the new one brings itself
+SafeMutex g_replaced_mutex;
+std::vector<uint32_t> g_replaced_parts;
+
+} // namespace
+
+std::vector<uint32_t> beard_parts_of(uint32_t item)
+{
+    std::vector<uint32_t> parts;
+    if (!is_game_beard(item))
+        return parts;
+    for (uint32_t kit : kits_of_item(item))
+        if (is_beard_part_category(kit_category(kit)))
+            parts.push_back(kit);
+    return parts;
+}
+
+bool is_part_of_a_game_beard(uint32_t kit)
+{
+    if (!is_beard_part_category(kit_category(kit)))
+        return false;
+    return std::any_of(std::begin(kShopItemKinds), std::end(kShopItemKinds), [&](const ShopItemKind& kind) {
+        if (kind.kind != PriceKind::FacialHair || !is_game_beard(kind.item))
+            return false;
+        const std::vector<uint32_t> kits = kits_of_item(kind.item);
+        return std::find(kits.begin(), kits.end(), kit) != kits.end();
+    });
+}
+
+void note_replaced_beard(uint32_t out, uint32_t in)
+{
+    std::vector<uint32_t> parts = out && out != in ? beard_parts_of(out) : std::vector<uint32_t>{};
+    if (!parts.empty() && !is_reset_item(in)) {
+        const std::vector<uint32_t> own = kits_of_item(in);
+        std::erase_if(parts, [&](uint32_t kit) { return std::find(own.begin(), own.end(), kit) != own.end(); });
+    }
+    if (!parts.empty())
+        log("purchase of %08X: beard %08X goes, %zu parts of its own under it go with it", in, out, parts.size());
+    std::lock_guard<SafeMutex> g(g_replaced_mutex);
+    g_replaced_parts = std::move(parts);
+}
+
+std::vector<uint32_t> parts_of_replaced_beard()
+{
+    std::lock_guard<SafeMutex> g(g_replaced_mutex);
+    return g_replaced_parts;
+}
+
+// Off the player, the shop's ped and the outfit the shop puts back on later
+void take_beard_parts_off(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& parts)
+{
+    if (parts.empty() || !ped.valid() || !outfit_calls_ready())
+        return;
+    const EntityHandle other = shown_shop_ped();
+    const uint32_t stored = stored_outfit_of_lead(model);
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t kit : parts) {
+        remove_kit_from_ped(ped, kit);
+        if (other.valid() && !(other == ped))
+            remove_kit_from_ped(other, kit);
+        if (stored)
+            remove_collection_item(stored, kit);
+    }
+    g_dressing = was;
+}
+
+} // namespace extshops
