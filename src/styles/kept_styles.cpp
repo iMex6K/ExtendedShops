@@ -278,7 +278,7 @@ uint64_t slot_of(uint32_t kit)
         const uint32_t cat = a.group == StyleGroup::Piercings ? piercing_place(kit_category(kit)) : kit_category(kit);
         return cat ? (1ull << 40) | cat : 0;
     }
-    return (2ull << 40) | (uint64_t(a.group) << 8) | a.sub_page;
+    return (2ull << 40) | (uint64_t(a.group) << 8) | place_page(a);
 }
 
 std::unordered_set<uint32_t> g_rolled; // every NPC style a random look gave this session (never put back)

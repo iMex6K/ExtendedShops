@@ -802,6 +802,21 @@ bool use_up_removed_style(uint32_t inventory, uint32_t item)
     return asked;
 }
 
+// What the beards in g_take_off brought beside their hair; a game beard that stays worn keeps its own
+std::vector<uint32_t> parts_of_removed_beards(bool clean_shaven, bool all)
+{
+    std::vector<uint32_t> parts = clean_shaven ? parts_of_replaced_beard() : std::vector<uint32_t>{};
+    for (uint32_t item : g_take_off)
+        for (uint32_t part : beard_parts_of(item))
+            if (std::find(parts.begin(), parts.end(), part) == parts.end())
+                parts.push_back(part);
+    if (!parts.empty() && !clean_shaven && !all)
+        for (uint32_t beard : worn_game_beard_kits())
+            if (std::find(g_take_off.begin(), g_take_off.end(), beard) == g_take_off.end())
+                std::erase(parts, beard);
+    return parts;
+}
+
 void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, const ResetAction& act,
                       const RemoveFilter& f, uint32_t tile, uint32_t inventory_in, bool quiet)
 {
@@ -1006,8 +1021,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                     add(a.hash);
         }
     }
-    if (tile == kBeardOffTile)
-        take_beard_parts_off(ped, model, parts_of_replaced_beard());
+    take_beard_parts_off(ped, model, parts_of_removed_beards(tile == kBeardOffTile, f.all));
     // Off the player at once. Dressing a look only puts kits on, so each is taken off the ped by the game's own call.
     g_dressing = true;
     for (uint32_t kit : g_take_off)

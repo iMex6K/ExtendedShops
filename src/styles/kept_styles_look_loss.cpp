@@ -113,7 +113,7 @@ bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other)
     if (a.group == StyleGroup::Hair && a.sub_page == 0 && is_hair_kit(other))
         return true;
     AppearanceItem b{};
-    return describe(other, b) && b.group == a.group && b.sub_page == a.sub_page;
+    return describe(other, b) && b.group == a.group && place_page(b) == place_page(a);
 }
 
 // How long a style just given to another mod stays off whatever the inventory says: the game works the unequip
@@ -284,7 +284,7 @@ bool styles_share_slot(uint32_t a, uint32_t b)
     const bool hair_a = is_known_hair_kit(a), hair_b = is_known_hair_kit(b);
     if (hair_a || hair_b)
         return hair_a && hair_b;
-    return known_a && known_b && x.group == y.group && x.sub_page == y.sub_page;
+    return known_a && known_b && x.group == y.group && place_page(x) == place_page(y);
 }
 
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot)

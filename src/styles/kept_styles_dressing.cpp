@@ -37,7 +37,7 @@ void remove_slot_rivals(uint32_t coll, uint32_t kit, std::vector<uint32_t>* remo
             removed->push_back(other);
     };
     auto rival = [&](const AppearanceItem& b) {
-        if (b.hash != kit && b.group == a.group && b.sub_page == a.sub_page)
+        if (b.hash != kit && b.group == a.group && place_page(b) == place_page(a))
             take(b.hash);
     };
     for (const AppearanceItem& b : kAppearanceItems)
@@ -1456,7 +1456,7 @@ void poll_dressing(double dt)
         g_dressing = true;
         for (uint32_t kit : g_renew_now)
             take_style_off_ped(g_dress_ped, kit);
-        hide_worn_game_beard_kits_for_own_dressing();
+        hide_kits_of_worn_game_beard(lead_model_of_ped(g_dress_ped));
         const bool ok = apply_outfit_request(g_dress_ped, g_request);
         g_dressing = false;
         if (g_dress_quiet) {

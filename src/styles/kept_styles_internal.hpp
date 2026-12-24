@@ -552,7 +552,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
 // while in the studio.
 void tie_hair_in_look(uint32_t coll, bool dressing);
 std::vector<uint32_t> worn_game_beard_kits();
-void hide_worn_game_beard_kits_for_own_dressing(); // before the mod applies a look to the player
+void hide_kits_of_worn_game_beard(uint32_t model); // right before a look goes on that lead
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();
 uint32_t purchase_model();
@@ -608,6 +608,7 @@ extern uint64_t g_compare_removal_at, g_watch_removed_until;
 void watch_removal(EntityHandle ped);
 
 // Which styles a removal takes: a shop tile's kinds, or the kinds the mod window's Help page names.
+bool game_item_kind(uint32_t item, uint32_t& groups, int& sub); // of a game item no table of styles describes
 struct RemoveFilter {
     uint32_t groups = 0;
     int hair_sub = -1;      // -1 every hair item, 0 hairstyles only, 1 hair colours only
@@ -625,12 +626,20 @@ struct RemoveFilter {
     bool match_barber(uint32_t key) const
     {
         AppearanceItem a{};
-        return barber_all || match(key) || (!describe(key, a) && hairstyles());
+        if (barber_all || match(key))
+            return true;
+        if (describe(key, a))
+            return false;
+        // A game item of no table of styles: by its kind in the shops. Without it Jason's beards and make-ups on
+        // Lucia counted as hairstyles, and Remove Mod Hairstyles took them off (2026-12-24).
+        uint32_t kind = 0;
+        int sub = -1;
+        return game_item_kind(key, kind, sub) ? (groups & kind) != 0 : hairstyles();
     }
 };
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false);
 // kept_styles_beard_parts.cpp: stubble, side whiskers and chin hair some game beards bring beside their hair
-std::vector<uint32_t> beard_parts_of(uint32_t item); // of a game beard; empty for everything else
+std::vector<uint32_t> beard_parts_of(uint32_t item); // of a game beard, or of the ones an NPC style is a kit of
 bool is_part_of_a_game_beard(uint32_t kit);
 const ShopItemKind* shop_item_kind(uint32_t item); // the price table's entry of a game item, null: none
 void note_replaced_beard(uint32_t out, uint32_t in);

@@ -36,14 +36,27 @@ std::vector<uint32_t> g_replaced_parts;
 
 } // namespace
 
+// An NPC style can be the hair of such a beard: up to 1.3.1 a load booked E8E55D0E as worn in place of 34AF6B37, the
+// other three kits stayed on. Nothing but that beard brings them, so they go with the style as well.
 std::vector<uint32_t> beard_parts_of(uint32_t item)
 {
     std::vector<uint32_t> parts;
-    if (!is_game_beard(item))
-        return parts;
-    for (uint32_t kit : kits_of_item(item))
-        if (is_beard_part_category(kit_category(kit)))
-            parts.push_back(kit);
+    const auto add_parts_among = [&](const std::vector<uint32_t>& kits) {
+        for (uint32_t kit : kits)
+            if (is_beard_part_category(kit_category(kit)) && std::find(parts.begin(), parts.end(), kit) == parts.end())
+                parts.push_back(kit);
+    };
+    if (is_game_beard(item))
+        add_parts_among(kits_of_item(item));
+    else if (AppearanceItem a{}; is_virtual_item(item) && !is_reset_item(item) && describe(item, a) &&
+                                 a.group == StyleGroup::FacialHair && place_page(a) == kBeardPage)
+        for (const ShopItemKind& kind : kShopItemKinds) {
+            if (kind.kind != PriceKind::FacialHair || !is_game_beard(kind.item))
+                continue;
+            if (const std::vector<uint32_t> kits = kits_of_item(kind.item);
+                std::find(kits.begin(), kits.end(), item) != kits.end())
+                add_parts_among(kits);
+        }
     return parts;
 }
 

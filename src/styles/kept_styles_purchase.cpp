@@ -67,7 +67,7 @@ bool is_of_page(const AppearanceItem& style, int sub)
 {
     if (sub == kBothFacialColours)
         return style.group == StyleGroup::FacialHair && (style.sub_page == 4 || style.sub_page == 6);
-    return sub < 0 || style.sub_page == sub;
+    return sub < 0 || place_page(style) == sub;
 }
 
 } // namespace
@@ -80,8 +80,6 @@ const ShopItemKind* shop_item_kind(uint32_t item)
 }
 
 void set_beard_off_item(uint32_t item) { g_beard_off_item.store(item, std::memory_order_relaxed); }
-
-namespace {
 
 bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
 {
@@ -131,8 +129,6 @@ bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
     return groups != 0;
 }
 
-} // namespace
-
 // An NPC style of that kind.
 bool kept_styles_parts::style_of_kind(uint32_t kit, uint32_t groups, int sub)
 {
@@ -175,7 +171,7 @@ bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups, int sub
 // the kits its outfit names. The character's own face set (base brows, lashes, brow colour and texture) is not part of
 // it: every game make-up names it, so an NPC brow make-up looked at took the base lashes out of the preview with the
 // worn game make-up and the character showed without lashes (2026-12-17).
-std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh = false)
+std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh = false, uint32_t model = 0)
 {
     static SafeMutex m;
     static std::map<std::pair<uint32_t, int>, std::pair<uint64_t, std::vector<uint32_t>>> cache; // by inventory, kind
@@ -196,7 +192,7 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh
     default:
         return {};
     }
-    const uint32_t inventory = inventory_of_lead_or_last(shop_lead_model());
+    const uint32_t inventory = inventory_of_lead_or_last(model ? model : shop_lead_model());
     if (!inventory || !inventory_calls_ready())
         return {};
     const uint64_t now = GetTickCount64();
@@ -230,12 +226,19 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh
 // For the other units: the kits of the game beard the player wears (the studio takes it off with the hair).
 std::vector<uint32_t> worn_game_beard_kits() { return worn_game_kits_of_kind(StyleGroup::FacialHair); }
 
-// The mod's own dressing books the inventory like the game's: a look applied a moment after a game beard was bought
-// took the beard's count again, its kit worn as an NPC style instead (round 24, 06:32:41.418, D34B1C10 -> 24ADB8C0).
-void hide_worn_game_beard_kits_for_own_dressing()
+// Right before any look goes on a lead, the game's or the mod's own: both book the inventory by the look's kits. A look
+// applied a moment after a game beard was bought took the beard's count again, its kit worn as an NPC style instead
+// (round 24, 06:32:41.418, D34B1C10 -> 24ADB8C0), and so did the look a loaded save starts with, where no purchase had
+// named the beard's kits before (2026-12-24, 34AF6B37 -> E8E55D0E). `model` 0: the lead the shop serves.
+void hide_kits_of_worn_game_beard(uint32_t model)
 {
-    worn_game_kits_of_kind(StyleGroup::FacialHair, true);
+    const std::vector<uint32_t> kits = worn_game_kits_of_kind(StyleGroup::FacialHair, true, model);
     note_game_dresses_from_look();
+    static std::atomic<uint32_t> told{0};
+    const auto style = std::find_if(kits.begin(), kits.end(), [](uint32_t kit) { return is_virtual_item(kit); });
+    if (style != kits.end() && told.exchange(*style, std::memory_order_relaxed) != *style)
+        log("a look goes on model %08X, which wears game beard %08X: its kit %08X is no item of its own meanwhile",
+            model, kits[0], *style);
 }
 
 // The shop builds a look for every tile of a list once and puts it on its ped again when the player comes back to the
@@ -382,7 +385,7 @@ EntityHandle style_preview_ped()
 bool put_look_on_preview_ped(EntityHandle ped, const OutfitRequest& request)
 {
     const bool was = g_dressing.exchange(true);
-    hide_worn_game_beard_kits_for_own_dressing();
+    hide_kits_of_worn_game_beard(lead_model_of_ped(ped));
     const bool ok = apply_outfit_request(ped, request);
     g_dressing = was;
     return ok;
@@ -1027,7 +1030,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     if (filled.beard_off && kit != kBeardOffTile) {
         AppearanceItem b{};
         const bool npc_beard = is_virtual_item(kit) && !is_reset_item(kit) && describe(kit, b) &&
-                               b.group == StyleGroup::FacialHair && b.sub_page == 3;
+                               b.group == StyleGroup::FacialHair && place_page(b) == kBeardPage;
         if (npc_beard || std::find(filled.worn_out.begin(), filled.worn_out.end(), kit) != filled.worn_out.end()) {
             g_dressing = true;
             remove_collection_item(coll, kit);
@@ -1132,7 +1135,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             g_dressing = false;
             return;
         } else if (AppearanceItem a{}; is_virtual_item(kit) && !is_reset_item(kit) && describe_layer(kit, a) &&
-                                       (a.group != StyleGroup::FacialHair || a.sub_page == 3)) {
+                                       (a.group != StyleGroup::FacialHair || place_page(a) == kBeardPage)) {
             // An NPC style the player does not wear = the one looked at: the worn game item of its kind stays out.
             bool kept_one = false;
             std::vector<uint32_t> kept;
@@ -1152,7 +1155,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                                     a.group == StyleGroup::Nails;    // fingernails and toenails
                 for (uint32_t k : kept) {
                     AppearanceItem b{};
-                    if (k != kit && describe_layer(k, b) && b.group == a.group && (!by_sub || b.sub_page == a.sub_page))
+                    if (k != kit && describe_layer(k, b) && b.group == a.group &&
+                        (!by_sub || place_page(b) == place_page(a)))
                         filled.worn_out.push_back(k);
                 }
                 if (!filled.worn_out.empty()) {
@@ -1471,9 +1475,9 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
     if (is_reset_item(in))
         return false;
     if (is_virtual_item(in) && describe_layer(in, a)) {
-        if (a.group == StyleGroup::FacialHair && a.sub_page == 3) {
+        if (a.group == StyleGroup::FacialHair && place_page(a) == kBeardPage) {
             groups = group_bit(a.group);
-            sub = 3;
+            sub = kBeardPage;
         } else if (is_of_page(a, kBothFacialColours)) {
             groups = group_bit(a.group);
             sub = kBothFacialColours; // but for the kept colour worn beside it (stays_beside_bought_colour)
@@ -1889,6 +1893,8 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     // the lead the purchase was for: the player, or the one standing by whom the shop served
     const uint32_t model = lead_model_of_ped({ped_lo, ped_hi});
+    if (is_lead_model(model))
+        hide_kits_of_worn_game_beard(model);
     if (!model || model != g_record_model.load(std::memory_order_relaxed))
         return;
     uint32_t in = 0;
