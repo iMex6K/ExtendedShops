@@ -1221,6 +1221,7 @@ private:
 extern GarmentScan g_bought_look_scan; // of a garment bought at a rack: what it may have replaced
 extern GarmentScan g_save_scan;        // after a load: the NPC garments the save's inventory wears
 void garment_scans_tick();             // script thread, not while a look of the mod loads
+void keep_owned_masks_loaded();        // kept_styles_owned_masks.cpp; script thread
 struct WearMark {
     uint32_t kit = 0, model = 0;
     uint64_t due_ms = 0;

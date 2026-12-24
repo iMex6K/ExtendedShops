@@ -26,6 +26,15 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     all styles of the mod once.</i></sub>
     </details>
   - Fixed nails meant for Lucia staying on Jason's hands
+  - <details><summary>Fixed a dark layer staying on the face after a beard was changed or removed</summary>
+    <sub><i>Some of the game's beards bring stubble, side whiskers or chin hair of their own. They now go with the
+    beard.</i></sub>
+    </details>
+  - Fixed one of the game's beards turning into an NPC beard after a load
+  - Fixed a bought beard being lost when an NPC moustache was worn, and the other way round
+  - Fixed Remove Mod Hairstyles taking beards and make-up off, also when it was only looked at
+  - Fixed Clean Shaven missing while one of the game's beards is worn
+  - Fixed the Remove Polish button missing on NPC nails
 - **Clothing Stores**
   - <details><summary>Fixed a crash some seconds after putting on an NPC mask</summary>
     <sub><i>158 of the NPC masks could cause it.</i></sub>
