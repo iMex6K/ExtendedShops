@@ -289,6 +289,7 @@ struct Renewal {
     TileWithoutKit tile;
     EntityHandle ped{};
     OutfitRequest request{};
+    uint64_t since_ms = 0;
 };
 Renewal g_renewal;
 
@@ -347,14 +348,34 @@ void forget_tile_look(uint32_t coll)
                 tiles.end());
 }
 
+// The player went on to another tile, or the look does not load: it is not put on
+void leave_renewal()
+{
+    const Renewal& r = g_renewal;
+    if (r.tile.coll && !outfit_request_loaded(r.request))
+        npc_look_left_loading(r.request.lo, static_cast<uint32_t>(r.request.hi), hair_variant_chosen(r.tile.kit));
+    g_renewal = {};
+}
+
 // The renewal under way: true while it still waits for the look to load
-bool finish_renewal()
+bool finish_renewal(uint32_t focused)
 {
     Renewal& r = g_renewal;
     if (!r.tile.coll)
         return false;
-    if (!outfit_request_loaded(r.request) && GetTickCount64() - r.tile.since_ms < kGiveUpMs)
-        return true;
+    if (focused && !same_tile(r.tile.kit, focused)) {
+        leave_renewal();
+        return false;
+    }
+    if (!outfit_request_loaded(r.request)) {
+        npc_outfit_wanted(hair_variant_chosen(r.tile.kit)); // the look needs it until it is loaded
+        if (GetTickCount64() - r.since_ms < kGiveUpMs)
+            return true;
+        log("shop look %08X of tile %08X did not load within a minute: left alone", r.tile.coll, r.tile.kit);
+        forget_tile_look(r.tile.coll);
+        leave_renewal();
+        return false;
+    }
     const bool ok = put_look_on_preview_ped(r.ped, r.request);
     log("shop look %08X of tile %08X was put on before the tile's kit was loaded: on again after %.1f s%s", r.tile.coll,
         r.tile.kit, double(GetTickCount64() - r.tile.since_ms) / 1000.0, ok ? "" : " (the game refused it)");
@@ -536,7 +557,7 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
         return;
     if (!shop_menu_open() || g_in_loading) {
         g_tiles_without_kit.clear();
-        g_renewal = {};
+        leave_renewal();
         g_shown_coll = 0;
         clear_busy(kBusyKey);
         return;
@@ -546,9 +567,9 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
     tiles.erase(std::remove_if(tiles.begin(), tiles.end(),
                                [&](const TileWithoutKit& t) { return now - t.since_ms > kGiveUpMs; }),
                 tiles.end());
-    if (finish_renewal())
-        return;
     const uint32_t focused = player.valid() ? focused_tile(host, player) : 0;
+    if (finish_renewal(focused))
+        return;
     const TileWithoutKit* t = shown_tile_without_kit(focused);
     if (!t) {
         clear_busy(kBusyKey);
@@ -572,8 +593,8 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
         forget_tile_look(tile.coll);
         return;
     }
-    g_renewal = {tile, ped, request};
-    finish_renewal();
+    g_renewal = {tile, ped, request, now};
+    finish_renewal(focused);
 }
 
 namespace {

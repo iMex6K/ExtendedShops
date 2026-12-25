@@ -149,6 +149,7 @@ bool release_request(const Request& r)
 struct Leaving {
     Request request{};
     uint64_t since_ms = 0;
+    uint32_t look_kit = 0; // a shop's look (its own once loaded): the NPC style in it that it needs to get there
 };
 std::vector<Leaving> g_leaving;
 
@@ -161,6 +162,12 @@ void give_back_loaded_ones(uint64_t now_ms, void (*log)(const std::string&))
     size_t given = 0;
     for (auto it = g_leaving.begin(); it != g_leaving.end() && given < kMostPerTick;) {
         const bool loaded = outfit_request_loaded(OutfitRequest{it->request.lo, it->request.hi});
+        if (it->look_kit && loaded) {
+            it = g_leaving.erase(it);
+            continue;
+        }
+        if (it->look_kit)
+            npc_outfit_wanted(it->look_kit);
         if (!loaded && now_ms - it->since_ms < kNeverComesMs) {
             ++it;
             continue;
@@ -282,6 +289,11 @@ void npc_outfit_wanted_first(uint32_t kit)
 
 void set_npc_tiles_always(bool on) { g_tiles_always.store(on, std::memory_order_relaxed); }
 bool npc_tiles_always() { return g_tiles_always.load(std::memory_order_relaxed); }
+void npc_look_left_loading(uint64_t lo, uint32_t hi, uint32_t kit)
+{
+    g_leaving.push_back({Request{lo, hi}, GetTickCount64(), kit});
+}
+
 bool npc_kit_has_model(uint32_t kit) { return model_of_kit(kit) != SIZE_MAX; }
 
 bool npc_outfits_loaded(size_t* styles)
