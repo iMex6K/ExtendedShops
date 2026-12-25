@@ -937,6 +937,8 @@ bool leave_worn_hair_out(uint32_t coll, uint32_t kit, const FilledCollection& fi
     return is_other;
 }
 
+} // namespace
+
 // The kept styles that belong into a look of `model`: those the inventory still holds, none with the switch off.
 std::vector<uint32_t> kept_styles_for_look(uint32_t model)
 {
@@ -951,7 +953,6 @@ std::vector<uint32_t> kept_styles_for_look(uint32_t model)
     filter_by_last_check(model, kits);
     return kits;
 }
-} // namespace
 
 namespace {
 // g_filled_mutex held. One by one: with all of them forgotten at once, the tiles already seen no longer had a look the
@@ -1339,7 +1340,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         g_dressing = true;
         size_t kind_out = 0;
         for (uint32_t kept : kits) {
-            if (kept == kit)
+            if (kept == kit || (filled.mask && is_piercing(kept)))
                 continue;
             // What this look already left out stays out: the worn style of the kind looked at (worn_out) or of the
             // game item / remove tile in it (kind_tile). Every later kit the game put into the look (brows, lashes,
@@ -1571,8 +1572,6 @@ bool stays_beside_bought_colour(uint32_t model, uint32_t bought, uint32_t kit)
 std::atomic<uint32_t> g_clean_in{0};
 
 namespace {
-void forget_in_remove_previews(const std::vector<uint32_t>& replaced);
-
 // An NPC hairstyle or beard the inventory still holds as worn while no list of the mod knows it (left by an older
 // build): the game's dressing right after a purchase put it on again and the beard just bought was gone, paid and
 // count 0 (round 16, 2026-12-18 14:48:31: 9CE0FB76 worn in Jason's inventory, not kept). A replaced style of these
@@ -2616,7 +2615,10 @@ void keep_only_what_previews_took_in_visit()
     g_preview_tile = 0;
 }
 
-// A purchase replaced what a remove tile's preview had taken off: it does not go into the next remove tile's look again
+// A purchase replaced what a remove tile's preview had taken off, or a remove tile was bought for it: it does not go
+// into the next remove tile's look again, nor back on as the shop closes
+} // namespace
+
 void forget_in_remove_previews(const std::vector<uint32_t>& replaced)
 {
     const auto is_replaced = [&](uint32_t kit) {
@@ -2626,6 +2628,8 @@ void forget_in_remove_previews(const std::vector<uint32_t>& replaced)
     std::erase_if(g_preview_off, is_replaced);
     std::erase_if(g_preview_off_in_visit, is_replaced);
 }
+
+namespace {
 
 void forget_preview_off()
 {

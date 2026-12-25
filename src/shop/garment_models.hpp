@@ -26,8 +26,4 @@ void hold_garment_models(EntityHandle lead, const std::vector<uint32_t>& kits);
 bool garment_models_ready(uint32_t kit);
 void release_garment_models(); // the rack closed
 
-// The models of just these garments stay loaded for as long as they are named here (an empty list gives all back).
-// Script thread; starts at most one load per call.
-void keep_garment_models(const std::vector<uint32_t>& kits);
-
 } // namespace extshops

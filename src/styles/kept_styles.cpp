@@ -946,7 +946,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
     garment_scans_tick();
     tick_step("mod API");
     mod_api_tick();
-    keep_owned_masks_loaded();
     tick_step("copies");
     copies_tick();
     tick_step("kit templates");

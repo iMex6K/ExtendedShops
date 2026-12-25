@@ -329,6 +329,14 @@ std::vector<uint32_t> garments_worn_another_way(EntityHandle ped, uint32_t model
                                                 const std::vector<uint32_t>& garments);
 // insert_kit for a kit of the lead's look: a garment goes in the way it was worn, else the way the stores put it on.
 bool insert_as_worn(uint32_t coll, uint32_t model, uint32_t kit);
+// kept_styles_masks.cpp: the game leaves one of the two off where a look holds a mask that covers the ears and a
+// piercing set or an ear lobe piercing: the one put in first.
+bool is_piercing(uint32_t kit);
+bool is_piercing_under_masks(uint32_t kit);
+uint32_t worn_mask(const std::vector<uint32_t>& on); // 0 for none
+bool look_holds_a_mask(uint32_t coll, const std::vector<uint32_t>& items);
+// A mask the lead wears goes into the look `coll` again, behind the piercings just put in
+void put_worn_mask_in_last(uint32_t coll, uint32_t model, const std::vector<uint32_t>& on);
 // kept_styles_garments_off.cpp: a few seconds after a dressing `off` must be off, once `put_on` is on. `give_back`: what
 // did not come on leaves nobody bare, `off` goes on again there.
 void check_garments_after_look(uint32_t model, const std::vector<uint32_t>& off, const std::vector<uint32_t>& put_on,
@@ -512,6 +520,7 @@ struct FilledCollection {
     uint8_t tile_face = 0;                 // Lashes (1) and brows (2) the game make-up in the look brings
     int inserts = 0;                       // Style kits put in so far (the first is the one looked at)
     std::vector<uint32_t> worn_out;        // Kits of the worn game item an NPC style looked at replaces
+    uint32_t mask = 0;                     // a mask is in: kept piercings went in before it
     bool beard_off = false;                // The look of the Clean Shaven tile: no beard goes in
     uint32_t held_tile = 0;                // A booked remove tile put in first: a pick only if more tiles follow
     uint64_t filled_ms = 0;                // when the game last put a kit into it
@@ -524,6 +533,8 @@ struct FilledCollection {
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
+std::vector<uint32_t> kept_styles_for_look(uint32_t model); // those the inventory still holds, none with the switch off
+void forget_in_remove_previews(const std::vector<uint32_t>& replaced);
 void forget_shop_looks(const char* why); // at a loading screen and at a character switch
 extern SafeMutex g_removed_mutex;
 extern std::unordered_set<uint32_t> g_removed_in_shop;
@@ -1221,7 +1232,6 @@ private:
 extern GarmentScan g_bought_look_scan; // of a garment bought at a rack: what it may have replaced
 extern GarmentScan g_save_scan;        // after a load: the NPC garments the save's inventory wears
 void garment_scans_tick();             // script thread, not while a look of the mod loads
-void keep_owned_masks_loaded();        // kept_styles_owned_masks.cpp; script thread
 struct WearMark {
     uint32_t kit = 0, model = 0;
     uint64_t due_ms = 0;

@@ -638,6 +638,7 @@ void give_back_what_the_last_copy_held(void (*log)(const std::string&))
 constexpr size_t kMostGarmentHolders = 20;
 constexpr uint64_t kGarmentHolderKeepMs = 20000;
 
+constexpr uint64_t kAskAgainMs = 2000; // a garment's outfit the game did not take
 constexpr uint32_t kNoJump = 0xFFFFFFFFu;
 
 struct GarmentHold {
@@ -703,6 +704,15 @@ void remember_outfit_of(const GarmentHold& h)
         g_outfit_of_garment.emplace_back(h.kit, h.search.outfit);
 }
 
+// An outfit given back and asked for within one tick can stop the game (its own trap at +0xB46F7C, below this request; a
+// player's session ended there again and again, 2026-12-25): the next ask comes a moment later.
+void ask_a_moment_later(GarmentHold& h, uint64_t now_ms)
+{
+    constexpr uint64_t kAgainAfterMs = 250;
+    h.asks = 1;
+    h.asked_ms = now_ms - (kAskAgainMs - kAgainAfterMs);
+}
+
 // A loaded save empties the kit store while the mod still holds its requests: a garment that had come is gone then, and
 // its outfit has to be asked for anew (2026-12-22: after a load every third NPC garment on a rack had no preview). One
 // holder per tick: many outfits given back at once stopped the game (dev.4252).
@@ -717,7 +727,7 @@ void ask_again_for_a_garment_that_left(std::vector<GarmentHold>& holds, uint64_t
         release_request(h.request);
         h.held = h.found = h.came = h.models_told = false;
         h.search.start(h.search.outfit);
-        h.asks = 0;
+        ask_a_moment_later(h, now_ms);
         if (log) {
             char line[140];
             std::snprintf(line, sizeof line,
@@ -748,7 +758,7 @@ void look_again_for_a_garment_not_found(std::vector<GarmentHold>& holds, uint64_
         release_request(h.request);
         h.held = h.found = h.models_told = false;
         h.search.next_round();
-        h.asks = 0;
+        ask_a_moment_later(h, now_ms);
         if (log && h.search.rounds <= 4) {
             char line[160];
             std::snprintf(line, sizeof line,
@@ -810,7 +820,7 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
                 h.found = true; // none brought it: the outfit held last stays until the next round
             }
         }
-        if (h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < 2000))
+        if (h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < kAskAgainMs))
             continue;
         h.asked_ms = now_ms;
         ++h.asks;

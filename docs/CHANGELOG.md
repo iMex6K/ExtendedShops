@@ -35,13 +35,17 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed Remove Mod Hairstyles taking beards and make-up off, also when it was only looked at
   - Fixed Clean Shaven missing while one of the game's beards is worn
   - Fixed the Remove Polish button missing on NPC nails
+  - Fixed Remove Mod Piercings putting the piercings back on when the studio closes
 - **Clothing Stores**
   - <details><summary>Fixed a crash some seconds after putting on an NPC mask</summary>
     <sub><i>158 of the NPC masks could cause it.</i></sub>
     </details>
+  - Fixed some NPC masks not going on in the item wheel while an NPC ear piercing is worn
   - <details><summary>Fixed NPC clothing that was invisible or without its colours</summary>
     <sub><i>For example Lucia's Hiking Sneakers, and many T-shirts, polo shirts and brogues.</i></sub>
     </details>
+- **Stability**
+  - Fixed a loading screen that never ended after many NPC styles had been looked at
 
 ## [1.3.1] - 2026-12-24
 

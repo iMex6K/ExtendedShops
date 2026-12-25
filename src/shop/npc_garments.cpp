@@ -491,7 +491,7 @@ uint8_t dressed_regions(uint16_t kind)
 
 bool is_footwear(uint32_t kit) { return dressed_regions(garment_kind(kit)) == kFeet; }
 
-bool is_npc_mask(uint32_t kit) { return is_npc_garment(kit) && kind_starts_with(garment_kind(kit), {"mask", "wrap"}); }
+bool is_mask(uint32_t kit) { return kind_starts_with(garment_kind(kit), {"mask", "wrap"}); }
 
 namespace {
 uint8_t half_dressed_regions(uint16_t kind)

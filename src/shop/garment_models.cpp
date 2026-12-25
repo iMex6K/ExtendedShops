@@ -40,16 +40,13 @@ void give_back(const GarmentLook& look)
         release_outfit_collection(look.coll);
 }
 
-std::vector<GarmentLook> g_kept_looks; // script thread: see keep_garment_models
-
-// `lead`: whose look the garment goes into; none: a look of the garment alone.
 GarmentLook load_look_with(EntityHandle lead, uint32_t kit, uint64_t now)
 {
     GarmentLook look{kit, request_outfit_collection(), {}, now, now};
     if (!look.coll)
         return look;
     const bool marked = mark_own_collection_calls(true);
-    bool ok = !lead.valid() || copy_ped_to_collection(lead, look.coll);
+    bool ok = copy_ped_to_collection(lead, look.coll);
     if (ok) {
         remove_collection_item(look.coll, kit); // worn already: put in a second time it was refused (052AE6B1)
         ok = insert_kit(look.coll, kit) && load_outfit_collection(look.coll);
@@ -124,29 +121,6 @@ bool garment_models_ready(uint32_t kit)
     const auto it =
         std::find_if(g_looks.begin(), g_looks.end(), [&](const GarmentLook& look) { return look.kit == kit; });
     return it != g_looks.end() && is_ready(*it);
-}
-
-void keep_garment_models(const std::vector<uint32_t>& kits)
-{
-    std::erase_if(g_kept_looks, [&](const GarmentLook& look) {
-        const bool goes = std::find(kits.begin(), kits.end(), look.kit) == kits.end();
-        if (goes)
-            give_back(look);
-        return goes;
-    });
-    const uint64_t now = GetTickCount64();
-    bool started = false;
-    for (const uint32_t kit : kits) {
-        auto it = std::find_if(g_kept_looks.begin(), g_kept_looks.end(),
-                               [&](const GarmentLook& look) { return look.kit == kit; });
-        if (it == g_kept_looks.end())
-            it = g_kept_looks.insert(g_kept_looks.end(), GarmentLook{kit});
-        if (!it->coll && !started && now - it->made_ms >= kAskAgainMs && kit_in_store_now(kit)) {
-            *it = load_look_with({}, kit, now);
-            started = true;
-        }
-        is_ready(*it);
-    }
 }
 
 void release_garment_models()

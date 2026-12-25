@@ -1027,6 +1027,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     for (uint32_t kit : g_take_off)
         take_style_off_ped(ped, kit);
     note_just_taken_off(model, g_take_off);
+    // Piercings and grills stay owned: the shop's exit took them for styles a tile only looked at had taken off
+    forget_in_remove_previews(g_take_off);
     {
         // A removed style is no longer one the shop previews, however lately it was bought.
         std::lock_guard<SafeMutex> g(g_preview_mutex);

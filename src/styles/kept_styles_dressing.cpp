@@ -1273,6 +1273,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 put_on_list += k;
             }
         }
+        if (put_on && ped_read)
+            put_worn_mask_in_last(coll, model, on_ped);
     }
     // A style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
     // kits leave the look in this same load. base_face_tick did it afterwards, at most 3 times in 2 minutes: a few
@@ -1351,7 +1353,10 @@ std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model)
     std::vector<uint32_t> missing;
     if (kits.empty() || !ped_worn_kits(ped, on, parts))
         return missing;
+    const bool masked = worn_mask(on) != 0;
     for (uint32_t kit : kits) {
+        if (masked && is_piercing_under_masks(kit)) // off for as long as the mask covers it
+            continue;
         if (std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end())
             continue;
         if (std::find(on.begin(), on.end(), kit) == on.end() &&
