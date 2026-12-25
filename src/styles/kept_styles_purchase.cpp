@@ -584,8 +584,10 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
     clear_busy(kBusyKey);
     const TileWithoutKit tile = *t;
     const EntityHandle ped = tile.coll == g_shown_coll && g_shown_ped.valid() ? g_shown_ped : shown_shop_ped();
-    const OutfitRequest request = ped.valid() ? outfit_request(tile.coll) : OutfitRequest{};
-    if (request.lo == 0 && request.hi == 0) {
+    // Asked of a look that was not loaded, the game names no request (0, FF......), and the notice stayed for a minute
+    const OutfitRequest request =
+        ped.valid() && load_outfit_collection(tile.coll) ? outfit_request(tile.coll) : OutfitRequest{};
+    if (request.lo == 0) {
         // 1.2.2-dev.672 (12:44: the notice stayed on the next tile): the shop builds its looks anew as the
         // focus moves, so an old one can be gone; waiting for it kept the notice up
         log("dev: shop look %08X of tile %08X: kit in, the look itself is gone (ped %s): left to the shop", tile.coll,
