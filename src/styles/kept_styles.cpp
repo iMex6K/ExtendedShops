@@ -417,7 +417,7 @@ int g_mark_pass = 0;
 
 bool g_mark_only = false; // the mark comes after the mod's own dressing, not a purchase: nothing is used up
 
-WearMark g_wear_mark; // a bought NPC piercing or grill still to be marked worn (guarded by g_mutex)
+WearMark g_wear_mark; // a bought NPC piercing or grill, or a game beard, still to be marked worn (guarded by g_mutex)
 
 std::vector<uint32_t> g_use_up; // NPC styles a purchase replaced (guarded by g_mutex)
 

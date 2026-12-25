@@ -388,6 +388,7 @@ void renew_own_face_after_remove(EntityHandle ped); // kept_styles_character_ste
 void note_just_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
 void take_style_off_ped(EntityHandle ped, uint32_t item);
 std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model);
+std::vector<uint32_t> kits_of_worn_game_items(uint32_t model); // beard, make-up, nails, grill and their kits
 bool style_on_ped(EntityHandle ped, uint32_t style);
 void face_camera(const vise::Host& host, EntityHandle ped);
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model);

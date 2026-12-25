@@ -1404,6 +1404,14 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
         if (is_on)
             worn.push_back(kit);
     }
+    // An NPC style taken off once can be a kit of a game beard bought since: it is that beard's now, and taking it off
+    // took the beard along (2026-12-25, 7BF39BA2 of 078C943A went 19 s after the purchase).
+    if (!worn.empty()) {
+        const std::vector<uint32_t> of_game_items = kits_of_worn_game_items(model);
+        std::erase_if(worn, [&](uint32_t kit) {
+            return std::find(of_game_items.begin(), of_game_items.end(), kit) != of_game_items.end();
+        });
+    }
     return worn;
 }
 
