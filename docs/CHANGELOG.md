@@ -49,6 +49,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
 - **Stability**
   - Fixed a possible crash shortly after loading a save with NPC clothing on
+- **Other Mods**
+  - Fixed clothing that other mods add through VISE 0.9.9 and newer not being for sale beside ExtendedShops
 
 ## [1.3.1] - 2026-12-24
 
