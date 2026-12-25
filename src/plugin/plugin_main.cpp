@@ -799,11 +799,13 @@ void VISE_CALL on_tick(void*, double dt)
     if (npc_styles)
         extshops::hair_variants_tick(vise::Host(g_host));
     extshops::tick_step("store checks, logo");
-    note_unlisted_hair_nearby(npc_styles, dt);
+    // both checks only tell the makers which styles are missing: not on a player's time
+    const bool research = npc_styles && s.developer;
+    note_unlisted_hair_nearby(research, dt);
     extshops::tick_step("shop list coverage");
     write_shop_list_coverage(s, dt);
     extshops::tick_step("load path check");
-    check_load_paths(npc_styles, dt);
+    check_load_paths(research, dt);
     extshops::tick_step("logo");
     load_logo_once_in_game(s, dt);
     watch_logo(s, dt);
