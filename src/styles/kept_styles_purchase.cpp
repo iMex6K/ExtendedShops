@@ -1967,8 +1967,6 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     // the lead the purchase was for: the player, or the one standing by whom the shop served
     const uint32_t model = lead_model_of_ped({ped_lo, ped_hi});
-    if (g_in_loading)
-        hide_game_beard_kits_for_the_load();
     if (is_lead_model(model))
         hide_kits_of_worn_game_beard(model);
     if (!model || model != g_record_model.load(std::memory_order_relaxed))

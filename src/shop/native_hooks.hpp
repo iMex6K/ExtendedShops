@@ -55,7 +55,7 @@ void remove_hooks();
 void set_kits_of_worn_game_items(Lead lead, const std::vector<uint32_t>& kits);
 // The game is about to dress a ped from a look (INVENTORY::_ADD_INVENTORY_ITEM_TO_PED).
 void note_game_dresses_from_look();
-// A loaded save's look goes on a lead: `kits` are no items until the loading screen is over (note_load_over).
+// A save is loading: the game books no item for `kits` out of its look until the loading screen is over (note_load_over).
 void note_load_dresses(const std::vector<uint32_t>& kits);
 void note_load_over();
 // Game items whose camera an NPC tattoo of the studio's current row can borrow (tattoo_camera.cpp).

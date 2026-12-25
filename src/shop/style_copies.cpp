@@ -68,9 +68,13 @@ constexpr KitOfGameItem kKitsOfGameItems[] = {
     {0x9CE0FB76u, 0x013D77F8u}, // Pencil Mustache
 };
 
-// NPC styles that are one kit of several a beard of the game's puts on: sold as they are.
+// NPC styles that are one kit of several a beard of the game's puts on (E8E55D0E of Unkempt Full Beard 34AF6B37):
+// sold as they are. Found by asking the game for the kits of every shop beard (kits_of_item, 2026-12-25).
 constexpr uint32_t kNpcStylesInGameBeards[] = {
-    0xE8E55D0Eu, // Unkempt Full Beard 34AF6B37
+    0x046EB6DAu, 0x1F9F4954u, 0x223F669Eu, 0x282CF3DFu, 0x29CC4614u, 0x2BAEF245u, 0x3AFA90D1u, 0x54C2F03Cu,
+    0x6527AF78u, 0x6BFBDC1Au, 0x6CE0DDAAu, 0x6F454FAFu, 0x77C1F232u, 0x7B5B5658u, 0x8580B9D6u, 0x8591FFC8u,
+    0x9690EA0Fu, 0xA2793F3Au, 0xAEA95CF0u, 0xB7B070C5u, 0xBB2786A7u, 0xBD527351u, 0xC845A4DFu, 0xCA49803Au,
+    0xD4D4A60Cu, 0xE771B938u, 0xE8E55D0Eu, 0xEAC6DD23u, 0xEC4BD2DEu, 0xF7CA2B30u,
 };
 
 } // namespace
