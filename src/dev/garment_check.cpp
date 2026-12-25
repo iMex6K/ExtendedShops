@@ -10,6 +10,7 @@
 
 #include "dev/dev_triggers.hpp"
 #include "game/log.hpp"
+#include "generated/virtual_styles.hpp"
 #include "game/mod_files.hpp"
 #include "shop/garment_models.hpp"
 #include "shop/npc_garments.hpp"
@@ -20,6 +21,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -47,16 +50,20 @@ double g_since_check = 0.0;
 
 void say(const std::string& text) { log_debug(LogArea::Dev, "dev: garment check: " + text); }
 
-// `only`: the garments the file names (hex), if any.
+// `only`: the garments or styles the file names (hex), or every NPC style of the style shops for the word "styles".
 bool take_request(std::vector<uint32_t>& only)
 {
     const std::wstring path = mod_folder() + L"garment_check.request";
     FILE* const f = _wfopen(path.c_str(), L"r");
     if (!f)
         return false;
-    unsigned kit = 0;
-    while (std::fscanf(f, "%x", &kit) == 1)
-        only.push_back(kit);
+    char word[16] = {};
+    while (std::fscanf(f, "%15s", word) == 1)
+        if (std::strcmp(word, "styles") == 0)
+            for (const AppearanceItem& style : kVirtualStyleKits)
+                only.push_back(style.hash);
+        else if (const auto kit = static_cast<uint32_t>(std::strtoul(word, nullptr, 16)))
+            only.push_back(kit);
     std::fclose(f);
     DeleteFileW(path.c_str());
     return true;
@@ -77,7 +84,8 @@ void start(int body, const std::vector<uint32_t>& only)
     }
     std::reverse(g_left.begin(), g_left.end());
     g_running = true;
-    say(std::to_string(g_left.size()) + " garments of the " + (body == 2 ? "male" : "female") + " body to load");
+    say(std::to_string(g_left.size()) + (only.empty() ? " garments of the " : " named kits on the ") +
+        (body == 2 ? "male" : "female") + " body to load");
 }
 
 void tell_not_loaded(uint32_t kit)
@@ -134,7 +142,10 @@ void garment_check_tick(EntityHandle lead, bool lead_is_male, double dt)
     std::vector<uint32_t> kits;
     for (const Asked& a : g_asked) {
         kits.push_back(a.kit);
-        npc_garment_holder_wanted(garment_holder_model(a.kit), a.kit, false);
+        if (is_npc_garment(a.kit))
+            npc_garment_holder_wanted(garment_holder_model(a.kit), a.kit, false);
+        else
+            npc_outfit_wanted(a.kit);
     }
     hold_garment_models(lead, kits);
     if (!g_asked.empty())
