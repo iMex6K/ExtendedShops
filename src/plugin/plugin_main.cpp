@@ -1398,7 +1398,7 @@ void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings
     for (size_t at = 0; (at = switches.find(" = ", at)) != std::string::npos;)
         switches.replace(at, 3, "=");
     std::replace(switches.begin(), switches.end(), '\n', ' ');
-    const extshops::LogSettings ls = extshops::log_settings_from_ini(g_ini, s.developer);
+    const extshops::LogSettings ls = extshops::log_settings_from_ini(g_ini, s.developer, s.debug_log);
     extshops::log_header({
         {"mod", std::string("ExtendedShops ") + kVersion + (g_hot_reloaded ? " (hot reload)" : "")},
         {"runner", extshops::narrow(exe)},
@@ -1465,7 +1465,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::wide_trace_configure(g_dir);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
-    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer));
+    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer, s.debug_log));
     extshops::g_dev_triggers = s.developer;
     load_language();
     g_rules.set_logger(&log_shop);

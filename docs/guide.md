@@ -988,6 +988,7 @@ means off. Changes to the file apply from the next game start.
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
 | `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens) |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
+| `debug_log` | 0 | 1: every part of the mod writes its own log, for a bug report. 0: only the start, warnings, errors, updates and the install check (Help > Debug logs) |
 | `developer` | 0 | For development: extra log lines and a menu action that writes data for the generators in `tools/` |
 | `groups` | all | Kinds of styles the mod adds to the shops: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
 
@@ -1106,14 +1107,14 @@ start and not deleted. To open the folder, use **Help > Open the mod folder** in
 </p>
 
 `ExtendedShops.log` holds the header (version, runner, game, character, settings), the core and every warning and
-error of all parts. Each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
+error of all parts. With **Debug logs** on (page **Help**, ini `debug_log`), each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
 `update`, `dev`, `reload` (hot reloads) and `install` (the install check). `logs\summary.txt` counts the lines and
 codes of each session and states how the session ended. It is written when the game closes, one second after each
 warning or error, and at a crash, including the place of the crash. If a crash could not be recorded, it is noted at
 the next start.
 
 Every line has the same columns: `time | level | area | code | text | key=value`. Levels are `ERROR`, `WARN`, `INFO`
-(always written) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
+(the core, `update` and `install` always, the other parts with `debug_log=1`) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
 `CONV-E01`; [the log codes](notes/log-codes.md) list them with their meaning and likely cause. The same line many
 times in a row is written once, followed by `same as above xN`. Old logs are archived: a full file (4 MB for
 `ExtendedShops.log`, 2 MB for a part) goes to `logs\archive\`, the last session's files are kept as `.previous.log`

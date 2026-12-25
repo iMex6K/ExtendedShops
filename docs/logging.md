@@ -56,7 +56,7 @@ or the name of a native the mod answers for). A native called through VISE shows
 |---|---|
 | `ERROR` | always: a feature does not work |
 | `WARN` | always: something went wrong, the mod went on |
-| `INFO` | always (ini `[Log] level=warn` or `error` leaves them out) |
+| `INFO` | `core`, `update` and `install` always, the other parts only with `debug_log=1` (menu: Help > Debug logs) or `developer=1` (ini `[Log] level=warn` or `error` leaves them out) |
 | `DEBUG` | only with `developer=1`, for the parts in `[Log] debug_areas` (default `all`) |
 | `TRACE` | only with `developer=1`, for the parts in `[Log] trace_areas` (default none) |
 

@@ -1053,6 +1053,23 @@ void log_files_split_rotate_and_summarise()
     CHECK(!exists(dir + L"ExtendedShops.previous.log"));
 }
 
+void the_areas_logs_stay_quiet_without_debug_log()
+{
+    const std::wstring ini = temp_folder() + L"no_such.ini";
+    log_set_levels(log_settings_from_ini(ini, false, false));
+    CHECK(!log_wants(LogLevel::Info, LogArea::Styles));
+    CHECK(log_wants(LogLevel::Warn, LogArea::Styles));
+    CHECK(log_wants(LogLevel::Info, LogArea::Core));
+    CHECK(log_wants(LogLevel::Info, LogArea::Update));
+    log_set_levels(log_settings_from_ini(ini, false, true));
+    CHECK(log_wants(LogLevel::Info, LogArea::Styles));
+    CHECK(!log_wants(LogLevel::Debug, LogArea::Styles)); // research lines stay with developer=1
+    log_set_levels(log_settings_from_ini(ini, true, false));
+    CHECK(log_wants(LogLevel::Info, LogArea::Styles));
+    CHECK(log_wants(LogLevel::Debug, LogArea::Styles));
+    log_set_levels(LogSettings{});
+}
+
 void list_line_reads_words_numbers_and_the_rest()
 {
     ListLine copy("copy 89ABCDEF01234567 00000000deadbeef 2 converted\\hair a_lod1.strands\r\n");
@@ -3226,6 +3243,7 @@ int main()
     pause_row_copies_are_known_by_name();
     hook_count_stub_counts_and_passes_on();
     log_files_split_rotate_and_summarise();
+    the_areas_logs_stay_quiet_without_debug_log();
     versions_are_ordered_by_semver();
     list_line_reads_words_numbers_and_the_rest();
     release_answer_names_the_setup_and_its_hash();

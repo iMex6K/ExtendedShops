@@ -28,7 +28,7 @@ namespace es_plugin {
 void apply_settings(const extshops::RuleSettings& s)
 {
     g_rules.configure(s);
-    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer));
+    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer, s.debug_log));
     extshops::g_dev_triggers = s.developer;
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
@@ -945,6 +945,9 @@ void reset_to_recommended()
     ini_write(L"ExtendedShops", L"notice_corner", L"0");
     choose_language("auto");
     set_menu_sound_level(2);
+    auto without_debug_log = g_rules.settings();
+    without_debug_log.debug_log = false;
+    apply_settings(without_debug_log);
     ini_write(L"ExtendedShops", L"menu_shade", L"1");
     extshops::gui_set_shade(1);
     set_update_mode(1);
