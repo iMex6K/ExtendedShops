@@ -10,6 +10,8 @@
 // beard off or changes it asks here for these parts; nothing looks for them at any other time.
 #include "styles/kept_styles_internal.hpp"
 
+#include "shop/style_copies.hpp"
+
 #include <algorithm>
 
 namespace extshops {
@@ -107,6 +109,21 @@ void take_beard_parts_off(EntityHandle ped, uint32_t model, const std::vector<ui
             remove_collection_item(stored, kit);
     }
     g_dressing = was;
+}
+
+// Not one a lead has bought as the NPC style it is as well: that one is an item of its own.
+void hide_game_beard_kits_for_the_load()
+{
+    std::vector<uint32_t> kits = npc_styles_in_game_beards();
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        std::erase_if(kits, [](uint32_t kit) {
+            return std::any_of(g_kept.begin(), g_kept.end(), [&](const auto& lead) {
+                return std::find(lead.second.begin(), lead.second.end(), kit) != lead.second.end();
+            });
+        });
+    }
+    note_load_dresses(kits);
 }
 
 } // namespace extshops

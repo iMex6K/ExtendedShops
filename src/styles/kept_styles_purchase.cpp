@@ -248,7 +248,7 @@ std::vector<uint32_t> worn_game_beard_kits() { return worn_game_kits_of_kind(Sty
 void hide_kits_of_worn_game_beard(uint32_t model)
 {
     const std::vector<uint32_t> kits = worn_game_kits_of_kind(StyleGroup::FacialHair, true, model);
-    note_game_dresses_from_look(g_in_loading);
+    note_game_dresses_from_look();
     static std::atomic<uint32_t> told[2]{};
     const auto style = std::find_if(kits.begin(), kits.end(), [](uint32_t kit) { return is_virtual_item(kit); });
     if (style != kits.end() && told[model == kLuciaModel ? 1 : 0].exchange(*style, std::memory_order_relaxed) != *style)
@@ -1944,13 +1944,10 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     // the lead the purchase was for: the player, or the one standing by whom the shop served
     const uint32_t model = lead_model_of_ped({ped_lo, ped_hi});
-    if (is_lead_model(model)) {
+    if (g_in_loading)
+        hide_game_beard_kits_for_the_load();
+    if (is_lead_model(model))
         hide_kits_of_worn_game_beard(model);
-    } else if (!model && g_in_loading) {
-        // a load dresses both leads before the mod has met their new peds
-        hide_kits_of_worn_game_beard(kJasonModel);
-        hide_kits_of_worn_game_beard(kLuciaModel);
-    }
     if (!model || model != g_record_model.load(std::memory_order_relaxed))
         return;
     uint32_t in = 0;

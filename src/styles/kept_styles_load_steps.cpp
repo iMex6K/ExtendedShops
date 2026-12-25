@@ -98,8 +98,10 @@ void note_loading_change(bool loading)
         forget_shop_looks("a save is loading");
         g_grill_check_since = 0;
     }
-    if (!loading && was_loading)
+    if (!loading && was_loading) {
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
+        note_load_over();
+    }
     was_loading = loading;
     g_in_loading = loading;
     g_loading_now.store(loading, std::memory_order_relaxed);

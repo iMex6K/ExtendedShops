@@ -29,6 +29,7 @@ uint32_t original_of_copy(uint32_t kit);
 // The game shop item whose own kit `kit` is, or 0. Such an NPC style is that item's look (Pencil Mustache 013D77F8
 // puts on 9CE0FB76 = "NPC Beard 196"): the shops list the game item only. Bought before, it stays kept as it is.
 uint32_t game_item_of_kit(uint32_t kit);
+std::vector<uint32_t> npc_styles_in_game_beards(); // NPC styles that are a kit of one of the game's beards
 inline bool is_left_out_copy(uint32_t kit) { return original_of_copy(kit) != 0 || game_item_of_kit(kit) != 0; }
 // The styles left out as copies of `original` (proven and marked). Any thread. A save of an older version can hold
 // one of them where the mod now keeps the original (1.2.2: 90 piercing copies were left out after 1.2.1).

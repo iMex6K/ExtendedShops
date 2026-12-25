@@ -68,6 +68,11 @@ constexpr KitOfGameItem kKitsOfGameItems[] = {
     {0x9CE0FB76u, 0x013D77F8u}, // Pencil Mustache
 };
 
+// NPC styles that are one kit of several a beard of the game's puts on: sold as they are.
+constexpr uint32_t kNpcStylesInGameBeards[] = {
+    0xE8E55D0Eu, // Unkempt Full Beard 34AF6B37
+};
+
 } // namespace
 
 uint32_t game_item_of_kit(uint32_t kit)
@@ -76,6 +81,14 @@ uint32_t game_item_of_kit(uint32_t kit)
         if (k.kit == kit)
             return k.item;
     return 0;
+}
+
+std::vector<uint32_t> npc_styles_in_game_beards()
+{
+    std::vector<uint32_t> kits(std::begin(kNpcStylesInGameBeards), std::end(kNpcStylesInGameBeards));
+    for (const KitOfGameItem& k : kKitsOfGameItems)
+        kits.push_back(k.kit);
+    return kits;
 }
 
 bool is_proven_copy(uint32_t kit) { return proven_original(kit) != 0; }
