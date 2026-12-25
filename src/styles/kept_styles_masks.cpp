@@ -15,6 +15,7 @@
 #include "styles/piercing_places.hpp"
 
 #include <algorithm>
+#include <atomic>
 
 namespace extshops {
 
@@ -39,13 +40,30 @@ uint32_t worn_mask(const std::vector<uint32_t>& on)
     return mask != on.end() ? *mask : 0;
 }
 
+// The game puts two looks on for a mask picked in the item wheel: the first names the mask, the second is filled with all
+// that is worn then and names nothing. In the second the mod's piercings pushed the mask out (2026-12-25), so the mask
+// of the look before is looked for in it: taking it out tells whether the look holds it.
 bool look_holds_a_mask(uint32_t coll, const std::vector<uint32_t>& items)
 {
-    if (worn_mask(items))
+    static std::atomic<uint32_t> last_mask{0};
+    if (const uint32_t mask = worn_mask(items)) {
+        last_mask.store(mask, std::memory_order_relaxed);
         return true;
-    std::lock_guard<SafeMutex> g(g_filled_mutex);
-    const auto it = g_filled.find(coll);
-    return it != g_filled.end() && it->second.mask;
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_filled_mutex);
+        const auto it = g_filled.find(coll);
+        if (it != g_filled.end() && it->second.mask)
+            return true;
+    }
+    std::vector<uint32_t> on, parts;
+    ped_worn_kits(current_player_ped(), on, parts);
+    for (uint32_t mask : {last_mask.load(std::memory_order_relaxed), worn_mask(on)})
+        if (mask && remove_collection_item(coll, mask)) {
+            insert_as_worn(coll, g_player_model.load(std::memory_order_relaxed), mask);
+            return true;
+        }
+    return false;
 }
 
 void put_worn_mask_in_last(uint32_t coll, uint32_t model, const std::vector<uint32_t>& on)
