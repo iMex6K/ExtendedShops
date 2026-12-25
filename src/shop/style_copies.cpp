@@ -77,7 +77,18 @@ constexpr uint32_t kNpcStylesInGameBeards[] = {
     0xD4D4A60Cu, 0xE771B938u, 0xE8E55D0Eu, 0xEAC6DD23u, 0xEC4BD2DEu, 0xF7CA2B30u,
 };
 
+// Named by the garment check with the word "styles" (docs/garment-check.md), sorted. Only what was asked for twice with
+// its kit in the store goes in here. 8FD8C03B: looked at once, the next load hung, twice out of two (2026-12-25).
+constexpr uint32_t kStylesThatNeverLoad[] = {
+    0x8FD8C03Bu,
+};
+
 } // namespace
+
+bool never_loads(uint32_t kit)
+{
+    return std::binary_search(std::begin(kStylesThatNeverLoad), std::end(kStylesThatNeverLoad), kit);
+}
 
 uint32_t game_item_of_kit(uint32_t kit)
 {

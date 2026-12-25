@@ -45,7 +45,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     <sub><i>For example Lucia's Hiking Sneakers, and many T-shirts, polo shirts and brogues.</i></sub>
     </details>
 - **Stability**
-  - Fixed a loading screen that never ended after many NPC styles had been looked at
+  - Fixed a possible crash shortly after loading a save with NPC clothing on
 
 ## [1.3.1] - 2026-12-24
 

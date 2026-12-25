@@ -18,6 +18,11 @@ dev: garment check: 9B98DC25 NOT loaded, twice, with its kit in the store, holde
 dev: garment check: done: 799 loaded, 1 not, 0 not checked
 ```
 
+A look that never loads is more than an empty tile: looked at once, it keeps the next saved game behind its loading
+screen for good, as the game waits for every look a shop has asked for (2026-12-25, tattoo `8FD8C03B`, two loads out of
+two). A style like that goes into `kStylesThatNeverLoad` (`src/shop/style_copies.cpp`). Result of 2026-12-25 on Jason's
+body: 6,064 of 6,096 styles loaded, one not, 31 not checked (ten of them are the mod's own remove tiles).
+
 Check it first with a few styles that are known to work: all of them have to read loaded. On 2026-12-25 it named
 dozens of good ones, because a probe's hook on the game's outfit request had switched the mod's outfit loader off
 ("NPC outfits: code does not match this game build" in the styles log): then no kit comes and no result counts.

@@ -49,8 +49,8 @@ void npc_outfit_wanted(uint32_t kit);
 void npc_outfit_wanted_first(uint32_t kit);
 
 // A shop's look the mod asked for and no longer waits for, still loading. Without the outfit that brings its NPC style
-// `kit` it never gets there, and the next saved game waits for it behind its loading screen (2026-12-25): the outfit is
-// kept until the look is loaded, and a look that does not load is given back. Script thread.
+// `kit` it never gets there, and a saved game loaded then waits for every look asked for: the outfit is kept until the
+// look is loaded, and a look that does not load is given back. Script thread.
 void npc_look_left_loading(uint64_t lo, uint32_t hi, uint32_t kit);
 
 // A character the lead plays as: the first outfit of its model is asked for and held for the session, so that its

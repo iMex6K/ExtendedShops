@@ -142,10 +142,9 @@ bool release_request(const Request& r)
     return true;
 }
 
-// Requests the mod no longer needs, script thread only. One given back while its outfit is still being loaded is never
-// finished by the game, and the next saved game waits for it behind its loading screen for good (2026-12-24: 25 tattoo
-// tiles passed in 5 s, their outfits given back 5 s after they were asked for). So each waits here until its outfit is
-// there; a few a tick, as many at once stop the game for a moment.
+// Requests the mod no longer needs, script thread only. One given back while its outfit is still being loaded can
+// leave a shop's look without the kit it waits for. So each waits here until its outfit is there; a few a tick, as many
+// at once stop the game for a moment.
 struct Leaving {
     Request request{};
     uint64_t since_ms = 0;
