@@ -155,7 +155,8 @@ std::vector<Leaving> g_leaving;
 
 void give_back_once_loaded(const Request& r) { g_leaving.push_back({r, GetTickCount64()}); }
 
-void give_back_loaded_ones(uint64_t now_ms, void (*log)(const std::string&))
+// Returns whether one was given back.
+bool give_back_loaded_ones(uint64_t now_ms, void (*log)(const std::string&))
 {
     constexpr size_t kMostPerTick = 4;
     constexpr uint64_t kNeverComesMs = 60000;
@@ -179,6 +180,7 @@ void give_back_loaded_ones(uint64_t now_ms, void (*log)(const std::string&))
         it = g_leaving.erase(it);
         ++given;
     }
+    return given != 0;
 }
 
 std::atomic<bool> g_tiles_always{false};
@@ -784,7 +786,8 @@ void look_again_for_a_garment_not_found(std::vector<GarmentHold>& holds, uint64_
 
 // Gives back the garment holders not looked at for a while (the oldest first when over kMostGarmentHolders), then
 // asks for the others until the game takes them.
-void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const std::string&),
+// Nothing is asked for in a tick that gave an outfit back (ask_a_moment_later).
+void hold_garment_outfits(uintptr_t base, uint64_t now_ms, bool gave_back, void (*dev_log)(const std::string&),
                           void (*log)(const std::string&))
 {
     std::lock_guard<SafeMutex> g(g_garment_mutex);
@@ -812,7 +815,7 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
                 give_back_once_loaded(h.request);
                 h.held = false;
                 h.search.start(h.jump_to);
-                h.asks = 0;
+                ask_a_moment_later(h, now_ms);
             }
             h.jump_to = kNoJump;
         }
@@ -826,13 +829,13 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
             } else if (h.search.next(now_ms)) {
                 give_back_once_loaded(h.request);
                 h.held = false;
-                h.asks = 0;
+                ask_a_moment_later(h, now_ms);
                 h.models_told = false;
             } else {
                 h.found = true; // none brought it: the outfit held last stays until the next round
             }
         }
-        if (h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < kAskAgainMs))
+        if (gave_back || h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < kAskAgainMs))
             continue;
         h.asked_ms = now_ms;
         ++h.asks;
@@ -1019,9 +1022,9 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         give_back_what_the_last_copy_held(log);
     }
     const uint64_t now_ms = GetTickCount64();
-    give_back_loaded_ones(now_ms, wishes.developer ? log : nullptr);
+    const bool gave_back = give_back_loaded_ones(now_ms, wishes.developer ? log : nullptr);
     ask_for_held_characters(base, now_ms, log);
-    hold_garment_outfits(base, now_ms, wishes.developer ? log : nullptr, log);
+    hold_garment_outfits(base, now_ms, gave_back, wishes.developer ? log : nullptr, log);
     if (!wishes.all && !wishes.face_tattoos)
         return;
     clock += dt;
