@@ -803,11 +803,12 @@ extshops::GuiPage help_page()
     const extshops::RuleSettings& s = g_rules.settings();
     extshops::GuiPage help{tr_later("Help"), tr("Report a problem, read the guide or view the logs."), {}};
     help.rows.push_back(section_row(tr("Get help")));
-    help.rows.push_back(
-        action_row("report", tr("Report a problem on GitHub"),
-                   tr("Packs a report and the logs into a zip, without your user name, and opens the form in your "
-                      "browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, "
-                      "write what happened and submit. You need a GitHub account.")));
+    help.rows.push_back(action_row(
+        "report", tr("Report a problem on GitHub"),
+        tr("Packs a report and the logs into a zip, without your user name, and opens the form in your "
+           "browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, "
+           "write what happened and submit. You need a GitHub account. First turn on Debug logs further down on "
+           "this page and make the problem happen again: without it the logs hold little.")));
     help.rows.push_back(action_row("repair_body", tr("Repair invisible character"),
                                    tr("Use this if Jason's or Lucia's head or body is missing. It restores the missing "
                                       "parts of the current character and loads the look again. The other character is "

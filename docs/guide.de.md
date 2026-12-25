@@ -1525,11 +1525,12 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
   <sub>Die Seite Help mit Report a problem on GitHub</sub>
 </p>
 
-1. Auf der Menüseite **Help** **Report a problem on GitHub** drücken. Der Mod speichert deine Logs in einer Zip-Datei
+1. Auf der Menüseite **Help** **Debug logs** einschalten und das Problem noch einmal nachstellen.
+2. Auf derselben Seite **Report a problem on GitHub** drücken. Der Mod speichert deine Logs in einer Zip-Datei
    und öffnet ihren Ordner. Außerdem öffnet er im Browser das Fehlerformular, in dem Version, Runner und Start schon
    ausgefüllt sind.
-2. Die Zip ins Formular ziehen oder mit <kbd>Strg</kbd> + <kbd>V</kbd> einfügen.
-3. Schreib, was du gemacht hast, was passiert ist und was du erwartet hast. Ist das Problem im Spiel zu sehen, füge
+3. Die Zip ins Formular ziehen oder mit <kbd>Strg</kbd> + <kbd>V</kbd> einfügen.
+4. Schreib, was du gemacht hast, was passiert ist und was du erwartet hast. Ist das Problem im Spiel zu sehen, füge
    einen Screenshot hinzu. Sende das Formular ab.
 
 Du brauchst ein GitHub-Konto. Der Mod verschickt den Bericht nicht selbst.

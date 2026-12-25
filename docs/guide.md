@@ -1484,11 +1484,12 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
   <sub>The page Help with Report a problem on GitHub</sub>
 </p>
 
-1. Open the menu page **Help** and press **Report a problem on GitHub**. The mod saves your logs in a zip file and
+1. Open the menu page **Help**, turn on **Debug logs** and make the problem happen again.
+2. On the same page press **Report a problem on GitHub**. The mod saves your logs in a zip file and
    opens its folder. It also opens the bug report form in your browser, with version, runner and start already filled
    in.
-2. Drag the zip into the form, or paste it with <kbd>Ctrl</kbd> + <kbd>V</kbd>.
-3. Write what you did, what happened and what you expected. Add a screenshot if the problem is visible in the game.
+3. Drag the zip into the form, or paste it with <kbd>Ctrl</kbd> + <kbd>V</kbd>.
+4. Write what you did, what happened and what you expected. Add a screenshot if the problem is visible in the game.
    Submit the form.
 
 You need a GitHub account. The mod does not send the report itself.

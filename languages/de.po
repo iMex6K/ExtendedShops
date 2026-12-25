@@ -1685,8 +1685,8 @@ msgid "Report a problem on GitHub"
 msgstr "Problem auf GitHub melden"
 
 #: src/plugin/plugin_menu.cpp
-msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account."
-msgstr "Packt einen Bericht und die Logs ohne deinen Benutzernamen in ein Zip und öffnet das Formular im Browser und den Ordner mit dem Zip. Die Mod sendet nichts: Zieh das Zip ins Formular, schreib, was passiert ist, und schick es ab. Du brauchst ein GitHub-Konto."
+msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account. First turn on Debug logs further down on this page and make the problem happen again: without it the logs hold little."
+msgstr "Packt einen Bericht und die Logs ohne deinen Benutzernamen in ein Zip und öffnet das Formular im Browser und den Ordner mit dem Zip. Die Mod sendet nichts: Zieh das Zip ins Formular, schreib, was passiert ist, und schick es ab. Du brauchst ein GitHub-Konto. Schalte vorher weiter unten auf dieser Seite die Debug-Logs ein und stell das Problem noch einmal nach: Ohne sie steht in den Logs wenig."
 
 #: src/plugin/plugin_menu.cpp
 msgid "Repair invisible character"

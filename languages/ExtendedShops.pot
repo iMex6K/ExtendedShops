@@ -1665,7 +1665,7 @@ msgid "Report a problem on GitHub"
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
-msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account."
+msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account. First turn on Debug logs further down on this page and make the problem happen again: without it the logs hold little."
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
