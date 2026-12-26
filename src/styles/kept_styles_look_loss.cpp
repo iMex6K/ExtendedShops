@@ -102,6 +102,9 @@ void tell_lost(const std::vector<uint32_t>& lost, size_t kept, const std::string
              std::to_string(lost.size()) + " of " + std::to_string(kept) +
                  " bought styles left the player's look: " + styles_text(lost),
              {{"cause", cause}, {"clock", clock_text(clock)}});
+    uint32_t who = 0, outfit = 0;
+    stored_outfit_of_player(&who, &outfit);
+    kept_styles_parts::note_stored_looks(who, outfit, "bought styles left the look");
 }
 
 // Whether `other`, worn on the player, fills the slot of the bought style `kit` (described as `a`): the same group

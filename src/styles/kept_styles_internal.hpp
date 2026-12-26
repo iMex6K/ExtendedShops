@@ -1300,6 +1300,7 @@ extern std::unordered_map<uint32_t, std::pair<std::vector<uint32_t>, uint64_t>> 
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell);
 void leave_out_not_held(KitLists& lists);           // what filter_by_save last found missing in this save's inventory
 uint32_t count_in_save(uint32_t inv, uint32_t kit); // how often the save holds `kit` (or a copy left out for it)
+void note_stored_looks(uint32_t character, uint32_t outfit, const char* when); // research, developer=1
 void store_players_look(EntityHandle ped, uint32_t model);
 extern const char* g_dress_why;
 void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own);
