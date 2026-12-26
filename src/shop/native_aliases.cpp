@@ -34,6 +34,7 @@
 #include "shop/item_tables.hpp"
 
 #include "generated/alias_sites.hpp"
+#include "shop/own_kit_calls.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
 #include "styles/kept_styles.hpp"
@@ -265,6 +266,8 @@ size_t g_compare_guids = SIZE_MAX;
 size_t g_is_equipped = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_using_component = SIZE_MAX;
+size_t g_remove_outfit_item = SIZE_MAX;
+size_t g_remove_kit_from_ped = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
 size_t g_kit_exists = SIZE_MAX;
 size_t g_kit_ways = SIZE_MAX;
@@ -630,6 +633,24 @@ void name_kit_as_the_game_does(NativeCallContext* c)
                       low(c->args[0]), kit, game);
         g_dev_log(line);
     }
+}
+
+// The game knows only its own kit; the ped wears it under the name of the copy fitted to the body.
+int call_again_for_own_kits(size_t site, NativeCallContext* c, size_t arg, OwnKitCall how)
+{
+    uint32_t own[kMostOwnKits];
+    const int count = copies_own_kits_of(low(c->args[arg]), own);
+    return call_for_own_kits(c, arg, own, count, how, [site](NativeCallContext* call) { g_orig[site](call); });
+}
+
+void note_own_kits_taken(uint32_t look, uint32_t kit, int taken)
+{
+    if (!taken)
+        return;
+    char line[140];
+    std::snprintf(line, sizeof line, "the game takes %08X out of look %08X: %d own kits drawn in its place go too", kit,
+                  look, taken);
+    log_info(LogArea::Shop, line);
 }
 
 void before_look_is_put_on(const NativeCallContext* c)
@@ -1836,16 +1857,15 @@ std::string costliest_item_natives()
     // IS_META_PED_USING_COMPONENT(ped, kit): the studio reads "Applied" from it. A style drawn from its per-character
     // copy is worn under the copy's own kit, so the game's kit read as not worn and the tile said "Owned" (round 13,
     // 2026-12-18 12:18:43, grill EAD5F724 on Lucia): asked again with the own kits.
-    if (I == g_using_component && c->arg_count >= 3 && c->args && c->result && !(c->result[0] & 0xFF)) {
-        const uint64_t asked = c->args[2];
-        uint32_t own[kMostOwnKits];
-        const int count = copies_own_kits_of(low(asked), own);
-        for (int i = 0; i < count && !(c->result[0] & 0xFF); ++i) {
-            c->args[2] = with_low(asked, own[i]);
-            g_orig[I](c);
-        }
-        c->args[2] = asked;
-    }
+    if (I == g_using_component && c->arg_count >= 3 && c->args && c->result)
+        call_again_for_own_kits(I, c, 2, OwnKitCall::FirstYes);
+    // The same for a script that takes a kit off: UNEQUIP on a worn piercing makes a look of what the lead wears and
+    // takes the game's kit out of it. The own kit stayed in, went back on and brought the worn mark back (Jason's
+    // piercing 08CD164A, worn as 77876A5F, 2026-12-26 16:54).
+    if (I == g_remove_outfit_item && c->arg_count >= 2 && c->args && c->result && !is_own_code(caller))
+        note_own_kits_taken(low(c->args[0]), low(c->args[1]), call_again_for_own_kits(I, c, 1, OwnKitCall::Every));
+    if (I == g_remove_kit_from_ped && c->arg_count >= 3 && c->args && c->result && !is_own_code(caller))
+        call_again_for_own_kits(I, c, 2, OwnKitCall::Every);
     if (I == g_add_to_ped)
         log_rack_look_call("put on", c);
     if (I == g_apply_with_overrides) {
@@ -1933,6 +1953,10 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_apply_item_collection = i;
         else if (std::strcmp(name, "PED::IS_META_PED_USING_COMPONENT") == 0)
             g_using_component = i;
+        else if (std::strcmp(name, "MISC::_REMOVE_OUTFIT_COLLECTION_ITEM") == 0)
+            g_remove_outfit_item = i;
+        else if (std::strcmp(name, "PED::_REMOVE_OUTFIT_KIT_FROM_PED") == 0)
+            g_remove_kit_from_ped = i;
         else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_FILLOUT_UI_DATA") == 0)
             g_fillout_ui_data = i;
         else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_TAG") == 0)

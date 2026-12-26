@@ -270,6 +270,12 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   `34AF6B37` after a night's sleep. The booking reads the own kits of all items the lead owns under the game's names now
   (`plan_look_booking`), so the game marks them itself and nothing asks for marks afterwards. `STYL-W23` tells of a style
   worn without its mark. Clothing has own kits only while a lead plays as a character of the big body.
+  UNEQUIP in the tattoo studio clears the item's mark, makes a look of what the lead wears
+  (`_COPY_PED_OUTFIT_TO_COLLECTION`, shared script `func_79033F`), takes the kit out with
+  `_REMOVE_OUTFIT_COLLECTION_ITEM` and puts the look on. The lead wears the own kit, so nothing was taken out and the
+  booking of that look marked the piercing worn again within 30 ms (Jason, `08CD164A` as `77876A5F`, 2026-12-26 16:54).
+  `_REMOVE_OUTFIT_COLLECTION_ITEM` and `_REMOVE_OUTFIT_KIT_FROM_PED` of a script now take the own kits along
+  (`shop/own_kit_calls.hpp`).
   Hair has one place in the inventory: booking a look with another hairstyle takes the bought one out (count 0), and the
   next look with it puts it in again, by its name. Lying down does both within 70 ms: first the look stored with the
   bed's clothes, which holds the hairstyle worn when it was stored, then the look worn. A bought hairstyle drawn by an
