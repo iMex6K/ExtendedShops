@@ -48,6 +48,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
   - Fixed a worn make-up shown as not worn when an older one with the same parts had been taken off before
   - Fixed some 300 NPC styles, mostly tattoos, that only showed up after minutes
+  - Fixed the own hair and beard flashing up at each tile in the tattoo studio while the hair is tied back
   - <details><summary>Fixed the preview in the tattoo studio losing the bought piercing and the eyebrows after a purchase</summary>
     <sub><i>Lucia or Jason also stood there in their own clothes when the piercings or head tattoos were opened.</i></sub>
     </details>
