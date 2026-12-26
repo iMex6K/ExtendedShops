@@ -34,6 +34,7 @@ public:
             stage_ = Stage::None;
         return stage_ != Stage::None;
     }
+    bool is_going_on() const { return stage_ != Stage::None; } // the look taken last belongs to a press
     bool is_done() const { return stage_ == Stage::Done; }
 
 private:

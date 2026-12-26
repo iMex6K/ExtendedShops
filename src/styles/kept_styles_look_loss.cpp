@@ -377,6 +377,10 @@ void before_other_mod_look(const uint64_t* args, int count, const char* by)
     if (args[2] != g_player_lo.load(std::memory_order_relaxed) ||
         args[3] != g_player_hi.load(std::memory_order_relaxed))
         return;
+    // The item wheel's look holds the one piece picked and leaves the rest of the lead as it is. With the kept styles
+    // in it a mask over the ears stayed off beside a piercing (2026-12-26).
+    if (is_game_through_vise(by) && kept_styles_parts::is_look_of_the_wheel())
+        return;
     const uint32_t coll = static_cast<uint32_t>(args[0]);
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (!coll || !model)

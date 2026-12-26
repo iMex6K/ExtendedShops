@@ -27,5 +27,6 @@ From VISE 0.9 on every native is answered by `vise_core.dll`, the game's own cal
 hook lies there and each look of the game counted as another mod's: the rules that wait for "no other look mod" (pieces
 of the other lead, stray nails on Jason) never ran (seen 2026-12-25 with 0.9.10). `other_caller` walks the stack past
 VISE now: another plugin or script host gets its own name; `vise_core.dll` is what is left for the game
-(`is_game_through_vise`). Such a look still gets the kept styles put into its empty slots, but takes no slot for good
+(`is_game_through_vise`). Such a look still gets the kept styles put into its empty slots, except those
+of a press in the item wheel (one piece, see dressing.md), but takes no slot for good
 and does not count as another look mod.
