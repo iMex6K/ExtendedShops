@@ -37,6 +37,9 @@ struct GarmentSettings {
 void set_garment_settings(const GarmentSettings& s);
 // The shops list NPC garments (the switch is on and Wardrobe Studio is not loaded). Any thread.
 bool npc_clothing_on();
+// Whether an NPC garment booked or put into a look just now is the player's pick: its outfit is held for the session
+// then. No for each beside Wardrobe Studio and while many come at once. Any thread.
+bool is_garment_of_the_players(uint32_t kit);
 // Wardrobe Studio (another mod that brings the NPC clothing into the game's wardrobe) is loaded in the game.
 bool wardrobe_studio_loaded();
 
