@@ -85,7 +85,7 @@ bool look_holds_a_mask(uint32_t coll, uint32_t model, const std::vector<uint32_t
     added_later = false;
     if (mask_of_look(coll, items))
         return true;
-    added_later = mask_just_picked(model) != 0;
+    added_later = mask_missing_in_filled_look(model) != 0;
     return added_later;
 }
 

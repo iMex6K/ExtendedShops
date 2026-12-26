@@ -335,7 +335,7 @@ std::vector<uint64_t> entries_of_look(uint32_t coll);
 uint32_t kit_of_entry(uint64_t entry); // the game's kit, for one of the mod's own copies too
 // kept_styles_picked_garments.cpp: what the player picked in the item wheel has to be on afterwards.
 void note_picked_look(const char* native, uint32_t coll); // a look, not the mod's, is put on the player
-uint32_t mask_just_picked(uint32_t model);                // by the press whose looks are still coming, 0: none
+uint32_t mask_missing_in_filled_look(uint32_t model);     // picked by the press whose filled look this is, 0: none
 // After a load the outfits of the NPC masks, headgear and glasses the leads own are asked for and held, so that their
 // kits are there when one is picked. Script thread, every look round.
 void hold_garments_of_the_wheel();

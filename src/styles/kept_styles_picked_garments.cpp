@@ -10,14 +10,13 @@
 // held what a lead wears and what the saved outfits hold, so a mask that was only owned had no kit when it was picked
 // and the game left it off. So the outfits of all the leads can pick there are asked for after a load and held.
 //
-// What is still kept off is put on once: a pick in the first seconds after a load, or a mask that lost its place to a
-// style of the mod. A press makes the game put looks on the lead within some 0.2 s, the first names the garment; taking
-// one off names nothing. Once the looks are through the lead is looked at: a garment that is missing goes
-// on, one whose kit is still to come waits for it. A later look of the game ends the wait, so nothing the player took
-// off comes back (issue 907).
+// WORKAROUND for the first seconds after a load: those outfits take their time, and nothing tells the game to wait for a
+// kit. A garment picked before its kit came goes on as the kit arrives; whatever changes the look before ends that, so
+// nothing the player took off comes back (issue 907). Can go once the kits are there before the player can press.
 #include "styles/kept_styles_internal.hpp"
 
 #include "shop/npc_garments.hpp"
+#include "styles/wheel_press.hpp"
 
 #include <algorithm>
 
@@ -27,9 +26,7 @@ using namespace kept_styles_parts;
 
 namespace {
 
-constexpr uint64_t kLooksOfOnePressMs = 700;
-constexpr uint64_t kLookedAtAfterMs = 1500; // after the press: its looks have loaded
-constexpr uint64_t kKitWaitMs = 30000;      // not come by then: the player presses again
+constexpr uint64_t kKitWaitMs = 30000; // the outfit cannot be loaded: given up
 
 struct NamedGarments {
     uint32_t coll = 0;
@@ -39,7 +36,8 @@ struct Picked {
     uint32_t model = 0;
     uint64_t press_ms = 0;
     uint32_t mask = 0;
-    std::vector<uint32_t> kits; // still to be seen on the lead
+    std::vector<uint32_t> kits; // picked before they were in the kit store
+    WheelPress press;
 };
 SafeMutex g_picked_mutex;
 NamedGarments g_named[8]; // the last looks that name garments, oldest overwritten first
@@ -61,36 +59,28 @@ bool is_owned(uint32_t model, uint32_t kit)
     return inv && inventory_calls_ready() && inventory_item_count(inv, kit);
 }
 
-// Only what the two causes can keep off: the game loads the kits of its own garments itself, and leaves pieces of a
-// whole outfit out on purpose (a shirt under a closed jacket).
-bool can_be_kept_off(uint32_t kit)
+void note_press(uint32_t model, const std::vector<uint32_t>& named)
 {
-    return is_mask(kit) || (is_npc_garment(kit) && garment_holder_model(kit) && !kit_in_store_now(kit));
-}
-
-void note_press(uint32_t model, const std::vector<uint32_t>& named, uint64_t now)
-{
-    std::vector<uint32_t> open;
+    std::vector<uint32_t> late;
     for (uint32_t kit : named) {
-        if (!can_be_kept_off(kit) || !is_owned(model, kit))
+        if (!is_npc_garment(kit) || !garment_holder_model(kit) || kit_in_store_now(kit) || !is_owned(model, kit))
             continue;
-        open.push_back(kit);
-        if (is_npc_garment(kit) && !kit_in_store_now(kit)) {
-            log("garment %08X was picked before its kit came: it goes on once the kit is there", kit);
-            npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
-        }
+        late.push_back(kit);
+        log("garment %08X was picked before its kit came: it goes on as the kit arrives", kit);
+        npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
     }
     std::lock_guard<SafeMutex> g(g_picked_mutex);
     if (g_picked.model != model)
         g_picked = {};
     g_picked.model = model;
-    g_picked.press_ms = now;
+    g_picked.press_ms = GetTickCount64();
     g_picked.mask = worn_mask(named);
+    g_picked.press.take(WheelPress::Look::Names);
     std::erase_if(g_picked.kits, [&](uint32_t before) {
         return std::any_of(named.begin(), named.end(),
                            [&](uint32_t kit) { return kit == before || garments_share_a_place(kit, before); });
     });
-    g_picked.kits.insert(g_picked.kits.end(), open.begin(), open.end());
+    g_picked.kits.insert(g_picked.kits.end(), late.begin(), late.end());
 }
 
 struct WheelHold {
@@ -157,16 +147,15 @@ void note_picked_look(const char* native, uint32_t coll)
         forget_picked();
         return;
     }
-    const uint64_t now = GetTickCount64();
     const bool from_a_look = native && std::strncmp(native, "MISC::_FORCE_APPLY_OUTFIT", 25) == 0;
     const std::vector<uint32_t> named = from_a_look ? garments_named_in(coll) : std::vector<uint32_t>{};
     if (!named.empty()) {
-        note_press(model, named, now);
+        note_press(model, named);
         return;
     }
     std::lock_guard<SafeMutex> g(g_picked_mutex);
-    if (now - g_picked.press_ms >= kLooksOfOnePressMs)
-        g_picked = {}; // something was taken off
+    if (!g_picked.press.take(from_a_look ? WheelPress::Look::NamesNothing : WheelPress::Look::KitsPutOn))
+        g_picked = {}; // something was taken off, or another look is put on
 }
 
 void hold_garments_of_the_wheel()
@@ -208,10 +197,10 @@ void hold_garments_of_the_wheel()
     ++w.lead;
 }
 
-uint32_t mask_just_picked(uint32_t model)
+uint32_t mask_missing_in_filled_look(uint32_t model)
 {
     std::lock_guard<SafeMutex> g(g_picked_mutex);
-    return g_picked.model == model && GetTickCount64() - g_picked.press_ms < kLooksOfOnePressMs ? g_picked.mask : 0;
+    return g_picked.model == model && g_picked.press.is_filled_look() ? g_picked.mask : 0;
 }
 
 bool put_picked_garments_on(EntityHandle ped, uint32_t model)
@@ -221,7 +210,7 @@ bool put_picked_garments_on(EntityHandle ped, uint32_t model)
         std::lock_guard<SafeMutex> g(g_picked_mutex);
         picked = g_picked;
     }
-    if (picked.kits.empty())
+    if (picked.kits.empty() || !picked.press.is_done())
         return false;
     const uint64_t since = GetTickCount64() - picked.press_ms;
     if (picked.model != model || g_in_loading || g_after_load || rack_kit_asked_for() || since > kKitWaitMs) {
@@ -229,8 +218,7 @@ bool put_picked_garments_on(EntityHandle ped, uint32_t model)
         return false;
     }
     std::vector<uint32_t> on, parts, come;
-    if (since < kLookedAtAfterMs || g_state != Dress::Idle || g_underwear_on || garments_check_waits() ||
-        !ped_worn_kits(ped, on, parts))
+    if (g_state != Dress::Idle || g_underwear_on || garments_check_waits() || !ped_worn_kits(ped, on, parts))
         return false;
     std::erase_if(picked.kits, [&](uint32_t kit) {
         return std::find(on.begin(), on.end(), kit) != on.end() || !is_owned(model, kit);
@@ -243,7 +231,7 @@ bool put_picked_garments_on(EntityHandle ped, uint32_t model)
     }
     if (come.empty())
         return false;
-    log("picked garments the game left off are put on:%s", keys_text(come).c_str());
+    log("picked garments whose kits have come are put on:%s", keys_text(come).c_str());
     const uint32_t inv = inventory_of_model(model);
     take_off_what_gives_way(inv, on, come);
     for (uint32_t kit : come)
@@ -268,7 +256,10 @@ size_t picked_garments_take_over(const std::vector<uint64_t>& in)
     if (in.size() < 3 || in[1] > now)
         return 0;
     std::lock_guard<SafeMutex> g(g_picked_mutex);
-    g_picked = {static_cast<uint32_t>(in[0]), now - in[1], 0, {}};
+    g_picked = {static_cast<uint32_t>(in[0]), now - in[1], 0, {}, {}};
+    for (const auto look : {WheelPress::Look::Names, WheelPress::Look::KitsPutOn, WheelPress::Look::NamesNothing,
+                            WheelPress::Look::KitsPutOn})
+        g_picked.press.take(look); // its looks were through long before the new copy started
     for (size_t i = 2; i < in.size(); ++i)
         g_picked.kits.push_back(static_cast<uint32_t>(in[i]));
     return g_picked.kits.size();
