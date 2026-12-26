@@ -289,6 +289,12 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - In a tattoo studio the 4th argument is no list of the look's kits (2026-12-26, 11 calls read): the object is a small
   table, data pointer at +0x10, one entry in use (u16 at +0x18), its size at +0x1A, the entry's place at +0x34; the data
   begins with one bit per place. Neither the hair nor the tile's style stands in it.
+- How a tattoo studio makes a tile's look (2026-12-26 15:00, read from the natives): as a list opens it copies the lead
+  into a look with `_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION` and keeps that copy while the visit lasts, also when the
+  list is left and opened again. Each tile gets a look with its style (`_INSERT_OUTFIT_COLLECTION_ITEM`);
+  `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC(look, sources, ...)` makes a third look from the copy and that one, and this
+  third look goes on the studio's ped. Kits changed in the third look no longer count, those of the copy do as long as the
+  fill has not run. The first argument list holds the numbers of the source looks from +0x28 on, their count at +0x08.
 - A tab's first tile can go on the shop's ped without its own kit while its neighbours' looks hold theirs (fit log of
   2026-12-23: every neighbour's kit object was asked for, the tile's own only at the second visit): a bald preview. Which
   step of the shop loses it is not known. The ped is read 400 ms after each look the shop puts on it, and the focused

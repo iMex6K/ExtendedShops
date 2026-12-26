@@ -46,6 +46,13 @@ std::unordered_map<uint32_t, KitsRead> g_kits_read; // guarded by g_tied_mutex
 std::vector<uint32_t> g_beard_off;
 uint32_t g_beard_off_model = 0;
 
+// As a list of tiles opens, the studio copies the lead's hair and styles into a look and makes the look of every tile
+// from that copy and the tile's style. The copy is taken before the hair is tied, so each tile brought the own hair and
+// the beard back for 0.1 s (2026-12-26 15:00: 8 of 9 tiles, the ninth was made from a copy of the lead with tied hair).
+// The copies of this visit, the newest last; guarded by g_tied_mutex.
+std::vector<uint32_t> g_lead_copies;
+constexpr size_t kMostLeadCopies = 8;
+
 // The beard kits taken off for `model`, to go back on; the note is emptied.
 std::vector<uint32_t> take_beard_note(uint32_t model)
 {
@@ -118,6 +125,7 @@ std::atomic<uint64_t> g_zone_lost_ms{0}; // since when the zone's lists are no l
 // own hair and go through the switch's refill on the next tick (log 23:48:00-01: the first tile showed the own hair).
 std::atomic<bool> g_tie_just_latched{false};
 void refill_recent_previews();
+void put_hair_in_lead_copies();
 
 // Head & Neck / Back / Piercings: the hair is tied back from the first tile on, not while the zone rows are browsed
 // (2026-12-15 17:13: hair and beard went at once when the studio opened). Once tied it stays while the zone's
@@ -247,7 +255,8 @@ bool tied_hair_hides_kit(uint32_t model, uint32_t kit)
 // with the tied-back hair): the new copy knew neither the own hair nor that the hair was tied, took the tied-back
 // hairstyle for the own one ("no other hair is known: it is the own hair, left on") and even remembered it as such.
 // List "tied_hair": own hair model, count, kits; beard model, count, kits; tied model, age of the last tie (ms, ~0 =
-// never), own hair off the player (0/1), tie latched (0/1), model whose own hairstyle is the tied-back one.
+// never), own hair off the player (0/1), tie latched (0/1), model whose own hairstyle is the tied-back one; count and
+// numbers of the looks the studio copied the lead into.
 void tied_hair_hand_over(std::vector<uint64_t>& out)
 {
     const uint64_t now = GetTickCount64();
@@ -264,6 +273,8 @@ void tied_hair_hand_over(std::vector<uint64_t>& out)
     out.push_back(g_hair_off_player ? 1 : 0);
     out.push_back(g_tie_latched.load(std::memory_order_relaxed) ? 1 : 0);
     out.push_back(g_own_hair_is_tied_model.load(std::memory_order_relaxed));
+    out.push_back(g_lead_copies.size());
+    out.insert(out.end(), g_lead_copies.begin(), g_lead_copies.end());
 }
 
 // The hairstyle the studio's tie-back puts on (`kits` sorted or not): never taken for the character's own hair while
@@ -296,6 +307,8 @@ size_t tied_hair_take_over(const std::vector<uint64_t>& in)
     const bool off = next() != 0;
     const bool latched = next() != 0;
     const uint32_t own_is_tied_model = static_cast<uint32_t>(next()); // 0 from a copy that did not hand it over
+    std::vector<uint32_t> copies;
+    kits(copies);
     if (i > in.size() || in.empty())
         return 0;
     const uint64_t now = GetTickCount64();
@@ -305,6 +318,7 @@ size_t tied_hair_take_over(const std::vector<uint64_t>& in)
         g_real_hair_model = real_model;
         g_beard_off = beard;
         g_beard_off_model = beard_model;
+        g_lead_copies = copies;
     }
     g_tied_model.store(tied_model, std::memory_order_relaxed);
     g_tied_ms.store(age == ~0ull || age > now ? 0 : now - age, std::memory_order_relaxed);
@@ -626,6 +640,13 @@ void take_other_hair_off(EntityHandle who, const std::vector<uint32_t>& off, con
         log("tied-back hair %s: %s wore the wanted hair and other hair beside it, taken off:%s", tied ? "on" : "off",
             name, b.c_str());
     }
+}
+
+void end_hair_of_visit()
+{
+    release_held_hair();
+    std::lock_guard<SafeMutex> g(g_tied_mutex);
+    g_lead_copies.clear();
 }
 
 // In the studio before the first Head & Neck tile: the tied hair and the hair and beard the player wears now, so the
@@ -951,8 +972,10 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     // other character was given their tied-back style out in the street (2026-12-14 12:20: Jason with the
     // buzzcut, log 12:19:18).
     if (tie_zone_open() && studio_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
-        if (g_tie_just_latched.exchange(false))
+        if (g_tie_just_latched.exchange(false)) {
             refill_recent_previews();
+            put_hair_in_lead_copies();
+        }
         g_untie_tries = 0;
         g_untie_first_try = 0;
         hair_ensure(ped, model);
@@ -965,7 +988,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         return;
     }
     if (g_held[0].coll || g_held[1].coll)
-        release_held_hair(); // the visit is over
+        end_hair_of_visit();
     if (!g_tied_ms.load(std::memory_order_relaxed) || g_state != Dress::Idle)
         return;
     static uint64_t checked = 0;
@@ -1379,6 +1402,24 @@ void refill_recent_previews()
 
 } // namespace
 
+namespace {
+
+// The hair was tied or let down after the studio copied the lead: its next tiles are made from the copy as it is now.
+void put_hair_in_lead_copies()
+{
+    std::vector<uint32_t> copies;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        copies = g_lead_copies;
+    }
+    for (uint32_t look : copies)
+        tie_hair_in_look(look, false);
+    if (!copies.empty())
+        log("tied-back hair: the wanted hair put into %zu looks the studio copied the lead into", copies.size());
+}
+
+} // namespace
+
 // The player pressed the switch (T / L3). The tick only cares for the character whose previews got the tied hair,
 // and a preview only notes that while the switch is on: switched on during a visit that began with it off, nothing
 // happened until the next tile (2026-12-14 13:29). The switch itself names the character now.
@@ -1388,6 +1429,22 @@ void tie_hair_switched_by_player()
     refill_recent_previews();
     g_tied_model.store(g_player_model.load(std::memory_order_relaxed), std::memory_order_relaxed);
     g_tied_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    put_hair_in_lead_copies();
+}
+
+void lead_copied_into_look(EntityHandle ped, uint32_t look)
+{
+    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    if (!look || !(ped == player) || g_dressing.load(std::memory_order_relaxed) || !in_style_shop() ||
+        !current_studio())
+        return;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_lead_copies.size() >= kMostLeadCopies)
+            g_lead_copies.erase(g_lead_copies.begin());
+        g_lead_copies.push_back(look);
+    }
+    tie_hair_in_look(look, false);
 }
 
 } // namespace extshops
