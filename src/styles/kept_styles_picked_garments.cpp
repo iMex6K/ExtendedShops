@@ -39,7 +39,8 @@ struct NamedGarments {
 struct Picked {
     uint32_t model = 0;
     uint64_t press_ms = 0;
-    std::vector<uint32_t> kits; // picked before they were in the kit store
+    std::vector<uint32_t> kits;       // picked before they were in the kit store
+    bool only_wheel_garments = false; // else a whole outfit
     WheelPress press;
 };
 SafeMutex g_picked_mutex;
@@ -90,6 +91,7 @@ void note_press(uint32_t model, const std::vector<uint32_t>& named)
         g_picked = {};
     g_picked.model = model;
     g_picked.press_ms = GetTickCount64();
+    g_picked.only_wheel_garments = std::all_of(named.begin(), named.end(), is_wheel_garment);
     g_picked.press.take(WheelPress::Look::Names);
     std::erase_if(g_picked.kits, [&](uint32_t before) {
         return std::any_of(named.begin(), named.end(),
@@ -241,6 +243,12 @@ void hold_garments_of_the_wheel()
     ++w.lead;
 }
 
+bool is_look_of_the_wheel()
+{
+    std::lock_guard<SafeMutex> g(g_picked_mutex);
+    return g_picked.only_wheel_garments && g_picked.press.is_going_on();
+}
+
 void note_item_taken_off()
 {
     g_taken_off_ms.store(GetTickCount64(), std::memory_order_relaxed);
@@ -305,7 +313,7 @@ size_t picked_garments_take_over(const std::vector<uint64_t>& in)
     if (in.size() < 3 || in[1] > now)
         return 0;
     std::lock_guard<SafeMutex> g(g_picked_mutex);
-    g_picked = {static_cast<uint32_t>(in[0]), now - in[1], {}, {}};
+    g_picked = {static_cast<uint32_t>(in[0]), now - in[1], {}, true, {}};
     for (const auto look : {WheelPress::Look::Names, WheelPress::Look::KitsPutOn, WheelPress::Look::NamesNothing,
                             WheelPress::Look::KitsPutOn})
         g_picked.press.take(look); // its looks were through long before the new copy started

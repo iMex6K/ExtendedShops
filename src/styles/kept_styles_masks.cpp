@@ -6,9 +6,8 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // How the leads wear their clothes: a garment has parts for several ways (trousers with and without a belt, hood up or
 // Masks and the kept piercings under them. Of a mask that covers the ears and a piercing there the game leaves off the one
-// put into the look first. The item wheel puts the mask in first and the worn piercings after it, so such a mask never
-// went on (the Scuba Hood 2C561AB7 with the Lip Hoop BF4F47CE or the Swim Piercing AAEE7116 in the look, 2026-12-26).
-// So a mask goes into every look last.
+// put into the look first: after a load the mask went in before the kept piercings and stayed off. So a mask goes into
+// the mod's own looks, and those of other mods it adds to, last.
 #include "styles/kept_styles_internal.hpp"
 
 #include "shop/npc_garments.hpp"

@@ -539,9 +539,10 @@ because the other brings its kits, and those kits stay when it is taken off (`of
 - Taking off: 0.06 to 0.25 s before that `_ADD_INVENTORY_ITEM_TO_PED` the game works an inventory transaction off that
   puts nothing in ("purchase applied, but the game's put-in record was not seen"). The two
   `_ADD_INVENTORY_ITEM_TO_PED` right after a load have none, so the pair tells a take-off from the game's own dressing.
-- The first look holds the item first and the worn piercings after it. A mask of the kind `wrapbalaclava`
-  (`2C561AB7`) is left off then, one of `maskstactical` (`C961C1DE`, `779092FE`) goes on. A second look without the
-  mask is the result of that, not its cause (it was taken for the cause until 1.3.3-dev.4327).
+- The first look holds the picked item and nothing else (recorder, 2026-12-26 06:26:58.691). Under VISE 0.9 the mod took
+  the game's looks for another mod's and put all kept styles into it: with an ear piercing among them the Scuba Hood
+  `2C561AB7` stayed off, wherever the mask stood in the look (1.3.3-dev.4325 to 4328). The
+  looks of a press are left alone now (`is_look_of_the_wheel`).
 - A press in the first 15 s after a load comes before the mod's dressing, which put the old mask or glasses of the save
   on over it. The pick goes into the save's look now.
 - A garment whose kit is not in the kit store is left off without a word, and its worn mark goes. So the outfits of the
