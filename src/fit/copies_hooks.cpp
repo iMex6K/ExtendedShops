@@ -42,8 +42,12 @@ namespace {
 
 // The asset registry: lookup 0x257FE90 (groups, table, hash) -> 32 B value {drawable, lo, hi, u32, u32}; the table
 // at [0x9DC62C8]. A copy is not in it: answered with the original's value and the copy's names (dev.205, dev.222).
-constexpr uint32_t kAssetLookupRva = 0x257FE90;
-constexpr uint8_t kAssetLookupCode[] = {0x48, 0x89, 0xD0, 0x89, 0xCA, 0x4C, 0x89, 0xC1, 0x49, 0x89, 0xC0, 0xE9};
+// Its 16 bytes only put the arguments into another order and jump to the search behind them, which nothing else calls
+// (looked for in the whole code, 2026-12-26). The hook sits on the search: Modmee compares the first 14 bytes of the
+// lookup and imports no characters once they are changed.
+constexpr uint32_t kAssetSearchRva = 0x257FEA0;
+constexpr uint8_t kAssetSearchCode[] = {0x56, 0x57, 0x48, 0x85, 0xC9, 0x74, 0x71, 0x41, 0xB9,
+                                        0xFF, 0xFF, 0xFF, 0xFF, 0x85, 0xD2, 0x74, 0x73};
 constexpr uint32_t kAssetTableRva = 0x9DC62C8;
 // The model data map 0x694620 (hash, flags) -> object; +0x10 the list of a hair model's strand parts (0x278C190).
 constexpr uint32_t kModelDataRva = 0x694620;
@@ -69,7 +73,7 @@ constexpr size_t kRecordSize = 0x58, kPartSize = 184; // a kit record and one of
 // reload) finds the game kit again from it without a list.
 constexpr uint32_t kOwnKitBits[kRigs] = {0, 0x9E3779B9u, 0x7F4A7C15u, 0x2545F491u, 0x6C8E9CF5u};
 
-using AssetLookup = uint64_t* (*)(uint32_t, void*, uint64_t);
+using AssetSearch = uint64_t* (*)(uint64_t, uint32_t, void*); // hash, groups, table
 using ModelData = uint8_t* (*)(uint64_t, uint32_t);
 struct StrandLodList {
     uint64_t* items;
@@ -80,7 +84,7 @@ using KitLookup = uint8_t* (*)(uint32_t, uint32_t);
 using LookBuild = void (*)(void*);
 using FillKitObject = uint64_t (*)(uint32_t, uint32_t, uint32_t, uint8_t*);
 
-AssetLookup g_orig_asset_lookup = nullptr;
+AssetSearch g_orig_asset_search = nullptr;
 ModelData g_orig_model_data = nullptr;
 StrandLods g_orig_strand_lods = nullptr;
 KitLookup g_orig_kit_lookup = nullptr;
@@ -1078,10 +1082,10 @@ void tell_body_model_asked(uint64_t original, const char* what)
 }
 
 // ---- detours ------------------------------------------------------------------------------------------------------
-uint64_t* detour_asset_lookup(uint32_t groups, void* table, uint64_t hash)
+uint64_t* detour_asset_search(uint64_t hash, uint32_t groups, void* table)
 {
     GameCallMark mark("fit", "copies: asset lookup");
-    uint64_t* const found = g_orig_asset_lookup(groups, table, hash);
+    uint64_t* const found = g_orig_asset_search(hash, groups, table);
     if (found) {
         tell_body_model_asked(hash, "the game's model");
         return found;
@@ -1908,7 +1912,7 @@ uint64_t* asset_value_of(uint64_t model)
         !read_record(reinterpret_cast<const uint8_t*>(registry + 8), 8, &table) || !table)
         return nullptr;
     GameCallMark mark("fit", "copies: asset value of an original");
-    return game_fn(g_orig_asset_lookup, kAssetLookupRva)(groups, table, model);
+    return game_fn(g_orig_asset_search, kAssetSearchRva)(model, groups, table);
 }
 
 uint8_t* model_data_of(uint64_t model)
@@ -2023,8 +2027,8 @@ using namespace copies_parts;
 HookTally copies_hook(uintptr_t image_base, std::string& details)
 {
     HookTally placed;
-    placed.add(hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode, &detour_asset_lookup,
-                         &g_orig_asset_lookup, "copies: asset registry lookup", details));
+    placed.add(hook_code(image_base, kAssetSearchRva, kAssetSearchCode, sizeof kAssetSearchCode, &detour_asset_search,
+                         &g_orig_asset_search, "copies: asset registry lookup", details));
     placed.add(hook_code(image_base, kModelDataRva, kModelDataCode, sizeof kModelDataCode, &detour_model_data,
                          &g_orig_model_data, "copies: model data", details));
     placed.add(hook_code(image_base, kStrandLodsRva, kStrandLodsCode, sizeof kStrandLodsCode, &detour_strand_lods,

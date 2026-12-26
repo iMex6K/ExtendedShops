@@ -43,6 +43,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed a crash shortly after the start with Wardrobe Studio installed
   - Fixed moments in which Jason or Lucia could stand there without clothes
   - Removed Nudist Crop Top 3, which was never visible
+- **Other Mods**
+  - Fixed imported characters of Modmee being blocked
 
 ## [1.3.2] - 2026-12-25
 

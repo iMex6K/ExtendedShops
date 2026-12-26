@@ -1361,8 +1361,7 @@ API](#mod-api) of ExtendedShops. This requires an update of Modmee.
 - **[Play as](#play-as)** is disabled while Modmee is loaded, because both mods give Jason and Lucia another look. The
   character you chose there stays saved and is used again without Modmee.
 - **Body sliders:** ExtendedShops 1.3.0 switches them off. This is fixed in later versions.
-- **Imported characters:** Modmee cannot load them while ExtendedShops is installed, because both mods need the same
-  game function. Remove ExtendedShops from the game's folder for as long as you want to use them.
+- **Imported characters:** ExtendedShops 1.3.2 and older block them. This is fixed in later versions.
 
 <a name="kerosene"></a>
 

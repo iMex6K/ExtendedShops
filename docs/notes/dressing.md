@@ -82,6 +82,8 @@ file patched (4-aligned; `hairbuzzcut_fx1` key at 0x6C0). Strand files stay as t
 copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/copies_hooks.cpp`:
 
 - Asset registry, lookup 0x257FE90 (groups, table, hash), table at `[0x9DC62C8]`: value `{drawable, lo, hi, word}`.
+  Its 16 bytes only change the order of the arguments and jump to the search 0x257FEA0 (hash, groups, table), which
+  nothing else calls. The hook sits on the search, because Modmee compares the first 14 bytes of the lookup.
   The copy gets the original's value with the copy's own names (dev.205, dev.222).
 - Model data 0x694620 (hash, flags): object 0x40 bytes, +0x10 the list of a hair model's strand parts (u32 header,
   count `(hdr >> 3) + (hdr & 7)`, then qword hashes; 0x110 bytes copied). The copy's list names the copied strands.
