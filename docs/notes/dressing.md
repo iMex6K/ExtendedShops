@@ -519,3 +519,14 @@ before that build.
   back `0D1F1B4D`, right leg sleeve `012A53DE` with lower right leg `509345D4`.
 - Of a mask over the ears and an ear piercing the one put into a look first is left off. After a load the mask went in
   before the kept piercings and never came on; it goes in last now.
+
+## Reading a look instead of trying it
+
+`remove_collection_item` tells whether a look holds a kit, but putting the kit back loses its way of wearing (the tag in
+the entry's high half). For a mask that is the difference between on the face and pulled down: 1.3.2 tried the last mask
+this way in every look of the game and brought it back at each change of clothes (issue 907, 2026-12-26). What a look
+holds is read with `entries_of_look`; an entry goes back in as it was with `insert_collection_entry`.
+
+Two make-ups of the game can share kits (`84AC4B78` with `EA0CE93C` and `84529DC9`). One taken off long ago is not on
+because the other brings its kits, and those kits stay when it is taken off (`off_styles_worn`,
+`kits_of_worn_game_items`); taken off, the game dropped the worn mark of the make-up that is on.

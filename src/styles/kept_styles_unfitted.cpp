@@ -10,7 +10,7 @@
 // - comes off for good when the lead neither keeps nor owns it, one of the game's own as well as an NPC's;
 // - waits when the lead bought it: it stays owned and kept and goes on as soon as its copy is there.
 // Hairstyles are left alone (a head would be bare), and with fitting switched off the player has chosen the game's own
-// models, so what a lead owns stays on. A piece with its copy is never touched here.
+// models, so what a lead owns stays on. Of the pieces with a copy only a game piercing the lead does not own comes off.
 #include "styles/kept_styles_internal.hpp"
 
 #include "fit/body_fit.hpp"
@@ -61,6 +61,14 @@ std::vector<uint32_t> kept_of(uint32_t model)
     return it == g_kept.end() ? std::vector<uint32_t>{} : it->second;
 }
 
+// A game piercing stays the other lead's piece when it has been fitted meanwhile: whatever is worn gets fitted, so the
+// stray earring had its copy after a few seconds and stayed (8875E24C on Jason, 2026-12-25).
+bool is_other_leads_piece(uint32_t kit, int body)
+{
+    return body_fit_kit_unfitted_for(kit, body) ||
+           (!is_virtual_item(kit) && is_piercing(kit) && body_fit_kit_made_for_other_body(kit, body));
+}
+
 // Another mod gave the lead a look of its own: what it put on is that mod's
 bool wears_another_mods_look(uint32_t model, const std::vector<uint32_t>& on_ped)
 {
@@ -88,13 +96,13 @@ size_t take_off_unfitted_strays(uint32_t model, const std::vector<uint32_t>& on_
     }
     for (uint32_t kit : on_ped) {
         if (is_left_alone(model, kit) || among(kept, kit) || among(other_mod, kit) || among(take_off, kit) ||
-            !body_fit_kit_unfitted_for(kit, body) || owned_by_lead(inventory, kit))
+            !is_other_leads_piece(kit, body) || owned_by_lead(inventory, kit))
             continue;
         take_off.push_back(kit);
         g_strays_off.kits.push_back(kit);
         if (const uint32_t stored = stored_outfit_of_lead(model))
             remove_collection_item(stored, kit); // the game dresses the lead from it at the next load
-        log("dressing: %s %08X is made for the other lead, not fitted to %s and not owned by them: it comes off",
+        log("dressing: %s %08X is made for the other lead and not owned by %s: it comes off",
             is_virtual_item(kit) ? "NPC style" : "game piece", kit, lead_name(lead_of_model(model)));
     }
     return g_strays_off.kits.size();

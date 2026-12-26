@@ -1604,12 +1604,13 @@ void take_off_removed_styles_again(EntityHandle ped, uint32_t model)
     const std::vector<uint32_t> worn = off_styles_worn(ped, model);
     if (worn.empty())
         return;
+    const std::vector<uint32_t> of_game_items = kits_of_worn_game_items(model);
     g_dressing = true;
     for (uint32_t kit : worn) {
         // not take_style_off_ped: a game make-up's kits include the character's own brows and lashes
         remove_kit_from_ped(ped, kit);
         for (uint32_t real : kits_of_item(kit))
-            if (real != kit && !is_base_face_kit(real))
+            if (real != kit && !is_base_face_kit(real) && !is_among(of_game_items, real))
                 remove_kit_from_ped(ped, real);
     }
     g_dressing = false;

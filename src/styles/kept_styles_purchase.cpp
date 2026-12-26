@@ -3211,7 +3211,7 @@ void shop_ped_off_check()
                     kit);
             continue;
         }
-        take_style_off_ped(other, kit);
+        take_style_off_ped(other, kit, kits_of_worn_game_items(model));
         g_shop_ped_refresh = true;
         if (logged < 60 && ++logged)
             log("style %08X taken off by a remove tile was on the shop's own ped again: taken off", kit);

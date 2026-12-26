@@ -933,21 +933,50 @@ void answer_ways_of_garment(size_t site, NativeCallContext* c)
     log_info(LogArea::Shop, line);
 }
 
-// Who called a native: null for the game itself and for this mod, else the calling module's file name (another
-// mod, or VISE on behalf of a script or plugin).
+HMODULE module_at(const void* code)
+{
+    HMODULE m = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       static_cast<LPCWSTR>(code), &m);
+    return m;
+}
+
 uintptr_t g_game_from = 0, g_game_to = 0;
+
+bool is_game_address(const void* code)
+{
+    const auto at = reinterpret_cast<uintptr_t>(code);
+    return at >= g_game_from && at < g_game_to;
+}
+
+// VISE 0.9 answers every native itself, the game's own calls too: who called is the first code further up the stack that
+// is neither VISE's nor this mod's. `vise` when that is the game or cannot be told.
+HMODULE caller_through_vise(HMODULE vise, HMODULE self)
+{
+    void* frames[32];
+    const USHORT n = RtlCaptureStackBackTrace(1, static_cast<ULONG>(std::size(frames)), frames, nullptr);
+    bool passed_vise = false;
+    for (USHORT i = 0; i < n; ++i) {
+        const HMODULE m = is_game_address(frames[i]) ? nullptr : module_at(frames[i]);
+        passed_vise = passed_vise || m == vise;
+        if (passed_vise && m != vise && m != self)
+            return m ? m : vise;
+    }
+    return vise;
+}
+
+// Who called a native: null for the game itself and for this mod, else the calling module's file name: another mod, or
+// VISE for the game (is_game_through_vise).
 const char* other_caller(void* return_address)
 {
-    const auto at = reinterpret_cast<uintptr_t>(return_address);
-    if (at >= g_game_from && at < g_game_to)
+    if (is_game_address(return_address))
         return nullptr;
-    HMODULE caller = nullptr, self = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       static_cast<LPCWSTR>(return_address), &caller);
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&other_caller), &self);
+    const HMODULE self = module_at(reinterpret_cast<const void*>(&other_caller));
+    HMODULE caller = module_at(return_address);
     if (caller == self)
         return nullptr;
+    if (caller && caller == GetModuleHandleW(L"vise_core.dll"))
+        caller = caller_through_vise(caller, self);
     static thread_local char name[64];
     char path[MAX_PATH] = "";
     if (!caller || !GetModuleFileNameA(caller, path, sizeof path))

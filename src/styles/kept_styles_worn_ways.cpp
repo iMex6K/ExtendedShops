@@ -17,6 +17,23 @@
 #include "shop/saved_outfits.hpp"
 
 namespace extshops::kept_styles_parts {
+
+std::vector<uint64_t> entries_of_look(uint32_t coll)
+{
+    const OwnOutfitCalls own;
+    const void* list = nullptr;
+    std::vector<uint64_t> entries;
+    if (!elements_of_collection(coll, list) || !list || !entries_of_list(list, entries))
+        entries.clear();
+    return entries;
+}
+
+uint32_t kit_of_entry(uint64_t entry)
+{
+    const uint32_t kit = static_cast<uint32_t>(entry), game = copies_game_kit_of(kit);
+    return game ? game : kit;
+}
+
 namespace {
 
 using Ways = std::map<uint32_t, uint32_t>;
@@ -30,15 +47,10 @@ Ways ways_on(EntityHandle ped)
     if (!coll)
         return ways;
     const bool was = g_dressing.exchange(true); // else the copy counts as a shop's preview
-    const void* list = nullptr;
-    std::vector<uint64_t> entries;
-    if (copy_ped_to_collection(ped, coll) && elements_of_collection(coll, list) && list &&
-        entries_of_list(list, entries))
-        for (const uint64_t entry : entries) {
-            const uint32_t kit = static_cast<uint32_t>(entry), game = copies_game_kit_of(kit);
+    if (copy_ped_to_collection(ped, coll))
+        for (const uint64_t entry : entries_of_look(coll))
             if (const uint32_t way = static_cast<uint32_t>(entry >> 32))
-                ways[game ? game : kit] = way;
-        }
+                ways[kit_of_entry(entry)] = way;
     release_outfit_collection(coll);
     g_dressing = was;
     return ways;

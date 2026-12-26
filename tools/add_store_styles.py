@@ -14,7 +14,8 @@ every given dump are taken, minus the ones the probe saw fail. No NPC model has 
 A kit of a style category is taken when the mod's own styles of that category tell its group and page (1.1.0-dev.92:
 every such category, before only seven hand-picked ones). A kit that only a character kit file brings (not in every
 dump) is taken with a model that holds it: that model joins src/generated/npc_kit_models.hpp, or gets the kit if it
-is there already.
+is there already. A style that was in every dump but has no model yet gets one of the table's models that holds it: the
+dumps came from sessions where an NPC wearing it was around, and without a model the mod cannot ask for it.
 
 usage: add_store_styles.py <src folder> <character_kits.txt> <failed kits, comma separated> <shop_items.csv>
                            <kits dump>...
@@ -192,9 +193,20 @@ open(cat_path, "w").write(cat_text[:m.start(2)] + body(lines) + cat_text[m.end(2
 from model_hash import model_hash  # noqa: E402 (the shared model hash, tools/model_hash.py)
 
 
-if with_model:
-    models_path = os.path.join(src, "npc_kit_models.hpp")
-    models_text = open(models_path).read()
+models_path = os.path.join(src, "npc_kit_models.hpp")
+models_text = open(models_path).read()
+listed_kits = set(re.findall(r"0x([0-9A-F]{8})u", models_text.split("kNpcModelKits[] = {", 1)[1]))
+listed_models = {int(h, 16) for h in re.findall(r"\{0x([0-9A-F]{16})ull,", models_text)}
+page = {kit: (g, pg) for kit, _, g, pg in new}
+gets_model = []
+for kit in sorted((set(styles) | hair) - listed_kits - set(with_model)):
+    in_table = {m for m in holders[kit] if model_hash(m) in listed_models} if kit in holders else set()
+    if in_table:
+        holders[kit] = in_table
+        page[kit] = styles.get(kit, ("Hair", 0))
+        gets_model.append(kit)
+
+if with_model or gets_model:
     entry = re.compile(r'\{0x([0-9A-F]{16})ull, "([^"]*)", (\d+), (\d+), (true|false), (true|false)\}')
     models_head, rest = models_text.split("inline constexpr NpcKitModel kNpcKitModels[] = {\n", 1)
     models_body, rest = rest.split("};", 1)
@@ -202,8 +214,7 @@ if with_model:
     table = [[int(m.group(1), 16), m.group(2), kits_flat[int(m.group(3)):int(m.group(3)) + int(m.group(4))],
               m.group(5) == "true", m.group(6) == "true"] for m in entry.finditer(models_body)]
     by_hash = {row[0]: row for row in table}
-    page = {kit: (g, pg) for kit, _, g, pg in new}
-    left = set(with_model)
+    left = set(with_model) | set(gets_model)
     while left:
         def score(name):
             return (model_hash(name) in by_hash, sum(1 for k in left if name in holders[k]), name)
@@ -224,7 +235,8 @@ if with_model:
                                                                 str(body_only).lower()))
         flat += kits
         at += len(kits)
-    note = "(+ %d styles from tools/add_store_styles.py, 1.1.0-dev.92)" % len(with_model)
+    note = "(+ %d styles from tools/add_store_styles.py, %d of them known before)" % (
+        len(with_model) + len(gets_model), len(gets_model))
     if note not in models_head:
         models_head = models_head.replace(", the model with the most styles first.",
                                           ",\n// " + note + ", the model with the most styles first.", 1)
@@ -250,4 +262,5 @@ with open(added_path, "w") as f:
         f.write("    " + " ".join("0x%su," % k for k in later[i:i + 8]) + "\n")
     f.write("};\n\n} // namespace extshops\n")
 
-print(f"{len(new)} store styles added ({len(with_model)} with a model):", dict(Counter((g, pg) for _, _, g, pg in new)))
+print(f"{len(new)} store styles added ({len(with_model)} with a model), "
+      f"{len(gets_model)} known ones got a model:", dict(Counter((g, pg) for _, _, g, pg in new)))
