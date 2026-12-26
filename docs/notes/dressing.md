@@ -540,3 +540,10 @@ because the other brings its kits, and those kits stay when it is taken off (`of
 - A garment whose kit is not in the kit store is left off without a word, and its worn mark goes. So the outfits of the
   NPC masks, hats and glasses the leads own are held from the load on (`kept_styles_picked_garments.cpp`).
 - Sleeping and loading take masks off, the game's own too.
+
+## The night in sleepwear (2026-12-26)
+
+The save made after putting sleepwear on in the wardrobe holds the sleepwear as the look, but the game dresses the lead in
+the day clothes again, at getting up and at a load. NPC clothing among them has no kit at the load and is left off:
+Jason stood there barefoot. `KeptLists::look_before` holds the last look with NPC clothing that was replaced whole; when
+the lead stands in it after a load, it is the look put back. Whether sleepwear is on stays the game's business.

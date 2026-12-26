@@ -35,6 +35,9 @@ struct KeptLists {
     std::map<uint32_t, FacialColours> facial_colours;
     std::map<uint32_t, uint32_t> worn_garment;
     KitLists worn_look; // every NPC garment worn and the clothes beside them (styles/worn_look.hpp)
+    // The last look with NPC clothing that other clothes took the place of whole (sleepwear). The game dresses the lead
+    // in it again after the night, also at a load.
+    KitLists look_before;
     WornWays worn_ways; // how those are worn: without a belt, hood up, sleeves rolled up ...
     // "else" lines: kept styles only other saves wear. A save without lists of its own (made before saves had them)
     // takes them back onto `kept`.

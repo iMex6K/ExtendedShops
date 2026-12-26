@@ -1431,7 +1431,7 @@ bool read_worn_garments_of_save(uint32_t model)
 }
 
 // True while the dressing after the load waits for the kits of worn NPC garments.
-bool wait_for_worn_garments(uint32_t model)
+bool wait_for_worn_garments(EntityHandle ped, uint32_t model)
 {
     if (!g_worn_garments_asked) {
         if (!read_worn_garments_of_save(model))
@@ -1452,7 +1452,7 @@ bool wait_for_worn_garments(uint32_t model)
                 log("after the load: NPC garment %08X was worn before the save, put on again", kit);
             }
         }
-        add_worn_look_of_save(model, g_worn_garments);
+        add_worn_look_of_save(ped, model, g_worn_garments);
         for (uint32_t kit : g_worn_garments)
             npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
         for (uint32_t kit : g_worn_garments)
@@ -1522,7 +1522,7 @@ bool dress_once_things_are_quiet(EntityHandle ped, uint32_t model)
 {
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds && shop_menu_open())
         g_waited = kSettleSeconds - kAfterDressSeconds; // still in a shop: wait until it is quiet
-    if (g_state == Dress::Settling && g_waited >= kSettleSeconds && g_after_load && wait_for_worn_garments(model))
+    if (g_state == Dress::Settling && g_waited >= kSettleSeconds && g_after_load && wait_for_worn_garments(ped, model))
         return false;
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds) {
         if (g_after_load)

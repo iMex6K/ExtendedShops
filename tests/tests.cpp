@@ -439,6 +439,26 @@ void all_worn_garments_come_back()
           (Garments{default_shirt, default_pants}));
     CHECK(worn_look_after_wardrobe({glasses->kit, kBracelet}, {}, {kGlasses}) == (Garments{kBracelet, kGlasses}));
     CHECK(worn_look_after_wardrobe(record, {}, {}) == record);
+    // The item wheel: glasses taken off leave the record, not while their kit is awaited; clothes are none of the wheel's
+    CHECK(worn_look_after_wheel(record, {kBracelet, kTankTop, kCowboyBoots}, all) ==
+          (Garments{kBracelet, kTankTop, kShorts, kCowboyBoots}));
+    CHECK(worn_look_after_wheel(record, {kBracelet, kTankTop, kCowboyBoots}, none) == record);
+    CHECK(worn_look_after_wheel({kGlasses, kBracelet}, {glasses->kit, kBracelet, default_shirt}, all) ==
+          (Garments{kBracelet, glasses->kit}));
+    CHECK(worn_look_after_wheel({kGlasses, 0x683E9B0Au}, {0xC961C1DEu, 0x683E9B0Au}, all) ==
+          (Garments{0x683E9B0Au, 0xC961C1DEu})); // the mask took the glasses off
+
+    // A night in sleepwear: the game puts the day clothes on again, the NPC shoes among them are the mod's to bring back
+    const Garments day = {0x0E4CE3C3u, 0x0810DDA9u, 0x01C8EA3Cu}, night = {0x239BE3CCu};
+    CHECK(is_whole_other_look(day, night) && !is_whole_other_look(day, {0x0E4CE3C3u, kTankTop}));
+    CHECK(is_whole_other_look({0x0E4CE3C3u, 0x6A4FCD11u}, {0x239BE3CCu, 0x6A4FCD11u})); // the flip-flops stay on
+    CHECK(!is_whole_other_look(day, {}));                                               // undressed for a scene
+    CHECK(look_before_after_change({}, day, night) == day);
+    CHECK(look_before_after_change(day, night, {default_pants}) == day);
+    CHECK(look_before_after_change(day, night, {0x0E4CE3C3u}).empty());  // worn again
+    CHECK(look_before_after_change({}, {default_pants}, night).empty()); // the game keeps its own clothes itself
+    CHECK(wears_look_before(day, night, {0x0E4CE3C3u, default_shirt}));
+    CHECK(!wears_look_before(day, night, night) && !wears_look_before({}, night, {default_shirt}));
     CHECK(worn_look_followed(record, {}, all, false) == record); // undressed for a scene
     CHECK(worn_look_followed({}, worn, all, false) == worn);     // the first look with this version
 }
@@ -454,6 +474,7 @@ void each_save_keeps_its_own_lists()
     newer.facial_colours = {{kJasonLine, {0xAAAA0001u, 0u}}};
     newer.worn_garment = {{kJasonLine, 0x1A971AFAu}};
     newer.worn_look = {{kJasonLine, {0x1A971AFAu, 0x35354747u}}};
+    newer.look_before = {{kJasonLine, {0x0E4CE3C3u, 0x01C8EA3Cu}}};
     newer.worn_ways = {{kJasonLine, {{0x1A971AFAu, 0x0CA9532Au}, {0x35354747u, 0xF656C40Fu}}}};
     const std::string in_newer = save_lists_text(newer);
     KeptLists read;

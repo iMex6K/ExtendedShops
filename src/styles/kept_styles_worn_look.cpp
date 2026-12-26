@@ -61,6 +61,10 @@ void set_worn_look(uint32_t model, const Garments& now)
         return;
     record = now;
     g_dirty = true;
+    Garments& before = g_look_before[model];
+    before = look_before_after_change(before, record, now);
+    if (before.empty())
+        g_look_before.erase(model);
 }
 
 void look_soon(uint32_t model, uint64_t in_ms, const char* event)
@@ -298,10 +302,17 @@ void worn_look_load_begins()
     }
     g_scripts_dressed_ms = 0;
     forget_garments_check();
+std::vector<uint32_t> look_before_of(uint32_t model)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_look_before.find(model);
+    return it == g_look_before.end() ? Garments{} : it->second;
+}
+
     g_last_event = "a load";
 }
 
-void add_worn_look_of_save(uint32_t model, std::vector<uint32_t>& garments)
+void add_worn_look_of_save(EntityHandle ped, uint32_t model, std::vector<uint32_t>& garments)
 {
     LeadLook& l = look_of(model);
     const Garments record = worn_look_of(model);
@@ -325,7 +336,7 @@ size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std
         l.put_back = false;
         l.load_check = g_from_save ? GetTickCount64() + kCheckAfterLoadMs : 0;
     }
-    const Garments record = worn_look_of(model);
+    Garments record = worn_look_of(model), on, parts;
     Garments come, missing, on, parts;
     // Underwear only (the random look): they go on once it is switched off
     std::partition_copy(garments.begin(), garments.end(), std::back_inserter(come), std::back_inserter(missing),
@@ -340,6 +351,13 @@ size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std
     Garments in_place;
     // Only for garments of the record: it knows what else was on
     if (read && std::all_of(come.begin(), come.end(), [&](uint32_t kit) { return has(record, kit); })) {
+    if (const Garments before = look_before_of(model);
+        !before.empty() && ped_worn_kits(ped, on, parts) && wears_look_before(before, record, on)) {
+        log("after the load: the game dressed the lead in the look before%s: worn again:%s", keys_text(record).c_str(),
+            keys_text(before).c_str());
+        set_worn_look(model, before);
+        record = before;
+    }
         Garments all_missing = missing;
         all_missing.insert(all_missing.end(), l.late.begin(), l.late.end());
         in_place = stand_ins_of(come, all_missing, on, record);

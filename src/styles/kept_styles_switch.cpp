@@ -79,6 +79,8 @@ void hold_worn_garments_of_both_leads()
     const uint32_t leads[2] = {kJasonModel, kLuciaModel};
     for (int i = 0; i < 2; ++i) {
         std::vector<uint32_t> worn = worn_look_of(leads[i]);
+        const std::vector<uint32_t> before = look_before_of(leads[i]); // the game puts it on again after the night
+        worn.insert(worn.end(), before.begin(), before.end());
         std::erase_if(worn, [](uint32_t kit) { return !is_npc_garment(kit); });
         if (const uint32_t newest = worn_garment_of(leads[i]))
             worn.push_back(newest);

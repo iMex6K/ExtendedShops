@@ -42,6 +42,21 @@ Garments worn_look_after_pick(const Garments& record, uint32_t kit);
 // that are on and marked (`marked_on`), each in place of an older one of its kind.
 Garments worn_look_after_wardrobe(const Garments& record, const Garments& unmarked, const Garments& marked_on);
 
+// The record after the item wheel put something on or took it off: a mask, headgear or glasses that are off now leave
+// it, those that are on come in. The rest of the look is none of the wheel's.
+Garments worn_look_after_wheel(const Garments& record, const Garments& on,
+                               const std::function<bool(uint32_t)>& in_store);
+
+// Whether none of what dresses the body in `before` is left in `now`, which dresses it with something else.
+bool is_whole_other_look(const Garments& before, const Garments& now);
+
+// The look before the one worn (KeptLists::look_before), as the record changes from `record` to `now`: the last one with
+// NPC clothing that was replaced whole. Empty once the lead wears it again.
+Garments look_before_after_change(const Garments& before, const Garments& record, const Garments& now);
+
+// After a load: the lead stands there in the look before the one in the record, as the game does it after a night.
+bool wears_look_before(const Garments& before, const Garments& record, const Garments& on);
+
 // What the game put on in place of the pieces `going_on`: worn now, not in the record, on the same part of the body.
 // What also stands in for one of `still_missing` stays until that one comes, else the lead would be bare there.
 Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, const Garments& on,

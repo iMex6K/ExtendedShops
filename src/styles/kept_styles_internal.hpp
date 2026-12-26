@@ -124,6 +124,7 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
 extern std::map<uint32_t, uint32_t> g_worn_garment;
 // Per lead: all NPC garments it wears and the game's clothes beside them (styles/worn_look.hpp). g_mutex held.
 extern std::map<uint32_t, std::vector<uint32_t>> g_worn_look;
+extern std::map<uint32_t, std::vector<uint32_t>> g_look_before; // KeptLists::look_before
 extern WornWays g_worn_ways; // how it wears those (kept_styles_worn_ways.cpp). g_mutex held.
 // ---- beard and moustache colour worn together (kept_styles_facial_colours.cpp) ----
 // The inventory has one place for both: the save holds one of the two, the other one reads count 0.
@@ -304,6 +305,7 @@ void note_played_lead(uint32_t before, uint32_t now);
 void hold_worn_garments_of_both_leads(); // every look round, also while a save loads
 // kept_styles_worn_look.cpp: everything the leads wear, for the next load (g_worn_look).
 std::vector<uint32_t> worn_look_of(uint32_t model);
+std::vector<uint32_t> look_before_of(uint32_t model); // KeptLists::look_before
 // Right after a load: the save holds what the lead wore, and `kit` is not among it.
 bool save_knows_garment_as_off(uint32_t model, uint32_t kit);
 void worn_look_picked(uint32_t model, uint32_t kit); // put on at a rack
@@ -311,7 +313,7 @@ void worn_look_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
 void worn_look_brought_by_save(bool brought); // whether the save just loaded holds what its leads wear
 void worn_look_load_begins();                 // every look round of a loading screen
 // The dressing after a load: `garments` (what the inventory marks worn) becomes what the lead wore in that save.
-void add_worn_look_of_save(uint32_t model, std::vector<uint32_t>& garments);
+void add_worn_look_of_save(EntityHandle ped, uint32_t model, std::vector<uint32_t>& garments);
 // Has the next dressing put `garments` on whose kits are there, in place of what the game put there for them. Those
 // without a kit go on once it comes. Returns how many those are.
 size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& garments);
