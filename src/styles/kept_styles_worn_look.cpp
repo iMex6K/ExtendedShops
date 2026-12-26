@@ -39,6 +39,7 @@ struct LeadLook {
     bool marks = false;                  // asked for at the next look: worn marks the mod's dressing took off
     bool put_back = false;               // a save was loaded and this lead was not dressed since
     bool fresh_from_save = false;        // as the save dressed the lead: what the game added in a bare place is no pick
+    uint32_t picked_mask = 0;            // since the load, before the dressing after it
     std::vector<uint32_t> late;          // worn, but the kit is not there yet: put on once it is
     std::map<uint32_t, int> tries;       // of those: how often a dressing left one off since the load
     std::map<uint32_t, uint64_t> marked; // garment -> when its worn mark was seen last
@@ -323,6 +324,13 @@ void worn_look_picked(uint32_t model, uint32_t kit)
     forget_worn_way(model, kit);
 }
 
+void worn_look_picked_after_load(uint32_t model, uint32_t kit)
+{
+    worn_look_picked(model, kit);
+    if (is_lead_model(model) && is_mask(kit))
+        look_of(model).picked_mask = kit;
+}
+
 void worn_look_taken_off(uint32_t model, const std::vector<uint32_t>& kits)
 {
     Garments now = worn_look_of(model);
@@ -349,7 +357,10 @@ void add_worn_look_of_save(EntityHandle ped, uint32_t model, std::vector<uint32_
     LeadLook& l = look_of(model);
     Garments record = worn_look_of(model), on, parts;
     const uint32_t inv = inventory_of_model(model);
-    if (!is_lead_model(model) || !l.put_back || !g_from_save || record.empty() || !inv || !inventory_calls_ready())
+    if (!is_lead_model(model) || !l.put_back)
+        return;
+    garments = without_masks_but(garments, l.picked_mask);
+    if (!g_from_save || record.empty() || !inv || !inventory_calls_ready())
         return;
     if (const Garments before = look_before_of(model);
         !before.empty() && ped_worn_kits(ped, on, parts) && wears_look_before(before, record, on)) {
@@ -357,6 +368,11 @@ void add_worn_look_of_save(EntityHandle ped, uint32_t model, std::vector<uint32_
             keys_text(before).c_str());
         set_worn_look(model, before);
         record = before;
+    }
+    if (const Garments kept = without_masks_but(record, l.picked_mask); kept != record) {
+        log("after the load: the mask of this save stays off, as the game does it with its own");
+        set_worn_look(model, kept);
+        record = kept;
     }
     const Garments marked = std::move(garments);
     garments = garments_to_put_back(marked, record, [&](uint32_t kit) { return inventory_item_count(inv, kit) > 0; });

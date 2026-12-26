@@ -82,6 +82,9 @@ Garments kept_so_nobody_is_naked(const Garments& on, const Garments& off, const 
 Garments garments_to_put_back(const Garments& marked, const Garments& record,
                               const std::function<bool(uint32_t)>& owned);
 
+// Without the masks, except `picked`: the game takes them off at sleeping and at a load, its own as well.
+Garments without_masks_but(const Garments& garments, uint32_t picked);
+
 // The NPC garments the game took off again after the load had put them on: off now with their kit there and nothing in
 // their place. None where the lead wears nothing of the record at all (undressed for a scene).
 Garments garments_lost_after_load(const Garments& record, const Garments& on,

@@ -75,7 +75,7 @@ void note_press(uint32_t model, const std::vector<uint32_t>& named)
         for (uint32_t kit : named)
             if (!is_npc_garment(kit) || is_owned(model, kit)) {
                 log("%08X was picked before the dressing after the load: it goes on with it", kit);
-                worn_look_picked(model, kit);
+                worn_look_picked_after_load(model, kit);
                 pick_before_dressing_after_load(kit);
             }
     std::vector<uint32_t> late;

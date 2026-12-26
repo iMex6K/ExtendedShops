@@ -448,6 +448,10 @@ void all_worn_garments_come_back()
     CHECK(worn_look_after_wheel({kGlasses, 0x683E9B0Au}, {0xC961C1DEu, 0x683E9B0Au}, all) ==
           (Garments{0x683E9B0Au, 0xC961C1DEu})); // the mask took the glasses off
 
+    // A mask of the save stays off after a load, one picked since goes on
+    CHECK(without_masks_but({0xC961C1DEu, kGlasses}, 0) == Garments{kGlasses});
+    CHECK(without_masks_but({kGlasses, 0x2C561AB7u}, 0x2C561AB7u) == (Garments{kGlasses, 0x2C561AB7u}));
+
     // A night in sleepwear: the game puts the day clothes on again, the NPC shoes among them are the mod's to bring back
     const Garments day = {0x0E4CE3C3u, 0x0810DDA9u, 0x01C8EA3Cu}, night = {0x239BE3CCu};
     CHECK(is_whole_other_look(day, night) && !is_whole_other_look(day, {0x0E4CE3C3u, kTankTop}));

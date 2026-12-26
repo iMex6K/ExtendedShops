@@ -220,6 +220,13 @@ Garments garments_to_put_back(const Garments& marked, const Garments& record,
     return out;
 }
 
+Garments without_masks_but(const Garments& garments, uint32_t picked)
+{
+    Garments out = garments;
+    std::erase_if(out, [&](uint32_t kit) { return is_mask(kit) && kit != picked; });
+    return out;
+}
+
 Garments garments_lost_after_load(const Garments& record, const Garments& on,
                                   const std::function<bool(uint32_t)>& in_store)
 {
