@@ -26,18 +26,18 @@ bool vise_game_ui(vise_gameui_api_v1& ui)
     return get && get(&ui, sizeof ui) && ui.available;
 }
 
-uint32_t vise_id_of_last_pause_row()
+uint32_t vise_id_of_next_pause_row()
 {
     vise_gameui_api_v1 ui{};
     constexpr size_t kNeeded = offsetof(vise_gameui_api_v1, pause_row_remove) + sizeof ui.pause_row_remove;
     if (!vise_game_ui(ui) || ui.size < kNeeded || !ui.pause_row_add || !ui.pause_row_remove)
         return 0;
     const GameCallMark mark("game", "VISE pause row id");
-    uint32_t next = 0;
-    if (ui.pause_row_add(ui.ctx, "ExtendedShops (row id)", &next) != VISE_OK || !next)
+    uint32_t probe = 0;
+    if (ui.pause_row_add(ui.ctx, "ExtendedShops (row id)", &probe) != VISE_OK || !probe)
         return 0;
-    ui.pause_row_remove(ui.ctx, next);
-    return next - 1;
+    ui.pause_row_remove(ui.ctx, probe);
+    return probe + 1;
 }
 
 bool vise_close_pause_menu()

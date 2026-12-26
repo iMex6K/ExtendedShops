@@ -23,6 +23,7 @@
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
 #include "plugin/mod_api.hpp"
+#include "plugin/pause_row_register.hpp"
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
@@ -1431,6 +1432,29 @@ void pause_row_copies_are_known_by_name()
     CHECK(!is_row_of_vise_entry("00000000ist_Item_Settings", 0));           // id not known
     CHECK(!is_row_of_vise_entry("PREFAB_List_Item_Settings", 0x4C415201u));
     CHECK(!is_mod_row_copy(""));
+}
+
+// VISE has four rows in the pause menu. Taken by other plugins, it answered out of memory and the entry stayed out.
+void pause_entry_goes_into_vises_list_when_no_row_is_free()
+{
+    std::vector<uint32_t> asked;
+    const auto answers = [&asked](vise_status_t to_own_row, vise_status_t to_list) {
+        asked.clear();
+        return [&asked, to_own_row, to_list](uint32_t flags) {
+            asked.push_back(flags);
+            return flags ? to_own_row : to_list;
+        };
+    };
+    PauseEntryPlace p = add_pause_entry(answers(VISE_OK, VISE_ERR_INTERNAL));
+    CHECK(p.status == VISE_OK && p.own_row && asked == std::vector<uint32_t>{1});
+    p = add_pause_entry(answers(VISE_ERR_OUT_OF_MEMORY, VISE_OK));
+    CHECK(p.status == VISE_OK && !p.own_row && asked == (std::vector<uint32_t>{1, 0}));
+    p = add_pause_entry(answers(VISE_ERR_INVALID_ARG, VISE_OK)); // VISE up to 0.9.7
+    CHECK(p.status == VISE_OK && p.own_row);
+    p = add_pause_entry(answers(VISE_ERR_OUT_OF_MEMORY, VISE_ERR_OUT_OF_MEMORY));
+    CHECK(p.status == VISE_ERR_OUT_OF_MEMORY);
+    p = add_pause_entry(answers(VISE_ERR_NOT_SUPPORTED, VISE_OK)); // the pause menu is off in vise.ini
+    CHECK(p.status == VISE_ERR_NOT_SUPPORTED && asked.size() == 1);
 }
 
 } // namespace
@@ -3426,6 +3450,7 @@ int main()
     game_call_mark_names_the_last_call();
     hook_target_tells_game_code_from_another_mods_jump();
     pause_row_copies_are_known_by_name();
+    pause_entry_goes_into_vises_list_when_no_row_is_free();
     hook_count_stub_counts_and_passes_on();
     log_files_split_rotate_and_summarise();
     the_areas_logs_stay_quiet_without_debug_log();

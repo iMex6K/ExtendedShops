@@ -15,9 +15,10 @@ namespace extshops {
 // call that a newer VISE added.
 bool vise_game_ui(vise_gameui_api_v1& ui);
 
-// The id VISE gave the pause row registered last. It gives ids one after the other and tells a plugin none, so a row
-// of the mod's own is added, its id read, and it is taken off again. 0: not known. Same thread, right after registering.
-uint32_t vise_id_of_last_pause_row();
+// The id VISE gives the next pause row. It gives ids one after the other and tells a plugin none, so a row is added, its
+// id read, and it is taken off again. 0: not known, or no row is free. Same thread, right before registering: after it
+// the row may have taken the last free place.
+uint32_t vise_id_of_next_pause_row();
 
 // Closes the game's pause menu, also while no script runs. Any thread. False: VISE older than 0.9.8, no pause menu open,
 // or refused.

@@ -42,6 +42,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed some 300 NPC styles, mostly tattoos, that only showed up after minutes
 - **Mod Menu**
   - Fixed the pause menu staying open under the mod menu in Larp More Better
+  - <details><summary>Fixed the mod missing from the pause menu when other mods take all rows there</summary>
+    <sub><i>There is room for four. If they are taken, ExtendedShops is found under "VISE Plugins".</i></sub>
+    </details>
 - **Clothing Stores**
   - <details><summary>Fixed a mask coming back at every change of clothes after it was taken off or pulled down</summary>
     <sub><i>Since 1.3.2 a mask worn once, also one from a mission, went on again with every hat, pair of glasses or
