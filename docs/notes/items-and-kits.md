@@ -270,6 +270,12 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   `34AF6B37` after a night's sleep. The booking reads the own kits of all items the lead owns under the game's names now
   (`plan_look_booking`), so the game marks them itself and nothing asks for marks afterwards. `STYL-W23` tells of a style
   worn without its mark. Clothing has own kits only while a lead plays as a character of the big body.
+  Hair has one place in the inventory: booking a look with another hairstyle takes the bought one out (count 0), and the
+  next look with it puts it in again, by its name. Lying down does both within 70 ms: first the look stored with the
+  bed's clothes, which holds the hairstyle worn when it was stored, then the look worn. A bought hairstyle drawn by an
+  own kit named no item in the second one and was gone with the next save (Jason, 2026-12-26 16:04:52 and 16:17:35). So
+  the bought styles count as owned there while the inventory lacks them (`bought_styles_drawn`).
+  `MISC::_GET_ELEMENTS_OF_OUTFIT` with a last argument of 0 does not list hair and make-up, though the outfit holds them.
   Five make-ups name Lucia's face set (`2E50B2E8 776B20B8 5305781B 72C83830`) for either lead. In Jason's shop look they
   took the place of his `025F155A` and `5D08BCE5`; `keep_own_face_with_game_makeup` puts his back.
   The shops leave such an NPC style out (`game_item_of_kit`, `shop/style_copies.cpp`); all shop

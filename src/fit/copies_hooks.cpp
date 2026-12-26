@@ -2111,6 +2111,8 @@ bool copies_is_own_kit_of(uint32_t kit, uint32_t game_kit)
     return false;
 }
 
+bool copies_is_own_kit_for(uint32_t kit, uint32_t game_kit, int rig) { return kit == own_kit_hash(game_kit, rig); }
+
 uint32_t copies_game_kit_of(uint32_t kit)
 {
     if (const uint32_t game = copies_made_kit_original(kit))

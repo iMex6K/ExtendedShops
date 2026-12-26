@@ -98,6 +98,16 @@ BookingPlan plan_look_booking(const std::vector<uint32_t>& look, const std::vect
     return plan;
 }
 
+std::vector<uint32_t> bought_styles_drawn(const std::vector<uint32_t>& look, const std::vector<uint32_t>& bought,
+                                          int rig, bool (*is_own_kit_for)(uint32_t kit, uint32_t game_kit, int rig))
+{
+    std::vector<uint32_t> drawn;
+    std::copy_if(bought.begin(), bought.end(), std::back_inserter(drawn), [&](uint32_t style) {
+        return std::any_of(look.begin(), look.end(), [&](uint32_t kit) { return is_own_kit_for(kit, style, rig); });
+    });
+    return drawn;
+}
+
 bool load_books_kit_of_game_item(uint32_t key, uintptr_t caller_rva)
 {
     if (caller_rva != kLookBookingCaller || GetTickCount64() >= g_load_dresses_until.load(std::memory_order_relaxed))

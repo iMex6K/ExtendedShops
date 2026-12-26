@@ -1710,6 +1710,14 @@ void the_kits_of_a_worn_makeup_are_not_booked_from_a_look()
     CHECK(piercings.no_items.empty());
     // not owned (a preview): under its game name the booking would put it into the inventory
     CHECK(extshops::plan_look_booking({kPiercing, kItsOwnKit}, {}, {kPiercing}, is_own).renamed.empty());
+    // Jason lies down (2026-12-26 16:17:35.965): his bought hairstyle is out of the inventory, its own kit is on him
+    constexpr uint32_t kBought = 0x28CA57AAu, kDrawn = kBought ^ 0x7F4A7C15u;
+    const auto for_jason = [](uint32_t kit, uint32_t game, int rig) { return rig == 2 && kit == (game ^ 0x7F4A7C15u); };
+    const auto bought = extshops::bought_styles_drawn({kSkin, kDrawn}, {kPiercing, kBought}, 2, for_jason);
+    CHECK(bought == std::vector<uint32_t>{kBought});
+    CHECK(extshops::bought_styles_drawn({kSkin, kDrawn}, {kBought}, 1, for_jason).empty()); // bought by Lucia alone
+    const auto lying = extshops::plan_look_booking({kSkin, kDrawn}, {}, bought, is_own);
+    CHECK(lying.renamed.size() == 1 && lying.renamed[0].index == 1 && lying.renamed[0].kit == kBought);
     // a kit both the make-up and an NPC style of the lead account for is named once
     CHECK(extshops::plan_look_booking({kHair, kSkin, kJasonsBrows, kJasonsLashes, kLips}, items, {kBrows}, is_own)
               .renamed.size() == 2);

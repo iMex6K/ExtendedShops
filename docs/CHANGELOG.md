@@ -42,6 +42,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
   - Fixed five of the game's make-ups showing Lucia's eyebrows and lashes on Jason
   - Fixed worn beards, piercings and grills shown as not worn after a purchase, sleeping or loading
+  - Fixed a bought hairstyle being gone after lying down to sleep and loading
   - <details><summary>Fixed the game's make-ups coming off only in part</summary>
     <sub><i>Their eyebrows and lashes stayed on, or the make-up was shown as not worn. If you bought such a make-up
     before, buy it once more or take it off with Remove Mod Make-up.</i></sub>
