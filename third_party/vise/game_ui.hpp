@@ -266,6 +266,44 @@ typedef struct vise_gameui_phone_message_v1 {
     uint32_t state; /* raw saved state */
 } vise_gameui_phone_message_v1;
 
+/* Callable Contacts rows. choice text is 1..63 bytes. NULL opts arms a call
+ * with no subtitle, icon, or choices. */
+#define VISE_GAMEUI_PHONE_CONTACT_MAX_CHOICES 8u
+
+typedef enum vise_gameui_phone_contact_event_kind {
+    VISE_GAMEUI_PHONE_CONTACT_EVENT_NONE = 0,
+    VISE_GAMEUI_PHONE_CONTACT_EVENT_SELECT = 1,
+    VISE_GAMEUI_PHONE_CONTACT_EVENT_CALL = 2,
+    VISE_GAMEUI_PHONE_CONTACT_EVENT_CHOICE = 3
+} vise_gameui_phone_contact_event_kind_t;
+
+typedef struct vise_gameui_phone_contact_opts_v1 {
+    uint32_t size;             /* sizeof(vise_gameui_phone_contact_opts_v1) */
+    const char* subtitle;      /* NULL or empty is fine */
+    uint64_t icon_key;         /* 0 keeps the stock portrait */
+    const char* const* choices;
+    uint32_t choice_count;     /* 0..VISE_GAMEUI_PHONE_CONTACT_MAX_CHOICES */
+    int32_t arm_call;          /* 0 skips UiCallScreen; any other value arms ringing */
+} vise_gameui_phone_contact_opts_v1;
+
+typedef struct vise_gameui_phone_contact_event_v1 {
+    uint32_t size;             /* caller may pass 0 or sizeof */
+    uint32_t kind;             /* vise_gameui_phone_contact_event_kind_t */
+    uint32_t contact_id;
+    int32_t choice;            /* -1, or a 0-based choice index */
+    uint32_t call_id;          /* armed UiCallScreen id, or 0 */
+} vise_gameui_phone_contact_event_v1;
+
+/* Read-only snapshot of prompt hashes recently observed on the title's
+ * prompt manager (see prompt_stack_snapshot). */
+typedef struct vise_gameui_prompt_stack_v1 {
+    uint32_t size;        /* Must be sizeof(vise_gameui_prompt_stack_v1) */
+    uint32_t count;       /* Unique hashes valid in hashes[0..count) (0..16) */
+    uint32_t truncated;   /* Non-zero if more than 16 unique hashes were seen */
+    uint32_t reserved;
+    uint32_t hashes[16];
+} vise_gameui_prompt_stack_v1;
+
 typedef struct vise_gameui_api_v1 {
     /* sizeof(vise_gameui_api_v1) and VISE_GAMEUI_API_VERSION. */
     uint32_t size;
@@ -364,8 +402,9 @@ typedef struct vise_gameui_api_v1 {
 
     /* Home-grid apps require a nonzero icon key. app_add allocates a synthetic
      * id and inserts the tile during the title's grid fill (up to 32 custom
-     * apps; when more custom apps are registered than fit in the home grid's
-     * free slots, VISE automatically pages them with a "Next Page (2/N)" tile).
+     * apps; the custom apps that don't fit in the home grid's free slots go on
+     * more home pages, turned with Down on the grid's bottom row and Up on
+     * its top row).
      * When the home is closed, it returns VISE_ERR_UNAVAILABLE with the queued
      * id in out_id. wallpaper_set keeps the key and re-applies it at each phone
      * open. A call before the home object exists still returns VISE_OK once the
@@ -487,14 +526,20 @@ typedef struct vise_gameui_api_v1 {
         const vise_gameui_atlas** out_atlas,
         const char** out_reason);
 
-    /* Game texture sets (the game's own picture dictionaries), on the game
-     * thread. set_key is the set's 64-bit name hash. texture_set_request asks
+    /* Game texture sets (the game's own picture dictionaries, or one single
+     * picture of its UI texture packs), on the game thread. set_key is the
+     * set's or the picture's 64-bit name hash. texture_set_request asks
      * the game to load the set and holds it until texture_set_release;
      * *out_loaded is 1 once its pictures can be drawn, 0 while loading. A set
      * the game has loaded already is reported loaded and not held (release
      * then answers NOT_FOUND). At most 32 holds; VISE gives every hold back
      * when it unloads. NOT_FOUND: no set by that key; INVALID_ARG: a zero
-     * key, or one of VISE's own pictures. */
+     * key, or one of VISE's own pictures; OUT_OF_MEMORY: no hold is free, or
+     * the game has no room for another single picture (nothing is held);
+     * NOT_SUPPORTED: the loader did not match this build (also for a key that
+     * is no dictionary when only the single pictures' part did not);
+     * UNAVAILABLE: off the game thread, or VISE is unloading; INTERNAL: a game
+     * call failed, texture sets are off until the game restarts. */
     vise_status_t (VISE_CALL* texture_set_request)(void* ctx, uint64_t set_key, int32_t* out_loaded);
     vise_status_t (VISE_CALL* texture_set_release)(void* ctx, uint64_t set_key);
 
@@ -600,7 +645,8 @@ typedef struct vise_gameui_api_v1 {
      * back too. NOT_FOUND for a label not watched, NOT_SUPPORTED when the
      * bytes are no bools (a repeat request keeps the rows already forced),
      * INTERNAL when a write or notify failed, UNAVAILABLE off the game's
-     * script thread. */
+     * script thread. on = 2: the first row only, the section's field reads 0
+     * (its header hidden); a repeat request may switch between 1 and 2. */
     vise_status_t (VISE_CALL* phone_label_rows)(void* ctx, uint32_t hash, int32_t on);
     /* Replace the buttons while retaining the caller's page handle. */
     vise_status_t (VISE_CALL* page_update_buttons)(
@@ -763,7 +809,10 @@ typedef struct vise_gameui_api_v1 {
      * chars). Claiming while the phone home is closed returns
      * VISE_ERR_UNAVAILABLE. Releasing with a non-zero token that does not match
      * the active overlay returns VISE_ERR_NOT_FOUND; token 0 releases any active
-     * overlay, and releasing while already idle returns VISE_OK. Active overlay
+     * overlay, and releasing while already idle returns VISE_OK; after a launch,
+     * such a release under the id of the app that launch opened lets the home's
+     * pages turn again (an app that shows no screen of its own says it is done
+     * this way). Active overlay
      * state is automatically cleared (and home_change_generation incremented) on
      * phone unregister/close, new home registration, home-grid clear/fill, and
      * core restart. */
@@ -771,6 +820,90 @@ typedef struct vise_gameui_api_v1 {
         void* ctx, vise_gameui_phone_state_v1* out_state);
     vise_status_t (VISE_CALL* phone_overlay_set)(
         void* ctx, uint32_t token, int32_t active, const char* label);
+
+    /* Callable rows in the phone Contacts app (main list and All Contacts).
+     * Check size before use. id 0 registers; a nonzero id updates that row.
+     * Selection and Call on one of these rows are consumed before the stock
+     * Contacts controller reads its own id array. contact_poll writes one
+     * event (kind NONE when the queue is empty). contact_choose queues a
+     * 0-based choice and does not touch the controller. contact_clear drops
+     * every callable row in the process (host/tests). A script's own clear
+     * removes only the ids it registered. */
+    vise_status_t (VISE_CALL* phone_contact_callable_add)(
+        void* ctx,
+        uint32_t id,
+        const char* name,
+        const vise_gameui_phone_contact_opts_v1* opts,
+        uint32_t* out_id);
+    vise_status_t (VISE_CALL* phone_contact_callable_remove)(void* ctx, uint32_t id);
+    vise_status_t (VISE_CALL* phone_contact_callable_clear)(void* ctx);
+    vise_status_t (VISE_CALL* phone_contact_callable_poll)(
+        void* ctx,
+        uint32_t id,
+        vise_gameui_phone_contact_event_v1* out_event);
+    vise_status_t (VISE_CALL* phone_contact_callable_choose)(
+        void* ctx, uint32_t id, int32_t index);
+    /* Prompt on a caller-selected action. Appended for binary compatibility. */
+    vise_status_t (VISE_CALL* prompt_show_for)(
+        void* ctx, const char* text, uint32_t control_action, uint32_t* out_id);
+    vise_status_t (VISE_CALL* prompt_shown)(void* ctx, uint32_t id, int32_t* out_shown);
+    uint64_t (VISE_CALL* picture_key)(void* ctx, const char* name);
+    /* Resolve a picture backed by a decoded source file in this pipeline.
+     * NOT_SUPPORTED for pictures without an accessible CPU source. */
+    vise_status_t (VISE_CALL* picture_source)(void* ctx, uint64_t key, char* out, uint32_t cap);
+
+    /* Check size before use. text_override() is text_set() for a hash the
+     * title has a text under as well: the caller's words are served in place
+     * of the title's until text_clear(), which puts the title's back. A
+     * screen reads its words when it builds, so set them before it opens.
+     * Same limits and slots as text_set(); INVALID_ARG for hash 0 or one of
+     * VISE's own. */
+    vise_status_t (VISE_CALL* text_override)(void* ctx, uint32_t hash, const char* text);
+
+    /* Check size before use. phone_select_watch(hash, on) takes the phone's
+     * Select (accept) events whose parameter is hash, on the phone channel
+     * 0xC44A10D7, from the phone's script: a stock screen's row that sends
+     * that parameter (Settings sends joaat of its row name, for example
+     * "WALLPAPER") then does nothing in the game, and each press is counted.
+     * Watches are held: each on needs one off (NOT_FOUND when not held). At
+     * most 16 hashes (OUT_OF_MEMORY). phone_select_poll(hash, out_count) gives
+     * the presses since the last poll and resets them (NOT_FOUND when the
+     * hash is not watched). NOT_SUPPORTED when the phone's event reader was
+     * not found in this build. Take a row only while a screen of yours is up:
+     * a watch is game-wide. */
+    vise_status_t (VISE_CALL* phone_select_watch)(void* ctx, uint32_t hash, int32_t on);
+    vise_status_t (VISE_CALL* phone_select_poll)(void* ctx, uint32_t hash, uint32_t* out_count);
+
+    /* Check size before use. prompt_stack_snapshot() fills a read-only snapshot
+     * of unique prompt hashes observed on the title's prompt manager within the
+     * last `window_ms` milliseconds (window_ms 0 defaults to 250 ms; clamped to
+     * 5000 ms). Plugins drawing custom rows alongside the camera-menu column can
+     * inspect this instead of installing competing hooks on register_prompt.
+     * Returns VISE_ERR_NOT_SUPPORTED when prompt-stack observation is unavailable
+     * on the active build, or VISE_ERR_INVALID_ARG for null/undersized output. */
+    vise_status_t (VISE_CALL* prompt_stack_snapshot)(
+        void* ctx, uint32_t window_ms, vise_gameui_prompt_stack_v1* out_stack);
+
+    /* Check size before use. Drops the blobs held for the loaded playthrough
+     * and advances the generation, without writing a save. *out_generation
+     * receives the generation now current. UNAVAILABLE when the game save API
+     * could not be wrapped. A pause-menu New Game does not read a save, so
+     * nothing else clears that state. */
+    vise_status_t (VISE_CALL* save_data_reset)(void* ctx, uint64_t* out_generation);
+
+    /* Check size before use. Set (1) or clear (0) the notification dot for
+     * a phone_app_add id. Visible tiles update immediately. Other tiles
+     * use the saved value on their next fill or page turn. */
+    vise_status_t (VISE_CALL* phone_app_dot)(void* ctx, uint32_t id, int32_t on);
+
+    /* Check size before use. Closes the native Pause Menu cleanly without
+     * synthesizing keyboard or gamepad input (thread-safe: enqueues the title's
+     * close-UI-apps command onto the UI thread). Safe to call from any thread
+     * while the Pause Menu is open. Returns VISE_OK when the close request was
+     * accepted, VISE_ERR_UNAVAILABLE when the Pause Menu is not open or the UI
+     * app manager is not active, or VISE_ERR_NOT_SUPPORTED when the close
+     * symbol could not be verified on this build. */
+    vise_status_t (VISE_CALL* pause_close)(void* ctx);
 } vise_gameui_api_v1;
 
 #ifdef __cplusplus

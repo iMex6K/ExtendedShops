@@ -41,6 +41,7 @@ constexpr uint8_t kAskMarkCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0x
 constexpr uint32_t kLookOfPedRva = 0x050A16E0u;      // ped's component index -> its look
 constexpr uint32_t kInventoryOfPedRva = 0x004DD470u; // the same index -> its inventory
 constexpr uint32_t kInventoryPlaceRva = 0x0A945284u; // byte: which of an inventory's lists is in use
+constexpr uint32_t kItemKitsRva = 0x03E479A0u;       // (store, item) -> its record with the kits it puts on
 constexpr size_t kMostKits = 128, kMostItems = 4096;
 constexpr int kMostLines = 1500; // a session; a shop visit makes a few dozen
 
@@ -90,7 +91,22 @@ size_t kits_of_look(uintptr_t look, uint32_t (&kits)[kMostKits])
     return count;
 }
 
-// Each make-up and beard item of the inventory: slot, the kit its definition names, whether the look holds that kit
+// The kits a game item puts on that the look does not hold: with one missing the booking takes the item's mark. The mod's
+// own kits stand here under their own names (the booking is told the game's, shop/look_booking_hook.cpp).
+std::string missing_kits_text(uint32_t item, const uint32_t* kits, size_t kit_count)
+{
+    const auto record = reinterpret_cast<uintptr_t (*)(uint32_t, uint32_t)>(g_base + kItemKitsRva)(0, item);
+    const uint32_t count = record ? std::min(value_at<uint32_t>(record + 0x3C), 64u) : 0;
+    const auto list = record ? value_at<uintptr_t>(record + 0x40) : 0;
+    std::string text;
+    for (uint32_t i = 0; i < count; ++i)
+        if (const uint32_t kit = value_at<uint32_t>(list + i * 8u);
+            std::find(kits, kits + kit_count, kit) == kits + kit_count)
+            text += " " + hex(kit);
+    return std::to_string(count) + " kits, missing in the look:" + (text.empty() ? " none" : text);
+}
+
+// Each make-up and beard item of the inventory: slot, its kits, its mark
 std::string items_text(uintptr_t inventory, const uint32_t* kits, size_t kit_count)
 {
     const auto list = value_at<uintptr_t>(inventory + 0x70 + value_at<uint8_t>(g_base + kInventoryPlaceRva) * 8u);
@@ -103,9 +119,8 @@ std::string items_text(uintptr_t inventory, const uint32_t* kits, size_t kit_cou
         const uint32_t key = definition ? value_at<uint32_t>(definition + 8) : 0;
         if (!is_makeup_or_beard(key))
             continue;
-        const uint32_t kit = value_at<uint32_t>(definition + 0x28);
-        text += " " + hex(key) + " (slot " + hex(value_at<uint32_t>(item + 0x40)) + ", kit " + hex(kit) +
-                (std::find(kits, kits + kit_count, kit) != kits + kit_count ? " in the look" : " NOT in the look") +
+        text += " " + hex(key) + " (slot " + hex(value_at<uint32_t>(item + 0x40)) + ", " +
+                missing_kits_text(key, kits, kit_count) +
                 ((value_at<uint8_t>(item + 0x44) & 1) ? ", worn)" : ", not worn)");
     }
     return text.empty() ? " none" : text;

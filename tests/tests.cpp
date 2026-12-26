@@ -1610,19 +1610,26 @@ void install_check_reads_the_setups_lists()
 // list across groups (U1) hides nothing.
 void the_kits_of_a_worn_makeup_are_not_booked_from_a_look()
 {
-    using extshops::Lead;
-    constexpr uint32_t kBrows = 0xDC1FC815u, kLashes = 0xBB0A7FD4u, kOther = 0x18C412D7u; // EA0CE93C; 84529DC9
+    // EA0CE93C as its look was booked on 2026-12-26: Jason wears own kits for the brows and lashes, Lucia the game's
+    constexpr uint32_t kMakeup = 0xEA0CE93Cu, kSkin = 0x5146E147u, kLips = 0x21BBB052u;
+    constexpr uint32_t kBrows = 0xDC1FC815u, kLashes = 0xBB0A7FD4u, kJasonsBrows = 0xA355B400u,
+                       kJasonsLashes = 0xC44003C1u, kHair = 0x5AC72B90u;
     constexpr uintptr_t kBooking = 0x027C6B8Eu, kMenu = 0x01AAB213u;
-    CHECK(!extshops::look_books_kit_of_worn_makeup(kBrows, kBooking));
-    extshops::note_look_goes_on_lead(Lead::Lucia, {kBrows, kLashes});
-    extshops::note_look_goes_on_lead(Lead::Jason, {}); // the other lead's look a moment later changes nothing for hers
-    CHECK(extshops::look_books_kit_of_worn_makeup(kBrows, kBooking));
-    CHECK(extshops::look_books_kit_of_worn_makeup(kLashes, kBooking));
-    CHECK(!extshops::look_books_kit_of_worn_makeup(kLashes, kMenu)); // its own tile stays an item
-    CHECK(!extshops::look_books_kit_of_worn_makeup(kOther, kBooking) &&
-          !extshops::look_books_kit_of_worn_makeup(0, kBooking));
-    extshops::note_look_goes_on_lead(Lead::Lucia, {}); // taken off
-    CHECK(!extshops::look_books_kit_of_worn_makeup(kBrows, kBooking));
+    const auto is_own = [](uint32_t kit, uint32_t game) { return kit == (game ^ 0x7F4A7C15u); };
+    const std::vector<extshops::GameItemKits> items = {{kMakeup, {kSkin, kBrows, kLashes, kLips}}};
+    const auto on_jason =
+        extshops::plan_look_booking({kHair, kSkin, kJasonsBrows, kJasonsLashes, kLips}, items, is_own);
+    CHECK(on_jason.renamed.size() == 2 && on_jason.renamed[0].index == 2 && on_jason.renamed[0].kit == kBrows &&
+          on_jason.renamed[1].index == 3 && on_jason.renamed[1].kit == kLashes);
+    const auto on_lucia = extshops::plan_look_booking({kSkin, kBrows, kLashes, kLips, kHair}, items, is_own);
+    CHECK(on_lucia.renamed.empty() && on_lucia.no_items.size() == 4);
+    CHECK(std::count(on_lucia.no_items.begin(), on_lucia.no_items.end(), kLashes) == 1);
+    CHECK(std::count(on_lucia.no_items.begin(), on_lucia.no_items.end(), kHair) == 0);
+    // the make-up is off, the NPC lashes and brows are worn for themselves: they stay items
+    const auto alone = extshops::plan_look_booking({kJasonsBrows, kJasonsLashes, kHair}, items, is_own);
+    CHECK(alone.renamed.empty() && alone.no_items.empty());
+    CHECK(extshops::plan_look_booking({kHair}, {{kHair, {}}}, is_own).no_items.empty());
+    CHECK(extshops::plan_look_booking({kHair}, {{kHair, {kHair}}}, is_own).no_items.empty()); // an item of its own
 
     // A load asks before the inventory can name the worn make-up: every one's kits count, none is cut off
     const std::vector<uint32_t> all = extshops::npc_styles_in_game_items();

@@ -7,6 +7,7 @@
 #include "ui/mod_gui.hpp"
 #include "ui/mod_gui_internal.hpp"
 #include "game/thread_stop.hpp"
+#include "game/vise_game_ui.hpp"
 #include "game/safe_lock.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
@@ -1312,12 +1313,13 @@ void show_if_pause_menu_stays(uint64_t now_ms)
         g_state.opening = false;
         ++g_state.serial;
         poke();
-        log("the pause menu is still there after all Esc presses: the window shows over it");
+        log("the pause menu is still there: the window shows over it");
     }
 }
 
 // Opened over the pause menu while the tick stands still: the pause menu gets its commands back (they are swallowed
-// for 400 ms more), then Esc is held for the game for 120 ms, which closes it. dev.3095 (2026-12-19, CNF ui.log
+// for 400 ms more), then VISE closes it. Larp More Better reads the keyboard from the window's messages, so Esc held in
+// the key filter never got there (2026-12-26). Only where VISE cannot (before 0.9.8), Esc is held for the game for 120 ms, which closes it. dev.3095 (2026-12-19, CNF ui.log
 // 11:12: one Esc went by while the game hitched): as long as the tick still stands 650 ms after a press, Esc is held
 // again, at most kPauseEscPresses times. A tick that runs means the pause menu is gone, so no press can open it anew.
 // The window stays hidden until the pause menu is gone (gui_left_pause_menu), at most kPauseShowAfterMs.
@@ -1333,7 +1335,11 @@ void close_pause_menu_by_key(uint64_t now_ms)
         if (void (*then)() = g_on_closed_while_still.load())
             then(); // the pause row lets the pause menu have its commands again
         g_pause_esc_next_ms = now_ms + kPauseEscFirstMs;
-        log("opened over the pause menu while the mod's tick stands still: Esc held for the game to close it");
+        const bool closed = vise_close_pause_menu();
+        if (closed)
+            g_pause_esc_presses = kPauseEscPresses; // a press now would open the pause menu anew
+        log(std::string("opened over the pause menu while the mod's tick stands still: ") +
+            (closed ? "VISE closes the pause menu" : "Esc held for the game to close it"));
     }
     if (g_pause_esc_presses < kPauseEscPresses && now_ms >= g_pause_esc_next_ms.load()) {
         if (g_pause_esc_presses > 0)

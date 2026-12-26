@@ -2066,6 +2066,14 @@ uint32_t copies_made_kit_original(uint32_t kit)
     return it != g_own_names.end() ? it->second : 0;
 }
 
+bool copies_is_own_kit_of(uint32_t kit, uint32_t game_kit)
+{
+    for (int rig = 1; rig < kRigs; ++rig)
+        if (kit == own_kit_hash(game_kit, rig))
+            return true;
+    return false;
+}
+
 uint32_t copies_game_kit_of(uint32_t kit)
 {
     if (const uint32_t game = copies_made_kit_original(kit))
