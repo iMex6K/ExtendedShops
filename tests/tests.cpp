@@ -35,6 +35,7 @@
 #include "styles/tattoo_places.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/saved_outfits.hpp"
+#include "styles/wheel_press.hpp"
 #include "shop/garment_prices.hpp"
 #include "generated/garment_prices.hpp"
 #include "generated/garment_groups.hpp"
@@ -3104,6 +3105,20 @@ void own_face_and_toenails_stay_no_items()
     CHECK(virtual_template(npc_brows) == 0x515A57C5u);
 }
 
+// 2026-12-26: a mask that is missing in the wheel's filled look was pushed out by a piercing the mod put into it.
+void the_looks_of_a_wheel_press_are_told_by_their_order()
+{
+    using Look = WheelPress::Look;
+    WheelPress press;
+    CHECK(!press.take(Look::NamesNothing) && !press.is_filled_look()); // another mod's look without a press
+    CHECK(press.take(Look::Names) && press.take(Look::KitsPutOn) && !press.is_filled_look());
+    CHECK(press.take(Look::NamesNothing) && press.is_filled_look() && !press.is_done());
+    CHECK(press.take(Look::KitsPutOn) && press.is_done() && !press.is_filled_look());
+    CHECK(!press.take(Look::KitsPutOn) && !press.is_done());   // taken off again: nothing waits any more
+    CHECK(press.take(Look::Names) && press.take(Look::Names)); // two presses one after the other
+    CHECK(press.take(Look::KitsPutOn) && !press.take(Look::KitsPutOn));
+}
+
 // An array object as a native hands it to a script: count at +8, entry size at +0x10, the entries from +0x28.
 std::vector<uint64_t> script_list(const std::vector<uint64_t>& entries)
 {
@@ -3363,6 +3378,7 @@ int main()
     other_mods_are_told_by_their_modules();
     wardrobe_studio_is_told_by_its_mark();
     the_native_view_key_counts_no_press_twice();
+    the_looks_of_a_wheel_press_are_told_by_their_order();
     a_saved_outfit_is_checked_without_the_mods_kits();
     saved_outfits_get_their_entries_back();
     a_beard_and_a_moustache_share_one_place();
