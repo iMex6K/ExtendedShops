@@ -17,6 +17,7 @@
 #include "game/state_file.hpp"
 #include "styles/kept_lists.hpp"
 #include "styles/kept_styles.hpp"
+#include "styles/load_settle.hpp"
 #include "styles/look_backup_file.hpp"
 #include "dev/wide_trace.hpp"
 #include "fit/face_sets.hpp"
@@ -72,7 +73,6 @@ bool shop_menu_open();
 bool tied_hair_blocks_store(EntityHandle ped, uint32_t model);
 EntityHandle shop_ped();
 constexpr uint64_t kPurchaseWindowMs = 120000; // a purchase belongs to the preview at most this long before it
-constexpr double kSettleSeconds = 4.0;         // after a load, the game dresses the player from the inventory first
 constexpr double kLoadGiveUpSeconds = 5.0;
 constexpr double kAfterDressSeconds = 2.0; // the game dressed the player: wait this long, then put kept styles on
 constexpr uint64_t kShopQuietMs = 8000;    // ... and only once no shop has previewed anything for this long

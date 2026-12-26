@@ -973,7 +973,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
 
     // A loading screen or a new player ped means a save was loaded (or the game started): dress again once the
-    // game has dressed the player from the inventory and things have been quiet for a few seconds.
+    // game has dressed the player from the inventory (styles/load_settle.hpp).
     const EntityHandle ped = [&] {
         SlowPart t("player ped");
         return player_ped(host);

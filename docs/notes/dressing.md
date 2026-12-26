@@ -549,6 +549,9 @@ because the other brings its kits, and those kits stay when it is taken off (`of
   on over it. The pick goes into the save's look now.
 - A garment whose kit is not in the kit store is left off without a word, and its worn mark goes. So the outfits of the
   NPC masks, hats and glasses the leads own are held from the load on (`kept_styles_picked_garments.cpp`).
+- The game dresses the lead behind the loading screen: in six loads on 2026-12-26 its last look went on 1.5 to 33 s before
+  the player was there, none after it. The save's look is booked about 0.2 s before the kits of the NPC styles are in, so
+  a bought hairstyle is left out; the mod puts it on as soon as the screen is gone (`styles/load_settle.hpp`).
 - Sleeping and loading take masks off, the game's own too. So the mask of a save is not put back after a load
   (`without_masks_but`): the mod had it on for 8 s then (2026-12-26). One pressed since the load stays.
 
