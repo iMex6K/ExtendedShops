@@ -3131,10 +3131,10 @@ void the_looks_of_a_wheel_press_are_told_by_their_order()
 {
     using Look = WheelPress::Look;
     WheelPress press;
-    CHECK(!press.take(Look::NamesNothing) && !press.is_filled_look()); // another mod's look without a press
-    CHECK(press.take(Look::Names) && press.take(Look::KitsPutOn) && !press.is_filled_look());
-    CHECK(press.take(Look::NamesNothing) && press.is_filled_look() && !press.is_done());
-    CHECK(press.take(Look::KitsPutOn) && press.is_done() && !press.is_filled_look());
+    CHECK(!press.take(Look::NamesNothing)); // another mod's look without a press
+    CHECK(press.take(Look::Names) && press.take(Look::KitsPutOn));
+    CHECK(press.take(Look::NamesNothing) && !press.is_done());
+    CHECK(press.take(Look::KitsPutOn) && press.is_done());
     CHECK(!press.take(Look::KitsPutOn) && !press.is_done());   // taken off again: nothing waits any more
     CHECK(press.take(Look::Names) && press.take(Look::Names)); // two presses one after the other
     CHECK(press.take(Look::KitsPutOn) && !press.take(Look::KitsPutOn));

@@ -1316,11 +1316,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 put_on_list += k;
             }
         }
-        // A mask that goes on with this look (worn in the loaded save) went in before the piercings, which kept it off
-        if (worn_mask(put_extra))
-            put_worn_mask_in_last(coll, model, put_extra);
-        else if (put_on && ped_read)
-            put_worn_mask_in_last(coll, model, on_ped);
+        // A mask went in before the piercings and the glasses, which kept it off. Not over glasses picked after it.
+        if (!picked_garments_go_on() && (put_on || !put_extra.empty()))
+            put_mask_in_last(coll, model);
     }
     // A style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
     // kits leave the look in this same load. base_face_tick did it afterwards, at most 3 times in 2 minutes: a few

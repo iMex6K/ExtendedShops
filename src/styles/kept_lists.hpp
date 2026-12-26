@@ -50,7 +50,8 @@ std::string kept_lists_text(const KeptLists& lists);
 KeptLists kept_lists_from(const std::string& text);
 
 // What one save wears of these lists, as short text for the mod's data in the save (game/save_data.hpp, 4096 bytes):
-// kept, off, slots of another mod, beard and moustache colour, worn garment, worn look and its ways of wearing.
+// kept, off, slots of another mod, beard and moustache colour, worn garment, worn look, the one before it and the ways of
+// wearing.
 std::string save_lists_text(const KeptLists& lists);
 // False for a text of another form: the save says nothing.
 bool save_lists_from(const std::string& text, KeptLists& lists);

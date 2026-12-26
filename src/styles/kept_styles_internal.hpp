@@ -319,6 +319,10 @@ void add_worn_look_of_save(EntityHandle ped, uint32_t model, std::vector<uint32_
 size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& garments);
 void worn_look_after_own_dressing(uint32_t model);
 void worn_look_after_shop(uint32_t model, bool style_shop, bool wardrobe);
+// The item wheel put something on or took it off (kept_styles_picked_garments.cpp); any thread
+void worn_look_wheel_used(uint32_t model);
+// kept_styles_character_steps.cpp: `kit` in place of what the dressing after a load was to put on there
+void pick_before_dressing_after_load(uint32_t kit);
 void worn_look_player_dressed();                       // by the game's scripts or another mod; any thread
 bool worn_look_tick(EntityHandle ped, uint32_t model); // every look round; true: a dressing began
 void load_garments_of_saved_outfits();                 // every look round
@@ -337,9 +341,10 @@ std::vector<uint64_t> entries_of_look(uint32_t coll);
 uint32_t kit_of_entry(uint64_t entry); // the game's kit, for one of the mod's own copies too
 // kept_styles_picked_garments.cpp: what the player picked in the item wheel has to be on afterwards.
 void note_picked_look(const char* native, uint32_t coll); // a look, not the mod's, is put on the player
-uint32_t mask_missing_in_filled_look(uint32_t model);     // picked by the press whose filled look this is, 0: none
+void note_item_taken_off();                               // the game worked an item off that names no new one
+bool picked_garments_go_on(); // the dressing being built is the one of put_picked_garments_on; asked once
 // After a load the outfits of the NPC masks, headgear and glasses the leads own are asked for and held, so that their
-// kits are there when one is picked. Script thread, every look round.
+// kits are there when one is picked. Script thread, every tick.
 void hold_garments_of_the_wheel();
 bool put_picked_garments_on(EntityHandle ped, uint32_t model); // every look round; true: a dressing began
 void picked_garments_hand_over(std::vector<uint64_t>& out);
@@ -349,10 +354,8 @@ size_t picked_garments_take_over(const std::vector<uint64_t>& in);
 bool is_piercing(uint32_t kit);
 bool is_piercing_under_masks(uint32_t kit);
 uint32_t worn_mask(const std::vector<uint32_t>& on); // 0 for none
-// `added_later`: the game puts the mask on right after this look, which does not hold it yet
-bool look_holds_a_mask(uint32_t coll, uint32_t model, const std::vector<uint32_t>& items, bool& added_later);
-// A mask the lead wears goes into the look `coll` again, behind the piercings just put in
-void put_worn_mask_in_last(uint32_t coll, uint32_t model, const std::vector<uint32_t>& on);
+// The mask the look `coll` holds goes into it again, behind the piercings, in the way the look names it.
+void put_mask_in_last(uint32_t coll, uint32_t model);
 // kept_styles_garments_off.cpp: a few seconds after a dressing `off` must be off, once `put_on` is on. `give_back`: what
 // did not come on leaves nobody bare, `off` goes on again there.
 void check_garments_after_look(uint32_t model, const std::vector<uint32_t>& off, const std::vector<uint32_t>& put_on,

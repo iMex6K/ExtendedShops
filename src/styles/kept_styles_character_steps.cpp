@@ -1482,6 +1482,15 @@ void put_worn_garments_on_with_dressing(EntityHandle ped, uint32_t model)
 
 } // namespace
 
+void pick_before_dressing_after_load(uint32_t kit)
+{
+    if (!g_worn_garments_asked)
+        return; // read off the save's look later, which knows the pick
+    std::erase_if(g_worn_garments, [&](uint32_t k) { return k == kit || garments_share_a_place(k, kit); });
+    if (is_npc_garment(kit))
+        g_worn_garments.push_back(kit);
+}
+
 // A load that began while the dressing still waited: what the save before it wore is not this one's.
 void forget_worn_garments_of_the_load_before()
 {
