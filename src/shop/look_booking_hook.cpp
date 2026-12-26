@@ -11,7 +11,9 @@
 #include "game/game_image.hpp"
 #include "game/hook_code.hpp"
 #include "game/log.hpp"
+#include "game/played_body.hpp"
 #include "shop/look_booking.hpp"
+#include "styles/kept_styles.hpp"
 #include <windows.h>
 
 #include <algorithm>
@@ -191,6 +193,22 @@ void* renamed_look(size_t count, const std::vector<RenamedKit>& renamed)
     return t_look.look;
 }
 
+// Jason lay down, the game booked the look stored with the bed's clothes and its old hairstyle took the bought one out
+// of the inventory. The look booked 70 ms later drew the bought one by its own kit, which named no item: gone with the
+// next save (2026-12-26 16:04 and 16:17).
+void add_bought_styles(const std::vector<uint32_t>& look, std::vector<uint32_t>& owned)
+{
+    constexpr struct {
+        uint32_t model;
+        int rig;
+    } kLeads[] = {{kLuciaModel, 1}, {kJasonModel, 2}};
+    for (const auto& lead : kLeads) {
+        const std::vector<uint32_t> drawn =
+            bought_styles_drawn(look, kept_styles_of_model(lead.model), lead.rig, &copies_is_own_kit_for);
+        owned.insert(owned.end(), drawn.begin(), drawn.end());
+    }
+}
+
 void* look_to_book(uint32_t index)
 {
     const GameCallMark mark("shop hook", "look_to_book");
@@ -199,10 +217,11 @@ void* look_to_book(uint32_t index)
     const size_t count = look ? value_at<uint32_t>(look + kKitCount) : 0;
     if (!count || count > kMostKits || !read_entries(look, count, t_look.entries))
         return reinterpret_cast<void*>(look);
-    const OwnedItems owned = items_of(index);
+    OwnedItems owned = items_of(index);
     std::vector<uint32_t> kits(count);
     std::transform(t_look.entries, t_look.entries + count, kits.begin(),
                    [](const LookEntry& e) { return e.kit ? value_at<uint32_t>(e.kit + kKitHash) : 0; });
+    add_bought_styles(kits, owned.kits);
     const BookingPlan plan = plan_look_booking(kits, owned.makeups_and_beards, owned.kits, &copies_is_own_kit_of);
     t_no_items = plan.no_items;
     if (plan.renamed.empty())

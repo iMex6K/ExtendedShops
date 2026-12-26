@@ -50,9 +50,14 @@ struct BookingPlan {
 // one make-up takes the place of another, a look with some of the kits is booked in between.
 // `owned`: the kits of the lead's other items (clothing, piercings, grills, hair, NPC styles: one kit each). An own kit
 // in place of one reads as the game's too, else the booking takes the mark of an item the lead wears. Kits of items the
-// lead does not own keep their names: read as the game's, the booking would put them into the inventory.
+// lead does not own keep their names: read as the game's, the booking would put them into the inventory. The styles the
+// lead bought (bought_styles_drawn) count as owned while the inventory lacks them: a look with an old hairstyle takes the
+// bought one out, and only the next look, the one worn again, brings it back.
 BookingPlan plan_look_booking(const std::vector<uint32_t>& look, const std::vector<GameItemKits>& items,
                               const std::vector<uint32_t>& owned,
                               bool (*is_own_kit_of)(uint32_t kit, uint32_t game_kit));
+// The styles in `bought`, kept for the lead with body `rig`, that the look draws by an own kit made for that body
+std::vector<uint32_t> bought_styles_drawn(const std::vector<uint32_t>& look, const std::vector<uint32_t>& bought,
+                                          int rig, bool (*is_own_kit_for)(uint32_t kit, uint32_t game_kit, int rig));
 
 } // namespace extshops

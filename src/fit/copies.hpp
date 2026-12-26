@@ -60,6 +60,8 @@ std::vector<uint32_t> copies_take_ready();
 uint32_t copies_game_kit_of(uint32_t kit);
 // Whether `kit` would be the name of an own kit made for `game_kit`. Asks nothing and waits for no lock: any thread.
 bool copies_is_own_kit_of(uint32_t kit, uint32_t game_kit);
+// The same for the own kit made for the body of one lead (1 Lucia, 2 Jason).
+bool copies_is_own_kit_for(uint32_t kit, uint32_t game_kit, int rig);
 // Whether an own kit draws a character a lead plays as (its face, its body, a garment on a big body). In a worn look it
 // must keep its name: under the game's name the lead's own body showed at each tile (2026-12-19 and 12-22).
 bool copies_kit_draws_character(uint32_t kit);
