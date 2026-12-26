@@ -1025,7 +1025,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("look: settle, timers"); // dev.105: the round after "position" cost 12-18 ms, split to find where
     // Also while a loading screen is up: the NPC outfits that brought the kits are given back there.
     hold_kits(kits_the_leads_need());
-    if (settle_after_load_or_new_ped(ped, loading))
+    if (settle_after_load_or_new_ped(ped, model, loading))
         return;
     dress_after_look_swap(ped, model, loading);
     // Before the steps that can end the tick: the studio's first Head & Neck tile waited ~1 s for the tied hair

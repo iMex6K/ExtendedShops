@@ -7,6 +7,9 @@
 // How long the mod waits before it dresses a lead whose save was loaded or whose ped is new.
 #pragma once
 
+#include <cstdint>
+#include <utility>
+
 namespace extshops {
 
 constexpr double kSettleSeconds = 4.0; // a new ped without a loading screen: the game dresses it first
@@ -31,6 +34,29 @@ public:
 
 private:
     bool behind_screen_ = false; // a loading screen was up, the first round with the lead is still to come
+};
+
+// The moment behind the loading screen when the game has dressed the lead. Its look is made about 0.1 s before the kits of
+// the NPC styles are in, so a bought hairstyle is missing in it and the lead was bald for a moment once the screen went
+// (2026-12-26 16:40). The game puts one or two looks on, 1.2 s apart at most, then nothing until the player is there.
+class DressedBehindScreen {
+public:
+    // Every look round; `looks`: how many looks the game has put on the player so far. True once for each time it put
+    // some on during this loading screen, as soon as a round brought no further one.
+    bool step(bool loading, uint32_t looks)
+    {
+        if (!loading) {
+            seen_ = dressed_ = looks;
+            return false;
+        }
+        if (std::exchange(seen_, looks) != looks || dressed_ == looks)
+            return false;
+        dressed_ = looks;
+        return true;
+    }
+
+private:
+    uint32_t seen_ = 0, dressed_ = 0;
 };
 
 } // namespace extshops

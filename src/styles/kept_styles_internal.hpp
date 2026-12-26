@@ -1343,7 +1343,8 @@ void watch_price_range_research();
 void save_kept_list_if_changed();
 void note_loading_change(bool loading);
 void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
-bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
+bool settle_after_load_or_new_ped(EntityHandle ped, uint32_t model, bool loading);
+uint32_t looks_put_on_the_player(); // kept_styles_look_loss.cpp: by the game or another mod, since the start
 void forget_worn_garments_of_the_load_before();
 bool is_npc_grill(uint32_t kit);
 void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading);

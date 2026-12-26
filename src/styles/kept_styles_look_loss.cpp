@@ -32,7 +32,8 @@ SafeMutex g_event_mutex;
 std::string g_event_what; // the call that changed the look last (guarded by g_event_mutex)
 std::string g_event_by;   // who made it: "game", another mod's file name, "the mod"
 std::atomic<uint64_t> g_event_ms{0};
-std::atomic<uint32_t> g_events{0}; // events since the last check
+std::atomic<uint32_t> g_events{0};     // events since the last check
+std::atomic<uint32_t> g_game_looks{0}; // looks others than the mod put on the player, since the start
 
 // Script thread only: what the last check saw.
 bool g_known = false;            // a check has run since the last loading screen / character switch
@@ -339,6 +340,8 @@ void note_player_look_event(const char* what, const char* by)
                   {{"by", by ? by : "game"}});
 }
 
+uint32_t kept_styles_parts::looks_put_on_the_player() { return g_game_looks.load(std::memory_order_relaxed); }
+
 void on_player_look_call(const char* native, const uint64_t* args, int count, const char* by)
 {
     if (g_dressing.load(std::memory_order_relaxed) || !args)
@@ -350,6 +353,7 @@ void on_player_look_call(const char* native, const uint64_t* args, int count, co
     for (int i = 0; i + 1 < count; ++i)
         if (args[i] == lo && args[i + 1] == hi) {
             note_player_look_event(native, by);
+            g_game_looks.fetch_add(1, std::memory_order_relaxed);
             kept_styles_parts::note_picked_look(native, static_cast<uint32_t>(args[0]));
             return;
         }
