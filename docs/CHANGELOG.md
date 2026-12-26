@@ -59,6 +59,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     first, then the next ones.</i></sub>
     </details>
   - Fixed newly fitted hairstyles with strands in the middle of the face or on the cheeks
+  - Fixed Jason or Lucia losing clothes in the preview after a style was taken off or fitted during the visit
 - **Mod Menu**
   - Fixed the pause menu staying open under the mod menu in Larp More Better
   - <details><summary>Fixed the mod missing from the pause menu when other mods take all rows there</summary>

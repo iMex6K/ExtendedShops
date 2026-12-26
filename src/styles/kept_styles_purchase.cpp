@@ -304,8 +304,7 @@ EntityHandle g_store_ped{}; // the last of them that was not the player
 // The look being put on again: asked for, applied once loaded
 struct Renewal {
     TileWithoutKit tile;
-    EntityHandle ped{};
-    OutfitRequest request{};
+    LookOverPed over;
     uint64_t since_ms = 0;
 };
 Renewal g_renewal;
@@ -371,10 +370,12 @@ void forget_tile_look(uint32_t coll)
 // The player went on to another tile, or the look does not load: it is not put on
 void leave_renewal()
 {
-    const Renewal& r = g_renewal;
-    if (r.tile.coll && !outfit_request_loaded(r.request))
-        npc_look_left_loading(r.request.lo, static_cast<uint32_t>(r.request.hi), hair_variant_chosen(r.tile.kit));
-    g_renewal = {};
+    Renewal& r = g_renewal;
+    if (r.over.look && !look_over_ped_loaded(r.over))
+        npc_look_left_loading(r.over.request.lo, static_cast<uint32_t>(r.over.request.hi),
+                              hair_variant_chosen(r.tile.kit));
+    drop_look_over_ped(r.over);
+    r = {};
 }
 
 // The renewal under way: true while it still waits for the look to load
@@ -387,7 +388,7 @@ bool finish_renewal(uint32_t focused)
         leave_renewal();
         return false;
     }
-    if (!outfit_request_loaded(r.request)) {
+    if (!look_over_ped_loaded(r.over)) {
         npc_outfit_wanted(hair_variant_chosen(r.tile.kit)); // the look needs it until it is loaded
         if (GetTickCount64() - r.since_ms < kGiveUpMs)
             return true;
@@ -396,9 +397,11 @@ bool finish_renewal(uint32_t focused)
         leave_renewal();
         return false;
     }
-    const bool ok = put_look_on_preview_ped(r.ped, r.request);
-    log("shop look %08X of tile %08X was put on before the tile's kit was loaded and fitted: on again after %.1f s%s",
-        r.tile.coll, r.tile.kit, double(GetTickCount64() - r.tile.since_ms) / 1000.0,
+    const size_t clothes = r.over.clothes;
+    const bool ok = put_look_over_ped_on(r.over);
+    log("shop look %08X of tile %08X was put on before the tile's kit was loaded and fitted: on again after %.1f s, "
+        "%zu clothes stay%s",
+        r.tile.coll, r.tile.kit, double(GetTickCount64() - r.tile.since_ms) / 1000.0, clothes,
         ok ? "" : " (the game refused it)");
     forget_tile_look(r.tile.coll);
     r = {};
@@ -618,9 +621,9 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
     const TileWithoutKit tile = *t;
     const EntityHandle ped = tile.coll == g_shown_coll && g_shown_ped.valid() ? g_shown_ped : shown_shop_ped();
     // Asked of a look that was not loaded, the game names no request (0, FF......), and the notice stayed for a minute
-    const OutfitRequest request =
-        ped.valid() && load_outfit_collection(tile.coll) ? outfit_request(tile.coll) : OutfitRequest{};
-    if (request.lo == 0) {
+    LookOverPed over;
+    if (!load_outfit_collection(tile.coll) || !outfit_request(tile.coll).lo ||
+        !make_look_over_ped(ped, tile.coll, over)) {
         // 1.2.2-dev.672 (12:44: the notice stayed on the next tile): the shop builds its looks anew as the
         // focus moves, so an old one can be gone; waiting for it kept the notice up
         log("dev: shop look %08X of tile %08X: kit in, the look itself is gone (ped %s): left to the shop", tile.coll,
@@ -628,7 +631,7 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
         forget_tile_look(tile.coll);
         return;
     }
-    g_renewal = {tile, ped, request, now};
+    g_renewal = {tile, std::move(over), now};
     finish_renewal(focused);
 }
 

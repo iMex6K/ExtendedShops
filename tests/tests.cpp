@@ -82,6 +82,7 @@
 #include "fit/list_line.hpp"
 #include "styles/garment_search.hpp"
 #include "styles/outfit_record.hpp"
+#include "styles/look_over_ped.hpp"
 #include "styles/worn_look.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
@@ -3474,8 +3475,26 @@ void only_the_mods_shops_get_the_grid()
     CHECK(menu_is_wardrobe() && !menu_takes_grid() && !shop_menu_is_grid());
 }
 
+// The barber's look names no clothes: they stay on the ped (Jason without his shirt, 2026-12-26)
+void a_shops_look_leaves_the_clothes_on()
+{
+    constexpr uint64_t kTag = 0x44E21C90ull << 32;
+    constexpr uint64_t kFace = kTag | 0x0A10293E, kOldHair = kTag | 0xC25487C9, kSold = kTag | 0x5AC72B90;
+    constexpr uint64_t kNewHair = kTag | 0x0B631050, kShirt = 0x1234567800000000ull | 0x46CEFAEC;
+    constexpr uint64_t kOwnCopy = kTag | 0xAAEE7116, kGame = kTag | 0xD5A40D03;
+    const auto kit_of = [](uint64_t e) { return static_cast<uint32_t>(e == kOwnCopy ? kGame : e); };
+    using Look = std::vector<uint64_t>;
+    LookChange c =
+        change_to_shop_look({kFace, kOldHair, kSold, kShirt}, {kFace, kOldHair, kSold}, {kNewHair, kFace}, kit_of);
+    CHECK(c.off == (Look{kOldHair, kSold}));
+    CHECK(c.in == Look{kNewHair});
+    c = change_to_shop_look({kFace, kOwnCopy, kShirt}, {kFace, kOwnCopy}, {kFace, kGame}, kit_of); // the same kit
+    CHECK(c.off.empty() && c.in.empty());
+}
+
 int main()
 {
+    a_shops_look_leaves_the_clothes_on();
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();
     texts_come_in_the_language_in_use();
