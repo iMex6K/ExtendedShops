@@ -366,6 +366,8 @@ void all_worn_garments_come_back()
     CHECK(sorted(garments_to_put_back({kBracelet, kGlasses, kBikerBoots}, record, all)) == sorted(worn));
     CHECK(garments_to_put_back({kBikerBoots}, {}, all) == Garments{kBikerBoots});      // a save without a record
     CHECK(garments_to_put_back({kBikerBoots}, record, none) == Garments{kBikerBoots}); // sold: the marks count
+    // A tank top taken off long before kept its mark and pushed the T-shirt off (2026-12-26)
+    CHECK(garments_to_put_back({0x0810DDA9u}, {0x1DA98913u}, all).empty());
     const Garments on = {default_shirt, default_pants, kBracelet, kGlasses, kBikerBoots};
     CHECK(sorted(stand_ins_of(worn, {}, on, record)) == sorted(Garments{default_shirt, default_pants, kBikerBoots}));
     CHECK(stand_ins_of({kShorts}, {kTankTop}, on, record) == Garments{default_pants}); // the top is still to come
