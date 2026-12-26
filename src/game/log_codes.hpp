@@ -154,6 +154,8 @@ inline constexpr LogCode kLogCodes[] = {
      "an unusual install; pick it in the window that asks for it, or set [Convert] game_folder= in the ini",
      "fit/convert.cpp"},
     {"CONV-E03", "the conversion stopped with an error", "see convert_errors.txt beside the ini", "fit/convert.cpp"},
+    {"CONV-E04", "convert_models.txt is missing or empty: no style can be fitted",
+     "a copied or damaged install; run the setup again to put converter\\convert_models.txt back", "fit/convert.cpp"},
     {"CONV-W01", "esconvert could not be tied to the game: it may outlive a game crash",
      "Windows refused the job "
      "object",

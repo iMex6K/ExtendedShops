@@ -448,6 +448,9 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
         }
         fclose(f);
     }
+    // Without the list no style counts as made for the other body: no tile says so and no run ever starts
+    if (g_model_body.empty())
+        log_error(LogArea::Convert, "CONV-E04", "convert_models.txt is missing or empty: no style can be fitted");
     if (!g_game_mutex)
         g_game_mutex = CreateMutexW(nullptr, FALSE, kGameMutex);
     DeleteFileW((g_dir + kHoldFile).c_str()); // left by a crash in a shop: a run must not stop for it

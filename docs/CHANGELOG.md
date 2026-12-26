@@ -19,6 +19,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   <sub><i>It puts the mod into the folder of the VISE script hook and leaves VISE itself alone there. Before, it could
   install a VISE these runners do not load.</i></sub>
   </details>
+- <details><summary>The install check reports a missing <code>convert_models.txt</code></summary>
+  <sub><i>Without this file no style is fitted to Jason or Lucia. The check called it optional.</i></sub>
+  </details>
 - The Setup knows 19 more runners by name, among them CoinTosser, LarpSandwich, Hustler and VIBox
 
 ### Bug Fixes
