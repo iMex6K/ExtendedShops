@@ -58,6 +58,7 @@
 #include <vector>
 
 #include "resource.h"
+#include "vise_place.hpp"
 
 #include "fit/convert_files.hpp"  // the converter folder, shared with the game (fitting styles here)
 #include "game/semver.hpp"
@@ -561,7 +562,8 @@ struct Runner {
     std::wstring version;     // the fork's version from its own files ("v1.4-rc.1", "amd-4.7.4"), may be empty
     std::wstring origin;      // where that came from: "iceboerg00/larp-amd" or the BUILD.txt title, may be empty
     std::wstring source;      // why it is in the list
-    bool vise = false;        // xinput1_4.dll + vise_core.dll there
+    extshops::VisePlace place = extshops::VisePlace::beside_runner;
+    bool vise = false;        // vise_core.dll there with xinput1_4.dll, or as a script hook
     bool vise_off = false;    // VISE switched off (xinput1_4.dll.off)
     std::string vise_version; // from vise-bundle.json, may be empty
     bool vise_too_old = false;
@@ -703,10 +705,30 @@ void identify_fork(const RunnerList& list, Runner& r) {
     }
 }
 
+// Whether a file of this name (* allowed) is in `dir`.
+bool file_like_exists(const std::wstring& dir, const wchar_t* name) {
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(join(dir, name).c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    FindClose(h);
+    return true;
+}
+
+extshops::VisePlace vise_place_in(const std::wstring& dir) {
+    return extshops::vise_place([&](const wchar_t* name) { return file_like_exists(dir, name); });
+}
+
+const wchar_t* const kHookHostText =
+    L"Coroq and Kelvaroq do not load VISE from their own folder, so the mod can't be installed here. Unpack the "
+    L"VISE-Kelvaroq download into a folder of its own, add its vise_kelvaroq_hook.dll on the Mods tab, then choose that "
+    L"folder here";
+
 void read_status(Runner& r) {
-    r.vise_off = !file_exists(join(r.dir, L"xinput1_4.dll")) && file_exists(join(r.dir, L"xinput1_4.dll.off"));
+    r.place = vise_place_in(r.dir);
+    const bool hook = r.place == extshops::VisePlace::hook_folder;
+    r.vise_off = !hook && !file_exists(join(r.dir, L"xinput1_4.dll")) && file_exists(join(r.dir, L"xinput1_4.dll.off"));
     r.vise = file_exists(join(r.dir, L"vise_core.dll")) &&
-             (file_exists(join(r.dir, L"xinput1_4.dll")) || r.vise_off);
+             (hook || file_exists(join(r.dir, L"xinput1_4.dll")) || r.vise_off);
     r.vise_version = r.vise ? json_string(read_file(join(r.dir, L"vise-bundle.json")), "version") : std::string();
     // vise-bundle.json exists since VISE 0.3.x; no file at all means older than what we need.
     r.vise_too_old = r.vise && (r.vise_version.empty() || compare_versions(r.vise_version, kMinVise) < 0);
@@ -806,7 +828,7 @@ public:
         for (auto& r : found_) {
             identify_fork(list_, r);
             read_status(r);
-            r.checked = (r.vise || r.es_installed) && !r.es_newer && !r.unsupported;
+            r.checked = (r.vise || r.es_installed) && !r.es_newer && !r.unsupported && r.place != extshops::VisePlace::hook_host;
         }
         return found_;
     }
@@ -843,6 +865,7 @@ private:
         const std::wstring* name = list_.name_of(lower(exe));
         // Found by imports or VISE files only: the program's own name, else the folder's.
         r.name = name ? *name : !exe.empty() ? file_stem(exe) : n.substr(n.find_last_of(L'\\') + 1);
+        if (exe.empty() && vise_place_in(n) == extshops::VisePlace::hook_folder) r.name = L"Coroq / Kelvaroq";
         r.source = source;
         r.running = running;
         r.tested = list_.is_tested(lower(exe));
@@ -902,7 +925,14 @@ private:
 
     // One folder: a known runner program, else a runner-like program found by its imports. A folder with VISE
     // in it counts as a runner folder even when no program there can be told apart.
+    // Coroq's and Kelvaroq's own folder is none; it stays in the list only to remove a mod put there before.
     void inspect_one(const std::wstring& dir, const std::wstring& source) {
+        const extshops::VisePlace place = vise_place_in(dir);
+        if (place == extshops::VisePlace::hook_host && !file_exists(join(dir, L"plugins\\ExtendedShops.asi"))) return;
+        if (place == extshops::VisePlace::hook_folder && file_exists(join(dir, L"vise_core.dll"))) {
+            add(dir, {}, source + L" (VISE is there)", false);
+            return;
+        }
         std::wstring exe = runner_exe_in(dir);
         if (!exe.empty()) {
             add(dir, exe, source, false);
@@ -1903,13 +1933,19 @@ bool install_into(Runner r, bool want_vise, bool update_vise, const RunnerList& 
         report(InstallStep{false, L"Folder not found: " + r.dir});
         return false;
     }
+    if (r.place == extshops::VisePlace::hook_host) {
+        report(InstallStep{false, kHookHostText});
+        return false;
+    }
     // Saves first: a save made with a broken build can't be fixed afterwards, a copy from before can.
     backup = backup_saves(list, r, backed_up);
     if (!report_backup(backup, report)) return false;
     bool vise_reported = false;
+    // VISE's installer puts xinput1_4.dll into the folder and does not know the hook: a hook folder is updated by hand
+    const bool vise_by_setup = r.place == extshops::VisePlace::beside_runner;
     bool vise_behind = r.vise && !r.vise_off && !r.vise_too_old && !r.vise_version.empty() && !list.vise_latest.empty() &&
                        compare_versions(r.vise_version, list.vise_latest) < 0;
-    if ((want_vise && (!r.vise || r.vise_too_old || r.vise_off)) || (update_vise && vise_behind)) {
+    if (vise_by_setup && ((want_vise && (!r.vise || r.vise_too_old || r.vise_off)) || (update_vise && vise_behind))) {
         vise_reported = true;
         if (r.vise_off) {
             report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off), so it was left alone"});
@@ -2258,7 +2294,11 @@ std::vector<std::pair<DWORD, std::wstring>> running_programs();
 // The file names (lower case) of the programs that run from `dir` or a folder in it.
 std::vector<std::wstring> programs_running_from(const std::wstring& dir, const std::vector<std::pair<DWORD, std::wstring>>& programs) {
     std::vector<std::wstring> out;
-    const std::wstring prefix = lower(normalize(dir)) + L"\\";
+    // Coroq runs from the folder above its hook folder.
+    const std::wstring above = parent_of(normalize(dir));
+    const bool in_host = vise_place_in(dir) == extshops::VisePlace::hook_folder && !above.empty() &&
+                         vise_place_in(above) != extshops::VisePlace::beside_runner;
+    const std::wstring prefix = lower(in_host ? above : normalize(dir)) + L"\\";
     for (const auto& [pid, path] : programs)
         if (path.rfind(prefix, 0) == 0) out.push_back(path.substr(path.find_last_of(L'\\') + 1));
     return out;
@@ -2386,6 +2426,8 @@ bool uninstall_from(const Runner& r, const UninstallChoice& choice, const Runner
     if (choice.remove_vise) {
         if (!r.vise && !r.vise_off) {
             report(InstallStep{true, L"No VISE here to remove"});
+        } else if (r.place == extshops::VisePlace::hook_folder) {
+            report(InstallStep{false, L"VISE is a script hook here and stays. Remove it on the Mods tab of Coroq or Kelvaroq", true});
         } else {
             report(InstallStep{true, L"Removing VISE with VISE's own uninstaller..."});
             std::wstring err = uninstall_vise(r.dir);
@@ -3304,11 +3346,14 @@ int checked_count() {
     return n;
 }
 
-bool needs_vise(const Runner& r) { return !r.vise || r.vise_too_old; }
+// VISE is missing or too old, and the Setup can install it.
+bool needs_vise(const Runner& r) {
+    return r.place == extshops::VisePlace::beside_runner && (!r.vise || r.vise_too_old);
+}
 
 // A working VISE that is older than the newest on GitHub (the Overview offers the update).
 bool vise_is_behind(const Runner& r) {
-    return r.vise && !r.vise_off && !r.vise_version.empty() && !g.list.vise_latest.empty() &&
+    return r.place == extshops::VisePlace::beside_runner && r.vise && !r.vise_off && !r.vise_version.empty() && !g.list.vise_latest.empty() &&
            compare_versions(r.vise_version, g.list.vise_latest) < 0;
 }
 
@@ -4972,6 +5017,10 @@ void add_folder() {
         std::wstring dir = normalize(picked);
         if (lower(dir).size() > 8 && lower(dir).substr(lower(dir).size() - 8) == L"\\plugins") dir = parent_of(dir);
         bool has_vise = file_exists(join(dir, L"vise_core.dll"));
+        if (vise_place_in(dir) == extshops::VisePlace::hook_host) {
+            MessageBoxW(g.hwnd, (std::wstring(kHookHostText) + L".").c_str(), L"ExtendedShops", MB_OK | MB_ICONINFORMATION);
+            return;
+        }
         if (!has_vise) {
             int a = MessageBoxW(g.hwnd,
                                 (L"No runner program was found in\n" + dir +
@@ -5174,7 +5223,7 @@ void start_uninstall() {
 void set_uninstall_mode(bool on) {
     g.uninstall = on;
     // Remove mode ticks the folders that have the mod; install mode goes back to the usual ticks.
-    for (auto& r : g.runners) r.checked = on ? r.es_installed : (r.vise || r.es_installed) && !r.es_newer;
+    for (auto& r : g.runners) r.checked = on ? r.es_installed : (r.vise || r.es_installed) && !r.es_newer && r.place != extshops::VisePlace::hook_host;
 }
 
 // The ticked runners for the Overview: the runner (or its converter) running from there, write access, free space,
@@ -5273,6 +5322,7 @@ void fill_overview() {
             g.blockers.emplace_back(idx, text);
             g.overview_blocked = true;
         };
+        if (r.place == extshops::VisePlace::hook_host) block(kHookHostText);
         // 1. Nothing may run from the folder: the game holds the mod, the converter writes into it, VISE's own installer
         //    refuses, and a save written during the backup would be half copied.
         for (const auto& exe : programs_running_from(r.dir, programs)) {
@@ -5294,7 +5344,11 @@ void fill_overview() {
         if (!problem.empty()) block(problem);
         // 3. VISE: missing or too old is installed (the Runner folders page's option), older than the newest only when ticked.
         if (r.vise_off) line(false, L"VISE is switched off here (xinput1_4.dll.off). Rename it back to xinput1_4.dll to use the mod", true);
-        else if (!r.vise || r.vise_too_old) {
+        else if (r.place == extshops::VisePlace::hook_folder && (!r.vise || r.vise_too_old))
+            line(false, L"The VISE script hook here is " + std::wstring(r.vise ? L"too old" : L"incomplete") + L": the mod needs VISE " +
+                            widen(kMinVise) + L" or newer. Replace it with the newest VISE-Kelvaroq download",
+                 true);
+        else if (r.place == extshops::VisePlace::beside_runner && (!r.vise || r.vise_too_old)) {
             std::wstring have = r.vise ? L"VISE " + (r.vise_version.empty() ? std::wstring(L"here") : widen(r.vise_version)) + L" is too old" : L"No VISE here";
             if (g.install_vise) line(true, have + L": the newest VISE" + (g.list.vise_latest.empty() ? L"" : L" (" + widen(g.list.vise_latest) + L")") + L" gets installed");
             else line(false, have + L": the mod won't run until you install VISE " + widen(kMinVise) + L" or newer", true);
@@ -5303,7 +5357,7 @@ void fill_overview() {
                            (g.update_vise ? L" gets installed" : L" is out"));
             g.lines.back().vise_tick = true;
         }
-        else line(true, L"VISE " + widen(r.vise_version) + (g.list.vise_latest.empty() ? L"" : L", the newest"));
+        else if (r.vise) line(true, L"VISE " + widen(r.vise_version) + (r.place == extshops::VisePlace::hook_folder ? L" (script hook)" : L"") + (g.list.vise_latest.empty() ? L"" : L", the newest"));
         const FoundLoaders others = other_loaders_in(g.list, r.dir);
         if (!others.loaders.empty()) {
             std::wstring names;

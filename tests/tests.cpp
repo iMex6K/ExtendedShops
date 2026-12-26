@@ -27,6 +27,7 @@
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
+#include "../tools/installer/vise_place.hpp"
 #include "ui/native_view_key.hpp"
 #include "shop/item_lookup_stub.hpp"
 #include "shop/unlock_check_stub.hpp"
@@ -1432,6 +1433,22 @@ void pause_row_copies_are_known_by_name()
     CHECK(!is_row_of_vise_entry("00000000ist_Item_Settings", 0));           // id not known
     CHECK(!is_row_of_vise_entry("PREFAB_List_Item_Settings", 0x4C415201u));
     CHECK(!is_mod_row_copy(""));
+}
+
+// Coroq and Kelvaroq load VISE as a script hook and ignore xinput1_4.dll: the Setup must not install it there.
+void setup_tells_a_script_hook_from_a_runner()
+{
+    const auto place = [](std::vector<std::wstring> files) {
+        return vise_place(
+            [&files](const std::wstring& name) { return std::find(files.begin(), files.end(), name) != files.end(); });
+    };
+    CHECK(place({}) == VisePlace::beside_runner);
+    CHECK(place({L"xinput1_4.dll", L"vise_core.dll"}) == VisePlace::beside_runner);
+    CHECK(place({L"xinput1_4.dll", L"vise_kelvaroq_hook.dll"}) == VisePlace::beside_runner);
+    CHECK(place({L"vise_core.dll", L"vise_kelvaroq_hook.dll"}) == VisePlace::hook_folder);
+    CHECK(place({L"coroq*.exe"}) == VisePlace::hook_host);
+    CHECK(place({L"kelvaroq*.exe", L"xinput1_4.dll", L"vise_core.dll"}) == VisePlace::hook_host);
+    CHECK(place({L"coroq_simd.dll", L"vise_kelvaroq_hook.dll"}) == VisePlace::hook_folder);
 }
 
 // VISE has four rows in the pause menu. Taken by other plugins, it answered out of memory and the entry stayed out.
@@ -3451,6 +3468,7 @@ int main()
     hook_target_tells_game_code_from_another_mods_jump();
     pause_row_copies_are_known_by_name();
     pause_entry_goes_into_vises_list_when_no_row_is_free();
+    setup_tells_a_script_hook_from_a_runner();
     hook_count_stub_counts_and_passes_on();
     log_files_split_rotate_and_summarise();
     the_areas_logs_stay_quiet_without_debug_log();
