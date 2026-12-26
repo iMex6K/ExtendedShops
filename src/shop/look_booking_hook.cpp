@@ -136,7 +136,7 @@ std::vector<GameItemKits> makeups_and_beards_of(uint32_t index)
         const auto definition = value_at<uintptr_t>(item + 0x38);
         const uint32_t key = definition ? value_at<uint32_t>(definition + 8) : 0;
         if (std::vector<uint32_t> kits = key ? kits_of_item(key) : std::vector<uint32_t>{}; !kits.empty())
-            found.push_back({key, std::move(kits)});
+            found.push_back({key, std::move(kits), (value_at<uint8_t>(item + 0x44) & 1) != 0});
     }
     return found;
 }
