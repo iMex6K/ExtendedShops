@@ -8,6 +8,7 @@ The rules are written down once, for people and tools alike:
 - [CLAUDE.md](../CLAUDE.md): build, tests, format, where code goes, names and the rules of the code.
 - [docs/maintaining.md](../docs/maintaining.md): versions, changelog, releases, installer, converter version,
   README, guide, wiki, the mod's page, pictures and the licence notices, and the long form of the code rules.
+- [docs/bug-finding.md](../docs/bug-finding.md): how the cause of a bug is found fast, and which tool shows what.
 - [docs/bug-fixing.md](../docs/bug-fixing.md): how a bug is fixed at its cause, and what a fix has to show.
 
 ## In short
