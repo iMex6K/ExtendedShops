@@ -25,6 +25,7 @@
 #include "ui/input_device.hpp"
 #include "ui/notify.hpp"
 #include "styles/hair_variants.hpp"
+#include "dev/dress_list_watch.hpp"
 #include "dev/wide_trace.hpp"
 #include "dev/recorder.hpp"
 #include "styles/npc_outfits.hpp"
@@ -632,6 +633,8 @@ void before_look_is_put_on(const NativeCallContext* c)
     note_corrected_look(c->args[0], c->args[1], low(c->args[2]));
     note_tile_hair_look(c->args[0], c->args[1], low(c->args[2]));
     note_shop_look_put_on(c->args[0], c->args[1], low(c->args[2]));
+    if (g_dev_log && c->arg_count > 3)
+        watch_dress_list(low(c->args[2]), c->args[3]);
     before_ped_dressed(low(c->args[2]));
     before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
     note_game_dresses_from_look();
