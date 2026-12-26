@@ -150,7 +150,8 @@ bool inventory_guid_under(uint32_t inventory, const uint64_t (&parent)[2], uint3
 bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2],
                                uint64_t (&parent)[2]);
 // PED::_REMOVE_OUTFIT_KIT_FROM_PED(ped, kit): the game's own "take this kit off the ped". Applying a look
-// (apply_outfit_request) only puts kits on; a kit the look lacks stays on the ped.
+// (apply_outfit_request) can leave hair on that the look lacks, so hair is taken off with this. Everything else goes:
+// clothes, make-up and piercings the look lacks were gone from the studio's ped (2026-12-26, 14:30:27.006).
 bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
 // The kits (and loose parts) the ped wears right now, read from the ped's own lists. False: ped not found.
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
