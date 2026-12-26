@@ -61,12 +61,21 @@ std::vector<uint32_t> kept_of(uint32_t model)
     return it == g_kept.end() ? std::vector<uint32_t>{} : it->second;
 }
 
+// The appearance table names no piercing the shops sell, the item list does
+bool is_game_piercing(uint32_t kit)
+{
+    const ShopItemKind* item = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), kit,
+                                                [](const ShopItemKind& s, uint32_t k) { return s.item < k; });
+    return item != std::end(kShopItemKinds) && item->item == kit && item->kind == PriceKind::Piercings &&
+           !is_virtual_item(kit);
+}
+
 // A game piercing stays the other lead's piece when it has been fitted meanwhile: whatever is worn gets fitted, so the
 // stray earring had its copy after a few seconds and stayed (8875E24C on Jason, 2026-12-25).
 bool is_other_leads_piece(uint32_t kit, int body)
 {
     return body_fit_kit_unfitted_for(kit, body) ||
-           (!is_virtual_item(kit) && is_piercing(kit) && body_fit_kit_made_for_other_body(kit, body));
+           (is_game_piercing(kit) && body_fit_kit_made_for_other_body(kit, body));
 }
 
 // Another mod gave the lead a look of its own: what it put on is that mod's

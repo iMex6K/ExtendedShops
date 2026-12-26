@@ -49,30 +49,137 @@ uint64_t mask_entry_of(uint32_t coll)
     return mask != entries.end() ? *mask : 0;
 }
 
+// The mask picked last in the item wheel. The looks of one press come within some 0.2 s, a later one is another pick.
+constexpr uint64_t kLooksOfOnePressMs = 700;
+constexpr uint64_t kMaskWaitMs = 30000;  // its kit not come by then: the player presses again
+constexpr uint64_t kWheelQuietMs = 1000; // since the last look the wheel or a shop filled
+struct PickedMask {
+    uint32_t kit = 0, model = 0;
+    uint64_t picked_ms = 0;
+    bool awaited = false; // its kit was not in the store at the press, so the game left it off
+};
+SafeMutex g_picked_mask_mutex;
+PickedMask g_picked_mask;
+
+PickedMask picked_mask()
+{
+    std::lock_guard<SafeMutex> g(g_picked_mask_mutex);
+    return g_picked_mask;
+}
+
+void set_picked_mask(const PickedMask& mask)
+{
+    std::lock_guard<SafeMutex> g(g_picked_mask_mutex);
+    g_picked_mask = mask;
+}
+
+bool is_owned(uint32_t model, uint32_t kit)
+{
+    const uint32_t inv = inventory_of_model(model);
+    return inv && inventory_calls_ready() && inventory_item_count(inv, kit);
+}
+
+// The mask a look names or holds, 0 for none
+uint32_t mask_of_look(uint32_t coll, const std::vector<uint32_t>& items)
+{
+    if (const uint32_t named = worn_mask(items))
+        return named;
+    {
+        std::lock_guard<SafeMutex> g(g_filled_mutex);
+        const auto it = g_filled.find(coll);
+        if (it != g_filled.end() && it->second.mask)
+            return it->second.mask;
+    }
+    const uint64_t entry = mask_entry_of(coll);
+    if (entry && log_wants(LogLevel::Debug, LogArea::Styles)) {
+        char line[120];
+        std::snprintf(line, sizeof line, "dev: the look %08X holds the mask %08X, worn the way %08X", coll,
+                      static_cast<uint32_t>(entry), static_cast<uint32_t>(entry >> 32));
+        log_debug(LogArea::Styles, line);
+    }
+    return entry ? kit_of_entry(entry) : 0;
+}
+
 } // namespace
 
 // The game puts two looks on for a mask picked in the item wheel: the first names the mask, the second is filled with all
 // that is worn then and names nothing. In the second the mod's piercings pushed the mask out (2026-12-25), so the look
 // itself is read. Read only: 1.3.2 took the last mask out of every look of the game and put it back in the plain way,
 // so a mask the lead had taken off or pulled down was on the face again at every change of clothes (issue 907).
-bool look_holds_a_mask(uint32_t coll, const std::vector<uint32_t>& items)
+//
+// Some masks are not in the second look yet: the game adds them after it, and refuses with a piercing set in it (the
+// Scuba Hood 2C561AB7 with the Swim Piercing AAEE7116, 2026-12-26). So the second look counts as the mask's too, and
+// `added_later` tells that such a piercing has to leave it.
+bool look_holds_a_mask(uint32_t coll, uint32_t model, const std::vector<uint32_t>& items, bool& added_later)
 {
-    if (worn_mask(items))
+    added_later = false;
+    const uint64_t now = GetTickCount64();
+    const PickedMask before = picked_mask();
+    if (const uint32_t mask = mask_of_look(coll, items)) {
+        // A rack or the wardrobe looks after its own kits, and a look held there is no pick yet
+        const bool late = !rack_kit_asked_for() && !g_in_loading && !g_after_load && is_npc_garment(mask) &&
+                          !kit_in_store_now(mask) && is_owned(model, mask);
+        const bool same_press = before.kit == mask && now - before.picked_ms < kLooksOfOnePressMs;
+        if (late) {
+            log("mask %08X was picked before its kit came: it goes on once the kit is there", mask);
+            npc_garment_holder_wanted(garment_holder_model(mask), mask, true);
+        }
+        set_picked_mask({mask, model, same_press ? before.picked_ms : now, late || (same_press && before.awaited)});
         return true;
-    {
-        std::lock_guard<SafeMutex> g(g_filled_mutex);
-        const auto it = g_filled.find(coll);
-        if (it != g_filled.end() && it->second.mask)
-            return true;
     }
-    const uint64_t mask = mask_entry_of(coll);
-    if (mask && log_wants(LogLevel::Debug, LogArea::Styles)) {
-        char line[120];
-        std::snprintf(line, sizeof line, "dev: the look %08X holds the mask %08X, worn the way %08X", coll,
-                      static_cast<uint32_t>(mask), static_cast<uint32_t>(mask >> 32));
-        log_debug(LogArea::Styles, line);
+    if (!before.kit || before.model != model)
+        return false;
+    if (now - before.picked_ms < kLooksOfOnePressMs) {
+        added_later = true;
+        return true;
     }
-    return mask != 0;
+    set_picked_mask({}); // another pick, or the mask taken off again
+    return false;
+}
+
+// Script thread, every look round. True: a dressing began.
+bool put_awaited_mask_on(EntityHandle ped, uint32_t model)
+{
+    const PickedMask mask = picked_mask();
+    if (!mask.awaited)
+        return false;
+    if (mask.model != model || g_in_loading || g_after_load || GetTickCount64() - mask.picked_ms > kMaskWaitMs) {
+        set_picked_mask({});
+        return false;
+    }
+    if (!kit_in_store_now(mask.kit) || g_state != Dress::Idle || g_underwear_on || rack_kit_asked_for() ||
+        garments_check_waits() || ms_since_last_preview() < kWheelQuietMs)
+        return false;
+    set_picked_mask({});
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts) || worn_mask(on) == mask.kit || !is_owned(model, mask.kit))
+        return false;
+    const uint32_t inv = inventory_of_model(model);
+    if (const uint32_t other = worn_mask(on)) {
+        take_off_inventory_item(inv, other);
+        g_take_off.push_back(other);
+    }
+    log("mask %08X: its kit came after the press, it is put on", mask.kit);
+    put_on_inventory_item(inv, mask.kit);
+    g_put_on_extra.push_back(mask.kit);
+    start_dressing(ped, model, true);
+    return true;
+}
+
+void awaited_mask_hand_over(std::vector<uint64_t>& out)
+{
+    const PickedMask mask = picked_mask();
+    if (mask.awaited)
+        out = {uint64_t(mask.model) << 32 | mask.kit, GetTickCount64() - mask.picked_ms};
+}
+
+size_t awaited_mask_take_over(const std::vector<uint64_t>& in)
+{
+    const uint64_t now = GetTickCount64();
+    if (in.size() < 2 || in[1] > now)
+        return 0;
+    set_picked_mask({static_cast<uint32_t>(in[0]), static_cast<uint32_t>(in[0] >> 32), now - in[1], true});
+    return 1;
 }
 
 // In the way the look names it: a mask pulled down stays pulled down.

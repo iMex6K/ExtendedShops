@@ -384,12 +384,16 @@ void before_other_mod_look(const uint64_t* args, int count, const char* by)
     kept_styles_parts::filter_by_save(model, kits, false);
     const std::vector<uint32_t> chosen = chosen_items_of(coll);
     const std::vector<uint32_t> own_hair = own_hair_to_put_back(model);
-    const bool mask_in = kept_styles_parts::look_holds_a_mask(coll, chosen);
+    bool mask_added_later = false;
+    const bool mask_in = kept_styles_parts::look_holds_a_mask(coll, model, chosen, mask_added_later);
     size_t in = 0, filled = 0, failed = 0;
     std::string in_list;
     for (uint32_t kit : kits) {
-        if (mask_in && kept_styles_parts::is_piercing_under_masks(kit)) // put in after the mask it would keep it off
+        if (mask_in && kept_styles_parts::is_piercing_under_masks(kit)) { // put in after the mask it would keep it off
+            if (mask_added_later)
+                remove_collection_item(coll, kit);
             continue;
+        }
         // Taking a style out tells whether the look holds it already (then it goes straight back in)
         if (remove_collection_item(coll, kit)) {
             insert_kit(coll, kit);

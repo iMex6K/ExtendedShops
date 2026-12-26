@@ -150,6 +150,14 @@ Garments kept_so_nobody_is_naked(const Garments& on, const Garments& off, const 
     return out;
 }
 
+namespace {
+// An undershirt or tank top gives way to a top of its own; a jacket goes over it.
+bool covers_undershirt(uint32_t top, uint32_t kit)
+{
+    return !is_jacket(kit) && (garment_regions(top) & garment_half_regions(kit)) != 0;
+}
+} // namespace
+
 Garments garments_to_put_back(const Garments& marked, const Garments& record,
                               const std::function<bool(uint32_t)>& owned)
 {
@@ -159,8 +167,10 @@ Garments garments_to_put_back(const Garments& marked, const Garments& record,
             out.push_back(kit);
     Garments others;
     for (uint32_t kit : marked)
-        if (!has(out, kit) &&
-            std::none_of(out.begin(), out.end(), [&](uint32_t piece) { return garments_share_a_place(kit, piece); }))
+        if (!has(out, kit) && std::none_of(record.begin(), record.end(), [&](uint32_t piece) {
+                return has(out, piece) ? garments_share_a_place(piece, kit) || covers_undershirt(piece, kit)
+                                       : !is_npc_garment(piece) && covers_undershirt(piece, kit);
+            }))
             others.push_back(kit);
     out.insert(out.begin(), others.begin(), others.end());
     return out;

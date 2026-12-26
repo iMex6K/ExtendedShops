@@ -338,7 +338,12 @@ uint32_t kit_of_entry(uint64_t entry); // the game's kit, for one of the mod's o
 bool is_piercing(uint32_t kit);
 bool is_piercing_under_masks(uint32_t kit);
 uint32_t worn_mask(const std::vector<uint32_t>& on); // 0 for none
-bool look_holds_a_mask(uint32_t coll, const std::vector<uint32_t>& items);
+// `added_later`: the game puts the mask on right after this look, which does not hold it yet
+bool look_holds_a_mask(uint32_t coll, uint32_t model, const std::vector<uint32_t>& items, bool& added_later);
+// A mask picked in the item wheel before its kit was in the store goes on once it came. True: a dressing began.
+bool put_awaited_mask_on(EntityHandle ped, uint32_t model);
+void awaited_mask_hand_over(std::vector<uint64_t>& out);
+size_t awaited_mask_take_over(const std::vector<uint64_t>& in);
 // A mask the lead wears goes into the look `coll` again, behind the piercings just put in
 void put_worn_mask_in_last(uint32_t coll, uint32_t model, const std::vector<uint32_t>& on);
 // kept_styles_garments_off.cpp: a few seconds after a dressing `off` must be off, once `put_on` is on. `give_back`: what
