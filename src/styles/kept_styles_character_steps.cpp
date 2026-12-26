@@ -765,6 +765,10 @@ bool wait_for_newest_garment(uint32_t model, uint32_t kit, int waits)
     npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
     if (waits < kMostWaits)
         garment_recheck_of(model) = {model, {0, GetTickCount64() + 1000}, false, waits + 1};
+    else
+        warn(LogArea::Styles, "STYL-W26",
+             "NPC garment %08X bought last: its kit did not come within %d s, tried again after the next load", kit,
+             kMostWaits);
     return true;
 }
 

@@ -241,6 +241,9 @@ void give_back_to(WaitingOutfit& w)
     log("%s's saved outfit %08X: put back%s (the game answered %d), %zu of %zu entries now, still missing:%s",
         name_of(w.character), w.slot, keys_of(come).c_str(), taken ? 1 : 0, known->entries.size() - w.entries.size(),
         known->entries.size(), keys_of(w.entries).c_str());
+    if (w.tries == kMostTries && !w.entries.empty())
+        warn(LogArea::Styles, "STYL-W27", "%s's saved outfit %08X: the game did not take%s in %d tries, left out",
+             name_of(w.character), w.slot, keys_of(w.entries).c_str(), kMostTries);
 }
 
 // NPC clothing comes with an NPC's outfit: a few of them at a time, one piece of each.

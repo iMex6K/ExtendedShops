@@ -1562,7 +1562,10 @@ void poll_dressing(double dt)
     }
     if (g_waited > kLoadGiveUpSeconds) {
         g_dress_quiet = false;
-        log("kept NPC styles: the look did not load in time, trying again later");
+        warn(LogArea::Styles, "STYL-W24",
+             "the look did not load within %.0f s and was not put on: what was to change waits for the next dressing "
+             "(why: %s)",
+             kLoadGiveUpSeconds, g_dress_why ? g_dress_why : "not noted");
         g_dress_why = nullptr;
         finish_dressing();
     }

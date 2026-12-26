@@ -462,8 +462,13 @@ void garments_did_not_come_on(uint32_t model, const std::vector<uint32_t>& kits)
     constexpr int kMostTries = 2;
     LeadLook& l = look_of(model);
     for (uint32_t kit : kits)
-        if (++l.tries[kit] <= kMostTries && !has(l.late, kit))
-            l.late.push_back(kit);
+        if (++l.tries[kit] <= kMostTries) {
+            if (!has(l.late, kit))
+                l.late.push_back(kit);
+        } else if (l.tries[kit] == kMostTries + 1)
+            warn(LogArea::Styles, "STYL-W25",
+                 "NPC garment %08X did not come on %s after %d dressings: left off until the next load", kit,
+                 is_lucia_model(model) ? "Lucia" : "Jason", kMostTries + 1);
 }
 
 void worn_look_after_own_dressing(uint32_t model)
