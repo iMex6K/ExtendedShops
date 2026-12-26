@@ -1034,7 +1034,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         tied_hair_tick(ped, model);
     }
     check_garments_off(ped, model);
-    if (run_dressing_timers(ped, model))
+    if (dress_for_awaited_kits(ped, model))
         return;
     if (tidy_old_makeup_and_nails(model))
         return;

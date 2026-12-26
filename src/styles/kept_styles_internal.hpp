@@ -74,11 +74,8 @@ EntityHandle shop_ped();
 constexpr uint64_t kPurchaseWindowMs = 120000; // a purchase belongs to the preview at most this long before it
 constexpr double kSettleSeconds = 4.0;         // after a load, the game dresses the player from the inventory first
 constexpr double kLoadGiveUpSeconds = 5.0;
-constexpr double kRetrySeconds = 15.0; // a kit that was not streamed in yet (face tattoos come with their NPCs)
-constexpr int kMaxRetries = 3;
-constexpr double kAfterDressSeconds = 2.0;     // the game dressed the player: wait this long, then put kept styles on
-constexpr uint64_t kShopQuietMs = 8000;        // ... and only once no shop has previewed anything for this long
-constexpr double kSecondRefreshSeconds = 15.0; // after a load: once more, for kits that were streamed in late
+constexpr double kAfterDressSeconds = 2.0; // the game dressed the player: wait this long, then put kept styles on
+constexpr uint64_t kShopQuietMs = 8000;    // ... and only once no shop has previewed anything for this long
 
 // Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;    // PLAYER::PLAYER_PED_ID() -> Ped
@@ -1276,9 +1273,7 @@ extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply;
 extern EntityHandle g_last_ped;
 extern double g_since_watch;
 extern double g_since_save;
-extern int g_retries_left;
-extern double g_retry_at;
-extern double g_refresh_at;
+extern std::vector<uint32_t> g_awaited_kits; // the player's kept styles without a kit at the last dressing
 extern bool g_tidied;
 extern double g_tidy_wait;
 extern double g_start_wait;
@@ -1336,7 +1331,7 @@ bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
 void forget_worn_garments_of_the_load_before();
 bool is_npc_grill(uint32_t kit);
 void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading);
-bool run_dressing_timers(EntityHandle ped, uint32_t model);
+bool dress_for_awaited_kits(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);
 bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model);
 bool do_what_was_asked(const vise::Host& host, EntityHandle ped, uint32_t model);

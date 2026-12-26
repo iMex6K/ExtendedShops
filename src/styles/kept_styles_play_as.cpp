@@ -411,7 +411,6 @@ void ask_for_dressing(const char* why, bool after_a_load = false)
     g_state = Dress::Settling;
     // after a load the game dresses the lead from the inventory first; else the look changes at the next quiet moment
     g_waited = after_a_load ? 0.0 : kSettleSeconds - kQuickDressSeconds;
-    g_retries_left = kMaxRetries;
 }
 
 // The lead's own body, which copies keeps the lead's state by: 1 Lucia, 2 Jason.

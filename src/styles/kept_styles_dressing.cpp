@@ -121,11 +121,7 @@ std::atomic<bool> g_restore_asked{false};
 void (*g_random_state_changed)(bool on, bool loop) = nullptr; // the menu's toggles follow the controller
 namespace kept_styles_parts {
 
-int g_retries_left = 0; // more tries after a dressing that could not take every kept style
-
-double g_retry_at = 0.0; // seconds until that try, 0 = none
-
-double g_refresh_at = 0.0; // seconds until the look is loaded again, 0 = none
+std::vector<uint32_t> g_awaited_kits;
 
 bool g_tidied = false; // the once-per-session tidy of older NPC make-ups and nails
 
@@ -1347,10 +1343,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         load_outfit_collection(coll);
     step("load %s", taken ? "taken" : "not needed or refused");
     g_dressing = false;
-    // Kits the game has not streamed in yet cannot be inserted: try again a little later.
-    if (!g_not_streamed.empty() && g_retries_left > 0) {
-        --g_retries_left;
-        g_retry_at = kRetrySeconds;
+    // Kits that are not there yet cannot be inserted: dressed again once one has come (dress_for_awaited_kits).
+    if (players) {
+        g_awaited_kits = g_not_streamed;
+        std::erase_if(g_awaited_kits, kit_in_store_now);
     }
     if (!taken) {
         if (coll)
