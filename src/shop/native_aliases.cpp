@@ -1388,6 +1388,12 @@ std::string costliest_item_natives()
     }
     if (I == g_insert_outfit_item && !is_own_code(caller) && refuse_garment_of_other_body(c))
         return;
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller) &&
+        is_hair_kept_out_of_lead_copy(low(c->args[0]), low(c->args[1]))) {
+        if (c->result)
+            c->result[0] = 1;
+        return;
+    }
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller))
         name_kit_as_the_game_does(c);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller)) {

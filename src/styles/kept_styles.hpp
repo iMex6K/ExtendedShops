@@ -273,7 +273,9 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection
 void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
 void play_as_note_look_put_on(); // a look goes on a ped: it sets some of a played character's body controls back
 void lead_copied_into_look(EntityHandle ped, uint32_t look); // the game copied the ped's hair and styles into it
-void before_ped_dressed(uint32_t collection);                // the game is about to dress a ped with this look
+// Whether the studio adds the own hair or beard to its copy of the lead while the hair is tied back
+bool is_hair_kept_out_of_lead_copy(uint32_t look, uint32_t kit);
+void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look
 // A look the game puts on the player or the shop's ped in a style shop: styles the player no longer has out of it
 void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 1.1.3-dev.471
 // Right after it: the look goes on that ped once more if the game still wears it as it was before the changes.

@@ -1447,4 +1447,21 @@ void lead_copied_into_look(EntityHandle ped, uint32_t look)
     tie_hair_in_look(look, false);
 }
 
+// After a purchase the studio copies the lead anew and then adds the worn hairstyle to the copy as an item of its own:
+// each tile showed the own hair and the tied hair on one head (2026-12-26 15:05:50.160 and .162).
+bool is_hair_kept_out_of_lead_copy(uint32_t look, uint32_t kit)
+{
+    if (g_dressing.load(std::memory_order_relaxed))
+        return false;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (std::find(g_lead_copies.begin(), g_lead_copies.end(), look) == g_lead_copies.end())
+            return false;
+    }
+    if (!tied_hair_hides_kit(g_player_model.load(std::memory_order_relaxed), kit))
+        return false;
+    log("tied-back hair: %08X kept out of look %08X, the studio's copy of the lead", kit, look);
+    return true;
+}
+
 } // namespace extshops

@@ -295,6 +295,8 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC(look, sources, ...)` makes a third look from the copy and that one, and this
   third look goes on the studio's ped. Kits changed in the third look no longer count, those of the copy do as long as the
   fill has not run. The first argument list holds the numbers of the source looks from +0x28 on, their count at +0x08.
+  After a purchase it copies the lead anew (two copies) and adds the worn hairstyle to each as an item (tag `C9DA2588`
+  instead of a kit's `44E21C90`).
 - A tab's first tile can go on the shop's ped without its own kit while its neighbours' looks hold theirs (fit log of
   2026-12-23: every neighbour's kit object was asked for, the tile's own only at the second visit): a bald preview. Which
   step of the shop loses it is not known. The ped is read 400 ms after each look the shop puts on it, and the focused
