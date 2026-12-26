@@ -526,6 +526,7 @@ bool hair_swap(EntityHandle who, const std::vector<uint32_t>& want, const std::v
     g_waited = 0.0;
     g_dress_quiet = true;
     g_state = Dress::Loading;
+    kept_styles_parts::note_worn_as_look_was_copied(who);
     take_off_when_look_applies(off);
     return true;
 }
@@ -1435,8 +1436,10 @@ void tie_hair_switched_by_player()
 void lead_copied_into_look(EntityHandle ped, uint32_t look)
 {
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
-    if (!look || !(ped == player) || g_dressing.load(std::memory_order_relaxed) || !in_style_shop() ||
-        !current_studio())
+    if (!look || !(ped == player) || g_dressing.load(std::memory_order_relaxed) || !current_studio())
+        return;
+    // in_style_shop() ends 3 minutes after the last list was asked for: a purchase later than that made a copy too
+    if (!in_style_shop() && !tie_zone_open())
         return;
     {
         std::lock_guard<SafeMutex> g(g_tied_mutex);
@@ -1447,8 +1450,9 @@ void lead_copied_into_look(EntityHandle ped, uint32_t look)
     tie_hair_in_look(look, false);
 }
 
-// After a purchase the studio copies the lead anew and then adds the worn hairstyle to the copy as an item of its own:
-// each tile showed the own hair and the tied hair on one head (2026-12-26 15:05:50.160 and .162).
+// After a purchase the studio copies the lead anew and then adds the tied-back state of the worn hairstyle to the copy
+// (way C9DA2588, a very short cut CCE8414E for Jason in some lists): each tile showed it and the mod's tied hair on one
+// head (2026-12-26 15:05:50.160 and .162).
 bool is_hair_kept_out_of_lead_copy(uint32_t look, uint32_t kit)
 {
     if (g_dressing.load(std::memory_order_relaxed))

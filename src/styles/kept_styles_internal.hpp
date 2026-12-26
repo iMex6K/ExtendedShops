@@ -1289,6 +1289,7 @@ void store_players_look(EntityHandle ped, uint32_t model);
 extern const char* g_dress_why;
 void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own);
 void poll_dressing(double dt);
+void note_worn_as_look_was_copied(EntityHandle ped); // in the tick that copied the ped into a look to load
 extern std::atomic<uint32_t> g_switches;
 void inv_probe_tick();
 void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items);
