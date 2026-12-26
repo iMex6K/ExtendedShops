@@ -47,6 +47,7 @@ struct ConvertProgress {
     std::string current;
     unsigned work_done = 0;
     unsigned work_total = 0;
+    unsigned long long list_read = 0; // bytes of convert_priority.txt this run has fitted; said at its end
 };
 // The progress of the run in the converter folder `dir`. `done` never comes back above `total` (a converter of
 // 1.2.1 wrote 2702 of 2564), so every place that shows it shows at most "x of x".

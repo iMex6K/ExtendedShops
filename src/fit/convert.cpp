@@ -70,6 +70,9 @@ bool g_want_unserved = false; // wanted lines were written and no run has read t
 long long g_prio_served = 0;  // bytes of convert_priority.txt a finished run of this session has fitted
 SafeMutex g_want_mutex;
 std::vector<uint64_t> g_wanted; // models wanted on demand, not written yet (g_want_mutex)
+std::vector<uint64_t> g_first;  // the open tile's models, asked for before: they go to the front (g_want_mutex)
+std::vector<uint64_t> g_open_tile_models; // those of the last tile looked at (g_want_mutex)
+std::atomic<uint64_t> g_got_on_ms{0};     // when the converter last had one more model done
 // 1.2.2: models wanted for another mod's face the played lead wears (fit/face_sets.cpp), with the face they were asked
 // for this session (g_want_mutex)
 std::vector<uint64_t> g_face_wanted;
@@ -876,13 +879,20 @@ bool convert_want_kit(uint32_t kit, bool looked_at)
     const uint32_t face = models.empty() && !face_models.empty() ? face_sets_worn_head() : 0;
     bool any = false;
     std::lock_guard<SafeMutex> g(g_want_mutex);
+    const bool newly_open = looked_at && !models.empty() && models != g_open_tile_models;
+    if (newly_open)
+        g_open_tile_models = models;
     for (uint64_t m : models) {
         const auto k = g_model_kind_of_hash.find(m);
         if (k == g_model_kind_of_hash.end() || !g_want[k->second])
             continue;
         any = true;
-        if (g_asked.count(m))
+        if (const auto asked = g_asked.find(m); asked != g_asked.end()) {
+            // a whole page of tiles can be before it (2026-12-26: the open tile waited 45 s)
+            if (newly_open && asked->second > g_served_ms.load())
+                g_first.push_back(m);
             continue;
+        }
         // the converter takes the last line first
         const auto at = std::find(g_wanted.begin(), g_wanted.end(), m);
         if (at != g_wanted.end() && !looked_at)
@@ -943,19 +953,23 @@ static void keep_hold_file()
 }
 
 // The models wanted since the last tick go to convert_priority.txt (kit 0: fitted the normal way) and a run reads them
+uint64_t convert_got_on_ms() { return g_got_on_ms.load(); }
 static void write_wanted_models()
 {
-    std::vector<uint64_t> wanted, for_face;
+    std::vector<uint64_t> wanted, for_face, first;
     {
         std::lock_guard<SafeMutex> g(g_want_mutex);
         wanted.swap(g_wanted);
         for_face.swap(g_face_wanted);
+        first.swap(g_first);
         for (uint64_t m : wanted)
             g_asked[m] = GetTickCount64();
     }
     if (!for_face.empty())
         face_sets_fit_on_demand(for_face);
-    if (wanted.empty()) {
+    if (!g_proc)
+        first.clear(); // no queue to change
+    if (wanted.empty() && first.empty()) {
         if (g_want_unserved && !g_proc && !esconvert_running_elsewhere())
             convert_priority_models_soon(); // no run could start when they were written (another esconvert ran)
         return;
@@ -963,8 +977,12 @@ static void write_wanted_models()
     if (FILE* f = _wfopen((g_dir + L"convert_priority.txt").c_str(), L"a")) {
         for (uint64_t m : wanted)
             fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(m), 0u);
+        for (uint64_t m : first)
+            fprintf(f, "%016llX %08X first\n", static_cast<unsigned long long>(m), 0u);
         fclose(f);
     }
+    if (wanted.empty())
+        return;
     log("on demand: " + std::to_string(wanted.size()) + " models of styles worn or looked at are fitted next");
     const bool had_run = g_proc != nullptr;
     g_want_unserved = true;
@@ -1284,7 +1302,11 @@ static void serve_shop_tiles(double dt)
         return;
     ConvertProgress p;
     const uint64_t now = GetTickCount64();
-    const bool idle = read_convert_progress(g_dir, p) && p.state == "waiting";
+    const bool have = read_convert_progress(g_dir, p);
+    const bool idle = have && p.state == "waiting";
+    static unsigned done = 0;
+    if (have && std::exchange(done, p.done) != p.done)
+        g_got_on_ms = now;
     live_tail(); // after the look at the progress: what the converter was done with then is in
     constexpr uint64_t kReadsWithinMs = 2000; // it looks at the list every 150 ms while it waits
     if (idle && now > kReadsWithinMs)
@@ -1415,6 +1437,12 @@ void convert_tick(double dt)
         if (std::exchange(g_prio_pending, false))
             start_priority_run();
         return;
+    }
+    if (code == 0 && read_convert_progress(g_dir, p) && p.list_read) {
+        // what it read is fitted, also what came while it ran; done once more it held up every style asked for next
+        // (2026-12-26: 47 models a second time)
+        g_prio_served = static_cast<long long>(p.list_read);
+        g_prio_pending = file_bytes(g_dir + L"convert_priority.txt") > g_prio_served;
     }
     if (code == 0 && !g_prio_pending) {
         if (const std::string tidy = compact_priority_list(g_dir); !tidy.empty())

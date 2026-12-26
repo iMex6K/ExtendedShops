@@ -49,8 +49,9 @@ void copies_expect_preview(uint32_t kit, int rig);
 // (needed_models.txt, written from what copies_want_kits was asked for).
 void copies_early();
 // A kit being fitted to the body of `rig` right now: looks of that body built meanwhile leave it out, as if the kit were
-// not in the store yet; their lists keep naming it. False ends that for the looks built from now on. Any thread.
-void copies_leave_out(uint32_t kit, int rig, bool on);
+// not in the store yet; their lists keep naming it. `instead`: the kit drawn in its place meanwhile, 0 for none. False
+// ends that for the looks built from now on. Any thread.
+void copies_leave_out(uint32_t kit, int rig, bool on, uint32_t instead = 0);
 // Every frame (game thread): registers wanted copies for about a millisecond.
 void copies_tick();
 // Worn kits whose copies became ready since they were put on: dressed again to show them (once each).

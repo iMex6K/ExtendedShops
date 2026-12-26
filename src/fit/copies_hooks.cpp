@@ -1671,18 +1671,24 @@ uint32_t own_way_of_npc_garment(uint32_t store, uint32_t kit)
 
 // ---- kits left out of looks while they are fitted ------------------------------------------------------------------
 // Such a kit is asked for by a name no store holds: the game leaves its parts out, as it does with a kit that is not
-// loaded yet, and the look's list keeps the kit's own name (the worn marks are booked by it).
+// loaded yet, and the look's list keeps the kit's own name (the worn marks are booked by it). A hairstyle or beard gets
+// the one worn drawn in its place: Jason was bald at every tile that waited (2026-12-26).
 constexpr uint32_t kLeftOutBits = 0xA1C3E597u;
 SafeMutex g_left_out_mutex;
-std::set<std::pair<uint32_t, int>> g_left_out; // kit, rig
+std::map<std::pair<uint32_t, int>, uint32_t> g_left_out; // kit, rig -> the kit drawn in its place, 0: none
 std::atomic<bool> g_any_left_out{false};
 
-bool is_left_out(uint32_t kit, int rig)
+// Whether the kit is left out of looks of this body; `instead` gets the kit drawn in its place, 0 for none.
+bool is_left_out(uint32_t kit, int rig, uint32_t& instead)
 {
     if (!g_any_left_out.load(std::memory_order_relaxed))
         return false;
     std::lock_guard<SafeMutex> g(g_left_out_mutex);
-    return g_left_out.count({kit, base_rig(rig)}) != 0;
+    const auto it = g_left_out.find({kit, base_rig(rig)});
+    if (it == g_left_out.end())
+        return false;
+    instead = g_left_out.count({it->second, base_rig(rig)}) ? 0 : it->second;
+    return true;
 }
 
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
@@ -1707,8 +1713,11 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
             kit_part = way;
     if (t_look && part != kKitRefTag && is_npc_garment(kit))
         kit_part = way_with_a_part(store & 0xFF, kit, part);
-    if (t_look && t_look_rig > 0 && is_left_out(kit, t_look_rig))
-        return g_orig_fill_kit_object(store, kit ^ kLeftOutBits, kit_part, kit_object);
+    if (uint32_t instead = 0; t_look && t_look_rig > 0 && is_left_out(kit, t_look_rig, instead)) {
+        if (!instead)
+            return g_orig_fill_kit_object(store, kit ^ kLeftOutBits, kit_part, kit_object);
+        kit = instead; // named in the built look as an own kit is (below); the tile's collection keeps its style
+    }
     // on the way back from a character the lead's kits are drawn as the game holds them again
     bool drawn = false;
     const bool plain = lead_alias_of(kit, &drawn) && !drawn;
@@ -2064,11 +2073,11 @@ HookTally copies_hook(uintptr_t image_base, std::string& details)
     return placed;
 }
 
-void copies_leave_out(uint32_t kit, int rig, bool on)
+void copies_leave_out(uint32_t kit, int rig, bool on, uint32_t instead)
 {
     std::lock_guard<SafeMutex> g(g_left_out_mutex);
     if (on)
-        g_left_out.insert({kit, rig});
+        g_left_out[{kit, rig}] = instead;
     else
         g_left_out.erase({kit, rig});
     g_any_left_out.store(!g_left_out.empty(), std::memory_order_relaxed);

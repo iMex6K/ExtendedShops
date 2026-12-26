@@ -55,8 +55,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed bought styles made for the other character sometimes staying off until the next game start
   - <details><summary>Fixed styles made for the other character being shown wrong until the tile was looked at again</summary>
     <sub><i>A style that is still being fitted to Jason or Lucia is left off, with "Fitting this style to Jason...", and
-    appears by itself once it is ready. The next tiles are fitted ahead.</i></sub>
+    appears by itself once it is ready. Until then the current hairstyle or beard stays on. The open tile is fitted
+    first, then the next ones.</i></sub>
     </details>
+  - Fixed newly fitted hairstyles with strands in the middle of the face or on the cheeks
 - **Mod Menu**
   - Fixed the pause menu staying open under the mod menu in Larp More Better
   - <details><summary>Fixed the mod missing from the pause menu when other mods take all rows there</summary>
