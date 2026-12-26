@@ -632,7 +632,7 @@ void before_look_is_put_on(const NativeCallContext* c)
     note_corrected_look(c->args[0], c->args[1], low(c->args[2]));
     note_tile_hair_look(c->args[0], c->args[1], low(c->args[2]));
     note_shop_look_put_on(c->args[0], c->args[1], low(c->args[2]));
-    before_ped_dressed(low(c->args[2]));
+    before_ped_dressed(c->args[0], c->args[1], low(c->args[2]));
     before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
     note_game_dresses_from_look();
 }
