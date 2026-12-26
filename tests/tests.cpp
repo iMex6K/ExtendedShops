@@ -3269,6 +3269,10 @@ void garment_search_tries_every_outfit()
 // The own brows, lashes and toenails are no items in the game and get none from the mod.
 void own_face_and_toenails_stay_no_items()
 {
+    CHECK(is_other_leads_face_kit(0x5305781Bu, true) && !is_other_leads_face_kit(0x5305781Bu, false));
+    CHECK(is_other_leads_face_kit(0xF63C8256u, false) && !is_other_leads_face_kit(0x776B20B8u, true));
+    for (uint32_t kit : kBaseFaceKits)
+        CHECK(is_base_brow_kit(kit) != is_base_lash_kit(kit) && kJasonsFace.has(kit) != kLuciasFace.has(kit));
     const uint32_t own_brows = 0x2E50B2E8u, npc_brows = 0x61320ED3u;
     set_style_template_by_kit(own_brows, 0x515A57C5u);
     force_style_template(virtual_style_index(own_brows), 0x515A57C5u);

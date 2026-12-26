@@ -168,7 +168,6 @@ inline EntityHandle current_player_ped()
 {
     return EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
 }
-extern uint64_t g_look_event_ms; // script thread
 extern bool g_dirty;
 extern std::vector<uint32_t> g_test_styles; // developer: put on with every dressing like kept styles
 // The log helpers below are checked by the compiler like printf (a wrong %-word for an argument is a build warning).
@@ -579,7 +578,6 @@ bool tied_hair_hides_kit(uint32_t model, uint32_t kit); // the hair is tied back
 void tied_hair_tick(EntityHandle ped, uint32_t model);
 void tied_hair_beside_tick();
 bool tied_hair_every_tick(); // the studio's visit wants the tied-hair step every tick, not every 0.5 s
-void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
 // A look the game reads (`dressing` false: its kits are fetched) or puts on a ped (`dressing` true): the wanted hair

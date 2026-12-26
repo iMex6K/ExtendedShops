@@ -1042,10 +1042,12 @@ void keep_own_face_with_game_makeup(uint32_t coll, uint32_t kit, FilledCollectio
     if (!(filled.kind_groups & group_bit(StyleGroup::Makeup)) || !is_lead_model(filled.model) ||
         (kit != filled.kind_tile && !is_base_face_kit(kit)))
         return;
-    constexpr uint32_t kOfJason[] = {0xF63C8256u, 0x1C25D5E8u, 0x025F155Au, 0x5D08BCE5u};
-    constexpr uint32_t kOfLucia[] = {0x2E50B2E8u, 0xAACA11B0u, 0x5305781Bu, 0xD76E68C3u, 0x776B20B8u, 0x72C83830u};
-    const bool jason = is_jason_model(filled.model);
-    const std::span<const uint32_t> theirs = jason ? std::span<const uint32_t>(kOfLucia) : kOfJason;
+    // The colours of Lucia's brows too, which are no kits of Jason's
+    std::vector<uint32_t> theirs;
+    std::copy_if(std::begin(kBaseFaceKits), std::end(kBaseFaceKits), std::back_inserter(theirs),
+                 [&](uint32_t k) { return is_other_leads_face_kit(k, is_jason_model(filled.model)); });
+    if (is_jason_model(filled.model))
+        theirs.insert(theirs.end(), std::begin(kLuciasBrowColours), std::end(kLuciasBrowColours));
     uint8_t face = 0;
     size_t in = 0;
     g_dressing = true;
@@ -1365,8 +1367,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     if (look_face) {
         g_dressing = true;
         size_t out = 0;
-        for (uint32_t b :
-             {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u}) {
+        for (uint32_t b : kBaseFaceKits) {
             if (!(((look_face & 1) && is_base_lash_kit(b)) || ((look_face & 2) && is_base_brow_kit(b))))
                 continue;
             if (remove_collection_item(coll, b)) {

@@ -204,10 +204,6 @@ std::atomic<int> g_player_body{kNoBody};
 
 std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0}; // player ped handle, for the dressing observer
 
-// When the player's look last changed by an event the mod follows (its own dressing, the game's scripts dressing the
-// player): the face check after a look runs only for a while after one, never on a timer of its own.
-uint64_t g_look_event_ms = 0;
-
 bool g_dirty = false;
 
 // ---- what a style replaces --------------------------------------------------------------------------------------
@@ -1067,8 +1063,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("look: copies of both characters' styles");
     tell_copies_both_characters_styles(model);
     tick_step("look: face");
-    if (!g_in_loading)
-        base_face_tick(ped, model);
     if (!g_in_loading)
         face_sets_tick(ped, model, play_as_face(model));
     tick_step("look: NPC dressing, developer tests");

@@ -16,15 +16,37 @@
 
 namespace extshops {
 
+// A lead's own brows and lashes: the kits they wear, and the second one of each that is theirs too. All of them carry the
+// hidden head part B7D41D28.
+struct OwnFaceKits {
+    uint32_t brows, lashes, second_brows, second_lashes;
+    constexpr bool has(uint32_t k) const
+    {
+        return k == brows || k == lashes || k == second_brows || k == second_lashes;
+    }
+};
+constexpr OwnFaceKits kJasonsFace = {0x025F155A, 0x5D08BCE5, 0xF63C8256, 0x1C25D5E8};
+constexpr OwnFaceKits kLuciasFace = {0x2E50B2E8, 0x5305781B, 0xAACA11B0, 0xD76E68C3};
+constexpr uint32_t kBaseFaceKits[] = {kJasonsFace.brows,         kJasonsFace.lashes,       kJasonsFace.second_brows,
+                                      kJasonsFace.second_lashes, kLuciasFace.brows,        kLuciasFace.lashes,
+                                      kLuciasFace.second_brows,  kLuciasFace.second_lashes};
+constexpr const OwnFaceKits& own_face_of(bool jason) { return jason ? kJasonsFace : kLuciasFace; }
+
 constexpr bool is_base_lash_kit(uint32_t k)
 {
-    return k == 0x1C25D5E8 || k == 0x5D08BCE5 || k == 0x5305781B || k == 0xD76E68C3;
+    return k == kJasonsFace.lashes || k == kJasonsFace.second_lashes || k == kLuciasFace.lashes ||
+           k == kLuciasFace.second_lashes;
 }
 
 constexpr bool is_base_brow_kit(uint32_t k)
 {
-    return k == 0xF63C8256 || k == 0x025F155A || k == 0x2E50B2E8 || k == 0xAACA11B0;
+    return k == kJasonsFace.brows || k == kJasonsFace.second_brows || k == kLuciasFace.brows ||
+           k == kLuciasFace.second_brows;
 }
+
+// The base kits of the other lead that are in a lead's look: Lucia's lash strands hung 9 cm low across Jason's cheeks
+// (2026-12-12).
+constexpr bool is_other_leads_face_kit(uint32_t k, bool jason) { return own_face_of(!jason).has(k); }
 
 // The characters' own face set: brows and lashes, and Lucia's brow colour 776B20B8 and brow texture 72C83830, which
 // her look and every game make-up carry with her brows (shop previews "+2E50B2E8 +776B20B8 5305781B +72C83830").
@@ -33,9 +55,10 @@ constexpr bool is_base_brow_kit(uint32_t k)
 // after the next load (player report 1.1.0, 2026-12-16). A game make-up on the "off" list (EA0CE93C on Jason,
 // 2026-12-16) counted as worn through these kits and took the own brows off with it. They are never a style the
 // mod removes or keeps off.
+constexpr uint32_t kLuciasBrowColours[] = {0x776B20B8, 0x72C83830};
 constexpr bool is_base_face_kit(uint32_t k)
 {
-    return is_base_brow_kit(k) || is_base_lash_kit(k) || k == 0x776B20B8 || k == 0x72C83830;
+    return is_base_brow_kit(k) || is_base_lash_kit(k) || k == kLuciasBrowColours[0] || k == kLuciasBrowColours[1];
 }
 
 // Lucia's own toenails, as the outfits the game itself has for her hold them beside her brows and lashes. They are in the
