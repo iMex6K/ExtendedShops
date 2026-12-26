@@ -247,7 +247,12 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   (logs of 2026-12-26): Jason wears the mod's own kits `A355B400` and `C44003C1` in place of DC1FC815 and BB0A7FD4,
   so EA0CE93C lost its mark for good; and a purchase for the lead who only stands by booked the two as items of their
   own. The booking now reads own kits under the game's names, and the kits of a game make-up or beard the look shows in
-  full are no items for that one booking (`plan_look_booking`).
+  full are no items for that one booking (`plan_look_booking`). Nor are those of a worn one it shows in part: bought
+  in place of another, a make-up is worn before all its kits are in the look, and a look with only some of them is booked
+  in between (Lucia, 2026-12-26 13:05: DC1FC815 and 18C412D7 went into the inventory that way, and the next purchase
+  took one of them out in place of the make-up it replaced).
+  The game's own make-up cannot be bought again on its tile right after its remove: the press does nothing until another
+  tile was looked at (seen before as the game's own way, again on 2026-12-26 13:05:18).
   A dressing from a look can also take a beard's worn mark without another item getting it (Lucia after a night's sleep,
   2026-12-25): the beard is on, its tile reads as not worn. `mark_worn_beard_again` asks for the mark where the mod looks
   at the lead after such an event, three times a session at most for each beard.
