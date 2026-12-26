@@ -587,7 +587,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
 // while in the studio.
 void tie_hair_in_look(uint32_t coll, bool dressing);
 std::vector<uint32_t> worn_game_beard_kits();
-void hide_kits_of_worn_game_beard(uint32_t model); // right before a look goes on that lead
+void hide_kits_of_worn_game_items(uint32_t model); // right before a look goes on that lead
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();
 uint32_t purchase_model();
@@ -679,7 +679,7 @@ bool is_part_of_a_game_beard(uint32_t kit);
 const ShopItemKind* shop_item_kind(uint32_t item); // the price table's entry of a game item, null: none
 void note_replaced_beard(uint32_t out, uint32_t in);
 std::vector<uint32_t> parts_of_replaced_beard();              // by the last purchase, without what the new beard brings
-void hide_game_beard_kits_for_the_load();                     // as a load begins, and once its save's lists are read
+void hide_game_item_kits_for_the_load();                      // as a load begins, and once its save's lists are read
 void mark_worn_beard_again(EntityHandle ped, uint32_t model); // its tile's tick, after the game dressed the lead
 void take_beard_parts_off(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& parts);
 // The mod's styles of a remove tile's kinds the character owns (keys; for NPC styles key == kit): the one list the

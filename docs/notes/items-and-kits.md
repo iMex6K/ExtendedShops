@@ -225,18 +225,21 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   inventory: every item whose kit the look holds is added and marked worn. An NPC style's kit is its item, so the
   engine added that item to the single beard slot and the bought game beard left the save (count 0, paid). While the
   game dresses from a look (1.5 s from `_ADD_INVENTORY_ITEM_TO_PED`), the item lookups answer "no item" for the
-  kits of the game beard worn (`set_kits_of_worn_game_items`, `shop/native_hooks.cpp`).
-  Most of the game's beards have such a kit (33 NPC styles, `npc_styles_in_game_beards`, `shop/style_copies.cpp`), as
-  Unkempt Full Beard `34AF6B37` with `E8E55D0E`. A load books the save's look itself, 8 s after the loading screen comes
+  kits of the game beard worn (`set_kits_of_worn_game_items`, `shop/look_booking.cpp`).
+  Most of the game's beards have such a kit (33 NPC styles, with the 20 of the make-ups in `npc_styles_in_game_items`,
+  `shop/style_copies.cpp`), as Unkempt Full Beard `34AF6B37` with `E8E55D0E`. A load books the save's look itself, 8 s after the loading screen comes
   up and before any look goes on a ped: `03E8FCBA` -> `03E971B8` -> `027C6B8E`, which asks the item definition lookup
   about each kit first and puts the item into the inventory. The inventory cannot be asked by then which beard is worn,
-  so that one caller gets "no item" for all 33 during a load, except those a lead bought as NPC styles. Not the other
-  callers: `0288B4EB` reads the save's inventory and drops what has no definition.
-  Game make-ups with brows or lashes of their own have the same fault: EA0CE93C puts on DC1FC815 and BB0A7FD4, both
-  NPC styles. 0.1 s after the purchase the lashes take the worn mark, and the shop's remove takes only them off.
-  Hiding the kits from the item lookups as for beards is not enough (tried 2026-12-24, taken back): with count 0 they
-  count as shown and not bought (`take_off_unbought_previews`), which takes them off and the mark with them, and a
-  remove of the game's item leaves the kits on (`on_item_used_up` passes over game items).
+  so that one caller gets "no item" for all of them during a load, except those a lead bought as NPC styles. Not the
+  other callers: `0288B4EB` reads the save's inventory and drops what has no definition.
+  Nearly all game make-ups (49 of the 54 the shops show) have the same fault with their brows and lashes: EA0CE93C puts
+  on DC1FC815 and BB0A7FD4, both NPC styles. 0.1 s after the purchase the lashes took the worn mark, and the shop's
+  remove took only them off. A look is booked by a native of its own at `03E8FC80` (ped, collection, kits), which the
+  game's scripts call after a dressing, and only through `027C6B8E` (the whole code searched). So for these kits only
+  that caller gets "no item" (`shop/look_booking.cpp`): they have tiles of their own the menus look up. As they are no
+  items then, two more places know them: `take_off_unbought_previews` leaves the kits of a worn game item alone (a try
+  without that, 2026-12-24, took the lashes off after the shop), and `on_item_used_up` takes them off with the make-up,
+  as the game takes off the item alone.
   A dressing from a look can also take a beard's worn mark without another item getting it (Lucia after a night's sleep,
   2026-12-25): the beard is on, its tile reads as not worn. `mark_worn_beard_again` asks for the mark where the mod looks
   at the lead after such an event, three times a session at most for each beard.

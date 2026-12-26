@@ -2509,7 +2509,7 @@ struct Slide {
 const Slide kSlides[8] = {
     {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
     {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
-    {L"5,000+ NPC styles", L"Styles that only NPCs wear in the game. The shops sort them into tabs by kind."},
+    {L"6,400+ NPC styles", L"Styles that only NPCs wear in the game. The shops sort them into tabs by kind."},
     {L"NPC face and body tattoos", L"The tattoo studio sells NPC tattoos next to the game's own."},
     {L"Hairstyle variants", L"The lengths and versions of an NPC hairstyle are grouped under one tile."},
     {L"Styles stay on", L"Your character keeps bought styles after you leave the shop or load a save."},

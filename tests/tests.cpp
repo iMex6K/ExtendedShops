@@ -49,6 +49,7 @@
 #include "shop/rack_memory.hpp"
 #include "shop/rack_looks.hpp"
 #include "shop/wardrobe_shelves.hpp"
+#include "shop/look_booking.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/shop_tabs.hpp"
 #include "shop/tile_places.hpp"
@@ -1607,6 +1608,33 @@ void install_check_reads_the_setups_lists()
 
 // Proven copies point at the style they copy; a "same" group of copy_check.txt hides all but its first style, a
 // list across groups (U1) hides nothing.
+void the_kits_of_a_worn_makeup_are_not_booked_from_a_look()
+{
+    using extshops::Lead;
+    constexpr uint32_t kBrows = 0xDC1FC815u, kLashes = 0xBB0A7FD4u, kOther = 0x18C412D7u; // EA0CE93C; 84529DC9
+    constexpr uintptr_t kBooking = 0x027C6B8Eu, kMenu = 0x01AAB213u;
+    CHECK(!extshops::look_books_kit_of_worn_makeup(kBrows, kBooking));
+    extshops::note_look_goes_on_lead(Lead::Lucia, {kBrows, kLashes});
+    extshops::note_look_goes_on_lead(Lead::Jason, {}); // the other lead's look a moment later changes nothing for hers
+    CHECK(extshops::look_books_kit_of_worn_makeup(kBrows, kBooking));
+    CHECK(extshops::look_books_kit_of_worn_makeup(kLashes, kBooking));
+    CHECK(!extshops::look_books_kit_of_worn_makeup(kLashes, kMenu)); // its own tile stays an item
+    CHECK(!extshops::look_books_kit_of_worn_makeup(kOther, kBooking) &&
+          !extshops::look_books_kit_of_worn_makeup(0, kBooking));
+    extshops::note_look_goes_on_lead(Lead::Lucia, {}); // taken off
+    CHECK(!extshops::look_books_kit_of_worn_makeup(kBrows, kBooking));
+
+    // A load asks before the inventory can name the worn make-up: every one's kits count, none is cut off
+    const std::vector<uint32_t> all = extshops::npc_styles_in_game_items();
+    CHECK(all.size() <= extshops::kMostKitsHiddenByALoad);
+    extshops::note_load_dresses(all);
+    CHECK(std::all_of(all.begin(), all.end(),
+                      [&](uint32_t kit) { return extshops::load_books_kit_of_game_item(kit, kBooking); }));
+    CHECK(extshops::load_books_kit_of_game_item(kLashes, kBooking) &&
+          !extshops::load_books_kit_of_game_item(kLashes, kMenu));
+    CHECK(std::none_of(all.begin(), all.end(), extshops::is_base_face_kit)); // the leads' own brows are theirs
+}
+
 void copies_leave_one_style_of_each_look()
 {
     CHECK(extshops::original_of_copy(0x0250F4DBu) == 0xFE4C15FCu); // NPC Beard Color 9 = the game's Dark Blonde Ombre
@@ -3374,6 +3402,7 @@ int main()
     install_check_reads_the_setups_lists();
     the_games_tabs_come_before_the_mods();
     the_mods_tabs_start_in_second_place();
+    the_kits_of_a_worn_makeup_are_not_booked_from_a_look();
     copies_leave_one_style_of_each_look();
     zip_holds_its_files();
     deleting_the_fitted_files_keeps_the_measured_faces();

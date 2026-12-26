@@ -15,6 +15,7 @@
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
 #include "shop/garment_models.hpp"
+#include "shop/look_booking.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_colours.hpp"
@@ -168,6 +169,8 @@ bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups, int sub
 }
 
 bool was_bought_just_now(uint32_t inventory, uint32_t item);
+bool was_bought_last(uint32_t item);
+bool is_kept_for(uint32_t model, uint32_t kit);
 bool is_a_beard(uint32_t item);
 
 // 0.32.232 (07:52: going through the NPC beards, the beard worn so far showed together with the new one): the
@@ -242,14 +245,30 @@ std::vector<uint32_t> kits_of_worn_game_items(uint32_t model)
 // For the other units: the kits of the game beard the player wears (the studio takes it off with the hair).
 std::vector<uint32_t> worn_game_beard_kits() { return worn_game_kits_of_kind(StyleGroup::FacialHair); }
 
+namespace {
+
+// The kits of a game make-up the mod sells as NPC styles too, without the ones that lead bought as such or buys now.
+std::vector<uint32_t> npc_styles_of_makeup(uint32_t model, std::vector<uint32_t> kits)
+{
+    std::erase_if(kits, [model](uint32_t kit) {
+        return !is_virtual_item(kit) || is_base_face_kit(kit) || is_kept_for(model, kit) || was_bought_last(kit);
+    });
+    return kits;
+}
+
+} // namespace
+
 // Right before any look goes on a lead, the game's or the mod's own: both book the inventory by the look's kits. A look
 // applied a moment after a game beard was bought took the beard's count again, its kit worn as an NPC style instead
 // (round 24, 06:32:41.418, D34B1C10 -> 24ADB8C0), and so did the look a loaded save starts with, where no purchase had
 // named the beard's kits before (2026-12-24, 34AF6B37 -> E8E55D0E). `model` 0: the lead the shop serves.
-void hide_kits_of_worn_game_beard(uint32_t model)
+void hide_kits_of_worn_game_items(uint32_t model)
 {
     const std::vector<uint32_t> kits = worn_game_kits_of_kind(StyleGroup::FacialHair, true, model);
     note_game_dresses_from_look();
+    const uint32_t lead = model ? model : shop_lead_model();
+    note_look_goes_on_lead(lead_of_inventory(inventory_of_lead_or_last(lead)),
+                           npc_styles_of_makeup(lead, worn_game_kits_of_kind(StyleGroup::Makeup, true, lead)));
     static std::atomic<uint32_t> told[2]{};
     const auto style = std::find_if(kits.begin(), kits.end(), [](uint32_t kit) { return is_virtual_item(kit); });
     if (style != kits.end() && told[model == kLuciaModel ? 1 : 0].exchange(*style, std::memory_order_relaxed) != *style)
@@ -422,7 +441,7 @@ EntityHandle style_preview_ped()
 bool put_look_on_preview_ped(EntityHandle ped, const OutfitRequest& request)
 {
     const bool was = g_dressing.exchange(true);
-    hide_kits_of_worn_game_beard(lead_model_of_ped(ped));
+    hide_kits_of_worn_game_items(lead_model_of_ped(ped));
     const bool ok = apply_outfit_request(ped, request);
     g_dressing = was;
     return ok;
@@ -1573,6 +1592,8 @@ bool was_bought_just_now(uint32_t inventory, uint32_t item)
            inventory_item_count(inventory, item) > 0;
 }
 
+bool was_bought_last(uint32_t item) { return item == g_record_booked.load(std::memory_order_relaxed); }
+
 // The NPC tattoo the game's own out record took out for that purchase (0: none; the other kinds have their own ways)
 std::atomic<uint32_t> g_record_taken_out{0};
 
@@ -2005,7 +2026,7 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
     // the lead the purchase was for: the player, or the one standing by whom the shop served
     const uint32_t model = lead_model_of_ped({ped_lo, ped_hi});
     if (is_lead_model(model))
-        hide_kits_of_worn_game_beard(model);
+        hide_kits_of_worn_game_items(model);
     if (!model || model != g_record_model.load(std::memory_order_relaxed))
         return;
     uint32_t in = 0;
@@ -2432,13 +2453,38 @@ void read_shop_look(bool own = false)
 
 } // namespace
 
-// Whether that look wears an NPC style: 1 yes, 0 no, -1 when the answer is switched off ([Developer]
-// applied_fix=0) or the ped cannot be read.
+namespace {
+
+// The shop takes its make-up off by the item alone. The brows and lashes it put on are NPC styles, which stayed on.
+void take_npc_styles_of_makeup_off(uint32_t model, uint32_t item)
+{
+    const ShopItemKind* kind = shop_item_kind(item);
+    if (!kind || kind->kind != PriceKind::MakeUp)
+        return;
+    const std::vector<uint32_t> kits = npc_styles_of_makeup(model, kits_of_item(item));
+    if (kits.empty())
+        return;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        g_used_up.insert(g_used_up.end(), kits.begin(), kits.end());
+        g_used_up_model = model;
+    }
+    log("the game used make-up %08X up (the shop's remove): its %zu kits that are NPC styles too go with it", item,
+        kits.size());
+}
+
+} // namespace
+
+// The game uses an item up: the shop's remove for a make-up.
 void on_item_used_up(uint32_t inventory, uint32_t item)
 {
     const uint32_t model = model_of_inventory(inventory);
-    if (!model || !is_virtual_item(item) || is_reset_item(item))
+    if (!model || is_reset_item(item))
         return;
+    if (!is_virtual_item(item)) {
+        take_npc_styles_of_makeup_off(model, item);
+        return;
+    }
     // dev.88: the style stays on the kept list. Used up, this save holds it at count 0, so it is not put on here
     // (filter_by_save); another save that still holds it keeps it. Taking it off the list dropped it for every save.
     bool kept = false;

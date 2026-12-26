@@ -16,6 +16,7 @@
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "fit/kit_templates.hpp"
+#include "shop/look_booking.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {
@@ -97,7 +98,7 @@ void note_loading_change(bool loading)
         forget_styles_left_off();
         forget_shop_looks("a save is loading");
         g_grill_check_since = 0;
-        hide_game_beard_kits_for_the_load();
+        hide_game_item_kits_for_the_load();
     }
     if (!loading && was_loading) {
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
