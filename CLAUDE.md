@@ -115,6 +115,16 @@ when the work touches one of them.
 - Comments say why, in plain words; a version number only where it helps to find the log of that change. History
   belongs in the commit, not in the comment.
 
+## Finding bugs (short; the 15 rules and which tool for what: [docs/bug-finding.md](docs/bug-finding.md), read it before a search)
+- Logs before code, code before a test build: check version, settings and other mods in the log's header, run
+  `tools/logsum.py`, read from the last good moment to the first odd line, compare a good with a bad run.
+- Halve the search with what needs no build (feature switch, `enabled=0`, other mods, other lead, fresh start, builds
+  that exist already). Pick the check that tells the open guesses apart, with the expected log line written down.
+- One build carries the log lines for all open guesses. A crash address is where it ended: read `last_call=` and the
+  lines before it.
+- Note what is ruled out in the issue or pull request. Two guesses refuted or half an hour without a new fact: start
+  over from the proven facts. Ask the maintainer only what no log answers, all at once.
+
 ## Fixing bugs (short; the 15 rules with their checks: [docs/bug-fixing.md](docs/bug-fixing.md), read it before a fix)
 - No fix without a proven cause: reproduce it, walk back to the first wrong state, compare with a case that works,
   test one guess at a time. Not reproducible: add the log line first, no fix on suspicion.
@@ -147,5 +157,5 @@ when the work touches one of them.
 - Moving code is its own commit with no other change. After a move compare old and new lines as a multiset: only
   lines rewritten on purpose may differ. A layout-only commit is listed in `.git-blame-ignore-revs`.
 - Whatever changes behaviour is said plainly in the pull request, with what was tested in the game and what was not.
-- This file, `docs/maintaining.md`, `docs/bug-fixing.md` and `.github/CONTRIBUTING.md` change in the same pull request as the rule they
-  describe.
+- This file, `docs/maintaining.md`, `docs/bug-finding.md`, `docs/bug-fixing.md` and `.github/CONTRIBUTING.md` change in
+  the same pull request as the rule they describe.

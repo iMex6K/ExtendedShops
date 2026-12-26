@@ -1,6 +1,7 @@
 # Fixing a bug at its cause
 
 How a bug is fixed here since 2026-12-26: where it comes from, not where it shows. `CLAUDE.md` has the short form.
+How to find the cause fast: [bug-finding.md](bug-finding.md).
 Each rule says why it exists and how to check it. "The pull request says" means its section "Cause".
 
 ## Before the fix
