@@ -57,6 +57,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed moments in which Jason or Lucia could stand there without clothes
   - Removed Nudist Crop Top 3, which was never visible
 - **Other Mods**
+  - <details><summary>Fixed the mod switching itself off on Anachronic and other runners based on Hustler</summary>
+    <sub><i>The log said "game image 1.0.2.1 not found" although the game was the right version. These runners need
+    VISE 1.0.0 or newer.</i></sub>
+    </details>
   - Fixed imported characters of Modmee being blocked
 
 ## [1.3.2] - 2026-12-25

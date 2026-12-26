@@ -2701,6 +2701,38 @@ void memory_given_back_is_noticed_at_once()
     CHECK(!readable_now(p + 0x1000, 8));
 }
 
+// Runners in Hustler's native mode map the game with sections of their own behind it (issue 933, 2026-12-26)
+void game_image_is_known_with_a_runners_sections_behind_it()
+{
+    static uint8_t header[0x200] = {};
+    const auto base = reinterpret_cast<uintptr_t>(header);
+    const auto put = [](size_t at, uint32_t value) { std::memcpy(header + at, &value, sizeof value); };
+    constexpr size_t kPe = 0x80, kTime = kPe + 8, kSize = kPe + 24 + 56;
+    put(0, 0x5A4D);
+    put(0x3C, kPe);
+    put(kPe, 0x4550);
+    put(kTime, 0x6AF783D4);
+    put(kSize, 0x0B06D000);
+    CHECK(is_game_image_1021(base));
+    CHECK(image_size_at(base) == kImageSize1021);
+    put(kSize, 0x0B073000); // as the issue's log shows it
+    CHECK(is_game_image_1021(base));
+    CHECK(!use_game_image_of_vise(base, "1.0.3.0"));
+    CHECK(!use_game_image_of_vise(0, "1.0.2.1"));
+    put(kSize, 0x0B06C000);
+    CHECK(!use_game_image_of_vise(base, "1.0.2.1"));
+    put(kSize, 0x0B073000);
+    put(kTime, 0x6AF783D5); // another build of the game
+    CHECK(!is_game_image_1021(base));
+    CHECK(!use_game_image_of_vise(base, "1.0.2.1"));
+    put(kTime, 0x6AF783D4);
+    CHECK(use_game_image_of_vise(base, "1.0.2.1"));
+    CHECK(find_game_image() == base);
+    put(0, 0);
+    CHECK(!is_game_image_1021(base));
+    CHECK(image_size_at(base) == 0);
+}
+
 void missing_base_kits_are_found_by_their_place()
 {
     const auto category = [](uint32_t kit) -> uint32_t {
@@ -3359,6 +3391,7 @@ int main()
     built_in_languages_can_be_read();
     missing_base_kits_are_found_by_their_place();
     memory_given_back_is_noticed_at_once();
+    game_image_is_known_with_a_runners_sections_behind_it();
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     saved_state_survives_a_held_file();

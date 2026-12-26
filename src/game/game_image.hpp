@@ -9,11 +9,24 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace extshops {
 
-// SizeOfImage of game_scarlett_master.exe 1.0.2.1 (Xbox Series build that LarpCity runs).
+// SizeOfImage and TimeDateStamp of game_scarlett_master.exe 1.0.2.1 (Xbox Series build that LarpCity runs). Runners in
+// the native mode of Hustler map the same image with sections of their own behind it: there it is larger.
 inline constexpr uint32_t kImageSize1021 = 184995840u;
+inline constexpr uint32_t kImageTime1021 = 0x6AF783D4u;
+
+// Whether the PE header at `base` is the one of the game 1.0.2.1, also with sections a runner put behind it.
+bool is_game_image_1021(uintptr_t base);
+
+// SizeOfImage in the PE header at `base`, 0 if there is none.
+uint32_t image_size_at(uintptr_t base);
+
+// Takes the image VISE found, which may also lie where the search below does not look (behind a runner's own header).
+// Called before the first find_game_image(). False: it is not the game 1.0.2.1, the search decides then.
+bool use_game_image_of_vise(uint64_t base, std::string_view build);
 
 // Base address of the game image in this process, 0 if not found. The emulator maps the
 // image itself, so it is no regular module: we look for its PE header in memory.
