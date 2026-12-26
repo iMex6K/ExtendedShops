@@ -113,8 +113,6 @@ void take_beard_parts_off(EntityHandle ped, uint32_t model, const std::vector<ui
     g_dressing = was;
 }
 
-namespace {
-
 // The owned beard whose hair is on the lead: a kept NPC beard, else the game beard with the most kits on. 0 where one of
 // the owned beards has its mark, or none is on.
 uint32_t owned_beard_on_without_mark(uint32_t model, uint32_t inventory, const std::vector<uint32_t>& on)
@@ -154,31 +152,6 @@ uint32_t owned_beard_on_without_mark(uint32_t model, uint32_t inventory, const s
         }
     }
     return found;
-}
-
-} // namespace
-
-// The game takes a beard's worn mark off as it dresses the lead from a look (Lucia after a night's sleep, 2026-12-25)
-// and gives it back only now and then: the beard was on, its tile read as not worn and could not take it off. Called
-// where the mod looks at a lead after such an event. A beard is asked for at most three times a session.
-void mark_worn_beard_again(EntityHandle ped, uint32_t model)
-{
-    constexpr int kMostTries = 3;
-    static std::map<uint32_t, int> tries; // script thread
-    const uint32_t inventory = inventory_of_model(model);
-    std::vector<uint32_t> on, parts;
-    if (!inventory || !inventory_calls_ready() || g_random_on.load() || shop_menu_open() ||
-        model != g_player_model.load(std::memory_order_relaxed) || !ped_worn_kits(ped, on, parts))
-        return;
-    const uint32_t beard = owned_beard_on_without_mark(model, inventory, on);
-    if (!beard || tries[beard] >= kMostTries)
-        return;
-    std::lock_guard<SafeMutex> g(g_mutex);
-    if (g_wear_mark.kit)
-        return;
-    ++tries[beard];
-    log("beard %08X is worn without its mark, marked worn as after a purchase", beard);
-    g_wear_mark = {beard, model, GetTickCount64(), 0, false, false, {}};
 }
 
 // Not one a lead has bought as the NPC style it is as well: that one is an item of its own.

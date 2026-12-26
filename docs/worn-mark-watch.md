@@ -1,12 +1,12 @@
 # Worn mark watch (developer research)
 
-Only with `developer=1`; without it neither hook is placed. The question: who takes the worn mark of a game make-up
-or beard, and why it does not come back. Answered for the make-ups on 2026-12-26 (`docs/notes/items-and-kits.md`, the
-booking `027C65E0`); it stays until the beards are looked at too.
+Only with `developer=1`; without it neither hook is placed. The question: who takes the worn mark of a style the lead
+wears. Answered on 2026-12-26 from the game's code (`docs/notes/items-and-kits.md`, the booking `027C65E0`); it stays
+until a test round has shown no `STYL-W23` with the booking that reads every own kit under its game name, then it goes.
 
-It runs by itself. Buy a game make-up or beard, leave the shop, then read `shop.log` for `dev: worn mark watch:`.
+It runs by itself. Buy a style or an NPC garment, leave the shop, then read `shop.log` for `dev: worn mark watch:`.
 
-- `a look is booked, flags F, slots S; make-up and beard items: ...; kits of the look: ...`: the game's code at
+- `a look is booked, flags F, slots S; watched items: ...; kits of the look: ...`: the game's code at
   `027C65E0` goes over a ped's look, before it changes anything. With flag 1 it first asks for "not worn" for every
   worn item (of those slots) whose definition names a kit the look does not hold, then for "worn" for the items whose
   kits it finds. Last, make-ups, beards and game hair get their mark by all kits of their record. Each item: its slot,

@@ -144,8 +144,7 @@ bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
         drop_look_still_loading("a load or a new player ped");
         forget_worn_garments_of_the_load_before();
         g_last_ped = ped;
-        g_retry_at = 0.0;
-        g_refresh_at = 0.0;
+        g_awaited_kits.clear();
         if (g_start_refresh == 0 && loading) {
             g_start_refresh = 1; // the first loading screen of the session
             g_start_wait = 0.0;
@@ -156,7 +155,6 @@ bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
             g_after_load = true;
             g_state = Dress::Settling;
             g_waited = 0.0;
-            g_retries_left = kMaxRetries;
         }
         return true;
     }
@@ -215,30 +213,23 @@ void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
     g_after_load = true;
     g_state = Dress::Settling;
     g_waited = 0.0;
-    g_retries_left = kMaxRetries;
 }
 
-bool run_dressing_timers(EntityHandle ped, uint32_t model)
+// A kept style whose kit the last dressing did not find (face tattoos come with their NPCs) goes on once it is there.
+bool dress_for_awaited_kits(EntityHandle ped, uint32_t model)
 {
-    if (g_retry_at > 0.0) {
-        g_retry_at -= 0.5;
-        if (g_retry_at <= 0.0) {
-            g_retry_at = 0.0;
-            start_dressing(ped, model);
-            return true;
-        }
-    }
     // Never over an open shop: at a rack the lead's look is the shop's, so a dressing there builds its tiles anew, and a
-    // purchase pressed in that moment never started (2026-12-23 21:15:30, 16 s after a load).
-    if (g_refresh_at > 0.0 && !shop_menu_open() && !shop_menu_open_for_guard() && !rack_kit_asked_for()) {
-        g_refresh_at -= 0.5;
-        if (g_refresh_at <= 0.0) {
-            g_refresh_at = 0.0;
-            start_dressing(ped, model, true);
-            return true;
-        }
-    }
-    return false;
+    // purchase pressed in that moment never started (2026-12-23 21:15:30).
+    if (g_awaited_kits.empty() || g_state != Dress::Idle || shop_menu_open() || shop_menu_open_for_guard() ||
+        rack_kit_asked_for())
+        return false;
+    const auto come = std::find_if(g_awaited_kits.begin(), g_awaited_kits.end(), kit_in_store_now);
+    if (come == g_awaited_kits.end())
+        return false;
+    log("the kit of %08X has come: the kept styles are put on again", *come);
+    g_awaited_kits.clear(); // the dressing notes what is still missing
+    start_dressing(ped, model);
+    return true;
 }
 
 // Once per session, a while after the first load and outside shops: NPC make-ups and nails the character owns
@@ -367,7 +358,7 @@ bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uin
                     theirs.size(), g_companion_model);
             }
             if (!kits.empty())
-                g_retry_at = 1.5;
+                start_dressing(ped, model);
             return true;
         }
     }

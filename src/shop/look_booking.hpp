@@ -41,14 +41,18 @@ struct RenamedKit {
     uint32_t kit = 0;
 };
 struct BookingPlan {
-    std::vector<RenamedKit> renamed;
-    std::vector<uint32_t> no_items; // kits of a game item the look shows in full or that is worn
+    std::vector<RenamedKit> renamed; // each place of the look once
+    std::vector<uint32_t> no_items;  // kits of a game item the look shows in full or that is worn
 };
 // How a look is to be read by the code that books it. The game marks an item worn while every kit of it is in the look,
 // and adds the item of each kit it finds one for. So an own kit has to read as the game's, and a kit of a make-up
 // must not be booked as the NPC style it is too. That goes for a worn make-up the look shows only in part as well: while
 // one make-up takes the place of another, a look with some of the kits is booked in between.
+// `owned`: the kits of the lead's other items (clothing, piercings, grills, hair, NPC styles: one kit each). An own kit
+// in place of one reads as the game's too, else the booking takes the mark of an item the lead wears. Kits of items the
+// lead does not own keep their names: read as the game's, the booking would put them into the inventory.
 BookingPlan plan_look_booking(const std::vector<uint32_t>& look, const std::vector<GameItemKits>& items,
+                              const std::vector<uint32_t>& owned,
                               bool (*is_own_kit_of)(uint32_t kit, uint32_t game_kit));
 
 } // namespace extshops

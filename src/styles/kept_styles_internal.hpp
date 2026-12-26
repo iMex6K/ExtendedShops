@@ -74,11 +74,8 @@ EntityHandle shop_ped();
 constexpr uint64_t kPurchaseWindowMs = 120000; // a purchase belongs to the preview at most this long before it
 constexpr double kSettleSeconds = 4.0;         // after a load, the game dresses the player from the inventory first
 constexpr double kLoadGiveUpSeconds = 5.0;
-constexpr double kRetrySeconds = 15.0; // a kit that was not streamed in yet (face tattoos come with their NPCs)
-constexpr int kMaxRetries = 3;
-constexpr double kAfterDressSeconds = 2.0;     // the game dressed the player: wait this long, then put kept styles on
-constexpr uint64_t kShopQuietMs = 8000;        // ... and only once no shop has previewed anything for this long
-constexpr double kSecondRefreshSeconds = 15.0; // after a load: once more, for kits that were streamed in late
+constexpr double kAfterDressSeconds = 2.0; // the game dressed the player: wait this long, then put kept styles on
+constexpr uint64_t kShopQuietMs = 8000;    // ... and only once no shop has previewed anything for this long
 
 // Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;    // PLAYER::PLAYER_PED_ID() -> Ped
@@ -118,12 +115,11 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
 extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
-// Per lead: the NPC garment it wears since buying it (KeptStyles.txt "garment"). The game drops the worn mark of an NPC
-// garment at a load while its kit is not in the kit store yet (round 4141): the mod puts it on again after the load.
-// g_mutex held.
-extern std::map<uint32_t, uint32_t> g_worn_garment;
-// Per lead: all NPC garments it wears and the game's clothes beside them (styles/worn_look.hpp). g_mutex held.
+// Per lead: all NPC garments it wears and the game's clothes beside them (styles/worn_look.hpp), the one source for what
+// is worn. The game drops the worn mark of an NPC garment at a load while its kit is not in the kit store yet (round
+// 4141): the mod puts it on again after the load. g_mutex held.
 extern std::map<uint32_t, std::vector<uint32_t>> g_worn_look;
+extern std::map<uint32_t, uint32_t> g_only_piece_known;         // KeptLists::only_piece_known, g_mutex held
 extern std::map<uint32_t, std::vector<uint32_t>> g_look_before; // KeptLists::look_before
 extern WornWays g_worn_ways; // how it wears those (kept_styles_worn_ways.cpp). g_mutex held.
 // ---- beard and moustache colour worn together (kept_styles_facial_colours.cpp) ----
@@ -169,7 +165,6 @@ inline EntityHandle current_player_ped()
 {
     return EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
 }
-extern uint64_t g_look_event_ms; // script thread
 extern bool g_dirty;
 extern std::vector<uint32_t> g_test_styles; // developer: put on with every dressing like kept styles
 // The log helpers below are checked by the compiler like printf (a wrong %-word for an argument is a build warning).
@@ -306,8 +301,8 @@ void hold_worn_garments_of_both_leads(); // every look round, also while a save 
 // kept_styles_worn_look.cpp: everything the leads wear, for the next load (g_worn_look).
 std::vector<uint32_t> worn_look_of(uint32_t model);
 std::vector<uint32_t> look_before_of(uint32_t model); // KeptLists::look_before
-// Right after a load: the save holds what the lead wore, and `kit` is not among it.
-bool save_knows_garment_as_off(uint32_t model, uint32_t kit);
+// Right after a load: the save holds everything the lead wore, not only a piece of it.
+bool save_knows_worn_look(uint32_t model);
 void worn_look_picked(uint32_t model, uint32_t kit);            // put on at a rack
 void worn_look_picked_after_load(uint32_t model, uint32_t kit); // in the wheel, before the dressing after the load
 void worn_look_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
@@ -363,13 +358,13 @@ void put_mask_in_last(uint32_t coll, uint32_t model);
 void check_garments_after_look(uint32_t model, const std::vector<uint32_t>& off, const std::vector<uint32_t>& put_on,
                                bool give_back);
 bool garments_check_waits();
-void forget_newest_garment_if_among(uint32_t model, const std::vector<uint32_t>& off);
+void stop_marking_garment_if_among(uint32_t model, const std::vector<uint32_t>& off); // one just bought or picked
 void forget_garments_check();
 void garments_check_hand_over(std::vector<uint64_t>& out);
 size_t garments_check_take_over(const std::vector<uint64_t>& in);
 void garments_did_not_come_on(uint32_t model, const std::vector<uint32_t>& kits); // tried again, twice at most
 std::string keys_text(const std::vector<uint32_t>& kits); // " 0013BAB1 ...", " none"; for the log
-// The NPC garment bought last per lead, once the inventory marked it worn (0: none).
+// The NPC garment of the worn look put on last (0: none).
 uint32_t worn_garment_of(uint32_t model);
 // The game's own dressing right after a character switch, which is no shop's preview.
 bool is_switch_dressing();
@@ -580,7 +575,6 @@ bool tied_hair_hides_kit(uint32_t model, uint32_t kit); // the hair is tied back
 void tied_hair_tick(EntityHandle ped, uint32_t model);
 void tied_hair_beside_tick();
 bool tied_hair_every_tick(); // the studio's visit wants the tied-hair step every tick, not every 0.5 s
-void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
 // A look the game reads (`dressing` false: its kits are fetched) or puts on a ped (`dressing` true): the wanted hair
@@ -678,9 +672,9 @@ std::vector<uint32_t> beard_parts_of(uint32_t item); // of a game beard, or of t
 bool is_part_of_a_game_beard(uint32_t kit);
 const ShopItemKind* shop_item_kind(uint32_t item); // the price table's entry of a game item, null: none
 void note_replaced_beard(uint32_t out, uint32_t in);
-std::vector<uint32_t> parts_of_replaced_beard();              // by the last purchase, without what the new beard brings
-void hide_game_item_kits_for_the_load();                      // as a load begins, and once its save's lists are read
-void mark_worn_beard_again(EntityHandle ped, uint32_t model); // its tile's tick, after the game dressed the lead
+std::vector<uint32_t> parts_of_replaced_beard(); // by the last purchase, without what the new beard brings
+void hide_game_item_kits_for_the_load();         // as a load begins, and once its save's lists are read
+uint32_t owned_beard_on_without_mark(uint32_t model, uint32_t inventory, const std::vector<uint32_t>& on);
 void take_beard_parts_off(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& parts);
 // The mod's styles of a remove tile's kinds the character owns (keys; for NPC styles key == kit): the one list the
 // tile's Sold Out, preview and purchase go by. Asked anew after note_owned_styles_changed (a purchase, a removal).
@@ -1258,11 +1252,11 @@ private:
 extern GarmentScan g_bought_look_scan; // of a garment bought at a rack: what it may have replaced
 extern GarmentScan g_save_scan;        // after a load: the NPC garments the save's inventory wears
 void garment_scans_tick();             // script thread, not while a look of the mod loads
+// An NPC garment bought or picked to wear: marked worn once the lead wears it after the shop
 struct WearMark {
     uint32_t kit = 0, model = 0;
     uint64_t due_ms = 0;
     int pass = 0;
-    bool only_if_on_ped = false;         // a garment: bought to wear only when the lead wears it after the purchase
     bool replaced_read = false;          // `replaced` was worked out from the look the shop showed (`look`)
     std::vector<uint32_t> replaced = {}; // garments marked worn that the bought look left out
     bool wear = false;           // the store put it on the lead (buy and wear, wear): it has to be on afterwards
@@ -1279,9 +1273,7 @@ extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply;
 extern EntityHandle g_last_ped;
 extern double g_since_watch;
 extern double g_since_save;
-extern int g_retries_left;
-extern double g_retry_at;
-extern double g_refresh_at;
+extern std::vector<uint32_t> g_awaited_kits; // the player's kept styles without a kit at the last dressing
 extern bool g_tidied;
 extern double g_tidy_wait;
 extern double g_start_wait;
@@ -1339,7 +1331,7 @@ bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
 void forget_worn_garments_of_the_load_before();
 bool is_npc_grill(uint32_t kit);
 void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading);
-bool run_dressing_timers(EntityHandle ped, uint32_t model);
+bool dress_for_awaited_kits(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);
 bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model);
 bool do_what_was_asked(const vise::Host& host, EntityHandle ped, uint32_t model);
@@ -1371,7 +1363,7 @@ void take_strays_off_ped(EntityHandle ped);
 void hold_back_until_fitted(uint32_t model, std::vector<uint32_t>& kits, std::vector<uint32_t>& take_off);
 std::vector<uint32_t> take_pieces_fitted_now(uint32_t model);
 std::vector<uint32_t> garments_of_other_body(uint32_t model, const std::vector<uint32_t>& worn);
-void mark_bought_piercing_or_grill_worn(uint32_t model);
+void mark_picked_garment_worn(uint32_t model);
 void drop_garment_mark_before_load();
 void find_companion_after_hot_reload(const vise::Host& host, uint32_t model);
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model);

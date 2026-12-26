@@ -38,7 +38,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     bought last is worn now.</i></sub>
     </details>
   - Fixed five of the game's make-ups showing Lucia's eyebrows and lashes on Jason
-  - Fixed a worn beard shown as not worn after sleeping or loading
+  - Fixed worn beards, piercings and grills shown as not worn after a purchase, sleeping or loading
   - <details><summary>Fixed the game's make-ups coming off only in part</summary>
     <sub><i>Their eyebrows and lashes stayed on, or the make-up was shown as not worn. If you bought such a make-up
     before, buy it once more or take it off with Remove Mod Make-up.</i></sub>
@@ -60,6 +60,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed NPC shoes and other pieces missing from the day clothes after a night in sleepwear and a restart
   - Fixed some NPC masks not going on while an ear piercing is worn
   - Fixed an NPC top bought earlier coming back after a start in place of the shirt worn since
+  - Fixed NPC hats and glasses of an older outfit on Jason's or Lucia's new clothes after switching to them
   - Fixed the wardrobe refusing to save the current outfit ("You don't own all clothes") while Lucia wears a skirt
   - Fixed a crash shortly after the start with Wardrobe Studio installed
   - Fixed moments in which Jason or Lucia could stand there without clothes

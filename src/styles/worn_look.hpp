@@ -57,6 +57,11 @@ Garments look_before_after_change(const Garments& before, const Garments& record
 // After a load: the lead stands there in the look before the one in the record, as the game does it after a night.
 bool wears_look_before(const Garments& before, const Garments& record, const Garments& on);
 
+// After a load: the game gave the lead other clothes than those in the record, on purpose. Told by its own clothes in
+// the record: it can draw those at any time, so when none of them is on any more, nor marked worn, and others dress the
+// body, these are no stand-ins for NPC garments that cannot be drawn yet.
+bool game_dressed_anew(const Garments& record, const Garments& on, const std::function<bool(uint32_t)>& marked);
+
 // What the game put on in place of the pieces `going_on`: worn now, not in the record, on the same part of the body.
 // What also stands in for one of `still_missing` stays until that one comes, else the lead would be bare there.
 Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, const Garments& on,

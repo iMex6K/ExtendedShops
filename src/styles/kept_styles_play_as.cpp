@@ -411,7 +411,6 @@ void ask_for_dressing(const char* why, bool after_a_load = false)
     g_state = Dress::Settling;
     // after a load the game dresses the lead from the inventory first; else the look changes at the next quiet moment
     g_waited = after_a_load ? 0.0 : kSettleSeconds - kQuickDressSeconds;
-    g_retries_left = kMaxRetries;
 }
 
 // The lead's own body, which copies keeps the lead's state by: 1 Lucia, 2 Jason.
@@ -957,8 +956,8 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
     if (!ped_worn_kits(character, theirs, parts) || !ped_worn_kits(lead, mine, parts))
         return false;
     const bool jason = model == kJasonModel;
-    const uint32_t lashes = kit_category(jason ? 0x5D08BCE5u : 0x5305781Bu);
-    const uint32_t brows = kit_category(jason ? 0x025F155Au : 0x2E50B2E8u);
+    const uint32_t lashes = kit_category(own_face_of(jason).lashes);
+    const uint32_t brows = kit_category(own_face_of(jason).brows);
     Played p;
     // a lead already playing as someone keeps its own kits, controls and height from before
     if (const auto it = g_played.find(model); it != g_played.end()) {

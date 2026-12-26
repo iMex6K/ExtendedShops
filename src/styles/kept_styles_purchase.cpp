@@ -1042,10 +1042,12 @@ void keep_own_face_with_game_makeup(uint32_t coll, uint32_t kit, FilledCollectio
     if (!(filled.kind_groups & group_bit(StyleGroup::Makeup)) || !is_lead_model(filled.model) ||
         (kit != filled.kind_tile && !is_base_face_kit(kit)))
         return;
-    constexpr uint32_t kOfJason[] = {0xF63C8256u, 0x1C25D5E8u, 0x025F155Au, 0x5D08BCE5u};
-    constexpr uint32_t kOfLucia[] = {0x2E50B2E8u, 0xAACA11B0u, 0x5305781Bu, 0xD76E68C3u, 0x776B20B8u, 0x72C83830u};
-    const bool jason = is_jason_model(filled.model);
-    const std::span<const uint32_t> theirs = jason ? std::span<const uint32_t>(kOfLucia) : kOfJason;
+    // The colours of Lucia's brows too, which are no kits of Jason's
+    std::vector<uint32_t> theirs;
+    std::copy_if(std::begin(kBaseFaceKits), std::end(kBaseFaceKits), std::back_inserter(theirs),
+                 [&](uint32_t k) { return is_other_leads_face_kit(k, is_jason_model(filled.model)); });
+    if (is_jason_model(filled.model))
+        theirs.insert(theirs.end(), std::begin(kLuciasBrowColours), std::end(kLuciasBrowColours));
     uint8_t face = 0;
     size_t in = 0;
     g_dressing = true;
@@ -1365,8 +1367,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     if (look_face) {
         g_dressing = true;
         size_t out = 0;
-        for (uint32_t b :
-             {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u}) {
+        for (uint32_t b : kBaseFaceKits) {
             if (!(((look_face & 1) && is_base_lash_kit(b)) || ((look_face & 2) && is_base_brow_kit(b))))
                 continue;
             if (remove_collection_item(coll, b)) {
@@ -2205,19 +2206,6 @@ void watch_out_item_tick()
 
 namespace {
 
-// The game takes a bought beard's worn mark off as it dresses the lead and gives it back with the next look. On Lucia
-// that second step stays out: the beard is on her, its tile reads as not worn (2026-12-25, 34AF6B37). Asked for once.
-void mark_bought_game_beard_worn(uint32_t inventory, uint32_t item)
-{
-    const uint32_t model = purchase_model();
-    if (is_virtual_item(item) || !is_a_beard(item) || !model || inventory_of_model(model) != inventory ||
-        !inventory_item_count(inventory, item) || inventory_item_worn(inventory, item))
-        return;
-    std::lock_guard<SafeMutex> g(g_mutex);
-    if (!g_wear_mark.kit)
-        g_wear_mark = {item, model, GetTickCount64() + 1000, 0, false, false, {}};
-}
-
 void log_state_after_purchase()
 {
     const uint32_t in = g_after_in.exchange(0, std::memory_order_relaxed);
@@ -2235,7 +2223,6 @@ void log_state_after_purchase()
         return std::string(b);
     };
     log("after the purchase, the game's own marks: put in %s; taken out %s", state(in).c_str(), state(out).c_str());
-    mark_bought_game_beard_worn(inv, in);
 }
 
 } // namespace
@@ -3131,8 +3118,6 @@ void take_off_unequipped_grill(EntityHandle ped, uint32_t model, uint32_t kit)
                 g_kept.erase(it);
             g_dirty = true;
         }
-        if (g_wear_mark.kit == kit)
-            g_wear_mark = {};
         std::vector<uint32_t>& off = g_off[model];
         if (std::find(off.begin(), off.end(), kit) == off.end()) {
             off.push_back(kit);

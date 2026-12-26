@@ -521,9 +521,9 @@ std::vector<uint32_t> own_face_kits_of(uint32_t model, uint8_t face)
     if (is_lead_model(model)) {
         const bool jason = model == kJasonModel;
         if (face & 2)
-            kits.push_back(jason ? 0x025F155Au : 0x2E50B2E8u);
+            kits.push_back(own_face_of(jason).brows);
         if (face & 1)
-            kits.push_back(jason ? 0x5D08BCE5u : 0x5305781Bu);
+            kits.push_back(own_face_of(jason).lashes);
         return kits;
     }
     {

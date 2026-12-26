@@ -48,7 +48,7 @@ std::string text_for_save()
         text = save_lists_text(lists);
     }
     if (text.size() > kMostInSave) {
-        lists.worn_look.clear(); // the styles count more
+        shorten_worn_looks(lists); // the styles count more
         text = save_lists_text(lists);
         static bool told = false;
         if (!std::exchange(told, true))

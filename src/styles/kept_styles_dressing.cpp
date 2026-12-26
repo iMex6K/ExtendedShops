@@ -121,11 +121,7 @@ std::atomic<bool> g_restore_asked{false};
 void (*g_random_state_changed)(bool on, bool loop) = nullptr; // the menu's toggles follow the controller
 namespace kept_styles_parts {
 
-int g_retries_left = 0; // more tries after a dressing that could not take every kept style
-
-double g_retry_at = 0.0; // seconds until that try, 0 = none
-
-double g_refresh_at = 0.0; // seconds until the look is loaded again, 0 = none
+std::vector<uint32_t> g_awaited_kits;
 
 bool g_tidied = false; // the once-per-session tidy of older NPC make-ups and nails
 
@@ -707,8 +703,7 @@ size_t leave_base_face_kits_out(uint32_t coll, uint8_t face)
 {
     size_t out = 0;
     if (face)
-        for (uint32_t b :
-             {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u})
+        for (uint32_t b : kBaseFaceKits)
             if ((((face & 1) && is_base_lash_kit(b)) || ((face & 2) && is_base_brow_kit(b))) &&
                 remove_collection_item(coll, b))
                 ++out;
@@ -759,14 +754,20 @@ size_t fit_own_face_kits_to_look(uint32_t coll, uint32_t model, const std::vecto
 
 // The character's own base brows and lashes in the look the mod loads: out where a style of the look brings its own
 // (two rows were drawn), back in where nothing in the look draws them.
-// dev.451 (2026-12-16: Remove Make-up in the mod window brought the brows back only seconds later, after the
-// random look had taken them): base_face_tick put them back afterwards, only in the 12 s after a look event, every
-// 3 s and not within 30 s of a shop preview. Now the same load that takes the brow make-up off puts them on.
+// The same load that takes a brow make-up off puts them on. The base kits of the other lead never stay.
 // `played_face`: lashes (1) and brows (2) the kits of a character the lead plays as bring.
-size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vector<uint32_t>& look, uint8_t played_face)
+size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, std::vector<uint32_t> look, uint8_t played_face)
 {
     if (!is_lead_model(model))
         return fit_own_face_kits_to_look(coll, model, look);
+    const bool jason = model == kJasonModel;
+    size_t theirs = 0; // not in a shop: its looks are left as they are
+    if (!shop_menu_open())
+        theirs = std::erase_if(
+            look, [&](uint32_t k) { return is_other_leads_face_kit(k, jason) && remove_collection_item(coll, k); });
+    if (theirs)
+        log("dressing: %zu brow and lash kits of the other lead were in the look of %s: left out", theirs,
+            jason ? "Jason" : "Lucia");
     const uint8_t face = style_face_parts(look) | played_face;
     const size_t out = leave_base_face_kits_out(coll, face);
     if (out)
@@ -776,15 +777,14 @@ size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vect
                        : "brows",
             out);
     // In a shop the mod's dressing copies the ped with the shop's preview on it: the shop's look is left as it is
-    if (!is_lead_model(model) || shop_menu_open())
+    if (shop_menu_open())
         return out;
-    const bool jason = model == kJasonModel;
     const bool lashes = (face & 1) || std::any_of(look.begin(), look.end(), is_base_lash_kit);
     std::vector<uint32_t> in;
     if (!look_has_brows(look, face))
-        in.push_back(jason ? 0x025F155Au : 0x2E50B2E8u);
+        in.push_back(own_face_of(jason).brows);
     if (!lashes)
-        in.push_back(jason ? 0x5D08BCE5u : 0x5305781Bu);
+        in.push_back(own_face_of(jason).lashes);
     size_t put = 0;
     for (uint32_t k : in)
         put += insert_kit(coll, k) ? 1 : 0;
@@ -794,7 +794,7 @@ size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vect
             : !lashes      ? "lashes"
                            : "brows",
             jason ? "Jason" : "Lucia", put);
-    return out + put;
+    return theirs + out + put;
 }
 // Pieces the player wears that the kit store no longer holds (another mod's outfit, e.g. Modmee's "keep current
 // clothing" after a look of another person, let go of its memory) are still drawn, but a look loaded anew leaves them
@@ -1321,8 +1321,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             put_mask_in_last(coll, model);
     }
     // A style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
-    // kits leave the look in this same load. base_face_tick did it afterwards, at most 3 times in 2 minutes: a few
-    // random rolls in a row used that up and the double rows stayed (2026-12-13 21:13)
+    // kits leave the look in this same load.
     size_t face_out = 0;
     if (copied) {
         std::vector<uint32_t> look = on_ped;
@@ -1344,10 +1343,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         load_outfit_collection(coll);
     step("load %s", taken ? "taken" : "not needed or refused");
     g_dressing = false;
-    // Kits the game has not streamed in yet cannot be inserted: try again a little later.
-    if (!g_not_streamed.empty() && g_retries_left > 0) {
-        --g_retries_left;
-        g_retry_at = kRetrySeconds;
+    // Kits that are not there yet cannot be inserted: dressed again once one has come (dress_for_awaited_kits).
+    if (players) {
+        g_awaited_kits = g_not_streamed;
+        std::erase_if(g_awaited_kits, kit_in_store_now);
     }
     if (!taken) {
         if (coll)
@@ -1549,7 +1548,6 @@ void poll_dressing(double dt)
             portrait_refresh_redraw(1);
         }
         if (ok && player) {
-            g_look_event_ms = GetTickCount64();
             note_player_look_event("the mod's own dressing", "the mod");
             play_as_note_dressed(g_dress_ped);
             mark_newest_makeup_after_own_dressing(g_player_model.load(std::memory_order_relaxed));
@@ -1560,7 +1558,10 @@ void poll_dressing(double dt)
     }
     if (g_waited > kLoadGiveUpSeconds) {
         g_dress_quiet = false;
-        log("kept NPC styles: the look did not load in time, trying again later");
+        warn(LogArea::Styles, "STYL-W24",
+             "the look did not load within %.0f s and was not put on: what was to change waits for the next dressing "
+             "(why: %s)",
+             kLoadGiveUpSeconds, g_dress_why ? g_dress_why : "not noted");
         g_dress_why = nullptr;
         finish_dressing();
     }
