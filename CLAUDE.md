@@ -115,6 +115,16 @@ when the work touches one of them.
 - Comments say why, in plain words; a version number only where it helps to find the log of that change. History
   belongs in the commit, not in the comment.
 
+## Fixing bugs (short; the 15 rules with their checks: [docs/bug-fixing.md](docs/bug-fixing.md), read it before a fix)
+- No fix without a proven cause: reproduce it, walk back to the first wrong state, compare with a case that works,
+  test one guess at a time. Not reproducible: add the log line first, no fix on suspicion.
+- Fix where the wrong state is made. No repairing afterwards ("put on again"), no timer, retry or wait, no exception
+  for a single hash; a caught "can't happen" writes a warning with its code.
+- A workaround only where the cause is out of reach (game, loader, other mod); it is called one in code and pull
+  request, with when it can go.
+- Each fix: its own commit, a test that fails without it, the same cause searched elsewhere, old workarounds removed.
+  After two failed fixes no third: take them back and propose a better design.
+
 ## Versions, changelog, docs (short; full rules in docs/maintaining.md)
 - Branches: work goes into `dev`, `main` holds only what was tested. Start from `origin/dev`; pull requests target
   `dev` and are merged once `./build.sh`, `tests/run.sh` and `tools/format.sh` pass locally, without waiting for the
@@ -137,5 +147,5 @@ when the work touches one of them.
 - Moving code is its own commit with no other change. After a move compare old and new lines as a multiset: only
   lines rewritten on purpose may differ. A layout-only commit is listed in `.git-blame-ignore-revs`.
 - Whatever changes behaviour is said plainly in the pull request, with what was tested in the game and what was not.
-- This file, `docs/maintaining.md` and `.github/CONTRIBUTING.md` change in the same pull request as the rule they
+- This file, `docs/maintaining.md`, `docs/bug-fixing.md` and `.github/CONTRIBUTING.md` change in the same pull request as the rule they
   describe.

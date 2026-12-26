@@ -4,6 +4,14 @@
 
 <!-- What and why. Name the issue it belongs to (#123). -->
 
+## Cause (bug fixes only)
+
+<!-- Rules: docs/bug-fixing.md -->
+- Cause and proof (log line, test or place in the code):
+- Always true now:
+- Same cause searched in, old workarounds removed:
+- Workaround: no / yes (why, and when it can go)
+
 ## How it was checked
 
 - [ ] `./build.sh` without warnings, `tests/run.sh` and `tools/format.sh` pass
