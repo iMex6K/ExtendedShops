@@ -561,32 +561,25 @@ void mark_newest_makeup_after_own_dressing(uint32_t model)
     }
 }
 
-// The NPC garment bought last per lead (g_worn_garment), once the inventory marked it worn. The mod's own dressing
-// takes that mark off again (rounds 4137-4139: marked at pass 3, unmarked right after the next "dressing step"): it
-// gets the mark back after each of them, as the newest make-up does.
+// The NPC garment of the worn look put on last. The mod's own dressing takes its mark off again (rounds 4137-4139:
+// marked at pass 3, unmarked right after the next "dressing step"): it gets the mark back after each of them, as the
+// newest make-up does.
 uint32_t worn_garment_of(uint32_t model)
 {
+    // 1.2.2-dev.4145 / 4147 took an NPC piercing or part for a garment worn
+    const auto is_one = [](uint32_t kit) {
+        return is_npc_garment(kit) && !is_virtual_item(kit) && garment_holder_model(kit);
+    };
+    const std::vector<uint32_t> look = worn_look_of(model);
+    if (const auto newest = std::find_if(look.rbegin(), look.rend(), is_one); newest != look.rend())
+        return *newest;
     std::lock_guard<SafeMutex> g(g_mutex);
-    const auto it = g_worn_garment.find(model);
-    if (it == g_worn_garment.end())
-        return 0;
-    if (is_virtual_item(it->second) || !garment_holder_model(it->second)) {
-        // 1.2.2-dev.4145 / 4147 took an NPC piercing or part for a garment worn again: such a line is dropped.
-        g_worn_garment.erase(it);
-        g_dirty = true;
-        return 0;
-    }
-    return it->second;
+    const auto it = g_only_piece_known.find(model);
+    return it != g_only_piece_known.end() && is_one(it->second) ? it->second : 0;
 }
 
 namespace {
 
-void forget_worn_garment(uint32_t model)
-{
-    std::lock_guard<SafeMutex> g(g_mutex);
-    if (g_worn_garment.erase(model))
-        g_dirty = true;
-}
 struct GarmentRecheck {
     uint32_t model = 0;
     uint64_t due[2] = {};
@@ -825,7 +818,6 @@ void recheck_newest_garment(uint32_t model)
     if (inventory_item_count(inv, kit) == 0) {
         log("NPC garment %08X bought last is no longer in the inventory: no worn mark kept for it", kit);
         worn_look_taken_off(model, {kit});
-        forget_worn_garment(model);
         return;
     }
     const bool marked = inventory_item_worn(inv, kit);
@@ -842,6 +834,8 @@ void recheck_newest_garment(uint32_t model)
         if (after_shop ? put_garment_back_after_shop(model, kit, ped, style_shop)
                        : wait_for_newest_garment(model, kit, waits))
             return;
+        if (!after_shop || g_underwear_on)
+            return; // no pick of the player's: the look at the lead decides (worn_look_followed)
         // The player put something else on in its place (a shop, the wardrobe): it is no longer put on again, and its
         // mark goes, else the next look built from the inventory brings it back (round 4148: a crop top).
         log("NPC garment %08X bought last is no longer worn by the lead: no longer put on again", kit);
@@ -849,7 +843,7 @@ void recheck_newest_garment(uint32_t model)
             int64_t answer = -1;
             take_off_inventory_item(inv, kit, &answer);
         }
-        forget_worn_garment(model);
+        worn_look_taken_off(model, {kit});
         keep_owned_garment_the_lead_wears(model, inv);
         return;
     }
@@ -972,18 +966,8 @@ uint32_t garment_on_focused_rack_tile()
 }
 
 // The game saves about a second after a rack closes, sooner than the worn mark is through (2026-12-23 18:39:04, 2 of 2:
-// after the load the garment worn before the purchase was back on). So the one put on last is known from the press on.
-void note_worn_garment(uint32_t model, uint32_t kit)
-{
-    {
-        std::lock_guard<SafeMutex> g(g_mutex);
-        if (std::exchange(g_worn_garment[model], kit) != kit)
-            g_dirty = true;
-    }
-    worn_look_picked(model, kit);
-}
-
-// The same for a garment of the game's put on in place of the NPC one: once the lead wears it and the NPC one is off,
+// after the load the garment worn before the purchase was back on). So a pick is in the worn look from the press on.
+// Where a garment of the game's is put on in place of the NPC one: once the lead wears it and the NPC one is off,
 // that one is no longer put on again after a load. The looks at the lead after the shop still correct it.
 struct GameGarmentPicked {
     uint32_t model = 0;
@@ -1013,7 +997,7 @@ void forget_garment_the_game_replaced(bool rack_open)
         (!kit_in_store_now(old) && !garments_share_a_place(p.kit, old)))
         return;
     log("NPC garment %08X bought last gave way to the game's %08X: no longer put on again", old, p.kit);
-    forget_worn_garment(p.model);
+    worn_look_taken_off(p.model, {old});
     p = {};
 }
 
@@ -1049,8 +1033,6 @@ void note_garment_the_rack_puts_on(uint32_t model)
             worn_look_taken_off(model, {kit});
         else if (kit)
             worn_look_picked(model, kit);
-        if (taken_off && worn_garment_of(model) == kit)
-            forget_worn_garment(model);
         g_game_garment_picked = {model, taken_off ? 0 : kit, 0};
         std::lock_guard<SafeMutex> g(g_mutex);
         g_wear_mark.wear = false; // something else is worn now
@@ -1060,7 +1042,7 @@ void note_garment_the_rack_puts_on(uint32_t model)
         return;
     g_game_garment_picked = {};
     if (garment_holder_model(kit) && !is_virtual_item(kit))
-        note_worn_garment(model, kit);
+        worn_look_picked(model, kit);
     std::lock_guard<SafeMutex> g(g_mutex);
     if (g_wear_mark.kit != kit)
         g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, false, {}};
@@ -1106,8 +1088,6 @@ void note_picked_garment_taken_off()
     }
     log("NPC garment %08X: picked to wear and taken off again in the same visit, it stays off", kit);
     worn_look_taken_off(model, {kit});
-    if (worn_garment_of(model) == kit)
-        forget_worn_garment(model);
 }
 
 // The shop has closed and the garment picked to wear is not on the lead. True: it is being put on, or waited for.
@@ -1222,20 +1202,14 @@ void mark_picked_garment_worn(uint32_t model)
         count && !on_ped && worn_garment_of(model) == job.kit &&
         (job.wear && !kit_in_store_now(job.kit) ? wait_for_newest_garment(model, job.kit, 1)
                                                 : put_garment_back_after_shop(model, job.kit, ped, false));
-    if (count && !worn && !on_ped && !kit_awaited && worn_garment_of(model) == job.kit) {
+    if (count && !worn && !on_ped && !kit_awaited && !g_underwear_on && worn_garment_of(model) == job.kit) {
         // Its mark is gone and the lead wears something else there (round 4142: a game shirt bought over it, and the
         // next load put the NPC shirt back on).
         log("NPC garment %08X bought last is no longer worn by the lead: no longer put on again", job.kit);
-        forget_worn_garment(model);
+        worn_look_taken_off(model, {job.kit});
     }
-    if (worn) {
+    if (worn)
         worn_look_picked(model, job.kit);
-        std::lock_guard<SafeMutex> g(g_mutex);
-        if (g_worn_garment[model] != job.kit) {
-            g_worn_garment[model] = job.kit;
-            g_dirty = true;
-        }
-    }
     if (worn || !count || !on_ped || job.pass >= 8) {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_wear_mark.kit == job.kit)
@@ -1435,14 +1409,8 @@ bool wait_for_worn_garments(EntityHandle ped, uint32_t model)
         if (!read_worn_garments_of_save(model))
             return true;
         g_worn_garments_asked = true;
-        // Taken off in the wardrobe just before the save: the save's look says so, the garment put on last not yet
-        // (test of 2026-12-24, 2 of 2)
-        if (const uint32_t kit = worn_garment_of(model); kit && save_knows_garment_as_off(model, kit)) {
-            log("after the load: NPC garment %08X put on last was off in this save, it stays off", kit);
-            forget_worn_garment(model);
-        }
-        // The garment the lead wore since buying it: the game dropped its mark if its kit was not there yet.
-        if (const uint32_t kit = worn_garment_of(model);
+        // One piece known only: the game dropped its mark if its kit was not there yet.
+        if (const uint32_t kit = save_knows_worn_look(model) ? 0 : worn_garment_of(model);
             kit && std::find(g_worn_garments.begin(), g_worn_garments.end(), kit) == g_worn_garments.end()) {
             const uint32_t inv = inventory_of_model(model);
             if (inv && inventory_item_count(inv, kit) > 0) {

@@ -60,6 +60,8 @@ bool has(const Garments& list, uint32_t kit) { return std::find(list.begin(), li
 void set_worn_look(uint32_t model, const Garments& now)
 {
     std::lock_guard<SafeMutex> g(g_mutex);
+    if (g_only_piece_known.erase(model))
+        g_dirty = true;
     Garments& record = g_worn_look[model];
     if (record == now)
         return;
@@ -211,7 +213,7 @@ void follow_marks_of_wardrobe(EntityHandle ped, uint32_t model, LeadLook& l)
     set_worn_look(model, now);
     if (!l.put_back)
         note_worn_ways(ped, model);
-    forget_newest_garment_if_among(model, unmarked); // else the load puts that one on again
+    stop_marking_garment_if_among(model, unmarked);
 }
 
 // What the item wheel changed is a pick like one in a shop: glasses taken off there were on again after the next load
@@ -240,7 +242,7 @@ void follow_wheel(EntityHandle ped, uint32_t model, const LeadLook& l)
     log("%s wears now:%s (before:%s; after the item wheel)", is_lucia_model(model) ? "Lucia" : "Jason",
         keys_text(now).c_str(), keys_text(before).c_str());
     set_worn_look(model, now);
-    forget_newest_garment_if_among(model, off); // else the load puts that one on again
+    stop_marking_garment_if_among(model, off);
 }
 
 // Once after a load: what the game took off again goes on again.
@@ -320,10 +322,9 @@ std::vector<uint32_t> look_before_of(uint32_t model)
     return it == g_look_before.end() ? Garments{} : it->second;
 }
 
-bool save_knows_garment_as_off(uint32_t model, uint32_t kit)
+bool save_knows_worn_look(uint32_t model)
 {
-    const Garments record = worn_look_of(model);
-    return g_from_save && look_of(model).put_back && !record.empty() && !has(record, kit);
+    return g_from_save && look_of(model).put_back && !worn_look_of(model).empty();
 }
 
 void worn_look_picked(uint32_t model, uint32_t kit)
@@ -346,6 +347,11 @@ void worn_look_taken_off(uint32_t model, const std::vector<uint32_t>& kits)
     Garments now = worn_look_of(model);
     if (std::erase_if(now, [&](uint32_t kit) { return has(kits, kit); }))
         set_worn_look(model, now);
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (const auto it = g_only_piece_known.find(model); it != g_only_piece_known.end() && has(kits, it->second)) {
+        g_only_piece_known.erase(it);
+        g_dirty = true;
+    }
 }
 
 void worn_look_brought_by_save(bool brought) { g_from_save = brought; }

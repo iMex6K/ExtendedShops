@@ -79,7 +79,9 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
   kept its mark came back instead of the ones worn. The game filled the rest with clothes of its own. The
   marks go with the look: the booking (below) takes the mark of every garment the look it reads does not hold, and a
   garment whose kit is not there yet is left out of the look. Since then the save holds the whole look
-  (`styles/worn_look.hpp`).
+  (`styles/worn_look.hpp`). The piece put on last is the record's newest NPC garment (`worn_garment_of`), no list of
+  its own; a lone one (`KeptLists::only_piece_known`, save line `g`) is read from saves of 1.3.0 and older and written
+  only where the whole look does not fit. As a list of its own it stayed set at the load of a save without lists.
 - The game saves 1 to 2 s after the wardrobe closes (2026-12-24, dev.4311). Taking a garment off or putting an outfit on
   there takes the worn marks off at once, before the lead is dressed anew, so the marks count for the save. A game
   start dropped three of five marks without a line in the log.

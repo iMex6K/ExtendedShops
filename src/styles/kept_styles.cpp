@@ -176,7 +176,7 @@ std::map<uint32_t, std::vector<uint32_t>> g_off;
 // one worn again (an older save, or the player put it on in a shop) wears it. Buying one again takes it and its slot
 // off this list. Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
-std::map<uint32_t, uint32_t> g_worn_garment;
+std::map<uint32_t, uint32_t> g_only_piece_known;
 std::map<uint32_t, std::vector<uint32_t>> g_worn_look;
 std::map<uint32_t, std::vector<uint32_t>> g_look_before;
 WornWays g_worn_ways;
@@ -318,7 +318,7 @@ KeptLists kept_lists_now_locked()
     lists.own_face = g_own_face;
     lists.other_mod_slots = g_other_mod_slots;
     lists.facial_colours = g_facial_colours;
-    lists.worn_garment = g_worn_garment;
+    lists.only_piece_known = g_only_piece_known;
     lists.worn_look = g_worn_look;
     lists.look_before = g_look_before;
     lists.worn_ways = g_worn_ways;
@@ -380,7 +380,7 @@ void kept_styles_parts::use_kept_lists_locked(KeptLists lists)
     g_character_look = std::move(lists.character_look);
     g_own_face = std::move(lists.own_face);
     g_other_mod_slots = std::move(lists.other_mod_slots);
-    g_worn_garment = std::move(lists.worn_garment);
+    g_only_piece_known = std::move(lists.only_piece_known);
     g_worn_look = std::move(lists.worn_look);
     g_look_before = std::move(lists.look_before);
     g_worn_ways = std::move(lists.worn_ways);
@@ -863,7 +863,7 @@ std::vector<uint32_t> kits_the_leads_need()
     for (const auto& [model, kept] : g_kept)
         if (is_lead_model(model))
             kits.insert(kits.end(), kept.begin(), kept.end());
-    for (const auto& [model, garment] : g_worn_garment)
+    for (const auto& [model, garment] : g_only_piece_known)
         kits.push_back(garment);
     for (const auto* looks : {&g_worn_look, &g_look_before})
         for (const auto& [model, look] : *looks)

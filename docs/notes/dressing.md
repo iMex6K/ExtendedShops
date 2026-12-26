@@ -319,7 +319,7 @@ before that build.
   the body is written once at `settle_look`, never held every tick (2026-12-19: nothing works against the game
   on a timer).
 - What the leads wear is kept per save (2026-12-23): the bought styles worn, taken off or given to another mod, the
-  beard and moustache colour and the garment bought last in VISE's save data (`ExtendedShops.styles`,
+  beard and moustache colour and the clothes worn (`styles/worn_look.hpp`) in VISE's save data (`ExtendedShops.styles`,
   `styles/kept_styles_per_save.cpp`; form in `styles/kept_lists.cpp`). The inventory only tells what a save owns: with
   one list for all saves, loading an older save and going back put styles on that the newer save owns but had
   replaced, and its worn shirt was forgotten. A save without that data uses the list of all saves

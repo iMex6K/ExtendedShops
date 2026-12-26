@@ -265,7 +265,7 @@ void kept_lists_round_trip()
     lists.own_face = {{0x12345678u, {0xFACEFACEu}}};
     lists.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
     lists.facial_colours = {{kJasonLine, {0xAAAA0001u, 0xAAAA0002u}}, {kLuciaLine, {0u, 0xAAAA0003u}}};
-    lists.worn_garment = {{kLuciaLine, 0xB2613700u}};
+    lists.only_piece_known = {{kJasonLine, 0x1A971AFAu}};
     lists.worn_look = {{kLuciaLine, {0xB2613700u, 0x43183DF6u}}};
     lists.worn_ways = {{kLuciaLine, {{0xB2613700u, 0x0CA9532Au}, {0x43183DF6u, 0x44E21C90u}}}};
     lists.elsewhere = {{kJasonLine, {0x5572C232u}}};
@@ -466,8 +466,8 @@ void all_worn_garments_come_back()
     CHECK(look_before_after_change({}, {default_pants}, night).empty()); // the game keeps its own clothes itself
     CHECK(wears_look_before(day, night, {0x0E4CE3C3u, default_shirt}));
     CHECK(!wears_look_before(day, night, night) && !wears_look_before({}, night, {default_shirt}));
-    CHECK(worn_look_followed(record, {}, all, false) == record); // undressed for a scene
-    CHECK(worn_look_followed({}, worn, all, false) == worn);     // the first look with this version
+    CHECK(worn_look_followed(record, {}, all, false) == record);                             // undressed for a scene
+    CHECK(worn_look_followed({}, worn, all, false) == worn); // the first look with this version
 }
 
 // Each save wears its own styles: an older save loaded in between changes nothing about them.
@@ -479,7 +479,7 @@ void each_save_keeps_its_own_lists()
     newer.off = {{kLuciaLine, {0x5E8B3D38u}}};
     newer.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
     newer.facial_colours = {{kJasonLine, {0xAAAA0001u, 0u}}};
-    newer.worn_garment = {{kJasonLine, 0x1A971AFAu}};
+    newer.only_piece_known = {{kLuciaLine, 0xB2613700u}};
     newer.worn_look = {{kJasonLine, {0x1A971AFAu, 0x35354747u}}};
     newer.look_before = {{kJasonLine, {0x0E4CE3C3u, 0x01C8EA3Cu}}};
     newer.worn_ways = {{kJasonLine, {{0x1A971AFAu, 0x0CA9532Au}, {0x35354747u, 0xF656C40Fu}}}};
@@ -492,9 +492,8 @@ void each_save_keeps_its_own_lists()
     // An older save without lists: what it wears joins the list, the newer save's garment is not in it.
     KeptLists now = newer;
     take_lists_for_older_save(now);
-    CHECK(now.worn_look.empty() && now.worn_ways.empty());
+    CHECK(now.worn_look.empty() && now.only_piece_known.empty() && now.worn_ways.empty());
     now.kept[kJasonLine].push_back(0x5572C232u);
-    now.worn_garment.clear();
     const std::string in_older = save_lists_text(now);
 
     KeptLists save;
@@ -506,7 +505,7 @@ void each_save_keeps_its_own_lists()
 
     CHECK(save_lists_from(in_older, save));
     take_lists_of_save(now, save);
-    CHECK(now.kept.at(kJasonLine).size() == 3 && now.elsewhere.empty() && now.worn_garment.empty());
+    CHECK(now.kept.at(kJasonLine).size() == 3 && now.elsewhere.empty() && now.only_piece_known.empty());
     CHECK(save_lists_from(in_newer, save));
     take_lists_of_save(now, save);
     take_lists_for_older_save(now); // a save without lists gets every kept style back
@@ -517,6 +516,21 @@ void each_save_keeps_its_own_lists()
     CHECK(!save_lists_from("", read) && !save_lists_from("2\n", read));     // none, another form
     CHECK(!save_lists_from(in_newer.substr(0, in_newer.size() - 4), read)); // cut off
     CHECK(read == newer);
+
+    // 1.3.1 and 1.3.2 wrote the newest piece beside the whole look, 1.3.0 and older only that piece
+    KeptLists piece, look;
+    piece.only_piece_known = {{kJasonLine, 0x1A971AFAu}};
+    look.worn_look = {{kJasonLine, {0x35354747u}}};
+    CHECK(save_lists_from(save_lists_text(piece) + save_lists_text(look).substr(2), read)); // without its first line
+    CHECK(read.only_piece_known.empty() && read.worn_look.at(kJasonLine) == std::vector<uint32_t>{0x35354747u});
+    CHECK(kept_lists_from("garment 0B19B5D5 1A971AFA\nworn 0B19B5D5 35354747\n").only_piece_known.empty());
+    CHECK(kept_lists_from("garment 0B19B5D5 1A971AFA\n").only_piece_known.at(kJasonLine) == 0x1A971AFAu);
+    // Too long for a save: the NPC garment put on last stays, not the game's clothes beside it
+    KeptLists shorter;
+    shorter.worn_look = {{kJasonLine, {0x0810DDA9u, 0x01C8EA3Cu, 0x0E4CE3C3u}}, {kLuciaLine, {0x0E4CE3C3u}}};
+    shorten_worn_looks(shorter);
+    CHECK(shorter.worn_look.empty());
+    CHECK(shorter.only_piece_known == (std::map<uint32_t, uint32_t>{{kJasonLine, 0x01C8EA3Cu}}));
 
     KeptLists many; // 300 styles for each lead still fit into a save
     for (uint32_t i = 0; i < 300; ++i) {

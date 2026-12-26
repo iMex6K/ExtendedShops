@@ -33,7 +33,9 @@ struct KeptLists {
     KitLists kept, off, own_hair, character_look, own_face, other_mod_slots;
     KitLists free; // "free" lines of 0.32.13 to 0.32.19: read, never written
     std::map<uint32_t, FacialColours> facial_colours;
-    std::map<uint32_t, uint32_t> worn_garment;
+    // Of a lead whose worn look is not known, the one NPC garment that is: from a save or file of 1.3.0 and older, or one
+    // the whole look did not fit into. None once worn_look has an entry for the lead.
+    std::map<uint32_t, uint32_t> only_piece_known;
     KitLists worn_look; // every NPC garment worn and the clothes beside them (styles/worn_look.hpp)
     // The last look with NPC clothing that other clothes took the place of whole (sleepwear). The game dresses the lead
     // in it again after the night, also at a load.
@@ -50,8 +52,8 @@ std::string kept_lists_text(const KeptLists& lists);
 KeptLists kept_lists_from(const std::string& text);
 
 // What one save wears of these lists, as short text for the mod's data in the save (game/save_data.hpp, 4096 bytes):
-// kept, off, slots of another mod, beard and moustache colour, worn garment, worn look, the one before it and the ways of
-// wearing.
+// kept, off, slots of another mod, beard and moustache colour, worn look (or the one piece known of it), the one before it and
+// the ways of wearing.
 std::string save_lists_text(const KeptLists& lists);
 // False for a text of another form: the save says nothing.
 bool save_lists_from(const std::string& text, KeptLists& lists);
@@ -59,5 +61,7 @@ bool save_lists_from(const std::string& text, KeptLists& lists);
 void take_lists_of_save(KeptLists& now, const KeptLists& save);
 // A save without lists of its own was loaded: every kept style counts, the inventory tells which ones it holds.
 void take_lists_for_older_save(KeptLists& now);
+// Of the worn looks only the NPC garment put on last stays, where the whole does not fit into a save.
+void shorten_worn_looks(KeptLists& lists);
 
 } // namespace extshops
