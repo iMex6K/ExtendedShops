@@ -402,6 +402,11 @@ void take_off_unbought_previews(EntityHandle ped, uint32_t model)
         unbought.erase(std::remove_if(unbought.begin(), unbought.end(),
                                       [&](uint32_t kit) { return inventory_item_count(inv, kit) > 0; }),
                        unbought.end());
+    // The brows and lashes of a game make-up worn have no item of their own: they came with it, not with a tile
+    if (!unbought.empty()) {
+        const std::vector<uint32_t> worn = kits_of_worn_game_items(model);
+        std::erase_if(unbought, [&](uint32_t kit) { return std::find(worn.begin(), worn.end(), kit) != worn.end(); });
+    }
     if (unbought.empty())
         return;
     const EntityHandle other = shop_ped();

@@ -182,9 +182,9 @@ void mark_worn_beard_again(EntityHandle ped, uint32_t model)
 }
 
 // Not one a lead has bought as the NPC style it is as well: that one is an item of its own.
-void hide_game_beard_kits_for_the_load()
+void hide_game_item_kits_for_the_load()
 {
-    std::vector<uint32_t> kits = npc_styles_in_game_beards();
+    std::vector<uint32_t> kits = npc_styles_in_game_items();
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         std::erase_if(kits, [](uint32_t kit) {

@@ -610,9 +610,10 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
     extend_tables_on_game_thread(g_game_base);
     const void* entry = game_item_lookup(db, key);
     note_watched_lookup("B", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
+    const uintptr_t caller_rva = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base;
     if (entry && key &&
-        (is_hidden_kit_of_worn_game_item(key) ||
-         load_books_kit_of_game_beard(key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base)))
+        (is_hidden_kit_of_worn_game_item(key) || look_books_kit_of_worn_makeup(key, caller_rva) ||
+         load_books_kit_of_game_item(key, caller_rva)))
         return nullptr;
     if (!entry && db && (is_virtual_item(key) || is_npc_garment(key)) && extend_tables_on_lookup(g_game_base, key)) {
         entry = game_item_lookup(db, key);

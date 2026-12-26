@@ -1514,7 +1514,7 @@ void poll_dressing(double dt)
         g_dressing = true;
         for (uint32_t kit : g_renew_now)
             take_style_off_ped(g_dress_ped, kit);
-        hide_kits_of_worn_game_beard(lead_model_of_ped(g_dress_ped));
+        hide_kits_of_worn_game_items(lead_model_of_ped(g_dress_ped));
         const bool ok = apply_outfit_request(g_dress_ped, g_request);
         if (ok)
             take_strays_off_ped(g_dress_ped);

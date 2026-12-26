@@ -77,6 +77,14 @@ constexpr uint32_t kNpcStylesInGameBeards[] = {
     0xD4D4A60Cu, 0xE771B938u, 0xE8E55D0Eu, 0xEAC6DD23u, 0xEC4BD2DEu, 0xF7CA2B30u,
 };
 
+// The same for the game's make-ups: the brows, lashes and other parts nearly all of them put on (EA0CE93C: DC1FC815 and
+// BB0A7FD4). Read from the looks of the 54 make-ups the shops show (logs of 2026-12-24).
+constexpr uint32_t kNpcStylesInGameMakeup[] = {
+    0x00436A15u, 0x05058722u, 0x0EE54B75u, 0x1032EE67u, 0x180F5310u, 0x18C412D7u, 0x4183C2DDu,
+    0x56393BBAu, 0x7B30AA2Fu, 0x9A85C238u, 0xA211F099u, 0xA544DE32u, 0xADAB7142u, 0xBB0A7FD4u,
+    0xDC1FC815u, 0xDE1AA885u, 0xEF252E09u, 0xF0ABA826u, 0xFCB22A2Fu, 0xFEA19074u,
+};
+
 // Named by the garment check with the word "styles" (docs/garment-check.md), sorted. Only what was asked for twice with
 // its kit in the store goes in here. 8FD8C03B: looked at once, the next load hung, twice out of two (2026-12-25).
 constexpr uint32_t kStylesThatNeverLoad[] = {
@@ -98,11 +106,12 @@ uint32_t game_item_of_kit(uint32_t kit)
     return 0;
 }
 
-std::vector<uint32_t> npc_styles_in_game_beards()
+std::vector<uint32_t> npc_styles_in_game_items()
 {
     std::vector<uint32_t> kits(std::begin(kNpcStylesInGameBeards), std::end(kNpcStylesInGameBeards));
     for (const KitOfGameItem& k : kKitsOfGameItems)
         kits.push_back(k.kit);
+    kits.insert(kits.end(), std::begin(kNpcStylesInGameMakeup), std::end(kNpcStylesInGameMakeup));
     return kits;
 }
 
