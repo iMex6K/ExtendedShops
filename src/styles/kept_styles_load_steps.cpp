@@ -16,6 +16,7 @@
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "fit/kit_templates.hpp"
+#include "shop/look_booking.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {

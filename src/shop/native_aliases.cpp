@@ -12,6 +12,7 @@
 #include "shop/native_aliases.hpp"
 #include "shop/item_marks.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/look_booking.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/rack_colours.hpp"
 #include "shop/rack_looks.hpp"

@@ -15,6 +15,7 @@
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
 #include "shop/garment_models.hpp"
+#include "shop/look_booking.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_colours.hpp"

@@ -10,6 +10,7 @@
 // beard off or changes it asks here for these parts; nothing looks for them at any other time.
 #include "styles/kept_styles_internal.hpp"
 
+#include "shop/look_booking.hpp"
 #include "shop/style_copies.hpp"
 
 #include <algorithm>
