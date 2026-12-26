@@ -251,6 +251,8 @@ void on_purchase_applied(bool ok);          // _INVENTORY_APPLY_ITEM_COLLECTION 
 void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NPC style up
 // _ADD_/_APPLY_INVENTORY_ITEM_TO_PED ran. `other_mod`: the module that called it when that was neither the game
 // nor this mod, else null.
+// Whether that name is VISE's own core: from 0.9 on the game's own calls reach the natives through it.
+bool is_game_through_vise(const char* caller);
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod);
 // A native that puts a look on a ped (or takes kits off one) ran: when its arguments name the player and the mod is
 // not dressing, the event is noted for the "why did the bought styles leave the look" line

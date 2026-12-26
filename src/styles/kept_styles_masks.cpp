@@ -15,7 +15,6 @@
 #include "styles/piercing_places.hpp"
 
 #include <algorithm>
-#include <atomic>
 
 namespace extshops {
 
@@ -40,37 +39,54 @@ uint32_t worn_mask(const std::vector<uint32_t>& on)
     return mask != on.end() ? *mask : 0;
 }
 
+namespace {
+
+// The entry of the mask a look holds, 0 for none or where the look cannot be read
+uint64_t mask_entry_of(uint32_t coll)
+{
+    const std::vector<uint64_t> entries = entries_of_look(coll);
+    const auto mask = std::find_if(entries.begin(), entries.end(), [](uint64_t e) { return is_mask(kit_of_entry(e)); });
+    return mask != entries.end() ? *mask : 0;
+}
+
+} // namespace
+
 // The game puts two looks on for a mask picked in the item wheel: the first names the mask, the second is filled with all
-// that is worn then and names nothing. In the second the mod's piercings pushed the mask out (2026-12-25), so the mask
-// of the look before is looked for in it: taking it out tells whether the look holds it.
+// that is worn then and names nothing. In the second the mod's piercings pushed the mask out (2026-12-25), so the look
+// itself is read. Read only: 1.3.2 took the last mask out of every look of the game and put it back in the plain way,
+// so a mask the lead had taken off or pulled down was on the face again at every change of clothes (issue 907).
 bool look_holds_a_mask(uint32_t coll, const std::vector<uint32_t>& items)
 {
-    static std::atomic<uint32_t> last_mask{0};
-    if (const uint32_t mask = worn_mask(items)) {
-        last_mask.store(mask, std::memory_order_relaxed);
+    if (worn_mask(items))
         return true;
-    }
     {
         std::lock_guard<SafeMutex> g(g_filled_mutex);
         const auto it = g_filled.find(coll);
         if (it != g_filled.end() && it->second.mask)
             return true;
     }
-    std::vector<uint32_t> on, parts;
-    ped_worn_kits(current_player_ped(), on, parts);
-    for (uint32_t mask : {last_mask.load(std::memory_order_relaxed), worn_mask(on)})
-        if (mask && remove_collection_item(coll, mask)) {
-            insert_as_worn(coll, g_player_model.load(std::memory_order_relaxed), mask);
-            return true;
-        }
-    return false;
+    const uint64_t mask = mask_entry_of(coll);
+    if (mask && log_wants(LogLevel::Debug, LogArea::Styles)) {
+        char line[120];
+        std::snprintf(line, sizeof line, "dev: the look %08X holds the mask %08X, worn the way %08X", coll,
+                      static_cast<uint32_t>(mask), static_cast<uint32_t>(mask >> 32));
+        log_debug(LogArea::Styles, line);
+    }
+    return mask != 0;
 }
 
+// In the way the look names it: a mask pulled down stays pulled down.
 void put_worn_mask_in_last(uint32_t coll, uint32_t model, const std::vector<uint32_t>& on)
 {
-    const uint32_t mask = worn_mask(on);
-    if (mask && remove_collection_item(coll, mask))
-        insert_as_worn(coll, model, mask);
+    const uint32_t worn = worn_mask(on);
+    if (!worn)
+        return;
+    const uint64_t entry = mask_entry_of(coll);
+    const uint32_t mask = entry ? static_cast<uint32_t>(entry) : worn;
+    if (!remove_collection_item(coll, mask))
+        return;
+    if (!entry || !insert_collection_entry(coll, entry))
+        insert_as_worn(coll, model, worn);
 }
 
 } // namespace kept_styles_parts

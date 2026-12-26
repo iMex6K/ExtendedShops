@@ -330,6 +330,9 @@ std::vector<uint32_t> garments_worn_another_way(EntityHandle ped, uint32_t model
                                                 const std::vector<uint32_t>& garments);
 // insert_kit for a kit of the lead's look: a garment goes in the way it was worn, else the way the stores put it on.
 bool insert_as_worn(uint32_t coll, uint32_t model, uint32_t kit);
+// What a look holds, as the game lists it (kit, its way of wearing in the high half). Empty: not readable.
+std::vector<uint64_t> entries_of_look(uint32_t coll);
+uint32_t kit_of_entry(uint64_t entry); // the game's kit, for one of the mod's own copies too
 // kept_styles_masks.cpp: the game leaves one of the two off where a look holds a mask that covers the ears and a
 // piercing set or an ear lobe piercing: the one put in first.
 bool is_piercing(uint32_t kit);
@@ -387,7 +390,9 @@ void renew_own_face_after_remove(EntityHandle ped); // kept_styles_character_ste
 // Kits just taken off the player: dressings of the next seconds leave them out of their copy of the ped, which the
 // game has not worked the removal into yet. Script thread only.
 void note_just_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
-void take_style_off_ped(EntityHandle ped, uint32_t item);
+bool is_among(const std::vector<uint32_t>& kits, uint32_t kit);
+// `stay`: kits of the item that another worn item brings too
+void take_style_off_ped(EntityHandle ped, uint32_t item, const std::vector<uint32_t>& stay = {});
 std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model);
 std::vector<uint32_t> kits_of_worn_game_items(uint32_t model); // beard, make-up, nails, grill and their kits
 bool style_on_ped(EntityHandle ped, uint32_t style);

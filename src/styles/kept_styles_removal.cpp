@@ -88,6 +88,8 @@ bool shop_menu_open()
     return g_shop_ped_gone_ms.load(std::memory_order_relaxed) < g_last_kit_ms.load(std::memory_order_relaxed);
 }
 
+bool is_game_through_vise(const char* caller) { return caller && std::strcmp(caller, "vise_core.dll") == 0; }
+
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
 {
     if (g_dressing.load(std::memory_order_relaxed))
@@ -114,7 +116,7 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
                 log("the game's scripts dress the player in a shop menu");
         }
     }
-    if (other_mod && player && !g_other_mod.load(std::memory_order_relaxed)) {
+    if (other_mod && !is_game_through_vise(other_mod) && player && !g_other_mod.load(std::memory_order_relaxed)) {
         std::snprintf(g_other_mod_name, sizeof g_other_mod_name, "%s", other_mod);
         g_other_mod.store(true, std::memory_order_release);
         // Its look stays as it is; bought styles go into the spots it leaves empty (issue 309), and the mod goes on

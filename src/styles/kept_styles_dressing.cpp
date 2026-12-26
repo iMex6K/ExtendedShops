@@ -1413,12 +1413,17 @@ std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model)
     return missing;
 }
 
+bool is_among(const std::vector<uint32_t>& kits, uint32_t kit)
+{
+    return std::find(kits.begin(), kits.end(), kit) != kits.end();
+}
+
 // A style comes off the ped by its kits; for a real shop item those are not the item's key.
-void take_style_off_ped(EntityHandle ped, uint32_t item)
+void take_style_off_ped(EntityHandle ped, uint32_t item, const std::vector<uint32_t>& stay)
 {
     remove_kit_from_ped(ped, item);
     for (uint32_t kit : kits_of_item(item))
-        if (kit != item)
+        if (kit != item && !is_among(stay, kit))
             remove_kit_from_ped(ped, kit);
 }
 
@@ -1441,22 +1446,18 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
     std::vector<uint32_t> on, parts;
     if (kits.empty() || !ped_worn_kits(ped, on, parts))
         return worn;
+    // An NPC style taken off once can be a kit of a game beard bought since: it is that beard's now, and taking it off
+    // took the beard along (2026-12-25, 7BF39BA2 of 078C943A went 19 s after the purchase). Two make-ups of the game
+    // share kits too: one taken off long ago is not on because the other brings them.
+    const std::vector<uint32_t> of_game_items = kits_of_worn_game_items(model);
     for (uint32_t kit : kits) {
-        if (is_base_face_kit(kit) || is_own_toenail_kit(kit))
+        if (is_base_face_kit(kit) || is_own_toenail_kit(kit) || is_among(of_game_items, kit))
             continue;
         bool is_on = wears(on, parts, kit);
         for (uint32_t real : kits_of_item(kit))
-            is_on = is_on || (!is_base_face_kit(real) && wears(on, parts, real));
+            is_on = is_on || (!is_base_face_kit(real) && !is_among(of_game_items, real) && wears(on, parts, real));
         if (is_on)
             worn.push_back(kit);
-    }
-    // An NPC style taken off once can be a kit of a game beard bought since: it is that beard's now, and taking it off
-    // took the beard along (2026-12-25, 7BF39BA2 of 078C943A went 19 s after the purchase).
-    if (!worn.empty()) {
-        const std::vector<uint32_t> of_game_items = kits_of_worn_game_items(model);
-        std::erase_if(worn, [&](uint32_t kit) {
-            return std::find(of_game_items.begin(), of_game_items.end(), kit) != of_game_items.end();
-        });
     }
     return worn;
 }

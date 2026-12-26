@@ -729,7 +729,7 @@ void ask_a_moment_later(GarmentHold& h, uint64_t now_ms)
 // A loaded save empties the kit store while the mod still holds its requests: a garment that had come is gone then, and
 // its outfit has to be asked for anew (2026-12-22: after a load every third NPC garment on a rack had no preview). One
 // holder per tick: many outfits given back at once stopped the game (dev.4252).
-void ask_again_for_a_garment_that_left(std::vector<GarmentHold>& holds, uint64_t now_ms,
+bool ask_again_for_a_garment_that_left(std::vector<GarmentHold>& holds, uint64_t now_ms,
                                        void (*log)(const std::string&))
 {
     constexpr uint64_t kLookedAtWithinMs = 2000;
@@ -748,13 +748,14 @@ void ask_again_for_a_garment_that_left(std::vector<GarmentHold>& holds, uint64_t
                           static_cast<unsigned long long>(h.model));
             log(line);
         }
-        return;
+        return true;
     }
+    return false;
 }
 
 // No outfit of the model had brought the garment (a load was still going on): once the pause is over all are tried again.
-// One holder per tick, as above.
-void look_again_for_a_garment_not_found(std::vector<GarmentHold>& holds, uint64_t now_ms,
+// One holder per tick, as above. Both return whether an outfit was given back.
+bool look_again_for_a_garment_not_found(std::vector<GarmentHold>& holds, uint64_t now_ms,
                                         void (*log)(const std::string&))
 {
     constexpr uint64_t kLookedAtWithinMs = 2000;
@@ -779,8 +780,9 @@ void look_again_for_a_garment_not_found(std::vector<GarmentHold>& holds, uint64_
                           static_cast<unsigned long long>(h.model), h.kit, h.search.rounds + 1);
             log(line);
         }
-        return;
+        return true;
     }
+    return false;
 }
 
 // Gives back the garment holders not looked at for a while (the oldest first when over kMostGarmentHolders), then
@@ -804,8 +806,8 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, bool gave_back, void 
             give_back_once_loaded(it->request);
         it = holds.erase(it);
     }
-    ask_again_for_a_garment_that_left(holds, now_ms, log);
-    look_again_for_a_garment_not_found(holds, now_ms, log);
+    gave_back = ask_again_for_a_garment_that_left(holds, now_ms, log) || gave_back;
+    gave_back = look_again_for_a_garment_not_found(holds, now_ms, log) || gave_back;
     for (GarmentHold& h : holds) {
         // The garment is not in every outfit of a model: one held for 1.5 s without it is given back and the model's
         // next outfit asked for, until the garment came or every outfit was tried (garment_search.hpp).

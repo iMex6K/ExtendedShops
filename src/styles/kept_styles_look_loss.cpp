@@ -172,7 +172,7 @@ void put_back_where_slot_is_empty(EntityHandle ped, uint32_t model, const std::v
                  " go on again where its look left the slot empty, " + std::to_string(filled.size()) +
                  " stay off (its own style in their slot)",
              {{"by", by}, {"back", back.empty() ? "-" : styles_text(back)}});
-    if (!filled.empty())
+    if (!filled.empty() && !is_game_through_vise(by.c_str())) // a look of the game's own takes no slot for good
         give_slots_to_other_mod(model, filled, by);
     if (!back.empty())
         g_redress_asked = true;
@@ -489,9 +489,11 @@ void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t mode
         tell_back(back, cause, clock);
     if (!lost.empty())
         tell_lost(lost, kept.size(), cause, clock);
-    if (!lost.empty() && by != "game" && by != "the mod")
+    const bool by_vise = is_game_through_vise(by.c_str());
+    const bool by_rack = (by == "game" || by_vise) && at_a_rack();
+    if (!lost.empty() && by != "game" && by != "the mod" && !by_rack)
         put_back_where_slot_is_empty(ped, model, lost, by);
-    if (by == "game" && at_a_rack())
+    if (by_rack)
         for (uint32_t kit : lost)
             if (!holds(g_lost_at_rack, kit))
                 g_lost_at_rack.push_back(kit);
