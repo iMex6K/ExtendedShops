@@ -2019,6 +2019,10 @@ void converter_folder_is_read_the_same_by_game_and_window()
                "# converted models (esconvert fit 20)\nreplace 4 A 1 x\nreplace 4 B 2 y\ncopy 1 2\n");
     CHECK(read_fit_status(dir).state == FitState::kFitted);
     CHECK(read_fit_status(dir).files == 2);
+    // the end of a run hands over the copies too: a run of one style is over before its live list is looked at
+    CHECK(converted_list_lines(dir) ==
+          std::vector<std::string>({"replace 4 A 1 x\n", "replace 4 B 2 y\n", "copy 1 2\n"}));
+    CHECK(converted_list_lines(dir + L"no such folder\\").empty());
     write_text(dir + L"convert_running.txt", "esconvert is writing converted files\n");
     write_text(dir + L"convert_progress.txt", "120 5000 1000 converting hairbun\n");
     const FitStatus cut = read_fit_status(dir);

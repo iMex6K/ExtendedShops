@@ -448,6 +448,9 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
         }
         fclose(f);
     }
+    // Without the list no style counts as made for the other body: no tile says so and no run ever starts
+    if (g_model_body.empty())
+        log_error(LogArea::Convert, "CONV-E04", "convert_models.txt is missing or empty: no style can be fitted");
     if (!g_game_mutex)
         g_game_mutex = CreateMutexW(nullptr, FALSE, kGameMutex);
     DeleteFileW((g_dir + kHoldFile).c_str()); // left by a crash in a shop: a run must not stop for it
@@ -766,22 +769,10 @@ bool esconvert_running_elsewhere()
     }
     return false;
 }
-// The lines of converted.txt that body_fit does not have yet (end of a run: no reload of the whole list,
-// so worn styles are not all taken off and on again)
-// `with_copies`: the per-character copies too (they came with the end of the run, not through convert_live.txt)
-static void merge_converted_list(bool with_copies = false)
-{
-    FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"r");
-    if (!f)
-        return;
-    std::vector<std::string> lines;
-    char line[512];
-    while (fgets(line, sizeof line, f))
-        if (!strncmp(line, "replace", 7) || (with_copies && !strncmp(line, "copy", 4)))
-            lines.emplace_back(line);
-    fclose(f);
-    body_fit_add_lines_later(std::move(lines), false);
-}
+// The end of a run: every line of converted.txt goes to body_fit, which leaves out what it has already (no reload of
+// the whole list, so worn styles are not all taken off and on again). A run of one style writes convert_live.txt and
+// removes it within 0.1 s, so live_tail may never have seen its copies (2026-12-26: a bought beard stayed off).
+static void merge_converted_list() { body_fit_add_lines_later(converted_list_lines(g_dir), false); }
 // Parts become fitted one by one while esconvert runs (convert_live.txt, complete lines only)
 static void live_tail()
 {
@@ -1388,7 +1379,7 @@ void convert_tick(double dt)
         const bool copies_run = std::exchange(g_copies_run, false);
         if (copies_run && code == 0)
             ini_set(L"close_up_copies", L"done");
-        merge_converted_list(copies_run);
+        merge_converted_list();
         if (was_report)
             overlay_show(tr("Reported style fitted"), tr("It takes the new shape in a moment"), 5.0f, kProgressKey,
                          OverlayTone::Done);

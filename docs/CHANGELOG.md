@@ -19,6 +19,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   <sub><i>It puts the mod into the folder of the VISE script hook and leaves VISE itself alone there. Before, it could
   install a VISE these runners do not load.</i></sub>
   </details>
+- <details><summary>The install check reports a missing <code>convert_models.txt</code></summary>
+  <sub><i>Without this file no style is fitted to Jason or Lucia. The check called it optional.</i></sub>
+  </details>
 - The Setup knows 19 more runners by name, among them CoinTosser, LarpSandwich, Hustler and VIBox
 
 ### Bug Fixes
@@ -45,6 +48,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
   - Fixed a worn make-up shown as not worn when an older one with the same parts had been taken off before
   - Fixed some 300 NPC styles, mostly tattoos, that only showed up after minutes
+  - Fixed bought styles made for the other character sometimes staying off until the next game start
 - **Mod Menu**
   - Fixed the pause menu staying open under the mod menu in Larp More Better
   - <details><summary>Fixed the mod missing from the pause menu when other mods take all rows there</summary>

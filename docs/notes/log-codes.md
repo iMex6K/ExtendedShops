@@ -64,6 +64,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |
 | `CONV-E02` | the game folder was not found: nothing can be converted | an unusual install; pick it in the window that asks for it, or set [Convert] game_folder= in the ini | `src/fit/convert.cpp` |
 | `CONV-E03` | the conversion stopped with an error | see convert_errors.txt beside the ini | `src/fit/convert.cpp` |
+| `CONV-E04` | convert_models.txt is missing or empty: no style can be fitted | a copied or damaged install; run the setup again to put `converter\convert_models.txt` back | `src/fit/convert.cpp` |
 | `CONV-W01` | esconvert could not be tied to the game: it may outlive a game crash | Windows refused the job object | `src/fit/convert.cpp` |
 | `CONV-W02` | measuring a kind of style failed | see convert_measure_errors.txt | `src/fit/convert.cpp` |
 | `CONV-W03` | the short run for reported styles could not start | esconvert.exe missing or blocked | `src/fit/convert.cpp` |
