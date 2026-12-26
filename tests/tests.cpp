@@ -82,6 +82,7 @@
 #include "fit/list_line.hpp"
 #include "styles/garment_search.hpp"
 #include "styles/outfit_record.hpp"
+#include "shop/own_kit_calls.hpp"
 #include "styles/load_settle.hpp"
 #include "styles/look_over_ped.hpp"
 #include "styles/worn_look.hpp"
@@ -3510,6 +3511,28 @@ void bought_styles_go_on_behind_the_loading_screen()
     CHECK(!game.step(false, 10) && !game.step(true, 10)); // a look after the screen is not this step's
 }
 
+// UNEQUIP on Jason's piercing 08CD164A, which he wears as the copy 77876A5F (2026-12-26 16:54): the game takes only its
+// own kit out of the look
+void a_kit_taken_out_of_a_look_takes_its_copies_along()
+{
+    struct Call {
+        uint64_t args[2];
+        uint64_t result[1];
+    };
+    std::vector<uint32_t> look{0x1DA98913, 0x77876A5F, 0x3D95302F};
+    const auto take_out = [&](Call* c) { c->result[0] = std::erase(look, static_cast<uint32_t>(c->args[1])); };
+    const uint32_t own[] = {0x77876A5F, 0x3D95302F};
+    Call c{{0x00160049, 0x44E21C9008CD164A}, {0}};
+    take_out(&c);
+    CHECK(c.result[0] == 0); // the game alone
+    CHECK(extshops::call_for_own_kits(&c, 1, own, 2, extshops::OwnKitCall::Every, take_out) == 2);
+    CHECK(look == std::vector<uint32_t>{0x1DA98913});
+    CHECK(c.result[0] == 1 && c.args[1] == 0x44E21C9008CD164A);
+    CHECK(extshops::call_for_own_kits(&c, 1, own, 2, extshops::OwnKitCall::FirstYes, take_out) == 0); // a yes already
+    c.result[0] = 0;
+    CHECK(extshops::call_for_own_kits(&c, 1, own, 2, extshops::OwnKitCall::Every, take_out) == 0 && c.result[0] == 0);
+}
+
 void a_shops_look_leaves_the_clothes_on()
 {
     constexpr uint64_t kTag = 0x44E21C90ull << 32;
@@ -3530,6 +3553,7 @@ int main()
 {
     the_lead_is_dressed_as_the_loading_screen_goes();
     bought_styles_go_on_behind_the_loading_screen();
+    a_kit_taken_out_of_a_look_takes_its_copies_along();
     a_shops_look_leaves_the_clothes_on();
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();

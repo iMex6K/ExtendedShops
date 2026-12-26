@@ -42,6 +42,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
   - Fixed five of the game's make-ups showing Lucia's eyebrows and lashes on Jason
   - Fixed worn beards, piercings and grills shown as not worn after a purchase, sleeping or loading
+  - Fixed worn NPC piercings that could not be taken off with Unequip in the tattoo studio
   - Fixed a bought hairstyle being gone after lying down to sleep and loading
   - Fixed bought styles showing up only seconds after a save was loaded
   - <details><summary>Fixed the game's make-ups coming off only in part</summary>

@@ -617,7 +617,8 @@ void fit_tiles_ahead(uint32_t focused); // the focused tile's style is fitted fi
 void end_fit_waits();                   // the shop visit is over: nothing is left out of looks any more
 std::string fitted_lead_name();         // whom the shop's styles are fitted to: the lead or the character played as
 void note_booked_purchase();
-void watch_grill_tile(EntityHandle ped); // each tick: whether the focused tile's grill is worn, and one taken off
+void watch_worn_style_tile(
+    EntityHandle ped); // each tick: whether the focused tile's piercing or grill is worn, and one taken off
 extern std::atomic<bool> g_other_mod;
 extern char g_other_mod_name[64];
 extern std::atomic<uint64_t> g_other_ped_lo, g_other_ped_hi, g_other_ped_ms;
@@ -1346,7 +1347,7 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
 bool settle_after_load_or_new_ped(EntityHandle ped, uint32_t model, bool loading);
 uint32_t looks_put_on_the_player(); // kept_styles_look_loss.cpp: by the game or another mod, since the start
 void forget_worn_garments_of_the_load_before();
-bool is_npc_grill(uint32_t kit);
+bool is_npc_piercing_or_grill(uint32_t kit);
 void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading);
 bool dress_for_awaited_kits(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);

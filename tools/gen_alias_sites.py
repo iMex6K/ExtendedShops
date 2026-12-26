@@ -44,6 +44,8 @@ EXTRA = {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "MISC::_GET_KIT_PROPERTY_VALUES
          "HUD::_CREATE_LOCALIZED_TEXT", "UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED",
          # the game's calls that end a script camera: the nail salon's feet camera (kept_styles_toenail_camera.cpp)
          "CAMERA::RENDER_SCRIPT_CAMS", "CAMERA::SET_CAM_ACTIVE", "CAMERA::DESTROY_CAM",
+         # a script takes a kit out of a look: the mod's own kit drawn in its place has to go too
+         "MISC::_REMOVE_OUTFIT_COLLECTION_ITEM",
          # the studio asks it for "Applied": a style drawn from its per-character copy is worn under the copy's kit
          "PED::IS_META_PED_USING_COMPONENT"}
 WANT = re.compile(r"^(ITEMDATABASE|INVENTORY|UNLOCK)::")
