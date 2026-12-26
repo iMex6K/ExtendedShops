@@ -9,6 +9,13 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Updates and Setup
+
+- <details><summary>Needs VISE 0.9.8 or newer</summary>
+  <sub><i>The Setup installs or updates it. With an older VISE the mod still starts but asks at every start to
+  update.</i></sub>
+  </details>
+
 ### Bug Fixes
 
 - **Shops**
