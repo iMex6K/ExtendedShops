@@ -1659,26 +1659,38 @@ void the_kits_of_a_worn_makeup_are_not_booked_from_a_look()
     const auto is_own = [](uint32_t kit, uint32_t game) { return kit == (game ^ 0x7F4A7C15u); };
     const std::vector<extshops::GameItemKits> items = {{kMakeup, {kSkin, kBrows, kLashes, kLips}, false}};
     const auto on_jason =
-        extshops::plan_look_booking({kHair, kSkin, kJasonsBrows, kJasonsLashes, kLips}, items, is_own);
+        extshops::plan_look_booking({kHair, kSkin, kJasonsBrows, kJasonsLashes, kLips}, items, {}, is_own);
     CHECK(on_jason.renamed.size() == 2 && on_jason.renamed[0].index == 2 && on_jason.renamed[0].kit == kBrows &&
           on_jason.renamed[1].index == 3 && on_jason.renamed[1].kit == kLashes);
-    const auto on_lucia = extshops::plan_look_booking({kSkin, kBrows, kLashes, kLips, kHair}, items, is_own);
+    const auto on_lucia = extshops::plan_look_booking({kSkin, kBrows, kLashes, kLips, kHair}, items, {}, is_own);
     CHECK(on_lucia.renamed.empty() && on_lucia.no_items.size() == 4);
     CHECK(std::count(on_lucia.no_items.begin(), on_lucia.no_items.end(), kLashes) == 1);
     CHECK(std::count(on_lucia.no_items.begin(), on_lucia.no_items.end(), kHair) == 0);
     // the make-up is off, the NPC lashes and brows are worn for themselves: they stay items
-    const auto alone = extshops::plan_look_booking({kJasonsBrows, kJasonsLashes, kHair}, items, is_own);
+    const auto alone = extshops::plan_look_booking({kJasonsBrows, kJasonsLashes, kHair}, items, {}, is_own);
     CHECK(alone.renamed.empty() && alone.no_items.empty());
-    CHECK(extshops::plan_look_booking({kHair}, {{kHair, {}, true}}, is_own).no_items.empty());
-    CHECK(
-        extshops::plan_look_booking({kHair}, {{kHair, {kHair}, true}}, is_own).no_items.empty()); // an item of its own
+    CHECK(extshops::plan_look_booking({kHair}, {{kHair, {}, true}}, {}, is_own).no_items.empty());
+    CHECK(extshops::plan_look_booking({kHair}, {{kHair, {kHair}, true}}, {}, is_own)
+              .no_items.empty()); // an item of its own
     // Lucia buys EA0CE93C over 84529DC9 (13:05:15.120): the look in between holds only the brows of the one just bought
     const std::vector<extshops::GameItemKits> just_bought = {{kMakeup, {kSkin, kBrows, kLashes, kLips}, true}};
-    const auto between = extshops::plan_look_booking({kBrows, kLips, kHair}, just_bought, is_own);
+    const auto between = extshops::plan_look_booking({kBrows, kLips, kHair}, just_bought, {}, is_own);
     CHECK(between.renamed.empty());
     CHECK(std::count(between.no_items.begin(), between.no_items.end(), kBrows) == 1);
     CHECK(std::count(between.no_items.begin(), between.no_items.end(), kHair) == 0);
-    CHECK(extshops::plan_look_booking({kBrows, kLips, kHair}, items, is_own).no_items.empty()); // owned, not worn
+    CHECK(extshops::plan_look_booking({kBrows, kLips, kHair}, items, {}, is_own).no_items.empty()); // owned, not worn
+    // Two NPC piercings on Jason (2026-12-26 07:38:42): the one drawn by an own kit lost its worn mark, the other kept it
+    constexpr uint32_t kFittedPiercing = 0xAAEE7116u, kItsOwnKit = 0xD5A40D03u, kPiercing = 0xBF4F47CEu;
+    const auto piercings =
+        extshops::plan_look_booking({kPiercing, kHair, kItsOwnKit}, {}, {kHair, kFittedPiercing, kPiercing}, is_own);
+    CHECK(piercings.renamed.size() == 1 && piercings.renamed[0].index == 2 &&
+          piercings.renamed[0].kit == kFittedPiercing);
+    CHECK(piercings.no_items.empty());
+    // not owned (a preview): under its game name the booking would put it into the inventory
+    CHECK(extshops::plan_look_booking({kPiercing, kItsOwnKit}, {}, {kPiercing}, is_own).renamed.empty());
+    // a kit both the make-up and an NPC style of the lead account for is named once
+    CHECK(extshops::plan_look_booking({kHair, kSkin, kJasonsBrows, kJasonsLashes, kLips}, items, {kBrows}, is_own)
+              .renamed.size() == 2);
 
     // A load asks before the inventory can name the worn make-up: every one's kits count, none is cut off
     const std::vector<uint32_t> all = extshops::npc_styles_in_game_items();

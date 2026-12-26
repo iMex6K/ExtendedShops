@@ -11,6 +11,8 @@
 #include "game/hook_code.hpp"
 #include "game/log.hpp"
 #include "generated/shop_item_kinds.hpp"
+#include "shop/npc_garments.hpp"
+#include "shop/virtual_items.hpp"
 #include <windows.h>
 
 #include <algorithm>
@@ -71,8 +73,11 @@ std::string hex(uint32_t value)
     return text;
 }
 
-bool is_makeup_or_beard(uint32_t item)
+// Make-ups and beards of the game, every NPC style and NPC garment
+bool is_watched(uint32_t item)
 {
+    if (is_virtual_item(item) || is_npc_garment(item))
+        return true;
     const auto* kind = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), item,
                                         [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
     return kind != std::end(kShopItemKinds) && kind->item == item &&
@@ -106,7 +111,7 @@ std::string missing_kits_text(uint32_t item, const uint32_t* kits, size_t kit_co
     return std::to_string(count) + " kits, missing in the look:" + (text.empty() ? " none" : text);
 }
 
-// Each make-up and beard item of the inventory: slot, its kits, its mark
+// Each watched item of the inventory: slot, its kits, its mark
 std::string items_text(uintptr_t inventory, const uint32_t* kits, size_t kit_count)
 {
     const auto list = value_at<uintptr_t>(inventory + 0x70 + value_at<uint8_t>(g_base + kInventoryPlaceRva) * 8u);
@@ -117,7 +122,7 @@ std::string items_text(uintptr_t inventory, const uint32_t* kits, size_t kit_cou
         const auto item = value_at<uintptr_t>(items + i * 8);
         const auto definition = item ? value_at<uintptr_t>(item + 0x38) : 0;
         const uint32_t key = definition ? value_at<uint32_t>(definition + 8) : 0;
-        if (!is_makeup_or_beard(key))
+        if (!is_watched(key))
             continue;
         text += " " + hex(key) + " (slot " + hex(value_at<uint32_t>(item + 0x40)) + ", " +
                 missing_kits_text(key, kits, kit_count) +
@@ -147,7 +152,7 @@ void* detour_book_look(void* out, void* ped, uint32_t flags, const SlotList* slo
         uint32_t kits[kMostKits] = {};
         const size_t count = kits_of_look(look, kits);
         std::string text = "a look is booked, flags " + hex(flags) + ", slots" + slots_text(slots) +
-                           "; make-up and beard items:" + items_text(inventory, kits, count) + "; kits of the look:";
+                           "; watched items:" + items_text(inventory, kits, count) + "; kits of the look:";
         for (size_t i = 0; i < count; ++i)
             text += " " + hex(kits[i]);
         write_line(text);
@@ -160,7 +165,7 @@ bool detour_ask_mark(void* inventory, const void* request, uint8_t flag)
     const GameCallMark mark("dev hook", "detour_ask_mark");
     const auto at = reinterpret_cast<uintptr_t>(request);
     const uint32_t item = value_at<uint32_t>(at + 0x30);
-    if (is_makeup_or_beard(item)) {
+    if (is_watched(item)) {
         const auto caller = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_base);
         write_line(hex(item) + (value_at<uint8_t>(at + 0x34) ? " asked to be worn" : " asked to be NOT worn") + " by " +
                    hex(caller) + ", reason " + hex(value_at<uint32_t>(at + 0x10)));

@@ -76,9 +76,10 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
   wear, only while the kit is in the store and under the lock. Nothing is given back during a session.
 - Of five worn NPC garments a load brought back two or three (issue 839, logs of 1.3.0). The mod remembered the one put
   on last; the others came back only where the inventory still marked them worn, and an older pair of boots that had
-  kept its mark came back instead of the ones worn. The game filled the rest with clothes of its own. When it takes the
-  marks off is not known: `kept_styles_worn_look.cpp` writes the moment to `styles.log` ("lost its worn mark"). Since
-  then the save holds the whole look (`styles/worn_look.hpp`).
+  kept its mark came back instead of the ones worn. The game filled the rest with clothes of its own. The
+  marks go with the look: the booking (below) takes the mark of every garment the look it reads does not hold, and a
+  garment whose kit is not there yet is left out of the look. Since then the save holds the whole look
+  (`styles/worn_look.hpp`).
 - The game saves 1 to 2 s after the wardrobe closes (2026-12-24, dev.4311). Taking a garment off or putting an outfit on
   there takes the worn marks off at once, before the lead is dressed anew, so the marks count for the save. A game
   start dropped three of five marks without a line in the log.
@@ -253,9 +254,16 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   took one of them out in place of the make-up it replaced).
   The game's own make-up cannot be bought again on its tile right after its remove: the press does nothing until another
   tile was looked at (seen before as the game's own way, again on 2026-12-26 13:05:18).
-  A dressing from a look can also take a beard's worn mark without another item getting it (Lucia after a night's sleep,
-  2026-12-25): the beard is on, its tile reads as not worn. `mark_worn_beard_again` asks for the mark where the mod looks
-  at the lead after such an event, three times a session at most for each beard.
+  The same goes for everything the lead wears through an own kit of the mod (a copy fitted to the body), read in the
+  code on 2026-12-26. First pass (`027C68DF` to `027C6ADE`): each worn item loses its mark unless a kit of the look has the
+  name at +0x28 of the item's definition. Left out are the slots 1E13E02C (tattoos), 68146FBF (hair), C428C925 (its
+  colour), D1845892 (make-up), 1EEEB258 (beards), 20F5CBCB, 57C0879C, 104DDB0A, 9FD13851, A2539C60; so it hits clothing,
+  piercings and grills. Second pass: each kit of the look is asked for the item of its name, and an owned one is marked
+  worn. An own kit's name fits in neither. Jason's piercing `AAEE7116` (own kit `D5A40D03`) was on him without a mark while
+  `BF4F47CE`, without a copy, had one (07:38:42); a grill lost its mark 150 ms after the purchase, and Lucia's beard
+  `34AF6B37` after a night's sleep. The booking reads the own kits of all items the lead owns under the game's names now
+  (`plan_look_booking`), so the game marks them itself and nothing asks for marks afterwards. `STYL-W23` tells of a style
+  worn without its mark. Clothing has own kits only while a lead plays as a character of the big body.
   Five make-ups name Lucia's face set (`2E50B2E8 776B20B8 5305781B 72C83830`) for either lead. In Jason's shop look they
   took the place of his `025F155A` and `5D08BCE5`; `keep_own_face_with_game_makeup` puts his back.
   The shops leave such an NPC style out (`game_item_of_kit`, `shop/style_copies.cpp`); all shop

@@ -64,6 +64,7 @@ bool is_hidden_kit_of_worn_game_item(uint32_t key)
 }
 
 BookingPlan plan_look_booking(const std::vector<uint32_t>& look, const std::vector<GameItemKits>& items,
+                              const std::vector<uint32_t>& owned,
                               bool (*is_own_kit_of)(uint32_t kit, uint32_t game_kit))
 {
     BookingPlan plan;
@@ -85,6 +86,14 @@ BookingPlan plan_look_booking(const std::vector<uint32_t>& look, const std::vect
             continue;
         std::copy_if(item.kits.begin(), item.kits.end(), std::back_inserter(plan.no_items),
                      [&](uint32_t kit) { return kit != item.item; });
+    }
+    for (size_t i = 0; i < look.size(); ++i) {
+        if (std::any_of(plan.renamed.begin(), plan.renamed.end(), [i](const RenamedKit& r) { return r.index == i; }))
+            continue;
+        const auto kit = std::find_if(owned.begin(), owned.end(),
+                                      [&](uint32_t game_kit) { return is_own_kit_of(look[i], game_kit); });
+        if (kit != owned.end())
+            plan.renamed.push_back({i, *kit});
     }
     return plan;
 }

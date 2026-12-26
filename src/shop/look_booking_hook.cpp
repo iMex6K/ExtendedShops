@@ -68,6 +68,7 @@ constexpr uint32_t kInventoryPlaceRva = 0x0A945284u; // byte: which of an invent
 constexpr uint32_t kItemKitsRva = 0x03E479A0u;       // (store, item) -> its record with the kits it puts on
 constexpr uint32_t kKitLookupRva = 0x00065FB0u;      // (store, kit) -> the kit's record
 constexpr uint32_t kMakeupSlot = 0xD1845892u, kBeardSlot = 0x1EEEB258u;
+constexpr uint32_t kDefinitionKit = 0x28; // in an item's definition: the kit it is worn by, compared at 027C69EF
 constexpr size_t kMostKits = 128, kMostItems = 4096, kMostItemKits = 64;
 constexpr size_t kKitsAPage = 3, kKitCount = 0x160, kPages = 0x168, kKitHash = 0x50, kKitRecordSize = 0x58;
 
@@ -126,9 +127,14 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
     return kits;
 }
 
-std::vector<GameItemKits> makeups_and_beards_of(uint32_t index)
+struct OwnedItems {
+    std::vector<GameItemKits> makeups_and_beards; // of the game: several kits each
+    std::vector<uint32_t> kits;                   // the kit of each other item
+};
+
+OwnedItems items_of(uint32_t index)
 {
-    std::vector<GameItemKits> found;
+    OwnedItems found;
     const auto inventory = reinterpret_cast<uintptr_t (*)(uint32_t)>(g_base + kInventoryOfPedRva)(index);
     const uintptr_t place = value_at<uint8_t>(g_base + kInventoryPlaceRva);
     const auto list = inventory ? value_at<uintptr_t>(inventory + 0x70 + place * 8) : 0;
@@ -136,13 +142,17 @@ std::vector<GameItemKits> makeups_and_beards_of(uint32_t index)
     const size_t count = list ? std::min<size_t>(value_at<uint16_t>(list + 0x10), kMostItems) : 0;
     for (size_t i = 0; i < count; ++i) {
         const auto item = value_at<uintptr_t>(items + i * 8);
-        const uint32_t slot = item ? value_at<uint32_t>(item + 0x40) : 0;
-        if (slot != kMakeupSlot && slot != kBeardSlot)
-            continue;
-        const auto definition = value_at<uintptr_t>(item + 0x38);
+        const auto definition = item ? value_at<uintptr_t>(item + 0x38) : 0;
         const uint32_t key = definition ? value_at<uint32_t>(definition + 8) : 0;
-        if (std::vector<uint32_t> kits = key ? kits_of_item(key) : std::vector<uint32_t>{}; !kits.empty())
-            found.push_back({key, std::move(kits), (value_at<uint8_t>(item + 0x44) & 1) != 0});
+        if (!key)
+            continue;
+        const auto slot = value_at<uint32_t>(item + 0x40);
+        if (std::vector<uint32_t> kits =
+                slot == kMakeupSlot || slot == kBeardSlot ? kits_of_item(key) : std::vector<uint32_t>{};
+            !kits.empty())
+            found.makeups_and_beards.push_back({key, std::move(kits), (value_at<uint8_t>(item + 0x44) & 1) != 0});
+        else if (const auto kit = value_at<uint32_t>(definition + kDefinitionKit))
+            found.kits.push_back(kit);
     }
     return found;
 }
@@ -189,13 +199,11 @@ void* look_to_book(uint32_t index)
     const size_t count = look ? value_at<uint32_t>(look + kKitCount) : 0;
     if (!count || count > kMostKits || !read_entries(look, count, t_look.entries))
         return reinterpret_cast<void*>(look);
-    const std::vector<GameItemKits> items = makeups_and_beards_of(index);
-    if (items.empty())
-        return reinterpret_cast<void*>(look);
+    const OwnedItems owned = items_of(index);
     std::vector<uint32_t> kits(count);
     std::transform(t_look.entries, t_look.entries + count, kits.begin(),
                    [](const LookEntry& e) { return e.kit ? value_at<uint32_t>(e.kit + kKitHash) : 0; });
-    const BookingPlan plan = plan_look_booking(kits, items, &copies_is_own_kit_of);
+    const BookingPlan plan = plan_look_booking(kits, owned.makeups_and_beards, owned.kits, &copies_is_own_kit_of);
     t_no_items = plan.no_items;
     if (plan.renamed.empty())
         return reinterpret_cast<void*>(look);
