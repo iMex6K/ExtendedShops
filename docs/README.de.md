@@ -215,8 +215,6 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.
-- **Manche Make-ups des Spiels gehen nur zum Teil ab.** Das betrifft Make-ups mit eigenen Brauen oder Wimpern. Die
-  Kachel kann sie als nicht angewendet zeigen. Nimm so ein Make-up beim Friseur mit "Remove Mod Make-up" ab.
 - **Ohrpiercings gehen ab, solange eine Maske die Ohren bedeckt.** Das Spiel zeigt nie beides. NPC-Piercing-Sets und
   Piercings am Ohrläppchen kommen zurück, wenn du die Maske abnimmst.
 - **Einige der neuen NPC-Tattoos zeigen nichts.** Nicht alle der 1.000 neuen Tattoos wurden im Spiel geprüft. Bitte
