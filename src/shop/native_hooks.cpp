@@ -7,6 +7,7 @@
 // The hooks on the shop natives and on engine functions: the unlock answers, the purchase checks, the item lookups,
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
+#include "dev/look_trail.hpp"
 #include "dev/worn_mark_watch.hpp"
 #include "shop/item_lookup_stub.hpp"
 #include "shop/look_booking.hpp"
@@ -807,8 +808,10 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wide_trace && g_log)
         install_wide_trace(image_base, g_log, r.details);
-    if (developer())
+    if (developer()) {
         install_worn_mark_watch(image_base, r.details);
+        install_look_trail(image_base, r.details);
+    }
     hook_count_seal(); // developer=1: the start watch's counting stubs become code before the hooks are enabled
     const MH_STATUS applied = MH_ApplyQueued();
     if (applied != MH_OK) {

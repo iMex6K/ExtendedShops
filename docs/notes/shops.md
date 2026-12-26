@@ -286,6 +286,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   brought the beard of a bought remove tile back into the preview. dev.4269 leaves the list alone and puts the corrected
   look on the same ped again once it wears a kit that had left the look (`kept_styles_corrected_look.cpp`); the bought
   variant is booked and worn a moment after the purchase (`kept_styles_bought_variant.cpp`).
+- In a tattoo studio the 4th argument is no list of the look's kits (2026-12-26, 11 calls read): the object is a small
+  table, data pointer at +0x10, one entry in use (u16 at +0x18), its size at +0x1A, the entry's place at +0x34; the data
+  begins with one bit per place. Neither the hair nor the tile's style stands in it.
 - A tab's first tile can go on the shop's ped without its own kit while its neighbours' looks hold theirs (fit log of
   2026-12-23: every neighbour's kit object was asked for, the tile's own only at the second visit): a bald preview. Which
   step of the shop loses it is not known. The ped is read 400 ms after each look the shop puts on it, and the focused
