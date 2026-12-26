@@ -308,7 +308,8 @@ std::vector<uint32_t> worn_look_of(uint32_t model);
 std::vector<uint32_t> look_before_of(uint32_t model); // KeptLists::look_before
 // Right after a load: the save holds what the lead wore, and `kit` is not among it.
 bool save_knows_garment_as_off(uint32_t model, uint32_t kit);
-void worn_look_picked(uint32_t model, uint32_t kit); // put on at a rack
+void worn_look_picked(uint32_t model, uint32_t kit);            // put on at a rack
+void worn_look_picked_after_load(uint32_t model, uint32_t kit); // in the wheel, before the dressing after the load
 void worn_look_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
 void worn_look_brought_by_save(bool brought); // whether the save just loaded holds what its leads wear
 void worn_look_load_begins();                 // every look round of a loading screen

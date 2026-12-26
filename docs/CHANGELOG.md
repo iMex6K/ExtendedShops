@@ -34,7 +34,6 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     <sub><i>Since 1.3.2 a mask worn once, also one from a mission, went on again with every hat, pair of glasses or
     outfit.</i></sub>
     </details>
-  - Fixed an NPC mask being off after loading a game
   - Fixed NPC masks, hats and glasses that did not stay on when picked in the item wheel soon after a start
   - Fixed glasses, hats and masks taken off in the item wheel being on again after loading a game
   - Fixed NPC shoes and other pieces missing from the day clothes after a night in sleepwear and a restart

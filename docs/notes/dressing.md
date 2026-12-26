@@ -547,7 +547,8 @@ because the other brings its kits, and those kits stay when it is taken off (`of
   on over it. The pick goes into the save's look now.
 - A garment whose kit is not in the kit store is left off without a word, and its worn mark goes. So the outfits of the
   NPC masks, hats and glasses the leads own are held from the load on (`kept_styles_picked_garments.cpp`).
-- Sleeping and loading take masks off, the game's own too.
+- Sleeping and loading take masks off, the game's own too. So the mask of a save is not put back after a load
+  (`without_masks_but`): the mod had it on for 8 s then (2026-12-26). One pressed since the load stays.
 
 ## The night in sleepwear (2026-12-26)
 
