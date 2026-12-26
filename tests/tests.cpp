@@ -82,6 +82,7 @@
 #include "fit/list_line.hpp"
 #include "styles/garment_search.hpp"
 #include "styles/outfit_record.hpp"
+#include "styles/load_settle.hpp"
 #include "styles/look_over_ped.hpp"
 #include "styles/worn_look.hpp"
 #include "generated/play_as_people.hpp"
@@ -3484,6 +3485,19 @@ void only_the_mods_shops_get_the_grid()
 }
 
 // The barber's look names no clothes: they stay on the ped (Jason without his shirt, 2026-12-26)
+// A load on 2026-12-26 16:33: the hairstyle came 4.6 s after the lead was there, the game had dressed them 31 s before
+void the_lead_is_dressed_as_the_loading_screen_goes()
+{
+    extshops::LoadSettle settle;
+    double waited = -1.0;
+    CHECK(settle.step(true, true, waited));                                        // loading, no player yet
+    CHECK(settle.step(false, true, waited) && waited == extshops::kSettleSeconds); // the first round with the lead
+    CHECK(!settle.step(false, false, waited));
+    CHECK(settle.step(false, true, waited) && waited == 0.0); // a new ped later, without a screen: the game dresses it
+    CHECK(settle.step(true, false, waited) && settle.step(false, true, waited)); // the ped is gone as the screen goes
+    CHECK(settle.step(false, true, waited) && waited == extshops::kSettleSeconds);
+}
+
 void a_shops_look_leaves_the_clothes_on()
 {
     constexpr uint64_t kTag = 0x44E21C90ull << 32;
@@ -3502,6 +3516,7 @@ void a_shops_look_leaves_the_clothes_on()
 
 int main()
 {
+    the_lead_is_dressed_as_the_loading_screen_goes();
     a_shops_look_leaves_the_clothes_on();
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();

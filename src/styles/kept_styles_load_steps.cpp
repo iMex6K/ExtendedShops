@@ -135,7 +135,8 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
 
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
 {
-    if (loading || !ped.valid() || !(ped == g_last_ped)) {
+    static LoadSettle settle;
+    if (double waited = 0.0; settle.step(loading, !ped.valid() || !(ped == g_last_ped), waited)) {
         if (loading) {
             drop_garment_mark_before_load();
             worn_look_load_begins();
@@ -154,7 +155,7 @@ bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
         if (g_options.redress_after_load) {
             g_after_load = true;
             g_state = Dress::Settling;
-            g_waited = 0.0;
+            g_waited = waited;
         }
         return true;
     }
