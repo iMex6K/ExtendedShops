@@ -34,8 +34,6 @@ public:
             stage_ = Stage::None;
         return stage_ != Stage::None;
     }
-    // The last look was the one filled with what is worn: what the press put on may be missing in it.
-    bool is_filled_look() const { return stage_ == Stage::Filled; }
     bool is_done() const { return stage_ == Stage::Done; }
 
 private:

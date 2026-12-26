@@ -523,7 +523,7 @@ bool is_mask(uint32_t kit) { return kind_starts_with(garment_kind(kit), {"mask",
 
 bool is_wheel_garment(uint32_t kit)
 {
-    return kind_starts_with(garment_kind(kit), {"mask", "wrap", "hat", "bandana", "shades"});
+    return kind_starts_with(garment_kind(kit), {"mask", "wrap", "hat", "bandana", "shades", "specs"});
 }
 
 namespace {

@@ -536,7 +536,21 @@ because the other brings its kits, and those kits stay when it is taken off (`of
 - Putting a mask, hat or glasses on there: `_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED` with a look that names the item,
   `_ADD_INVENTORY_ITEM_TO_PED`, a second look filled with what is worn (it names nothing), the second native again, all
   within 0.2 s. Taking it off: one `_ADD_INVENTORY_ITEM_TO_PED`, no look that names it.
-- The second look holds some masks (`C961C1DE`, `779092FE`), others not (`2C561AB7`).
+- Taking off: 0.06 to 0.25 s before that `_ADD_INVENTORY_ITEM_TO_PED` the game works an inventory transaction off that
+  puts nothing in ("purchase applied, but the game's put-in record was not seen"). The two
+  `_ADD_INVENTORY_ITEM_TO_PED` right after a load have none, so the pair tells a take-off from the game's own dressing.
+- The first look holds the item first and the worn piercings after it. A mask of the kind `wrapbalaclava`
+  (`2C561AB7`) is left off then, one of `maskstactical` (`C961C1DE`, `779092FE`) goes on. A second look without the
+  mask is the result of that, not its cause (it was taken for the cause until 1.3.3-dev.4327).
+- A press in the first 15 s after a load comes before the mod's dressing, which put the old mask or glasses of the save
+  on over it. The pick goes into the save's look now.
 - A garment whose kit is not in the kit store is left off without a word, and its worn mark goes. So the outfits of the
   NPC masks, hats and glasses the leads own are held from the load on (`kept_styles_picked_garments.cpp`).
 - Sleeping and loading take masks off, the game's own too.
+
+## The night in sleepwear (2026-12-26)
+
+The save made after putting sleepwear on in the wardrobe holds the sleepwear as the look, but the game dresses the lead in
+the day clothes again, at getting up and at a load. NPC clothing among them has no kit at the load and is left off:
+Jason stood there barefoot. `KeptLists::look_before` holds the last look with NPC clothing that was replaced whole; when
+the lead stands in it after a load, it is the look put back. Whether sleepwear is on stays the game's business.

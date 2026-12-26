@@ -2329,6 +2329,7 @@ void on_purchase_applied(bool ok)
         if (ok) {
             log("purchase applied, but the game's put-in record was not seen: nothing booked by the mod here");
             note_press_without_record(looked_at);
+            kept_styles_parts::note_item_taken_off();
         }
         return;
     }
