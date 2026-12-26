@@ -102,6 +102,9 @@
 
 using namespace extshops;
 
+// The game is asked for it (game_calls.cpp needs the game)
+bool extshops::is_active_outfit(uint32_t, uint32_t) { return false; }
+
 namespace {
 
 std::wstring temp_folder()
@@ -3143,6 +3146,8 @@ void a_saved_outfit_is_checked_without_the_mods_kits()
     // Their NPC garments are remembered once, for their kits
     const std::vector<uint64_t> with_garments = script_list({0x35354747u, 0x22A087EEu, 0x35354747u, 0u});
     uint64_t listed_ms = 0;
+    // the outfit worn now (issue 913): passed over the same way, but none of the saved ones
+    CHECK(saved_outfit_listed(with_garments.data(), nullptr, false) == 3 && asks(0x35354747u));
     CHECK(garments_of_saved_outfits().empty() && saved_outfit_listed(with_garments.data()) == 3);
     CHECK((garments_of_saved_outfits(&listed_ms) == std::vector<uint32_t>{0x35354747u, 0x22A087EEu}) && listed_ms);
 }

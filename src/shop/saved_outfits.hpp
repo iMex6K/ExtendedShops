@@ -11,6 +11,9 @@
 // save makes that final. An entry that is no item is passed over. The mod gives NPC kits item records, so a kit the
 // game used to pass over (the leads' own brows, the kit inside a game beard, a kit another mod put on) emptied the
 // outfit (issue 829, 2026-12-24). In this one check the mod's kits are no items, as without the mod.
+//
+// The same check runs over the outfit worn now before the wardrobe offers to save it: a kit of the mod in it, such as
+// what the game puts on under a skirt, locked "Current Outfit" with "You don't own all clothes" (issue 913, 2026-12-26).
 #pragma once
 
 #include "game/game_calls.hpp"
@@ -50,8 +53,9 @@ struct ListedOutfit {
 };
 std::vector<ListedOutfit> take_listed_outfits();
 // A saved outfit was listed on this thread and its check may follow: `list` is the array object the game
-// handed the script (`count` gets its length). Returns how many entries are the mod's kits, -1 when it cannot be read.
-int saved_outfit_listed(const void* list, uint32_t* count = nullptr);
+// handed the script (`count` gets its length); `saved` is false for the outfit worn now, whose garments are not
+// remembered as those of a saved one. Returns how many entries are the mod's kits, -1 when it cannot be read.
+int saved_outfit_listed(const void* list, uint32_t* count = nullptr, bool saved = true);
 // The next item native on this thread: true when it is the check asking whether one of those entries is an item, once
 // per entry. Listing an outfit is not enough, the wardrobe also lists it to compare it with what is worn: only when the
 // very next item native asks about the first entry has the check begun. Else an owned NPC shirt that is also in a saved

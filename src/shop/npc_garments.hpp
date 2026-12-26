@@ -120,6 +120,7 @@ bool is_crop_top(uint32_t kit);
 
 // A mask, balaclava, bandana for the face or neck gaiter (the game's or an NPC's)
 bool is_mask(uint32_t kit);
+bool is_wheel_garment(uint32_t kit); // what the item wheel offers: a mask, headgear, glasses
 
 // A real jacket (the game's or an NPC's), not one of the bags, straps or armour that hang on the jacket racks too
 bool is_jacket(uint32_t kit);

@@ -340,6 +340,10 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   `UNLOCK_IS_VISIBLE` says no. `shop/saved_outfits.cpp` answers the check for the mod's kits as the game does without the
   mod. Seen in the game with `npc_clothing=0` (2026-12-24): dev.4311, which could not read the list, had an outfit with
   an NPC piece emptied at the first opening; with dev.4312 all four stayed, also after a restart and a save and load.
+- The page that offers to save the current outfit (func_6BA60D) runs the same func_606EBD over the active outfit
+  (`_GET_ACTIVE_PERSCHAR_OUTFIT_HASH(character, 1)`): one entry that is an item and not owned locks it with "You don't
+  own all clothes". With the mod every skirt of Lucia's did (issue 913, 1.3.2): a kit in her look the game passes over is
+  an item there. The mod's kits are passed over in this check too.
 - A saved outfit holds clothing only: wearing one left a removed NPC beard off (1.3.1-dev.4311, 2026-12-24).
 - `_GET_ELEMENTS_OF_OUTFIT` hands out an array object, not a plain count and cells (dev.4311 could not read it that way).
   It is laid out as the one of `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT` (count +8, entry size +0x10, entries from +0x28).

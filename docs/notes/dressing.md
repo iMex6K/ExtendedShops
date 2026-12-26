@@ -530,3 +530,13 @@ holds is read with `entries_of_look`; an entry goes back in as it was with `inse
 Two make-ups of the game can share kits (`84AC4B78` with `EA0CE93C` and `84529DC9`). One taken off long ago is not on
 because the other brings its kits, and those kits stay when it is taken off (`off_styles_worn`,
 `kits_of_worn_game_items`); taken off, the game dropped the worn mark of the make-up that is on.
+
+## The item wheel (2026-12-26, 1.3.3-dev.4324)
+
+- Putting a mask, hat or glasses on there: `_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED` with a look that names the item,
+  `_ADD_INVENTORY_ITEM_TO_PED`, a second look filled with what is worn (it names nothing), the second native again, all
+  within 0.2 s. Taking it off: one `_ADD_INVENTORY_ITEM_TO_PED`, no look that names it.
+- The second look holds some masks (`C961C1DE`, `779092FE`), others not (`2C561AB7`).
+- A garment whose kit is not in the kit store is left off without a word, and its worn mark goes. So the outfits of the
+  NPC masks, hats and glasses the leads own are held from the load on (`kept_styles_picked_garments.cpp`).
+- Sleeping and loading take masks off, the game's own too.

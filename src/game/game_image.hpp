@@ -43,4 +43,6 @@ bool write_game_memory(void* at, const void* src, size_t n);
 // `mov rcx, imm64`. This is how VISE itself verifies handlers.
 bool is_native_handler(uintptr_t handler, uint64_t native_hash);
 
+bool is_own_code(const void* address); // code of the mod's own module
+
 } // namespace extshops

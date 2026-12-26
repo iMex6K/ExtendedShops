@@ -1350,6 +1350,16 @@ uint32_t stored_outfit_in(uint32_t character, uint32_t outfit)
     return handle == 0xFFFFFFFFu ? 0 : handle;
 }
 
+bool is_active_outfit(uint32_t character, uint32_t outfit)
+{
+    uint64_t res[4];
+    for (const uint64_t way : {1, 0})
+        if (character && outfit && call_character(kActiveOutfit, {character, way}, res) &&
+            static_cast<uint32_t>(res[0]) == outfit)
+            return true;
+    return false;
+}
+
 bool elements_of_collection(uint32_t coll, const void*& list)
 {
     list = nullptr;
