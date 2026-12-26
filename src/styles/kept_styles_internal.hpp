@@ -333,6 +333,12 @@ bool insert_as_worn(uint32_t coll, uint32_t model, uint32_t kit);
 // What a look holds, as the game lists it (kit, its way of wearing in the high half). Empty: not readable.
 std::vector<uint64_t> entries_of_look(uint32_t coll);
 uint32_t kit_of_entry(uint64_t entry); // the game's kit, for one of the mod's own copies too
+// kept_styles_picked_garments.cpp: what the player picked in the item wheel has to be on afterwards.
+void note_picked_look(const char* native, uint32_t coll);      // a look, not the mod's, is put on the player
+uint32_t mask_just_picked(uint32_t model);                     // by the press whose looks are still coming, 0: none
+bool put_picked_garments_on(EntityHandle ped, uint32_t model); // every look round; true: a dressing began
+void picked_garments_hand_over(std::vector<uint64_t>& out);
+size_t picked_garments_take_over(const std::vector<uint64_t>& in);
 // kept_styles_masks.cpp: the game leaves one of the two off where a look holds a mask that covers the ears and a
 // piercing set or an ear lobe piercing: the one put in first.
 bool is_piercing(uint32_t kit);
@@ -340,10 +346,6 @@ bool is_piercing_under_masks(uint32_t kit);
 uint32_t worn_mask(const std::vector<uint32_t>& on); // 0 for none
 // `added_later`: the game puts the mask on right after this look, which does not hold it yet
 bool look_holds_a_mask(uint32_t coll, uint32_t model, const std::vector<uint32_t>& items, bool& added_later);
-// A mask picked in the item wheel before its kit was in the store goes on once it came. True: a dressing began.
-bool put_awaited_mask_on(EntityHandle ped, uint32_t model);
-void awaited_mask_hand_over(std::vector<uint64_t>& out);
-size_t awaited_mask_take_over(const std::vector<uint64_t>& in);
 // A mask the lead wears goes into the look `coll` again, behind the piercings just put in
 void put_worn_mask_in_last(uint32_t coll, uint32_t model, const std::vector<uint32_t>& on);
 // kept_styles_garments_off.cpp: a few seconds after a dressing `off` must be off, once `put_on` is on. `give_back`: what

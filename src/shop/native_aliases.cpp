@@ -1400,8 +1400,11 @@ bool is_own_code(const void* address)
         return;
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller))
         name_kit_as_the_game_does(c);
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller) && is_mask(low(c->args[1])))
-        before_mask_goes_in(low(c->args[0]), low(c->args[1]));
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller)) {
+        note_garment_named(low(c->args[0]), low(c->args[1]));
+        if (is_mask(low(c->args[1])))
+            before_mask_goes_in(low(c->args[0]), low(c->args[1]));
+    }
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));

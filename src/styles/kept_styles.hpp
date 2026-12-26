@@ -261,6 +261,8 @@ void on_player_look_call(const char* native, const uint64_t* args, int count, co
 // Another mod is about to put look `collection` on a ped (MISC::_FORCE_APPLY_OUTFIT_..., `args` as the native got
 // them, `by` its file name): when that is the player, the bought styles it leaves out go into its look where it left
 // their slot empty, before the game applies it (issue 309). Script thread.
+// The game or another mod names a garment for the look `coll` (from the insert hook).
+void note_garment_named(uint32_t coll, uint32_t kit);
 void before_other_mod_look(const uint64_t* args, int count, const char* by);
 // An item went into an outfit collection outside a style shop: what another mod chose for its look.
 void note_other_look_item(uint32_t collection, uint32_t item);
