@@ -17,6 +17,7 @@
 #include "dev/test_peds.hpp"
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
+#include "shop/saved_outfits.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
 #include "styles/worn_look.hpp"
@@ -618,6 +619,23 @@ void store_players_look(EntityHandle ped, uint32_t model)
         looks_written  ? "written"
         : looks_copied ? "could not be written"
                        : "could not be copied");
+    note_stored_looks(who, outfit, "written");
+}
+
+// Research (2026-12-26 16:04:52): lying down put the hairstyle of 80 minutes before on Jason and the bought one left the
+// inventory. Which of the character's stored outfits held the old one: the active, the bed's or the appearance.
+void note_stored_looks(uint32_t character, uint32_t outfit, const char* when)
+{
+    constexpr uint32_t kBedOutfit = 0x89DB5AECu;
+    if (!g_options.developer)
+        return;
+    const OwnOutfitCalls own;
+    for (const uint32_t slot : {outfit, kBedOutfit, kAppearanceOutfit}) {
+        std::vector<uint32_t> kits;
+        for (const uint64_t entry : entries_of_look(stored_outfit_in(character, slot)))
+            kits.push_back(static_cast<uint32_t>(entry));
+        log("dev: stored outfit %08X of character %08X, %s:%s", slot, character, when, keys_text(kits).c_str());
+    }
 }
 
 // Why the dressing that is running was started, for the player's message when it is done (nullptr: no

@@ -1782,10 +1782,8 @@ constexpr NativeSite kCopyToStoredSite{"MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHA
                                        0x03E83650u};
 Handler g_orig_copy_to_stored = nullptr;
 
-// The game's kit an own kit of playing as a character stands for, 0 for any other kit. Per-character copies of the
-// mod's styles (the two leads' bodies) stay as they are: their game kit is an NPC style, which leaves the save without
-// the mod anyway.
-uint32_t game_kit_for_save(uint32_t kit)
+// The game's kit an own kit of playing as a character stands for, 0 for any other kit.
+uint32_t game_kit_of_character(uint32_t kit)
 {
     const uint32_t game = copies_game_kit_of(kit);
     if (!game || game == kit)
@@ -1837,7 +1835,7 @@ void note_stored_kit_entry(EntityHandle player, uint32_t kit)
 std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll, uint32_t character)
 {
     std::vector<std::pair<uint32_t, uint32_t>> swapped;
-    if (!coll || (!g_has_aliases.load(std::memory_order_relaxed) && !g_lead_body.load(std::memory_order_relaxed)))
+    if (!coll)
         return swapped;
     if (const Lead lead = lead_of_character(character);
         lead != Lead::None && lead != lead_of_model(g_player_model.load(std::memory_order_relaxed))) {
@@ -1858,7 +1856,9 @@ std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll, uin
         return swapped;
     int refused = 0;
     for (uint32_t kit : kits)
-        if (const uint32_t game = game_kit_for_save(kit); game && remove_collection_item(coll, kit)) {
+        // The fitted copies of bought styles too: under its own name the piercing 08CD164A was no item in the worn outfit
+        // for the wardrobe's check (2026-12-26 16:05:01, 77876A5F)
+        if (const uint32_t game = copies_game_kit_of(kit); game && game != kit && remove_collection_item(coll, kit)) {
             note_stored_kit_entry(player, kit);
             const uint32_t tag = own_kit_tag(kit);
             if (insert_kit_with_tag(coll, game, tag))
@@ -1873,9 +1873,8 @@ std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll, uin
         return swapped;
     char line[200];
     std::snprintf(line, sizeof line,
-                  "copies: stored outfit from collection %08X: %zu own kits of playing as a character stored as the "
-                  "game's kits%s",
-                  coll, swapped.size(), refused ? " (some the collection did not take back)" : "");
+                  "copies: stored outfit from collection %08X: %zu own kits stored as the game's kits%s", coll,
+                  swapped.size(), refused ? " (some the collection did not take back)" : "");
     copies_log(line);
     return swapped;
 }
@@ -2095,7 +2094,7 @@ int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits])
     return n;
 }
 
-bool copies_kit_draws_character(uint32_t kit) { return copies_parts::game_kit_for_save(kit) != 0; }
+bool copies_kit_draws_character(uint32_t kit) { return copies_parts::game_kit_of_character(kit) != 0; }
 
 uint32_t copies_made_kit_original(uint32_t kit)
 {
