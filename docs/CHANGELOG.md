@@ -35,6 +35,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     outfit.</i></sub>
     </details>
   - Fixed an NPC mask being off after loading a game
+  - Fixed a crash shortly after the start with Wardrobe Studio installed
   - Fixed moments in which Jason or Lucia could stand there without clothes
   - Removed Nudist Crop Top 3, which was never visible
 

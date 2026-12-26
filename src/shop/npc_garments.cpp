@@ -7,6 +7,7 @@
 // ExtendedShops - NPC clothing on the clothing store racks (see npc_garments.hpp).
 #include "shop/npc_garments.hpp"
 
+#include "game/log.hpp"
 #include "game/other_mods.hpp"
 #include "game/safe_lock.hpp"
 #include "generated/garment_copies.hpp"
@@ -209,6 +210,32 @@ void set_garment_settings(const GarmentSettings& s)
 }
 
 bool npc_clothing_on() { return g_on.load(std::memory_order_relaxed) && !wardrobe_studio_loaded(); }
+
+// With Wardrobe Studio loaded garment after garment was named to the game right after the start, and each had its outfit
+// held for the session: 1181 in 25 s, then the game stopped (issue 908, 2026-12-25). Beside that mod the stores sell no
+// NPC clothing, and nobody picks that many pieces in a moment.
+bool is_garment_of_the_players(uint32_t kit)
+{
+    constexpr size_t kMostAtOnce = 10;
+    constexpr uint64_t kAtOnceMs = 3000;
+    if (!npc_clothing_on())
+        return false;
+    static SafeMutex mutex;
+    static std::unordered_map<uint32_t, uint64_t> lately; // garment -> when
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<SafeMutex> g(mutex);
+    std::erase_if(lately, [&](const auto& e) { return now - e.second > kAtOnceMs; });
+    if (lately.size() < kMostAtOnce || lately.count(kit)) {
+        lately[kit] = now;
+        return true;
+    }
+    for (auto& e : lately)
+        e.second = now; // for as long as they keep coming
+    static bool told = false;
+    if (!std::exchange(told, true))
+        log_info(LogArea::Shop, "many NPC garments are named at once, by another mod: their outfits are not held");
+    return false;
+}
 
 bool wardrobe_studio_loaded() { return other_mod_loaded(OtherMod::WardrobeStudio); }
 

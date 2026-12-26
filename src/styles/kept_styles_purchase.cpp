@@ -1074,7 +1074,9 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     if (kit && is_npc_garment(kit)) {
         // The racks preview without an outfit collection: a garment here is one the player wears (bought), whose
         // kit must stay for the session.
-        npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
+        const bool picked = is_garment_of_the_players(kit);
+        if (picked || npc_clothing_on())
+            npc_garment_holder_wanted(garment_holder_model(kit), kit, picked);
     }
     if (kit && is_virtual_item(kit) && !is_reset_item(kit)) {
         npc_outfit_wanted_first(kit); // the tile the player is on: before its neighbours
