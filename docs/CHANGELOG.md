@@ -48,6 +48,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
   - Fixed a worn make-up shown as not worn when an older one with the same parts had been taken off before
   - Fixed some 300 NPC styles, mostly tattoos, that only showed up after minutes
+  - <details><summary>Fixed the preview in the tattoo studio losing the bought piercing and the eyebrows after a purchase</summary>
+    <sub><i>Lucia or Jason also stood there in their own clothes when the piercings or head tattoos were opened.</i></sub>
+    </details>
   - Fixed bought styles made for the other character sometimes staying off until the next game start
 - **Mod Menu**
   - Fixed the pause menu staying open under the mod menu in Larp More Better

@@ -82,6 +82,7 @@
 #include "fit/list_line.hpp"
 #include "styles/garment_search.hpp"
 #include "styles/outfit_record.hpp"
+#include "styles/look_on_its_way.hpp"
 #include "styles/worn_look.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
@@ -1993,6 +1994,20 @@ void played_body_comes_from_the_lead_or_the_ped()
     CHECK(body_of_model(0x12345678u) == kNoBody && body_of_model(0, 1) == kNoBody);
 }
 
+// Nothing goes on a ped while a look the game handed to it still loads: it would take that look's place.
+void look_of_the_game_is_waited_for()
+{
+    LookOnItsWay look;
+    CHECK(!look.still_to_come({1, 2}, 100)); // the game handed none
+    look.begins({1, 2}, 1000);
+    CHECK(look.still_to_come({2, 1}, 1025));  // worn as before, whatever the order
+    CHECK(!look.still_to_come({1, 3}, 1200)); // it is on
+    CHECK(!look.still_to_come({1, 2}, 1201)); // and stays known as on
+    look.begins({1, 2}, 2000);
+    CHECK(look.still_to_come({1, 2}, 3500));
+    CHECK(!look.still_to_come({1, 2}, 3501)); // it changed nothing
+}
+
 // The converter window and the game read the same files: the state of a converter folder, the priority list after a
 // run and the time left of a run.
 void converter_folder_is_read_the_same_by_game_and_window()
@@ -3492,6 +3507,7 @@ int main()
     each_save_keeps_its_own_lists();
     all_worn_garments_come_back();
     look_backup_round_trip();
+    look_of_the_game_is_waited_for();
     converter_folder_is_read_the_same_by_game_and_window();
     fitting_switch_takes_over_the_kinds_of_an_older_ini();
     game_folder_is_found_from_a_picked_folder();
