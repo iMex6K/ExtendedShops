@@ -1370,6 +1370,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     g_dress_ped = ped;
     g_waited = 0.0;
     g_state = Dress::Loading;
+    note_worn_as_look_was_copied(ped);
     log("%s: %zu kept NPC styles put on for model %08X (%zu already on, %zu put on anew as the look is applied)",
         refresh ? "look loaded again" : "dressing again", put_on, model, worn, g_renew_now.size());
     // Which ones, in a line of their own (the log cuts long lines): a style put on again and again shows here.
@@ -1502,6 +1503,41 @@ void face_camera(const vise::Host& host, EntityHandle ped)
 }
 namespace kept_styles_parts {
 
+namespace {
+
+std::vector<uint32_t> g_worn_as_copied; // script thread
+
+// A look made from a copy of the ped takes off what the copy lacks. What the game put on the ped while that look was
+// loading goes off again then: seen on the studio's ped (2026-12-26 14:30:27), not yet on a lead. This line tells it.
+void tell_what_came_while_look_loaded()
+{
+    std::vector<uint32_t> on, parts;
+    if (g_worn_as_copied.empty() || !ped_worn_kits(g_dress_ped, on, parts))
+        return;
+    std::vector<uint32_t> in_look;
+    for (const uint64_t entry : entries_of_look(g_coll))
+        in_look.push_back(kit_of_entry(entry));
+    std::string came;
+    for (const uint32_t kit : on) {
+        if (is_among(g_worn_as_copied, kit) || is_among(in_look, kit) || is_among(g_renew_now, kit))
+            continue;
+        char text[12];
+        std::snprintf(text, sizeof text, " %08X", kit);
+        came += text;
+    }
+    if (!came.empty())
+        log("dressing: the game put on%s while the look %08X was loading, the look lacks it", came.c_str(), g_coll);
+}
+
+} // namespace
+
+void note_worn_as_look_was_copied(EntityHandle ped)
+{
+    std::vector<uint32_t> parts;
+    g_worn_as_copied.clear();
+    ped_worn_kits(ped, g_worn_as_copied, parts);
+}
+
 void poll_dressing(double dt)
 {
     g_waited += dt;
@@ -1510,6 +1546,7 @@ void poll_dressing(double dt)
         g_have_request = g_request.lo != 0 || g_request.hi != 0;
     }
     if (g_have_request && outfit_request_loaded(g_request)) {
+        tell_what_came_while_look_loaded();
         g_dressing = true;
         for (uint32_t kit : g_renew_now)
             take_style_off_ped(g_dress_ped, kit);
