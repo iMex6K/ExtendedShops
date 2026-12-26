@@ -35,7 +35,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     outfit.</i></sub>
     </details>
   - Fixed an NPC mask being off after loading a game
-  - Fixed an NPC mask going off again when it was the first one picked in the item wheel after a start
+  - Fixed NPC masks, hats and glasses that did not stay on when picked in the item wheel soon after a start
   - Fixed some NPC masks not going on while an ear piercing is worn
   - Fixed an NPC top bought earlier coming back after a start in place of the shirt worn since
   - Fixed a crash shortly after the start with Wardrobe Studio installed

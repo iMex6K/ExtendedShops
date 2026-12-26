@@ -350,6 +350,7 @@ void on_player_look_call(const char* native, const uint64_t* args, int count, co
     for (int i = 0; i + 1 < count; ++i)
         if (args[i] == lo && args[i + 1] == hi) {
             note_player_look_event(native, by);
+            kept_styles_parts::note_picked_look(native, static_cast<uint32_t>(args[0]));
             return;
         }
 }
