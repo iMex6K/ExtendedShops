@@ -592,7 +592,7 @@ void take_items_other_mods_put_on_rack(NativeCallContext* c, uint32_t type, uint
     }
 }
 
-// A clothing store's rack: the game's garments of the node, then the NPC garments of their kinds (npc_garments.hpp).
+// A clothing store's rack: the game's garments of the node, then the NPC garments of its like (npc_garments.hpp).
 // The store's stock list decides which of them this store sells. Made again when the game hands another list.
 void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
 {
@@ -642,7 +642,7 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
         std::vector<uint32_t> items(span->count);
         for (uint32_t i = 0; i < span->count; ++i)
             items[i] = span->entries[i].item;
-        std::vector<uint32_t> garments = garments_for_rack(type, items.data(), items.size());
+        std::vector<uint32_t> garments = garments_for_rack(type, node, items.data(), items.size());
         std::vector<SetEntry> list(span->entries, span->entries + span->count);
         list.reserve(list.size() + garments.size());
         const std::unordered_set<uint32_t> listed(items.begin(), items.end()); // wardrobe_shelves.cpp adds some too

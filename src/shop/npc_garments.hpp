@@ -8,7 +8,7 @@
 //
 // A clothing store's rack is a node of the store's shop tree (st_clothing_male / st_clothing_female), and the
 // store's stock list (an item source list) says which of the node's items this store sells. The garments NPCs wear
-// that no store sells (generated/npc_garments.hpp) go on every rack that holds game garments of their kind, for the
+// that no store sells (generated/npc_garments.hpp) go on the racks of their like (garment_racks.hpp), for the
 // lead of their body (mr1 Jason, fr1 Lucia); the stock list check decides which stores sell them: the stores of
 // their style (thrift, chain, brand ...), or every store (all_styles_everywhere,
 // but for the racks in own_range_tabs). Each garment's item records are
@@ -72,9 +72,10 @@ bool is_clothing_shop_type(uint32_t type);
 int clothing_shop_body(uint32_t type); // 1 the stores' racks for a female body, 2 for a male one, 0 no clothing store
 bool is_wardrobe_type(uint32_t type);  // a lead's wardrobe: its lists hold everything, it shows what is owned
 std::array<uint32_t, 2> wardrobe_types();
-// The NPC garments for a rack: those of the kinds of the rack's game items (`items`, `count`) and of the shop type's
-// body, in the order of the table. Empty when the rack holds no garment or the switch is off.
-std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count);
+// The NPC garments for a rack (its node in the shop type's tree): those that hang with its like, of the shop type's
+// body, in the order of the table. A rack the table does not know (another mod's, a game update's) gets those of the
+// kind most of its game items (`items`, `count`) have. Empty when the switch is off.
+std::vector<uint32_t> garments_for_rack(uint32_t type, uint32_t rack, const uint32_t* items, size_t count);
 // A garment no rack offers: another one shows its look, or the game cannot draw it.
 bool is_left_out_of_racks(uint32_t kit);
 // The garment to show in place of one left out (a copy, or a bare template that draws nothing itself), else 0. A copy of
@@ -86,7 +87,9 @@ int garment_sold_at(uint32_t kit, uint32_t list);
 
 // The same for the question the racks ask: `list` is a clothing shop type or a stock list, `place` the 150 m cell
 // of the store (the stores' style is not known from the shop type: in spread mode a share per place for now).
-int garment_sold_here(uint32_t kit, uint32_t list, uint32_t place);
+// `rack` is the rack that asks and `store` the stock list of its store (0: not known): of a store's racks only the best
+// one for the garment offers it.
+int garment_sold_here(uint32_t kit, uint32_t list, uint32_t place, uint32_t rack = 0, uint32_t store = 0);
 // Every NPC garment a store's stock list sells (empty for a list that is no clothing store's), in table order.
 std::vector<uint32_t> garments_sold_in(uint32_t list);
 // A garment the game's stores sell (developer diagnostics).

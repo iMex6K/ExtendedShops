@@ -18,7 +18,7 @@ Inputs:
   <runtime hashes data>  data/ of github.com/shyncf-source/gta6-runtime-hashes (Xbox build 1.0.2.1):
                          items/clothing.tsv, item_links/stock_items.tsv, item_links/stores.tsv
 usage: gen_npc_garments.py <npc_garments_all.tsv> <runtime hashes data folder> <out .hpp> [<docs folder>]
-With the docs folder, the tables of what hangs on which rack in which stores are written into docs/guide.md and
+With the docs folder (run gen_garment_racks.py in between, its table says what hangs where), the tables of what hangs on which rack in which stores are written into docs/guide.md and
 docs/guide.de.md too (between the npc-racks marks), so the guide and the wiki always match the build. The stores' names
 there are English (tools/store_names.tsv).
 """
@@ -91,8 +91,10 @@ def read_tsv(path):
 # Garment types no store sells go on the rack of the nearest sold type (same body part), in this order:
 #  1. PLACES: accessories and costumes whose name says where they belong; the first rack of the list that this lead
 #     has in at least kMinStores stores (a rack in one store only is hard to find), else the one in the most stores.
-#  2. The sold type of the nearest name (tshirtpolo -> tshirtcrewneck).
-#  3. FAMILIES: the first sold type of the list that this rig has (a whole name), else the first starting with it.
+#  2. NEAREST: types whose name leads to the wrong clothes (tactical pants are no track pants), the first rack of the
+#     list that this lead has.
+#  3. The sold type of the nearest name (tshirtpolo -> tshirtcrewneck).
+#  4. FAMILIES: the first sold type of the list that this rig has (a whole name), else the first starting with it.
 # LEFT_OUT_PREFIXES are no clothing (mannequin parts, old ped models, hidden helper meshes) or sold as styles already.
 MIN_STORES = 3
 LEFT_OUT_PREFIXES = ("mannequin", "legacy", "scextrahiddenpoly", "piercing", "earrings", "fingernails", "toenails")
@@ -138,6 +140,18 @@ FAMILIES = [("hat", ("hatcapcasual", "hat")), ("shades", ("shades",)), ("specs",
             ("undies", ("undies", "shorts")), ("fullbody", ("dress", "pants")), ("mask", ("wrap",)),
             ("dress", ("dress", "shirtcasual")),
             ("bodysuit", ("fullbodybodysuit", "swimsuit")), ("skirt", ("skirt", "shortscargo"))]
+
+
+NEAREST = {
+    "pantstactical": ("pantscargo",), "pantsturnout": ("pantswork", "pantscargo"), "pantspyjama": ("pantstrack",),
+    "shoestactical": ("bootstactical",), "bootscombat": ("bootstactical",), "bootslong": ("bootskneehigh",),
+    "tshirtscoop": ("tshirtcrewneck",), "jacketrobe": ("jacketcardigan", "jacketshacket"),
+    "shadesbutterfly": ("shadescateye",),
+    # Jason has no rack for one-pieces: the work pants for overalls, the shorts for what is worn for sports and diving.
+    "fullbodyboilersuit": ("fullbodybodysuit", "pantswork"), "fullbodyflightsuit": ("fullbodybodysuit", "pantswork"),
+    "fullbodyoveralls": ("fullbodybodysuit", "pantswork"), "fullbodyscuba": ("fullbodybodysuit", "shortsswim"),
+    "fullbodysport": ("fullbodybodysuit", "shortssports"),
+}
 
 
 def kind_of_story_type(kind):
@@ -215,7 +229,7 @@ RACK_NAMES = {
     "swimsuitsport": "Sports swimsuits|Sport-Badeanzüge", "tanktopcasual": "Tank tops|Tanktops",
     "tanktopcropped": "Cropped tank tops|Kurze Tanktops", "tanktopsports": "Basketball jerseys|Basketballtrikots",
     "tshirtcrewneck": "T-shirts|T-Shirts", "tshirtcrop": "Crop T-shirts|Bauchfreie T-Shirts",
-    "tshirthenley": "Henley shirts|Henley-Shirts", "tshirtpolo": "Polo shirts|Poloshirts",
+    "tshirthenley": "Henley shirts|Henley-Shirts", "tshirtlongsleeve": "Long-sleeve tops|Langarmshirts", "tshirtpolo": "Polo shirts|Poloshirts",
     "tshirtraglan": "Raglan tops|Raglan-Shirts", "tshirtsports": "Sports jerseys|Sporttrikots",
     "undiesgstring": "G-strings|Strings", "undiesswimming": "Swim briefs and bikini bottoms|Badehosen und Bikinihosen",
     "undiesthong": "Thongs|Tangas", "watchcasual": "Casual watches|Freizeituhren",
@@ -252,6 +266,9 @@ def rack_kind(kind, rig, sold_types, stores_of):
         wide = [r for r in racks if len(stores_of.get((r, rig), ())) >= MIN_STORES]
         if wide or racks:
             return wide[0] if wide else max(racks, key=lambda r: len(stores_of.get((r, rig), ())))
+    for listed in NEAREST.get(plain, ()):
+        if (listed, rig) in sold_types:
+            return listed
     near = nearest_sold_type(plain, rig, sold_types)
     if near:
         return near
@@ -318,18 +335,6 @@ def named_stores(stores):
         name = name_of.get(setup) or sys.exit(f"{r['setup']}: a store without a name")
         chain, _, area = english.get(name, name).partition(" - ")
         out[r["stock_list"]].add((chain, english.get(area, area), setup))
-    return out
-
-
-def named_stores_by_type(stock, stores):
-    """(garment type, rig) -> the stores whose own stock holds it. stores_by_type goes by the place instead, where the
-    store next door counts too."""
-    at = named_stores(stores)
-    out = defaultdict(set)
-    for r in stock:
-        tr = garment_type_of_item(r["item"])
-        if tr and r["stock_list"] in at:
-            out[tr] |= at[r["stock_list"]]
     return out
 
 
@@ -455,6 +460,41 @@ def kits_left_out(generated):
         return set()
     with open(path, encoding="utf-8") as f:
         return {int(k, 16) for k in re.findall(r"^    \{0x([0-9A-F]{8})u, 0x[0-9A-F]{8}u\}", f.read(), re.M)}
+
+
+# The garments that hang on another rack than their garment type says (garment_racks.hpp: sort of clothes), as the guide
+# lists them.
+MOVED_RACKS = {"longsleeve": "tshirtlongsleeve", "tanktop": "tanktopcasual", "crop": "tanktopcropped",
+               "tshirt": "tshirtcrewneck", "swim": "brabikini", "jeans": "pantsjeans", "sweatpants": "pantstrack",
+               "sportstop": "tshirtsports", "shorts": "shortssports", "polo": "tshirtpolo", "shirt": "shirtcasual"}
+
+
+def hang_on_racks(generated, by_kit, all_stores):
+    """Sets each garment's rack for the guide from garment_racks.hpp; returns (rack, rig) -> the stores that have it."""
+    from gen_garment_racks import family_of_kind  # it imports this file
+    with open(os.path.join(generated, "garment_racks.hpp"), encoding="utf-8") as f:
+        text = f.read()
+
+    def table(name):
+        start = text.index(name + "[")
+        return text[text.index("{", start):text.index("\n};", start)]
+
+    shelves = [s.split(" ") for s in re.findall(r'"(.+)"', table("kGarmentShelfNames"))]
+    shelf_of = [int(n) for n in re.findall(r"\d+", table("kGarmentShelfOf"))]
+    lists_of_rack = defaultdict(set)
+    for stock_list, rack in re.findall(r"\{0x(\w{8})u, 0x(\w{8})u\}", table("kStoreRacks")):
+        lists_of_rack[rack].add(stock_list)
+    racks = []
+    for rig, family, kind in shelves:
+        racks.append((MOVED_RACKS.get(family, kind) if family != family_of_kind(kind) else kind, rig))
+    stores_of = defaultdict(set)
+    for female, rack, shelf in re.findall(r"\{(true|false), 0x(\w{8})u, (\d+), \d+\}", table("kRackShelves")):
+        for stock_list in lists_of_rack[rack]:
+            if all_stores.get(stock_list) and all_stores[stock_list][0] == (female == "true"):
+                stores_of[racks[int(shelf)]] |= all_stores[stock_list][1]
+    for kit, shelf in zip(sorted(by_kit), shelf_of, strict=True):
+        by_kit[kit]["kind"] = racks[shelf][0]
+    return stores_of
 
 
 def write_guide_tables(docs, by_kit, stores_of, left_out):
@@ -612,7 +652,9 @@ def main():
             w(f"    {{0x{key:08X}u, {list_styles[key]}, {'true' if list_female[key] else 'false'}}},\n")
         w("};\n\n} // namespace extshops\n")
     if len(sys.argv) == 5:
-        write_guide_tables(sys.argv[4], by_kit, named_stores_by_type(stock, stores),
+        female = {r["stock_list"]: r["shop_type"].endswith("female") for r in stores}
+        named = {k: (female[k], v) for k, v in named_stores(stores).items()}
+        write_guide_tables(sys.argv[4], by_kit, hang_on_racks(os.path.dirname(out), by_kit, named),
                            kits_left_out(os.path.dirname(out)))
     print(f"{len(kits)} NPC garments ({sum(1 for k in kits if by_kit[k]['rig'] == 'fr1')} Lucia), "
           f"{len(chosen)} holder models, {len(kinds)} kinds, {len(game_kind)} game garments, "

@@ -222,7 +222,7 @@ std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
         }
         r.listed = listed.size();
         r.items = std::move(own);
-        std::vector<uint32_t> kits = garments_for_rack(type, keys.data(), keys.size());
+        std::vector<uint32_t> kits = garments_for_rack(type, r.key, keys.data(), keys.size());
         const std::unordered_set<uint32_t> of_kinds(kits.begin(), kits.end());
         for (uint32_t kit : listed)
             if (!of_kinds.count(kit) && !is_left_out_of_racks(kit))
@@ -285,6 +285,7 @@ std::vector<NewNode> tabs_of(uint32_t type, const Rack& rack)
         for (uint32_t kit : rack.by_look[look])
             answer.push_back(item_like(rack.items.front(), kit));
         nodes.push_back({key, kTabNodeKind, false, {}});
+        g_rack_above_tab[answer_key(type, key)] = rack.key;
     }
     return nodes;
 }
@@ -380,6 +381,11 @@ const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node)
 }
 
 uint32_t rack_above_first_tab(uint32_t type, uint32_t node)
+{
+    return is_look_tab(node) ? 0 : rack_above_tab(type, node);
+}
+
+uint32_t rack_above_tab(uint32_t type, uint32_t node)
 {
     const auto it = g_rack_above_tab.find(answer_key(type, node));
     return it == g_rack_above_tab.end() ? 0 : it->second;

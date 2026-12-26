@@ -23,6 +23,7 @@ src/shop/style_copies.cpp
 src/shop/look_booking.cpp
 src/shop/virtual_items.cpp
 src/shop/npc_garments.cpp
+src/shop/garment_racks.cpp
 src/shop/garment_prices.cpp
 src/shop/shop_ranges.cpp
 src/shop/hair_bodies.cpp

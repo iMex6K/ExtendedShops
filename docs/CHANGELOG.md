@@ -31,6 +31,14 @@ Restart needed: yes
   you look at head tattoos and piercings.</i></sub>
   </details>
 
+### Clothing Stores
+
+- <details><summary>NPC clothing hangs on the matching racks</summary>
+  <sub><i>T-shirts no longer hang with the tank tops or crop tops, sleeveless and long-sleeved ones have their own
+  place, and each piece hangs on one rack per store. Tactical pants, tactical shoes, robes and overalls moved to
+  racks that suit them better.</i></sub>
+  </details>
+
 ### Updates and Setup
 
 - <details><summary>Needs VISE 0.9.8 or newer</summary>

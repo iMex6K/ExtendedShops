@@ -36,12 +36,14 @@
 #include "shop/look_layers.hpp"
 #include "styles/piercing_places.hpp"
 #include "styles/tattoo_places.hpp"
+#include "shop/garment_racks.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/saved_outfits.hpp"
 #include "styles/wheel_press.hpp"
 #include "shop/garment_prices.hpp"
 #include "generated/garment_prices.hpp"
 #include "generated/garment_groups.hpp"
+#include "generated/garment_racks.hpp"
 #include "generated/npc_garments.hpp"
 #include "generated/hair_bodies.hpp"
 #include "generated/hair_duplicates.hpp"
@@ -109,6 +111,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <set>
 #include <thread>
 #include <unordered_map>
 #include <deque>
@@ -2757,12 +2760,12 @@ void npc_garments_go_to_the_stores_of_their_style()
             game_item = g.item;
             break;
         }
-    const std::vector<uint32_t> rack = garments_for_rack(0x9D28EA9Cu, &game_item, 1);
+    const std::vector<uint32_t> rack = garments_for_rack(0x9D28EA9Cu, 0, &game_item, 1);
     CHECK(std::find(rack.begin(), rack.end(), thrift->kit) != rack.end());
-    const std::vector<uint32_t> male_rack = garments_for_rack(0x39C5D33Fu, &game_item, 1);
+    const std::vector<uint32_t> male_rack = garments_for_rack(0x39C5D33Fu, 0, &game_item, 1);
     CHECK(std::find(male_rack.begin(), male_rack.end(), thrift->kit) == male_rack.end());
     set_garment_settings({false, true});
-    CHECK(garments_for_rack(0x9D28EA9Cu, &game_item, 1).empty());
+    CHECK(garments_for_rack(0x9D28EA9Cu, 0, &game_item, 1).empty());
     CHECK(garment_sold_at(thrift->kit, thrift_store->list) == 0);
     const std::vector<GarmentPair>& pairs = garment_pairs();
     CHECK(std::is_sorted(pairs.begin(), pairs.end(),
@@ -2797,6 +2800,74 @@ void npc_garments_of_one_model_go_together()
         }
     }
     CHECK(groups_split == 0);
+    set_garment_settings({});
+}
+
+std::vector<uint32_t> garments_on(uint32_t type, uint32_t rack)
+{
+    const uint32_t no_garment = 0;
+    return extshops::garments_for_rack(type, rack, &no_garment, 1);
+}
+
+// 2026-12-26: the few sleeveless T-shirts of the game on Jason's tank top rack had brought all 1159 NPC T-shirts there.
+void npc_garments_hang_with_their_like()
+{
+    using namespace extshops;
+    constexpr uint32_t kFemale = 0x9D28EA9Cu, kMale = 0x39C5D33Fu;
+    constexpr uint32_t kTankTops = 0x19ED5F51u, kTShirts = 0x28ABCF3Bu, kCropTops = 0x6B1C6491u;
+    set_garment_settings({true, true});
+    const auto count = [](const std::vector<uint32_t>& kits, const char* kind) {
+        return std::count_if(kits.begin(), kits.end(), [kind](uint32_t kit) {
+            const auto* g = std::find_if(std::begin(kNpcGarments), std::end(kNpcGarments),
+                                         [kit](const NpcGarment& n) { return n.kit == kit; });
+            return std::strcmp(kGarmentKindNames[g->kind], kind) == 0;
+        });
+    };
+    const auto tees = count(garments_on(kMale, kTShirts), "tshirtcrewneck");
+    const auto sleeveless = count(garments_on(kMale, kTankTops), "tshirtcrewneck");
+    CHECK(tees > 800 && sleeveless > 100 && sleeveless * 4 < tees);
+    CHECK(count(garments_on(kFemale, kCropTops), "tshirtcrewneck") == 0);
+    CHECK(count(garments_on(kFemale, kCropTops), "tshirtcrop") > 100);
+    // A rack the table does not know takes what most of its items are, not what a single one is
+    uint32_t items[3] = {};
+    for (const GameGarment& g : kGameGarments) {
+        const std::string kind = g.kind == 0xFFFF ? "" : kGarmentKindNames[g.kind];
+        if (kind == "tshirtcrewneck")
+            items[0] = g.item;
+        else if (kind == "tanktopcasual")
+            items[items[1] ? 2 : 1] = g.item;
+    }
+    const std::vector<uint32_t> unknown = garments_for_rack(kMale, 0x12345678u, items, 3);
+    CHECK(!unknown.empty() && count(unknown, "tshirtcrewneck") == 0);
+    set_garment_settings({});
+}
+
+// Every garment has a rack in some store, and a store with several racks for it offers it on one of them.
+void a_store_offers_a_garment_on_one_rack()
+{
+    using namespace extshops;
+    std::map<uint16_t, uint32_t> garment_of_shelf;
+    for (size_t i = 0; i < std::size(kNpcGarments); ++i)
+        garment_of_shelf.emplace(shelf_of_garment(i), kNpcGarments[i].kit);
+    set_garment_settings({true, true});
+    size_t not_one = 0;
+    std::set<uint16_t> sold;
+    for (const ClothingStockList& l : kClothingStockLists) {
+        const uint32_t type = l.female ? 0x9D28EA9Cu : 0x39C5D33Fu;
+        std::map<uint16_t, int> racks_of_shelf;
+        for (const StoreRack& r : kStoreRacks) {
+            if (r.list != l.list)
+                continue;
+            for (uint16_t shelf : shelves_of_rack(l.female, r.rack))
+                racks_of_shelf[shelf] += garment_sold_here(garment_of_shelf[shelf], type, 77, r.rack, l.list);
+        }
+        for (const auto& [shelf, racks] : racks_of_shelf) {
+            not_one += racks != 1 ? 1 : 0;
+            sold.insert(shelf);
+        }
+    }
+    CHECK(not_one == 0);
+    CHECK(sold.size() == garment_of_shelf.size());
     set_garment_settings({});
 }
 
@@ -3977,6 +4048,8 @@ int main()
     npc_garments_cost_what_their_kind_costs();
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();
+    npc_garments_hang_with_their_like();
+    a_store_offers_a_garment_on_one_rack();
     only_a_very_long_rack_is_cut_to_the_script_memory();
     item_names_are_sorted_and_unique();
     store_looks_name_the_pieces_of_a_tile();

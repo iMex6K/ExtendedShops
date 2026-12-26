@@ -44,7 +44,7 @@ std::string describe_clothing_trees(uintptr_t image_base);
 
 // What GET_ITEM_SET_ENTRIES answers for a node of a clothing store type that the mod prepared: a rack in one list
 // (its own items, then its garments), a rack with tabs (nothing), a look tab (its garments).
-// nullptr: not such a node (the game's answer, with every NPC garment of the rack's kinds, stands). Valid until the
+// nullptr: not such a node (the game's answer, with the NPC garments of its like, stands). Valid until the
 // mod unloads. Script thread, under the tree lock.
 const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node);
 
@@ -54,6 +54,8 @@ const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node);
 size_t show_items_put_on_rack(uint32_t type, uint32_t rack, const TabItem* items, size_t count);
 // The rack whose first tab ("All") `node` is; 0 for any other node.
 uint32_t rack_above_first_tab(uint32_t type, uint32_t node);
+// The rack above any tab of the mod's; 0 for any other node.
+uint32_t rack_above_tab(uint32_t type, uint32_t node);
 
 // The answered list that holds `item` as a tile and its place there, the rack asked for last first. nullptr: no
 // rack answer holds it. Script thread.

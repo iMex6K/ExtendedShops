@@ -14,6 +14,7 @@
 #include "generated/garment_groups.hpp"
 #include "generated/jacket_rack_places.hpp"
 #include "generated/npc_garments.hpp"
+#include "shop/garment_racks.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/virtual_items.hpp"
 
@@ -167,18 +168,53 @@ const ClothingStockList* find_stock_list(uint32_t list)
     return it != std::end(kClothingStockLists) && it->list == list ? &*it : nullptr;
 }
 
-// Garments per kind and body, in table order: the racks ask often, each rack once per list it is given.
+// Garments the racks offer, in table order, by a number each has (its shelf, its kind and body).
+template <typename NumberOf>
+std::vector<std::vector<uint32_t>> garments_by(NumberOf number_of)
+{
+    std::vector<std::vector<uint32_t>> v;
+    for (const NpcGarment& g : kNpcGarments) {
+        if (is_left_out_of_racks(g.kit))
+            continue;
+        const size_t number = number_of(g);
+        if (number >= v.size())
+            v.resize(number + 1);
+        v[number].push_back(g.kit);
+    }
+    return v;
+}
+
+const std::vector<uint32_t>& garments_numbered(const std::vector<std::vector<uint32_t>>& lists, size_t number)
+{
+    static const std::vector<uint32_t> none;
+    return number < lists.size() ? lists[number] : none;
+}
+
+size_t place_in_table(const NpcGarment& g) { return static_cast<size_t>(&g - std::begin(kNpcGarments)); }
+
+const std::vector<uint32_t>& garments_of_shelf(uint16_t shelf)
+{
+    static const auto lists = garments_by([](const NpcGarment& g) { return shelf_of_garment(place_in_table(g)); });
+    return garments_numbered(lists, shelf);
+}
+
 const std::vector<uint32_t>& garments_of_kind(uint16_t kind, bool female)
 {
-    static const auto index = [] {
-        std::vector<std::vector<uint32_t>> v(std::size(kGarmentKindNames) * 2);
-        for (const NpcGarment& g : kNpcGarments)
-            if (g.kind < std::size(kGarmentKindNames) && !is_left_out_of_racks(g.kit))
-                v[g.kind * 2 + (g.female ? 1 : 0)].push_back(g.kit);
-        return v;
-    }();
-    static const std::vector<uint32_t> none;
-    return kind < std::size(kGarmentKindNames) ? index[kind * 2 + (female ? 1 : 0)] : none;
+    static const auto lists = garments_by([](const NpcGarment& g) { return g.kind * 2u + (g.female ? 1u : 0u); });
+    return garments_numbered(lists, kind * 2u + (female ? 1u : 0u));
+}
+
+// The kind most of a rack's game items have, 0xFFFF: none is a garment
+uint16_t kind_of_most(const uint32_t* items, size_t count)
+{
+    std::unordered_map<uint16_t, size_t> counts;
+    uint16_t most = 0xFFFF;
+    for (size_t i = 0; i < count; ++i) {
+        const uint16_t kind = kind_of_game_item(items[i]);
+        if (kind != 0xFFFF && ++counts[kind] > (most == 0xFFFF ? 0 : counts[most]))
+            most = kind;
+    }
+    return most;
 }
 
 bool every_store_sells(const NpcGarment& g)
@@ -314,20 +350,16 @@ bool is_wardrobe_type(uint32_t type) { return type == kWardrobeJason || type == 
 
 std::array<uint32_t, 2> wardrobe_types() { return {kWardrobeJason, kWardrobeLucia}; }
 
-std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count)
+std::vector<uint32_t> garments_for_rack(uint32_t type, uint32_t rack, const uint32_t* items, size_t count)
 {
-    std::vector<uint32_t> out;
     if (!npc_clothing_on() || !is_clothing_shop_type(type) || !items)
-        return out;
+        return {};
     const bool female = type == kClothingFemale;
-    std::vector<uint16_t> kinds;
-    for (size_t i = 0; i < count; ++i) {
-        const uint16_t k = kind_of_game_item(items[i]);
-        if (k != 0xFFFF && std::find(kinds.begin(), kinds.end(), k) == kinds.end())
-            kinds.push_back(k);
-    }
-    for (uint16_t k : kinds) {
-        const std::vector<uint32_t>& g = garments_of_kind(k, female);
+    if (!is_known_rack(female, rack))
+        return garments_of_kind(kind_of_most(items, count), female);
+    std::vector<uint32_t> out;
+    for (uint16_t shelf : shelves_of_rack(female, rack)) {
+        const std::vector<uint32_t>& g = garments_of_shelf(shelf);
         out.insert(out.end(), g.begin(), g.end());
     }
     return out;
@@ -356,12 +388,15 @@ int garment_sold_at(uint32_t kit, uint32_t list)
     return mix(roll, list) % 100 < kSpreadShare ? 1 : 0;
 }
 
-int garment_sold_here(uint32_t kit, uint32_t list, uint32_t place)
+int garment_sold_here(uint32_t kit, uint32_t list, uint32_t place, uint32_t rack, uint32_t store)
 {
     if (!is_clothing_shop_type(list))
         return garment_sold_at(kit, list);
     const NpcGarment* g = find_garment(kit);
     if (!g || !npc_clothing_on() || g->female != (list == kClothingFemale))
+        return 0;
+    if (is_known_rack(g->female, rack) && is_known_store(store) &&
+        !is_best_rack_of_store(g->female, store, rack, shelf_of_garment(place_in_table(*g))))
         return 0;
     if (every_store_sells(*g))
         return 1;

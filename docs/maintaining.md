@@ -93,13 +93,13 @@ version, the README, the guide, the wiki, the mod's page, the pictures, issues a
 - The wiki is made from `docs/guide.md` / `docs/guide.de.md` on every push to `main` (`tools/sync_wiki.py`): never edit
   the wiki itself; a new chapter goes into `PAGES` there, in both languages, in the same order.
 - The guide's tables of NPC clothing racks (between the `npc-racks` marks, both languages) are written by
-  `tools/gen_npc_garments.py` when it gets the `docs` folder as its last argument: run it so, never edit them by hand.
+  `tools/gen_npc_garments.py` when it gets the `docs` folder as its last argument: run it so (after `tools/gen_garment_racks.py`), never edit them by hand.
   The stores' English names there are in `tools/store_names.tsv`.
 - New NPC styles go into the tables with `tools/add_store_styles.py` (it only adds; `gen_npc_styles.py` drops what other
   tools put in), then `gen_item_names.py`. A tattoo kit category no studio sells gets its name in
   `tools/tattoo_category_names.txt` first, and `gen_npc_tattoo_rows.py` picks the studio row.
-- After every change of `src/generated/npc_garments.hpp` run the tools that read it: `gen_garment_groups.py` (one tile
-  per cut), `gen_garment_copies.py` (copies and empty pieces left out; needs all the per-model kit files and the runtime
+- After every change of `src/generated/npc_garments.hpp` run the tools that read it: `gen_garment_racks.py` (which
+  racks a piece hangs on), `gen_garment_groups.py` (one tile per cut), `gen_garment_copies.py` (copies and empty pieces left out; needs all the per-model kit files and the runtime
   hashes data) and
   `gen_jacket_rack_places.py` (what hangs on the jacket racks without being a jacket),
   `gen_item_names.py` (a garment type without a name goes into `tools/item_names/type_names.tsv`), and last

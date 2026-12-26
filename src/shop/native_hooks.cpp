@@ -7,6 +7,7 @@
 // The hooks on the shop natives and on engine functions: the unlock answers, the purchase checks, the item lookups,
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
+#include "shop/garment_racks.hpp"
 #include "shop/item_lookup_stub.hpp"
 #include "shop/look_booking.hpp"
 #include "shop/look_booking_hook.hpp"
@@ -142,6 +143,36 @@ void ask_game_for_source_list_item(NativeCallContext* c)
     c->args[3] = asked;
 }
 
+// Whether a store knows which of its racks offers a garment: one line per store, as only there each piece hangs once.
+void note_rack_store(uint32_t store)
+{
+    static SafeMutex mutex;
+    static std::unordered_set<uint32_t> told;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (told.size() >= 64 || !told.insert(store).second)
+            return;
+    }
+    char line[120];
+    std::snprintf(line, sizeof line, "clothing racks: store %08X asks, %s", store,
+                  is_known_store(store) ? "each NPC garment on its best rack only" : "its racks are not known");
+    g_log(line);
+}
+
+// What the racks of the store say about an NPC garment (garment_sold_here); -1: not one.
+int ask_racks_for_garment(const NativeCallContext* c)
+{
+    const uint32_t item = arg_u32(c, 0), list = arg_u32(c, 1);
+    if (!is_npc_garment(item))
+        return -1;
+    if (c->arg_count < 4 || !is_clothing_shop_type(list))
+        return garment_sold_here(item, list, current_shop_place());
+    const uint32_t store = arg_u32(c, 2), node = arg_u32(c, 3), above = rack_above_tab(list, node);
+    if (g_log)
+        note_rack_store(store);
+    return garment_sold_here(item, list, current_shop_place(), above ? above : node, store);
+}
+
 // IS_SOURCE_LIST_ITEM(u32 item, u32 list, u32 store rules, u32 node, u32) -> bool
 void detour_source_list(NativeCallContext* c)
 {
@@ -154,9 +185,7 @@ void detour_source_list(NativeCallContext* c)
         note_garment_list_query(arg_u32(c, 1), answer(c));
     // A clothing rack asks whether its shop type sells an item (the list is the shop type itself, seen 12-20), a
     // store's stock list may be asked too: the NPC garments of the store (or every store, all_styles_everywhere).
-    if (const int sold =
-            is_npc_garment(arg_u32(c, 0)) ? garment_sold_here(arg_u32(c, 0), arg_u32(c, 1), current_shop_place()) : -1;
-        sold >= 0) {
+    if (const int sold = ask_racks_for_garment(c); sold >= 0) {
         c->result[0] = sold;
         return;
     }
