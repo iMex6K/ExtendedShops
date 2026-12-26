@@ -79,9 +79,10 @@ BookingPlan plan_look_booking(const std::vector<uint32_t>& look, const std::vect
             renamed.push_back({static_cast<size_t>(own - look.begin()), kit});
             return true;
         });
-        if (!complete)
+        if (complete)
+            plan.renamed.insert(plan.renamed.end(), renamed.begin(), renamed.end());
+        else if (!item.worn)
             continue;
-        plan.renamed.insert(plan.renamed.end(), renamed.begin(), renamed.end());
         std::copy_if(item.kits.begin(), item.kits.end(), std::back_inserter(plan.no_items),
                      [&](uint32_t kit) { return kit != item.item; });
     }

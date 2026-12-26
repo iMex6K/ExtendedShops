@@ -33,6 +33,7 @@ bool load_books_kit_of_game_item(uint32_t key, uintptr_t caller_rva);
 struct GameItemKits {
     uint32_t item = 0;
     std::vector<uint32_t> kits;
+    bool worn = false; // marked worn as the booking starts
 };
 // The look's kit at `index` is an own kit of the mod, drawn in place of the game's `kit`
 struct RenamedKit {
@@ -41,11 +42,12 @@ struct RenamedKit {
 };
 struct BookingPlan {
     std::vector<RenamedKit> renamed;
-    std::vector<uint32_t> no_items; // kits that belong to a game item the look shows in full
+    std::vector<uint32_t> no_items; // kits of a game item the look shows in full or that is worn
 };
 // How a look is to be read by the code that books it. The game marks an item worn while every kit of it is in the look,
 // and adds the item of each kit it finds one for. So an own kit has to read as the game's, and a kit of a make-up
-// must not be booked as the NPC style it is too.
+// must not be booked as the NPC style it is too. That goes for a worn make-up the look shows only in part as well: while
+// one make-up takes the place of another, a look with some of the kits is booked in between.
 BookingPlan plan_look_booking(const std::vector<uint32_t>& look, const std::vector<GameItemKits>& items,
                               bool (*is_own_kit_of)(uint32_t kit, uint32_t game_kit));
 
