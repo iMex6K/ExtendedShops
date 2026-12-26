@@ -580,7 +580,6 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
 // A look the game reads (`dressing` false: its kits are fetched) or puts on a ped (`dressing` true): the wanted hair
 // while in the studio.
 void tie_hair_in_look(uint32_t coll, bool dressing);
-void note_look_on_its_way(EntityHandle ped); // the game hands the ped a look now (styles/look_on_its_way.hpp)
 std::vector<uint32_t> worn_game_beard_kits();
 void hide_kits_of_worn_game_items(uint32_t model); // right before a look goes on that lead
 uint32_t last_previewed_kit();
