@@ -372,6 +372,19 @@ bool is_switch_dressing();
 void forget_kits_out_of_look();
 void note_kit_out_of_look(uint32_t kit);
 void put_corrected_look_on(); // every tick
+// kept_styles_look_over_ped.cpp: a shop's look on its ped, the ped's clothes stay on (look_over_ped.hpp).
+struct LookOverPed {
+    EntityHandle ped{};
+    uint32_t look = 0; // the mod's own look, loading or loaded
+    OutfitRequest request{};
+    std::vector<uint32_t> off; // the kits that leave the ped
+    size_t in = 0;             // how many go on
+    size_t clothes = 0;        // kits of the ped the shop's look says nothing about
+};
+bool make_look_over_ped(EntityHandle ped, uint32_t shop_look, LookOverPed& made); // false: the game took none
+bool look_over_ped_loaded(LookOverPed& made);
+bool put_look_over_ped_on(LookOverPed& made); // and gives the look back to the game
+void drop_look_over_ped(LookOverPed& made);
 // kept_styles_tile_hair.cpp: the focused hairstyle tile's look went on without its hairstyle.
 void check_tile_hair(); // every tick
 // kept_styles_bought_variant.cpp: the hairstyle variant `kit` was bought through the tile `tile`.
