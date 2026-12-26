@@ -1449,7 +1449,7 @@ bool wait_for_worn_garments(EntityHandle ped, uint32_t model)
             const uint32_t inv = inventory_of_model(model);
             if (inv && inventory_item_count(inv, kit) > 0) {
                 g_worn_garments.push_back(kit);
-                log("after the load: NPC garment %08X was worn before the save, put on again", kit);
+                log("after the load: NPC garment %08X was put on last and had no worn mark in this save", kit);
             }
         }
         add_worn_look_of_save(ped, model, g_worn_garments);
