@@ -7,7 +7,7 @@
 // ExtendedShops - a shop's style that is being fitted to the played body.
 //
 // A style made for the other body looks broken until the converter has fitted it (fit/convert.hpp). While it is fitted it
-// is left out of every look built (copies_leave_out), like a style whose kit is not loaded yet, and the same steps wait
+// is left out of every look built (copies_leave_out; the worn hairstyle or beard is drawn in its place), like a style whose kit is not loaded yet, and the same steps wait
 // for it: the tile says so, cannot be bought, and gets its look put on again in place once the style is there
 // (note_tile_look, show_tile_again_once_its_kit_is_in). The tiles beside the focused one are fitted ahead, so a wait is
 // rare. Shops show the fitted shape or none (2026-12-26: piercings hung wrong on Jason, and the right ones came only when
@@ -20,14 +20,18 @@
 #include "fit/face_sets.hpp"
 #include "game/language.hpp"
 #include "shop/item_marks.hpp"
+#include "shop/npc_garments.hpp"
+#include "shop/look_layers.hpp"
 #include "styles/hair_variants.hpp"
 
 namespace extshops {
 
+using namespace kept_styles_parts;
+
 namespace {
 
 constexpr uint64_t kAskAgainMs = 100;      // the shops put their kits in thousands of times a second
-constexpr uint64_t kLongestWaitMs = 60000; // a converter that never answers
+constexpr uint64_t kLongestWaitMs = 60000; // a converter that gets nothing done any more
 
 struct FitWait {
     uint64_t checked_ms = 0;
@@ -35,14 +39,72 @@ struct FitWait {
     int rig = 0;           // the body it is left out for
     bool gave_up = false;
 };
+// What the lead wears, drawn in place of a style of its kind that is being fitted (g_waits_mutex)
+struct WornStyles {
+    uint32_t hair = 0;
+    uint32_t beard = 0;
+    bool operator==(const WornStyles&) const = default;
+};
 SafeMutex g_waits_mutex;
 std::unordered_map<uint32_t, FitWait> g_waits;
+WornStyles g_worn;
+
+uint32_t worn_in_place_of(uint32_t kit)
+{
+    if (style_of_kind(kit, group_bit(StyleGroup::Hair), 0))
+        return g_worn.hair;
+    return style_of_kind(kit, group_bit(StyleGroup::FacialHair), kBeardPage) ? g_worn.beard : 0;
+}
+
+uint32_t first_loaded(const std::vector<uint32_t>& kits)
+{
+    const auto it = std::find_if(kits.begin(), kits.end(),
+                                 [](uint32_t k) { return !is_hairstyle_headband(k) && kit_in_store_now(k); });
+    return it == kits.end() ? 0 : *it;
+}
+
+// Script thread. The mod's kept styles before the game's own: the game's item is still marked beside a kept hairstyle
+WornStyles read_worn_styles(uint32_t model)
+{
+    WornStyles worn;
+    for (uint32_t kit : kept_styles_for_look(model)) {
+        if (!worn.hair && style_of_kind(kit, group_bit(StyleGroup::Hair), 0) && kit_in_store_now(kit))
+            worn.hair = kit;
+        if (!worn.beard && style_of_kind(kit, group_bit(StyleGroup::FacialHair), kBeardPage) && kit_in_store_now(kit))
+            worn.beard = kit;
+    }
+    if (!worn.hair)
+        worn.hair = first_loaded(own_hair_to_put_back(model));
+    if (!worn.beard)
+        worn.beard = first_loaded(worn_game_beard_kits());
+    return worn;
+}
+
+// Every second of a visit: a purchase changes what is worn
+void note_worn_styles()
+{
+    constexpr uint64_t kReadEveryMs = 1000;
+    static uint64_t read_ms = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - read_ms < kReadEveryMs)
+        return;
+    read_ms = now;
+    const WornStyles worn = read_worn_styles(kept_styles_parts::shop_lead_model());
+    std::lock_guard<SafeMutex> g(g_waits_mutex);
+    if (worn == g_worn)
+        return;
+    g_worn = worn;
+    log("worn hairstyle %08X and beard %08X stand in for styles being fitted", worn.hair, worn.beard);
+    for (const auto& [kit, w] : g_waits)
+        if (w.since_ms)
+            copies_leave_out(kit, w.rig, true, worn_in_place_of(kit));
+}
 
 void begin_wait(uint32_t kit, FitWait& w, int rig, uint64_t now)
 {
     w.since_ms = now;
     w.rig = rig;
-    copies_leave_out(kit, rig, true);
+    copies_leave_out(kit, rig, true, worn_in_place_of(kit));
     log("shop style %08X is being fitted to %s: left out of the previews until then", kit, fitted_lead_name().c_str());
 }
 
@@ -92,8 +154,8 @@ bool style_waits_for_fit(uint32_t kit)
     }
     if (w.gave_up)
         return false;
-    const bool goes_on =
-        convert_want_kit(kit) && convert_kit_is_awaited(kit) && (!w.since_ms || now - w.since_ms < kLongestWaitMs);
+    const bool goes_on = convert_want_kit(kit) && convert_kit_is_awaited(kit) &&
+                         (!w.since_ms || now - std::max(w.since_ms, convert_got_on_ms()) < kLongestWaitMs);
     if (goes_on && !w.since_ms)
         begin_wait(kit, w, rig, now);
     else if (!goes_on && w.since_ms)
@@ -108,6 +170,7 @@ void end_fit_waits()
         if (w.since_ms)
             copies_leave_out(kit, w.rig, false);
     g_waits.clear();
+    g_worn = {}; // the next visit can be the other lead's
 }
 
 std::string fitted_lead_name()
@@ -125,6 +188,7 @@ void fit_tiles_ahead(uint32_t focused)
     constexpr uint64_t kEveryMs = 300; // a style beside it can come into the kit store at any time
     static uint32_t last = 0;
     static uint64_t asked_ms = 0;
+    note_worn_styles();
     const uint64_t now = GetTickCount64();
     if (!focused || (focused == last && now - asked_ms < kEveryMs))
         return;

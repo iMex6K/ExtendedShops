@@ -96,11 +96,13 @@ bool read_convert_progress(const std::wstring& dir, ConvertProgress& p)
         return false;
     char st[64] = {}, c[256] = {};
     p = {};
-    const int n =
-        fscanf(f, "%u %u %llu %63s %255s %u %u", &p.done, &p.total, &p.bytes, st, c, &p.work_done, &p.work_total);
+    const int n = fscanf(f, "%u %u %llu %63s %255s %u %u %llu", &p.done, &p.total, &p.bytes, st, c, &p.work_done,
+                         &p.work_total, &p.list_read);
     fclose(f);
     p.state = st;
     p.current = n >= 5 && strcmp(c, "-") != 0 ? c : "";
+    if (n < 8)
+        p.list_read = 0;
     if (n < 7)
         p.work_done = p.work_total = 0;
     if (p.done > p.total)

@@ -183,7 +183,7 @@ fn is_jewellery(model: &str) -> bool {
 
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1302;
+const CONVERTER_BUILD: u32 = 1303;
 // 1.2.2-dev.2091 (fit styles on demand, nobody waits at the start): a full run stops while the player is in a
 // shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
 // on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
@@ -1289,7 +1289,8 @@ fn progress(path: &Path, done: usize, total: usize, bytes: u64, state: &str, cur
 
 /// The progress line with the work done and to do (KB of game data still to fit, units taken from an earlier run
 /// left out): the time left goes by it, since a run does the small styles first and slows down towards its end.
-/// "<done> <total> <bytes> <state> <current, - for none> <work done KB> <work total KB>"
+/// "<done> <total> <bytes> <state> <current, - for none> <work done KB> <work total KB> <read>"; read = how many bytes of
+/// convert_priority.txt this run has read and fitted: the next short run starts behind them.
 fn progress_work(
     path: &Path,
     done: usize,
@@ -1299,6 +1300,20 @@ fn progress_work(
     cur: &str,
     work: (u64, u64),
 ) {
+    progress_read(path, done, total, bytes, state, cur, work, 0);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn progress_read(
+    path: &Path,
+    done: usize,
+    total: usize,
+    bytes: u64,
+    state: &str,
+    cur: &str,
+    work: (u64, u64),
+    read: usize,
+) {
     let tmp = path.with_extension("tmp");
     let cur = if cur.is_empty() { "-" } else { cur };
     // never more than "x of x", whatever a count gets wrong (1.2.1 wrote 2702 of 2564); total 0 = not known yet
@@ -1306,7 +1321,7 @@ fn progress_work(
     if std::fs::write(
         &tmp,
         format!(
-            "{done} {total} {bytes} {state} {cur} {} {}\n",
+            "{done} {total} {bytes} {state} {cur} {} {} {read}\n",
             work.0 / 1024,
             work.1 / 1024
         ),
@@ -1314,6 +1329,34 @@ fn progress_work(
     .is_ok()
     {
         let _ = std::fs::rename(&tmp, path);
+    }
+}
+
+/// The body a unit's files are for (see `jobs`: 1 and 4 Lucia's, 2 and 3 Jason's)
+fn rig_of_body(body: u8) -> u8 {
+    if body == 1 || body == 4 {
+        1
+    } else {
+        2
+    }
+}
+
+/// Whether a line of converted.txt lists a file of this model (not of its strand parts) for this body
+fn is_model_line_of(line: &str, model: u64, rig: u8) -> bool {
+    let w: Vec<&str> = line.split_whitespace().collect();
+    matches!(w.first(), Some(&"replace" | &"copy"))
+        && w.get(1).and_then(|h| u64::from_str_radix(h, 16).ok()) == Some(model)
+        && w.len() >= 4
+        && w[w.len() - 2].parse::<u8>() == Ok(rig)
+}
+
+/// The units still in the queue go to its front, in this order; one that is done or under way stays as it is.
+fn move_to_front(queue: &mut std::collections::VecDeque<usize>, units: &[usize]) {
+    for u in units.iter().rev() {
+        if let Some(at) = queue.iter().position(|q| q == u) {
+            queue.remove(at);
+            queue.push_front(*u);
+        }
     }
 }
 
@@ -2840,6 +2883,18 @@ fn run() -> Result<()> {
         .append(true)
         .create(true)
         .open(&jpath)?;
+    // cut off between a style's model and its strand parts: the model is done again, right before them
+    let half_done: Vec<(String, u64, u8)> = jobs
+        .iter()
+        .zip(&hair)
+        .filter(|(_, (b, hair_body))| !jdone.contains(&format!("h:{hair_body}:{b}")))
+        .map(|((n, body), _)| (format!("m:{body}:{n}"), name64(n), rig_of_body(*body)))
+        .filter(|(key, _, _)| jdone.contains(key))
+        .collect();
+    for (key, model, rig) in &half_done {
+        jdone.remove(key);
+        lines.retain(|l| !is_model_line_of(l, *model, *rig));
+    }
     // 0.32.210: convert_live.txt = the converted.txt lines of every part done in this run, for the mod to use at once
     // (parts become fitted one by one during the run); a resumed run starts it with the parts done before
     let live_path = out.join("convert_live.txt");
@@ -2851,10 +2906,16 @@ fn run() -> Result<()> {
         }
         let _ = std::fs::write(&live_path, t);
     }
-    let mut live = std::fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(&live_path)?;
+    let live = std::cell::RefCell::new(
+        std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(&live_path)?,
+    );
+    // A model's lines wait for its strand parts: the mod shows a style once its model is listed, and takes the list of
+    // strand parts over at that moment (12-26: hairstyles shown between the two kept the other head's strands, hair in
+    // the middle of Jason's face).
+    let held_model_lines = std::cell::RefCell::new(String::new());
     // one unit finished: its new lines (from index l0 of lines, c0 of check) + done mark, in one write
     let mut jwrite =
         |key: &str, lines: &[String], l0: usize, chk: &str, c0: usize, b: u64, f: usize| {
@@ -2880,7 +2941,11 @@ fn run() -> Result<()> {
                     v.push_str(l);
                     v.push('\n');
                 }
-                let _ = live.write_all(v.as_bytes());
+                if key.starts_with("m:") {
+                    held_model_lines.borrow_mut().push_str(&v);
+                } else {
+                    let _ = live.borrow_mut().write_all(v.as_bytes());
+                }
             }
         };
     // 0.32.210: styles reported in a shop (convert_priority.txt, model hashes, appended by the mod) go first
@@ -2897,7 +2962,7 @@ fn run() -> Result<()> {
         }
     }
     let prio_path = out.join("convert_priority.txt");
-    let mut prio_read = prio_from;
+    let prio_read_cell = std::cell::Cell::new(prio_from);
     let mut queue: std::collections::VecDeque<usize> = Default::default();
     let mut taken = vec![false; total];
     let mut next = 0usize;
@@ -2907,13 +2972,14 @@ fn run() -> Result<()> {
     // not queued twice (the file of a user held 2,220 lines, many twice: each was done and counted twice, 2702/2564).
     // The mod empties the kit 0 lines once a run has ended.
     let mut queued: std::collections::HashSet<usize> = Default::default();
-    let mut poll_prio = |queue: &mut std::collections::VecDeque<usize>,
-                         reported: &mut std::collections::HashSet<usize>,
-                         forced: &mut std::collections::HashSet<usize>,
-                         queued: &mut std::collections::HashSet<usize>| {
+    let poll_prio = |queue: &mut std::collections::VecDeque<usize>,
+                     reported: &mut std::collections::HashSet<usize>,
+                     forced: &mut std::collections::HashSet<usize>,
+                     queued: &mut std::collections::HashSet<usize>| {
         let Ok(t) = std::fs::read_to_string(&prio_path) else {
             return;
         };
+        let mut prio_read = prio_read_cell.get();
         if t.len() < prio_read {
             prio_read = 0;
         }
@@ -2930,6 +2996,13 @@ fn run() -> Result<()> {
                 .next()
                 .and_then(|k| u32::from_str_radix(k, 16).ok())
                 .is_some_and(|k| k != 0);
+            // "<model> 0 first": the open tile's style, asked for before; it only changes its place in the queue
+            if w.next() == Some("first") {
+                for &i in model_unit.get(&h).map_or(&[][..], |v| &v[..]) {
+                    move_to_front(queue, &[i, nj + i]);
+                }
+                continue;
+            }
             let Some(units) = model_unit.get(&h) else {
                 eprintln!(
                     "{}: model {h:016X} is not one this run converts",
@@ -2954,7 +3027,7 @@ fn run() -> Result<()> {
                 }
             }
         }
-        prio_read += end + 1;
+        prio_read_cell.set(prio_read + end + 1);
     };
     let mut reported: std::collections::HashSet<usize> = Default::default();
     let mut forced: std::collections::HashSet<usize> = Default::default();
@@ -3042,9 +3115,17 @@ fn run() -> Result<()> {
             unnamed_owned.entry(owner).or_default().push((h, b));
         }
     }
+    let mut strands_next: Option<usize> = None;
     loop {
+        if strands_next.is_none() {
+            // the style the lines belong to is whole now
+            let whole = std::mem::take(&mut *held_model_lines.borrow_mut());
+            let _ = live.borrow_mut().write_all(whole.as_bytes());
+        }
         poll_prio(&mut queue, &mut reported, &mut forced, &mut queued);
-        let u = if let Some(u) = queue.pop_front() {
+        let u = if let Some(u) = strands_next.take() {
+            u // right after its model, whatever was asked for meanwhile
+        } else if let Some(u) = queue.pop_front() {
             idle_since = std::time::Instant::now();
             said_waiting = false;
             u
@@ -3085,6 +3166,7 @@ fn run() -> Result<()> {
         taken[u] = true;
         let force = forced.remove(&u);
         if u < nj {
+            strands_next = Some(nj + u);
             let i = u;
             let (n, body) = (&jobs[i].0, &jobs[i].1);
             progress_work(&prog, step, grand, bytes, "converting", n, work);
@@ -3527,8 +3609,8 @@ fn run() -> Result<()> {
         for (ti, (ai, ei)) in todo.into_iter().enumerate() {
             // 1.2.2-dev.2091: the strand pass looks at no wanted styles: for a shop visit or a style wanted now the run
             // stops here and goes on later where it stopped (a short run fits the wanted style meanwhile)
-            let wanted_now =
-                std::fs::metadata(&prio_path).is_ok_and(|m| m.len() as usize > prio_read);
+            let wanted_now = std::fs::metadata(&prio_path)
+                .is_ok_and(|m| m.len() as usize > prio_read_cell.get());
             if hold_is_on(&out) || wanted_now {
                 eprintln!(
                     "paused in the strand pass: {} (goes on where it stopped)",
@@ -3835,7 +3917,7 @@ fn run() -> Result<()> {
     drop(live);
     let _ = std::fs::remove_file(&live_path); // the mod has the list now
     let _ = std::fs::remove_file(&marker);
-    progress(
+    progress_read(
         &prog,
         grand,
         grand,
@@ -3846,6 +3928,8 @@ fn run() -> Result<()> {
             "done"
         },
         "",
+        (0, 0),
+        prio_read_cell.get(),
     );
     println!(
         "{} files written, {failed} failed, {bytes} bytes",
@@ -3865,6 +3949,40 @@ mod name_tests {
         assert_eq!(name_in_run(&format!("sd{name}"), h), Some(name));
         assert_eq!(name_in_run(name, h), Some(name));
         assert_eq!(name_in_run("someothername_fr1_000", h), None);
+    }
+
+    #[test]
+    fn the_open_tiles_style_moves_to_the_front_only_while_it_waits() {
+        let mut queue: std::collections::VecDeque<usize> = [0, 10, 1, 11, 2, 12].into();
+        move_to_front(&mut queue, &[2, 12]);
+        assert_eq!(queue, [2, 12, 0, 10, 1, 11]);
+        move_to_front(&mut queue, &[3, 13]);
+        assert_eq!(queue, [2, 12, 0, 10, 1, 11]);
+    }
+
+    #[test]
+    fn a_half_done_styles_model_lines_are_found() {
+        let model = 0x2E2F315813BF13B6;
+        assert!(is_model_line_of(
+            "replace 2E2F315813BF13B6 2 converted\\r2\\a.zdd",
+            model,
+            2
+        ));
+        assert!(is_model_line_of(
+            "copy 2E2F315813BF13B6 25BD403E7FBA9568 2 copies\\r2\\a.zdd",
+            model,
+            2
+        ));
+        assert!(!is_model_line_of(
+            "replace 2E2F315813BF13B6 1 converted\\r1\\a.zdd",
+            model,
+            2
+        ));
+        assert!(!is_model_line_of(
+            "replacet 88 91C0B7513C91CE1E 2 converted\\r2\\a.strands",
+            model,
+            2
+        ));
     }
 
     #[test]
