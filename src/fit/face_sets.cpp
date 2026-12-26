@@ -461,6 +461,9 @@ void finish_run()
                  {{"face", narrow(hex(head))}, {"code", std::to_string(code)}});
         return;
     }
+    // a run of one style ends before its live list is looked at (convert.cpp, merge_converted_list)
+    if (g_active[g_run_rig].load() == head)
+        body_fit_add_lines_later(face_set_lines(), true);
     if (g_run_only)
         g_prio_served[head] = g_run_prio_end;
     if (g_run_demand) {

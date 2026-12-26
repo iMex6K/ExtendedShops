@@ -141,6 +141,20 @@ std::string compact_priority_list(const std::wstring& dir)
            " reported styles kept";
 }
 
+std::vector<std::string> converted_list_lines(const std::wstring& dir)
+{
+    std::vector<std::string> lines;
+    FILE* f = _wfopen((dir + L"converted.txt").c_str(), L"r");
+    if (!f)
+        return lines;
+    char line[512];
+    while (fgets(line, sizeof line, f))
+        if (!strncmp(line, "replace", 7) || !strncmp(line, "copy", 4))
+            lines.emplace_back(line);
+    fclose(f);
+    return lines;
+}
+
 long long reported_lines_bytes(const std::wstring& dir)
 {
     FILE* f = _wfopen((dir + L"convert_priority.txt").c_str(), L"rb");

@@ -48,6 +48,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
   - Fixed a worn make-up shown as not worn when an older one with the same parts had been taken off before
   - Fixed some 300 NPC styles, mostly tattoos, that only showed up after minutes
+  - Fixed bought styles made for the other character sometimes staying off until the next game start
 - **Mod Menu**
   - Fixed the pause menu staying open under the mod menu in Larp More Better
   - <details><summary>Fixed the mod missing from the pause menu when other mods take all rows there</summary>
