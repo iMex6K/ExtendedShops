@@ -431,7 +431,7 @@ int g_mark_pass = 0;
 
 bool g_mark_only = false; // the mark comes after the mod's own dressing, not a purchase: nothing is used up
 
-WearMark g_wear_mark; // a bought NPC piercing or grill, or a game beard, still to be marked worn (guarded by g_mutex)
+WearMark g_wear_mark; // an NPC garment still to be marked worn (guarded by g_mutex)
 
 std::vector<uint32_t> g_use_up; // NPC styles a purchase replaced (guarded by g_mutex)
 
@@ -449,7 +449,7 @@ void kept_styles_note_garment_bought(uint32_t kit)
     std::lock_guard<SafeMutex> g(g_mutex);
     if (g_wear_mark.kit == kit && g_wear_mark.model == model)
         return; // the purchase looks it up more than once
-    g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, true, false, {}};
+    g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, false, {}};
 }
 
 void note_bought(uint32_t model, uint32_t kit, bool rolled)
@@ -511,9 +511,6 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
                                   }),
                    kits.end());
     }
-    if (AppearanceItem a{};
-        npc && !rolled && describe_layer(kit, a) && (a.group == StyleGroup::Piercings || a.group == StyleGroup::Grills))
-        g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, false, false, {}};
     // dev.90: a purchase's replaced NPC styles leave this save's inventory as a replaced game tattoo does (count 0,
     // take_off_replaced_styles); they leave the kept list now so no dressing puts them back meanwhile, and come back
     // onto it once used up, for the saves that still hold them.
@@ -1091,7 +1088,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     remember_own_hairstyle(ped, model);
     remember_own_face(ped, model);
     mark_bought_makeup_or_nails_worn(ped, model);
-    mark_bought_piercing_or_grill_worn(model);
+    mark_picked_garment_worn(model);
     tick_step("look: stored look, companion");
     store_look_refused_before();
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {

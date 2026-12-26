@@ -17,6 +17,8 @@
 #include "shop/saved_outfits.hpp"
 #include "styles/worn_look.hpp"
 
+#include <set>
+
 namespace extshops::kept_styles_parts {
 namespace {
 
@@ -35,14 +37,13 @@ struct LeadLook {
     uint64_t load_check = 0; // when what a load put on is looked at, once
     uint64_t first_due = 0;  // the same for the first look after a clothing store or the wardrobe
     bool shop = false, style_shop = false;
-    bool wardrobe = false;               // it has just closed, its marks count until the first look
-    bool marks = false;                  // asked for at the next look: worn marks the mod's dressing took off
-    bool put_back = false;               // a save was loaded and this lead was not dressed since
-    bool fresh_from_save = false;        // as the save dressed the lead: what the game added in a bare place is no pick
-    uint32_t picked_mask = 0;            // since the load, before the dressing after it
-    std::vector<uint32_t> late;          // worn, but the kit is not there yet: put on once it is
-    std::map<uint32_t, int> tries;       // of those: how often a dressing left one off since the load
-    std::map<uint32_t, uint64_t> marked; // garment -> when its worn mark was seen last
+    bool wardrobe = false;         // it has just closed, its marks count until the first look
+    bool put_back = false;         // a save was loaded and this lead was not dressed since
+    bool fresh_from_save = false;  // as the save dressed the lead: what the game added in a bare place is no pick
+    uint32_t picked_mask = 0;      // since the load, before the dressing after it
+    std::vector<uint32_t> late;    // worn, but the kit is not there yet: put on once it is
+    std::map<uint32_t, int> tries; // of those: how often a dressing left one off since the load
+    std::set<uint32_t> marked;     // garments whose worn mark was seen last time
     size_t next_mark = 0;
 };
 LeadLook g_looks[2]; // Jason's and Lucia's; script thread
@@ -91,23 +92,40 @@ bool not_the_leads_own_look()
 bool garment_is_being_marked()
 {
     std::lock_guard<SafeMutex> g(g_mutex);
-    return g_wear_mark.kit && g_wear_mark.only_if_on_ped;
+    return g_wear_mark.kit != 0;
 }
 
-void ask_for_worn_marks(uint32_t inv, const Garments& record, const Garments& on)
+// The game marks worn what it finds in the look it books (shop/look_booking.hpp). A style the lead wears without its mark
+// cannot be taken off on its tile and is gone after the next load, so one is told of, once per style. Make-up and
+// tattoos are left out: they share one mark, or have none.
+void tell_of_missing_marks(uint32_t inv, uint32_t model, const Garments& worn, const Garments& on)
 {
-    for (uint32_t kit : record) {
-        if (!is_npc_garment(kit) || !has(on, kit) || inventory_item_worn(inv, kit))
-            continue;
-        int64_t answer = -1;
-        const bool asked = put_on_inventory_item(inv, kit, &answer);
-        log("worn NPC garment %08X has no worn mark, %s (the game answered %lld)", kit,
-            asked ? "asked for again" : "it could not be asked for", static_cast<long long>(answer));
+    static std::set<uint32_t> told; // script thread
+    if (g_random_on.load() || shop_menu_open())
+        return;
+    Garments unmarked = worn;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            std::copy_if(it->second.begin(), it->second.end(), std::back_inserter(unmarked), [](uint32_t kit) {
+                AppearanceItem a{};
+                return describe_layer(kit, a) && (a.group == StyleGroup::Piercings || a.group == StyleGroup::Grills);
+            });
     }
+    std::erase_if(unmarked, [&](uint32_t kit) {
+        return (!is_npc_garment(kit) && !is_virtual_item(kit)) || !has(on, kit) || !inventory_item_count(inv, kit) ||
+               inventory_item_worn(inv, kit);
+    });
+    if (const uint32_t beard = owned_beard_on_without_mark(model, inv, on))
+        unmarked.push_back(beard);
+    std::erase_if(unmarked, [](uint32_t kit) { return !told.insert(kit).second; });
+    if (!unmarked.empty())
+        warn(LogArea::Styles, "STYL-W23", "%s wears bought styles without their worn mark:%s (last event: %s)",
+             is_lucia_model(model) ? "Lucia" : "Jason", keys_text(unmarked).c_str(), g_last_event);
 }
 
 // The lead a few seconds after an event: what is on is what the next load gives back.
-void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool ask_marks)
+void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool last_look)
 {
     const uint32_t inv = inventory_of_model(model);
     Garments on, parts;
@@ -141,13 +159,12 @@ void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool ask_marks)
         set_worn_look(model, now);
     }
     note_worn_ways(ped, model);
-    mark_worn_beard_again(ped, model);
-    if (ask_marks)
-        ask_for_worn_marks(inv, now, on);
+    if (last_look)
+        tell_of_missing_marks(inv, model, now, on);
 }
 
-// One garment a round: the moment its worn mark went is written down, the cause of issue 839 is not fully known.
-void watch_worn_mark(uint32_t model, LeadLook& l)
+// One garment a round: which of them had their mark, so that one the wardrobe takes off is told from one never marked.
+void remember_worn_mark(uint32_t model, LeadLook& l)
 {
     const uint32_t inv = inventory_of_model(model);
     Garments worn = worn_look_of(model);
@@ -155,17 +172,10 @@ void watch_worn_mark(uint32_t model, LeadLook& l)
     if (worn.empty() || !inv || !inventory_calls_ready())
         return;
     const uint32_t kit = worn[l.next_mark++ % worn.size()];
-    const uint64_t now = GetTickCount64();
-    if (inventory_item_worn(inv, kit)) {
-        l.marked[kit] = now;
-        return;
-    }
-    const auto it = l.marked.find(kit);
-    if (it == l.marked.end())
-        return;
-    log("worn NPC garment %08X lost its worn mark within the last %.1f s (last event: %s)", kit,
-        static_cast<double>(now - it->second) / 1000.0, g_last_event);
-    l.marked.erase(it);
+    if (inventory_item_worn(inv, kit))
+        l.marked.insert(kit);
+    else
+        l.marked.erase(kit);
 }
 
 // The wardrobe marks what it puts on and unmarks what it takes off while it is open, and the game saves 1 to 2 s after
@@ -446,7 +456,6 @@ void worn_look_after_own_dressing(uint32_t model)
     if (!is_lead_model(model))
         return;
     look_soon(model, kAfterOwnDressingMs, "the mod's own dressing");
-    look_of(model).marks = true;
 }
 
 void worn_look_after_shop(uint32_t model, bool style_shop, bool wardrobe)
@@ -461,7 +470,6 @@ void worn_look_after_shop(uint32_t model, bool style_shop, bool wardrobe)
     l.style_shop = style_shop;
     l.wardrobe = wardrobe;
     l.first_due = style_shop ? 0 : GetTickCount64() + kSoonAfterShopMs;
-    l.marks = true;
 }
 
 void worn_look_wheel_used(uint32_t model)
@@ -482,7 +490,7 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
     check_garments_after_load(ped, model, look_of(model));
     if (put_late_garments_on(ped, model, look_of(model)))
         return true;
-    // The wardrobe's marks first: the watch forgets a mark once it has told that it is gone (test of 2026-12-24)
+    // The wardrobe's marks first: what is remembered of a mark goes with it (test of 2026-12-24)
     const uint64_t now = GetTickCount64();
     for (const uint32_t lead : {kJasonModel, kLuciaModel}) {
         LeadLook& l = look_of(lead);
@@ -490,7 +498,7 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
         if (l.wardrobe && now < l.first_due && leads_ped.valid() && !garment_is_being_marked())
             follow_marks_of_wardrobe(leads_ped, lead, l);
     }
-    watch_worn_mark(model, look_of(model));
+    remember_worn_mark(model, look_of(model));
     if (garment_is_being_marked() || garments_check_waits())
         return false;
     for (const uint32_t lead : {kJasonModel, kLuciaModel}) {
@@ -503,11 +511,11 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
         // After a load the other lead stands by without what is still to be put back
         const EntityHandle leads_ped = ped_of_lead(lead);
         if (leads_ped.valid() && !(l.put_back && g_from_save))
-            follow_lead(leads_ped, lead, l, last_look && l.marks);
+            follow_lead(leads_ped, lead, l, last_look);
         if (!last_look)
             continue;
         l.due = 0;
-        l.shop = l.style_shop = l.marks = false;
+        l.shop = l.style_shop = false;
         if (!l.put_back && l.late.empty()) // dressed as in the save: from here on what goes on is worn
             l.fresh_from_save = false;
     }

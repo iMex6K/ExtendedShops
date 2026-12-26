@@ -2205,19 +2205,6 @@ void watch_out_item_tick()
 
 namespace {
 
-// The game takes a bought beard's worn mark off as it dresses the lead and gives it back with the next look. On Lucia
-// that second step stays out: the beard is on her, its tile reads as not worn (2026-12-25, 34AF6B37). Asked for once.
-void mark_bought_game_beard_worn(uint32_t inventory, uint32_t item)
-{
-    const uint32_t model = purchase_model();
-    if (is_virtual_item(item) || !is_a_beard(item) || !model || inventory_of_model(model) != inventory ||
-        !inventory_item_count(inventory, item) || inventory_item_worn(inventory, item))
-        return;
-    std::lock_guard<SafeMutex> g(g_mutex);
-    if (!g_wear_mark.kit)
-        g_wear_mark = {item, model, GetTickCount64() + 1000, 0, false, false, {}};
-}
-
 void log_state_after_purchase()
 {
     const uint32_t in = g_after_in.exchange(0, std::memory_order_relaxed);
@@ -2235,7 +2222,6 @@ void log_state_after_purchase()
         return std::string(b);
     };
     log("after the purchase, the game's own marks: put in %s; taken out %s", state(in).c_str(), state(out).c_str());
-    mark_bought_game_beard_worn(inv, in);
 }
 
 } // namespace
@@ -3131,8 +3117,6 @@ void take_off_unequipped_grill(EntityHandle ped, uint32_t model, uint32_t kit)
                 g_kept.erase(it);
             g_dirty = true;
         }
-        if (g_wear_mark.kit == kit)
-            g_wear_mark = {};
         std::vector<uint32_t>& off = g_off[model];
         if (std::find(off.begin(), off.end(), kit) == off.end()) {
             off.push_back(kit);

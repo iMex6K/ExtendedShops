@@ -678,9 +678,9 @@ std::vector<uint32_t> beard_parts_of(uint32_t item); // of a game beard, or of t
 bool is_part_of_a_game_beard(uint32_t kit);
 const ShopItemKind* shop_item_kind(uint32_t item); // the price table's entry of a game item, null: none
 void note_replaced_beard(uint32_t out, uint32_t in);
-std::vector<uint32_t> parts_of_replaced_beard();              // by the last purchase, without what the new beard brings
-void hide_game_item_kits_for_the_load();                      // as a load begins, and once its save's lists are read
-void mark_worn_beard_again(EntityHandle ped, uint32_t model); // its tile's tick, after the game dressed the lead
+std::vector<uint32_t> parts_of_replaced_beard(); // by the last purchase, without what the new beard brings
+void hide_game_item_kits_for_the_load();         // as a load begins, and once its save's lists are read
+uint32_t owned_beard_on_without_mark(uint32_t model, uint32_t inventory, const std::vector<uint32_t>& on);
 void take_beard_parts_off(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& parts);
 // The mod's styles of a remove tile's kinds the character owns (keys; for NPC styles key == kit): the one list the
 // tile's Sold Out, preview and purchase go by. Asked anew after note_owned_styles_changed (a purchase, a removal).
@@ -1258,11 +1258,11 @@ private:
 extern GarmentScan g_bought_look_scan; // of a garment bought at a rack: what it may have replaced
 extern GarmentScan g_save_scan;        // after a load: the NPC garments the save's inventory wears
 void garment_scans_tick();             // script thread, not while a look of the mod loads
+// An NPC garment bought or picked to wear: marked worn once the lead wears it after the shop
 struct WearMark {
     uint32_t kit = 0, model = 0;
     uint64_t due_ms = 0;
     int pass = 0;
-    bool only_if_on_ped = false;         // a garment: bought to wear only when the lead wears it after the purchase
     bool replaced_read = false;          // `replaced` was worked out from the look the shop showed (`look`)
     std::vector<uint32_t> replaced = {}; // garments marked worn that the bought look left out
     bool wear = false;           // the store put it on the lead (buy and wear, wear): it has to be on afterwards
@@ -1371,7 +1371,7 @@ void take_strays_off_ped(EntityHandle ped);
 void hold_back_until_fitted(uint32_t model, std::vector<uint32_t>& kits, std::vector<uint32_t>& take_off);
 std::vector<uint32_t> take_pieces_fitted_now(uint32_t model);
 std::vector<uint32_t> garments_of_other_body(uint32_t model, const std::vector<uint32_t>& worn);
-void mark_bought_piercing_or_grill_worn(uint32_t model);
+void mark_picked_garment_worn(uint32_t model);
 void drop_garment_mark_before_load();
 void find_companion_after_hot_reload(const vise::Host& host, uint32_t model);
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model);

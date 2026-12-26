@@ -54,6 +54,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W20` | the saved outfits could not be put into the save's data whole: NPC clothing may leave them at a game start | VISE refused it, or the outfits need more than 4096 bytes | `src/styles/kept_styles_saved_outfits.cpp` |
 | `STYL-W21` | the limit of NPC outfits held for the session (160) is reached: further NPC clothing is held only while it is wanted | something asked for far more NPC clothing than the leads wear and own, a fault of the mod or another mod walking through all garments | `src/styles/npc_outfits.cpp` |
 | `STYL-W22` | a mask did not go back into a look behind the piercings: it is off | the game took it out of the look but did not take it again | `src/styles/kept_styles_masks.cpp` |
+| `STYL-W23` | a lead wears bought styles (the line names them) without their worn mark: their tile cannot take them off, a load may leave them out | the game booked a look that names them otherwise (`shop/look_booking.hpp`), or another mod took the mark | `src/styles/kept_styles_worn_look.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |
