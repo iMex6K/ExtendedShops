@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -1668,6 +1669,22 @@ uint32_t own_way_of_npc_garment(uint32_t store, uint32_t kit)
     return way;
 }
 
+// ---- kits left out of looks while they are fitted ------------------------------------------------------------------
+// Such a kit is asked for by a name no store holds: the game leaves its parts out, as it does with a kit that is not
+// loaded yet, and the look's list keeps the kit's own name (the worn marks are booked by it).
+constexpr uint32_t kLeftOutBits = 0xA1C3E597u;
+SafeMutex g_left_out_mutex;
+std::set<std::pair<uint32_t, int>> g_left_out; // kit, rig
+std::atomic<bool> g_any_left_out{false};
+
+bool is_left_out(uint32_t kit, int rig)
+{
+    if (!g_any_left_out.load(std::memory_order_relaxed))
+        return false;
+    std::lock_guard<SafeMutex> g(g_left_out_mutex);
+    return g_left_out.count({kit, base_rig(rig)}) != 0;
+}
+
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
@@ -1690,6 +1707,8 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
             kit_part = way;
     if (t_look && part != kKitRefTag && is_npc_garment(kit))
         kit_part = way_with_a_part(store & 0xFF, kit, part);
+    if (t_look && t_look_rig > 0 && is_left_out(kit, t_look_rig))
+        return g_orig_fill_kit_object(store, kit ^ kLeftOutBits, kit_part, kit_object);
     // on the way back from a character the lead's kits are drawn as the game holds them again
     bool drawn = false;
     const bool plain = lead_alias_of(kit, &drawn) && !drawn;
@@ -2043,6 +2062,16 @@ HookTally copies_hook(uintptr_t image_base, std::string& details)
     placed.add(hook_native(image_base, kCopyToStoredSite, reinterpret_cast<void*>(&detour_copy_to_stored),
                            &g_orig_copy_to_stored, details));
     return placed;
+}
+
+void copies_leave_out(uint32_t kit, int rig, bool on)
+{
+    std::lock_guard<SafeMutex> g(g_left_out_mutex);
+    if (on)
+        g_left_out.insert({kit, rig});
+    else
+        g_left_out.erase({kit, rig});
+    g_any_left_out.store(!g_left_out.empty(), std::memory_order_relaxed);
 }
 
 int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits])

@@ -59,6 +59,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W25` | a worn NPC garment did not come on after three dressings: left off until the next load | the game leaves the piece out of the look, or another mod takes it off | `src/styles/kept_styles_worn_look.cpp` |
 | `STYL-W26` | the kit of the NPC garment bought last did not come: tried again after the next load | the outfit of its NPC could not be loaded | `src/styles/kept_styles_character_steps.cpp` |
 | `STYL-W27` | the game did not take NPC clothing back into a saved outfit | the outfit is full or was replaced meanwhile | `src/styles/kept_styles_saved_outfits.cpp` |
+| `STYL-W28` | a style looked at in a shop could not be fitted to the played body: shown as it is, with the "Not fitted" notice | the converter went through it without a result, or did not answer within a minute: see convert_errors.txt | `src/styles/kept_styles_fit_wait.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |

@@ -49,7 +49,6 @@ const char* body_name(int body) { return body == 3 ? "fb1" : body == 4 ? "mb1" :
 constexpr const char* kBodyFitHeader = "esconvert body fit 4";
 
 std::atomic<bool> g_fit_ended{false};
-std::atomic<bool> g_fit_ended_in_shop{false}; // the same, for the shop's preview
 
 // The copies of an older fit: their files go, the list starts anew.
 void drop_old_fit()
@@ -200,7 +199,6 @@ void take_run_lines(DWORD code)
                                        : tr("{count} pieces", {{"count", std::to_string(added.size())}}),
                      6.0f, kProgressKey, OverlayTone::Done);
         g_fit_ended = true;
-        g_fit_ended_in_shop = true;
     }
 }
 
@@ -264,7 +262,6 @@ int copies_big_body_of_kit(uint32_t kit)
 
 bool copies_take_body_fit_ended() { return g_fit_ended.exchange(false); }
 bool copies_body_zones_known(int body) { return body_zone_map_known(body); }
-bool copies_take_body_fit_ended_in_shop() { return g_fit_ended_in_shop.exchange(false); }
 bool copies_body_fit_running() { return g_run.process != nullptr; }
 
 bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name)

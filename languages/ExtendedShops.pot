@@ -3321,6 +3321,11 @@ msgstr ""
 msgid "Move up / down"
 msgstr ""
 
+#: src/styles/kept_styles_fit_wait.cpp src/styles/kept_styles_play_as.cpp
+#: src/styles/kept_styles_play_as_pick.cpp
+msgid "this character"
+msgstr ""
+
 #: src/styles/kept_styles_internal.hpp src/styles/kept_styles_random_panel.cpp
 msgid "Beard color"
 msgstr ""
@@ -3577,11 +3582,6 @@ msgstr ""
 msgid "Your next save does not hold this pick"
 msgstr ""
 
-#: src/styles/kept_styles_play_as.cpp src/styles/kept_styles_play_as_pick.cpp
-#: src/styles/kept_styles_purchase.cpp
-msgid "this character"
-msgstr ""
-
 #: src/styles/kept_styles_play_as.cpp
 msgid "Cannot play as {name}"
 msgstr ""
@@ -3602,20 +3602,16 @@ msgstr ""
 msgid "Could not play as {name}"
 msgstr ""
 
+#: src/styles/kept_styles_purchase.cpp
+msgid "Fitting this style to {name}..."
+msgstr ""
+
 #: src/styles/kept_styles_purchase.cpp src/styles/kept_styles_tile_hair.cpp
 msgid "Loading hairstyle..."
 msgstr ""
 
 #: src/styles/kept_styles_purchase.cpp
 msgid "Loading style..."
-msgstr ""
-
-#: src/styles/kept_styles_purchase.cpp
-msgid "Fitted: it shows the next time you look at this style."
-msgstr ""
-
-#: src/styles/kept_styles_purchase.cpp
-msgid "Being fitted to {name}: it changes in a moment."
 msgstr ""
 
 #: src/styles/kept_styles_purchase.cpp

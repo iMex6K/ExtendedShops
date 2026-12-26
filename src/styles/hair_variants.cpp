@@ -320,7 +320,7 @@ void make_variant_look()
 {
     VariantStep& s = g_step;
     const uint32_t kit = s.group->kits[s.to];
-    if (!kit_in_store_now(kit)) {
+    if (!kit_in_store_now(kit) || style_waits_for_fit(kit)) {
         npc_outfit_wanted(kit);
         show_busy(kBusyKey, "Loading hairstyle...");
         if (GetTickCount64() - s.since > kKitWaitMs)

@@ -53,6 +53,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     <sub><i>Lucia or Jason also stood there in their own clothes when the piercings or head tattoos were opened.</i></sub>
     </details>
   - Fixed bought styles made for the other character sometimes staying off until the next game start
+  - <details><summary>Fixed styles made for the other character being shown wrong until the tile was looked at again</summary>
+    <sub><i>A style that is still being fitted to Jason or Lucia is left off, with "Fitting this style to Jason...", and
+    appears by itself once it is ready. The next tiles are fitted ahead.</i></sub>
+    </details>
 - **Mod Menu**
   - Fixed the pause menu staying open under the mod menu in Larp More Better
   - <details><summary>Fixed the mod missing from the pause menu when other mods take all rows there</summary>

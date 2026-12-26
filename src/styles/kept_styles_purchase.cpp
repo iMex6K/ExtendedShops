@@ -295,7 +295,7 @@ struct TileWithoutKit {
 };
 SafeMutex g_tile_without_kit_mutex;
 constexpr const char* kBusyKey = "tile_kit_loading"; // the "Loading hairstyle..." notice
-constexpr size_t kTilesWithoutKitKept = 64;
+constexpr size_t kTilesWithoutKitKept = 256;
 constexpr uint64_t kGiveUpMs = 60000; // a kit that never comes: the notice goes
 std::vector<TileWithoutKit> g_tiles_without_kit;
 uint32_t g_shown_coll = 0; // the look the game put on a ped last, and that ped
@@ -310,9 +310,12 @@ struct Renewal {
 };
 Renewal g_renewal;
 
+// A look can draw this kit now: it is in the store and is not being fitted to the played body
+bool can_be_shown(uint32_t kit) { return kit_in_store_now(kit) && !style_waits_for_fit(kit); }
+
 void note_tile_look(uint32_t coll, uint32_t kit)
 {
-    const bool missing = !kit_in_store_now(hair_variant_chosen(kit));
+    const bool missing = !can_be_shown(hair_variant_chosen(kit));
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     auto& tiles = g_tiles_without_kit;
     const auto it = std::find_if(tiles.begin(), tiles.end(), [&](const TileWithoutKit& t) { return t.coll == coll; });
@@ -354,7 +357,7 @@ bool tile_look_lacks_kit(uint32_t tile)
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     for (const TileWithoutKit& t : g_tiles_without_kit)
         if (same_tile(t.kit, tile))
-            return !kit_in_store_now(hair_variant_chosen(t.kit));
+            return !can_be_shown(hair_variant_chosen(t.kit));
     return false;
 }
 
@@ -394,8 +397,9 @@ bool finish_renewal(uint32_t focused)
         return false;
     }
     const bool ok = put_look_on_preview_ped(r.ped, r.request);
-    log("shop look %08X of tile %08X was put on before the tile's kit was loaded: on again after %.1f s%s", r.tile.coll,
-        r.tile.kit, double(GetTickCount64() - r.tile.since_ms) / 1000.0, ok ? "" : " (the game refused it)");
+    log("shop look %08X of tile %08X was put on before the tile's kit was loaded and fitted: on again after %.1f s%s",
+        r.tile.coll, r.tile.kit, double(GetTickCount64() - r.tile.since_ms) / 1000.0,
+        ok ? "" : " (the game refused it)");
     forget_tile_look(r.tile.coll);
     r = {};
     return false;
@@ -511,7 +515,7 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         return;
     }
     npc_garment_holder_wanted(garment_holder_model(focused), focused, false);
-    const bool there = kit_in_store_now(focused);
+    const bool there = kit_in_store_now(focused) && !garment_waits_for_fit(focused);
     static uint64_t focused_since = 0;
     if (focused != last)
         focused_since = GetTickCount64();
@@ -564,6 +568,12 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     last = focused;
 }
 
+namespace {
+// A shop menu the player is in: a preview within the last seconds, or the shop's item list within minutes while its
+// ped is still there (one tile looked at for longer brings no new preview, and what it waits for must not be given up)
+bool shop_visit_goes_on() { return shop_menu_open() || in_style_shop(); }
+} // namespace
+
 // A step of kept_styles_tick: while the focused tile's look was built without its kit, "Loading hairstyle..."; once
 // the kit is in the store, that look goes on its ped again.
 void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player)
@@ -572,7 +582,7 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     if (g_tiles_without_kit.empty() && !g_renewal.tile.coll)
         return;
-    if (!shop_menu_open() || g_in_loading) {
+    if (!shop_visit_goes_on() || g_in_loading) {
         g_tiles_without_kit.clear();
         leave_renewal();
         g_shown_coll = 0;
@@ -582,7 +592,10 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
     const uint64_t now = GetTickCount64();
     auto& tiles = g_tiles_without_kit;
     tiles.erase(std::remove_if(tiles.begin(), tiles.end(),
-                               [&](const TileWithoutKit& t) { return now - t.since_ms > kGiveUpMs; }),
+                               [&](const TileWithoutKit& t) {
+                                   // a kit that came meanwhile: the look still lacks it until the tile is shown again
+                                   return now - t.since_ms > kGiveUpMs && !can_be_shown(hair_variant_chosen(t.kit));
+                               }),
                 tiles.end());
     const uint32_t focused = player.valid() ? focused_tile(host, player) : 0;
     if (finish_renewal(focused))
@@ -592,8 +605,11 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
         clear_busy(kBusyKey);
         return;
     }
-    if (!kit_in_store_now(hair_variant_chosen(t->kit))) {
-        show_busy(kBusyKey, is_hair_kit(t->kit) ? tr("Loading hairstyle...") : tr("Loading style..."));
+    if (const uint32_t kit = hair_variant_chosen(t->kit); !can_be_shown(kit)) {
+        show_busy(kBusyKey, kit_in_store_now(kit)
+                                ? tr("Fitting this style to {name}...", {{"name", fitted_lead_name()}})
+                            : is_hair_kit(t->kit) ? tr("Loading hairstyle...")
+                                                  : tr("Loading style..."));
         note_waiting_tile(*t, focused);
         return;
     }
@@ -625,41 +641,9 @@ struct UnfittedCheck {
     bool done = false;
     bool shown = false; // the notice is up (it stays while the player looks at such tiles)
     KitFit said = KitFit::Unknown;
-    bool fitting = false; // the converter was asked to fit it now (on demand): the tile is drawn again once it fits
-    bool said_fitting = false;
 };
 UnfittedCheck g_unfitted_check;
-// The last focused tile that became fitted while it was looked at, and when its redraw (a tile hop) started
-std::atomic<uint32_t> g_refit_kit{0};
-std::atomic<uint64_t> g_refit_ms{0};
 constexpr const char* kUnfittedNotice = "tile_unfitted";
-// Kits the converter was asked to fit while their tile was looked at, not yet drawn again (game thread). The player
-// may move on before the fit is done (round of 12-19: NPC Hairstyle 16 was fitted a second after the next tile was
-// looked at); the shop keeps the look it built for the tile, so the tile is drawn again once it is looked at again.
-std::vector<uint32_t> g_fitting_kits;
-constexpr size_t kFittingKitsKept = 64;
-
-void note_fitting_kit(uint32_t kit)
-{
-    if (std::find(g_fitting_kits.begin(), g_fitting_kits.end(), kit) != g_fitting_kits.end())
-        return;
-    if (g_fitting_kits.size() >= kFittingKitsKept)
-        g_fitting_kits.erase(g_fitting_kits.begin());
-    g_fitting_kits.push_back(kit);
-}
-
-bool take_fitting_kit(uint32_t kit)
-{
-    const auto it = std::find(g_fitting_kits.begin(), g_fitting_kits.end(), kit);
-    if (it == g_fitting_kits.end())
-        return false;
-    g_fitting_kits.erase(it);
-    return true;
-}
-
-// A shop menu the player is in: a preview within the last seconds, or the shop's item list within minutes while its
-// ped is still there (one tile looked at for longer brings no new preview, and its fit must not be given up then)
-bool shop_visit_goes_on() { return shop_menu_open() || in_style_shop(); }
 
 void take_down_unfitted_notice(UnfittedCheck& c)
 {
@@ -671,10 +655,11 @@ void take_down_unfitted_notice(UnfittedCheck& c)
 } // namespace
 
 // A step of kept_styles_tick (2026-12-17: a female pixie on Jason looked torn while the fitted files were not
-// there): on a tile whose style is made for the other body and has no fitted copy for the played body yet, a notice
-// says it may look broken. It is bound to the tile, not queued behind other messages (dev.752: queued, each came
-// 6 s after the one before while the maintainer went through the hairstyles): up while such tiles are looked at, down on a tile
-// that fits.
+// there): on a tile whose style has no fitted copy for the played body and gets none (fitting is off, or the converter
+// could not fit it), a notice says it may look broken. One that is being fitted is left out of the look meanwhile and
+// says so itself (show_tile_again_once_its_kit_is_in). It is bound to the tile, not queued behind other messages
+// (dev.752: queued, each came 6 s after the one before while the maintainer went through the hairstyles): up while such
+// tiles are looked at, down on a tile that fits.
 void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle player)
 {
     static uint64_t polled = 0;
@@ -683,13 +668,14 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     if (!shop_visit_goes_on() || g_in_loading || !player.valid()) {
         take_down_unfitted_notice(c);
         c = {};
-        g_fitting_kits.clear();
+        end_fit_waits();
         return;
     }
     if (now - polled < 100)
         return;
     polled = now;
     const uint32_t tile = focused_tile(host, player);
+    fit_tiles_ahead(tile);
     if (tile != c.tile)
         c = {tile, now, false, c.shown, KitFit::Unknown};
     if (c.done)
@@ -700,62 +686,22 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         return;
     }
     const uint32_t kit = hair_variant_chosen(tile);
-    const KitFit fit = body_fit_kit_fit(kit);
-    constexpr uint64_t kGiveUpMs = 20000; // a kit that does not come into the store
-    // A style being fitted keeps its notice and its check through a poll without an answer (the fit's lock is held
-    // while the converter's new lines come in, the kit may leave the store for a moment): round of 12-19, three
-    // tiles fitted more than 20 s after they were first looked at were given up here and never drawn again
-    if (fit == KitFit::Unknown && c.fitting)
+    if (style_waits_for_fit(kit)) {
+        take_down_unfitted_notice(c);
         return;
+    }
+    const KitFit fit = body_fit_kit_fit(kit);
+    constexpr uint64_t kNoKitMs = 20000; // a kit that does not come into the store
     if (fit == KitFit::Unknown) {
-        c.done = now - c.since_ms > kGiveUpMs;
+        c.done = now - c.since_ms > kNoKitMs;
         take_down_unfitted_notice(c); // not known yet: the notice said it of the tile before
         return;
     }
-    // 1.2.2-dev.2091 (fit styles on demand): a tile looked at for a moment (not passed while scrolling) is fitted
-    // now. The shop draws the fitted shape the next time the tile is looked at: a tile hop of the mod's own moved the
-    // player's focus (12-19: "das will ich auf jeden Fall nicht"), so the notice says so instead.
-    constexpr uint64_t kFitAfterMs = 250;
-    if (fit == KitFit::Fits && take_fitting_kit(kit)) {
-        c.done = true;
-        g_refit_kit = kit;
-        g_refit_ms = now;
-        show_while_it_holds(kUnfittedNotice, tr("Fitted: it shows the next time you look at this style."));
-        c.shown = true;
-        log("shop: tile %08X (kit %08X): fitted now, shown when it is looked at again", tile, kit);
-        return;
-    }
-    // Playing as a character (12-19, Cal at the barber): the fit to the body came in and the fit to the
-    // character's face is still owed. It is asked for now, else the tile said "Being fitted" for good.
-    if (c.fitting && c.said == KitFit::NotForBody && fit == KitFit::NotForFace) {
-        c.fitting = false;
-        log("shop: tile %08X (kit %08X): fitted to the body, the face follows", tile, kit);
-    }
-    const bool looked_long = now - c.since_ms >= kFitAfterMs;
-    // 1.2.2: also to another mod's face the lead wears (its set fitted as needed)
-    const bool unfitted = fit == KitFit::NotForBody || fit == KitFit::NotForFace;
-    if (unfitted && !c.fitting && looked_long) {
-        // asked once per session: a tile looked at again while its fit runs is still being fitted
-        c.fitting = convert_want_kit(kit) ||
-                    std::find(g_fitting_kits.begin(), g_fitting_kits.end(), kit) != g_fitting_kits.end();
-        if (c.fitting)
-            note_fitting_kit(kit);
-    }
-    // 12-17: said exactly for this style and this look. A face set's parts come in while its run goes, a held
-    // slot lets go some time, a style fitted on demand comes in a moment: looked at again while the tile is focused
-    c.done = fit == KitFit::Fits || (unfitted && looked_long && !c.fitting);
+    // 12-17: said exactly for this style and this look
+    c.done = fit == KitFit::Fits;
     std::string text;
-    const uint32_t model = shop_lead_model();
-    const Lead played = lead_of_model(model);
-    // playing as a character: its name (12-19: the barber said Jason while he played as Cal)
-    const std::string as = play_as_name(model);
-    const std::string lead = !as.empty() ? as : played == Lead::None ? tr("this character") : lead_name(played);
-    if (fit == KitFit::NotForBody && c.fitting)
-        text = tr("Being fitted to {name}: it changes in a moment.", {{"name", lead}});
-    else if (fit == KitFit::NotForBody)
-        text = tr("Not fitted to {name} yet: this style may be displayed incorrectly.", {{"name", lead}});
-    else if (fit == KitFit::NotForFace && c.fitting)
-        text = tr("Being fitted to {name}: it changes in a moment.", {{"name", face_sets_worn_name()}});
+    if (fit == KitFit::NotForBody)
+        text = tr("Not fitted to {name} yet: this style may be displayed incorrectly.", {{"name", fitted_lead_name()}});
     else if (fit == KitFit::NotForFace)
         text = tr("Not fitted to {name} yet: this style may not fit exactly.", {{"name", face_sets_worn_name()}});
     if (text.empty()) {
@@ -763,28 +709,10 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         return;
     }
     show_while_it_holds(kUnfittedNotice, text);
-    if (!c.shown || c.said != fit || c.said_fitting != c.fitting)
+    if (!c.shown || c.said != fit)
         log("shop: tile %08X (kit %08X): %s", tile, kit, text.c_str());
     c.said = fit;
-    c.said_fitting = c.fitting;
     c.shown = true;
-}
-
-// Hot reload: the kits being fitted for tiles looked at in this visit
-void fitting_kits_hand_over(std::vector<uint64_t>& out) { out.assign(g_fitting_kits.begin(), g_fitting_kits.end()); }
-
-size_t fitting_kits_take_over(const std::vector<uint64_t>& in)
-{
-    for (uint64_t kit : in)
-        note_fitting_kit(static_cast<uint32_t>(kit));
-    return g_fitting_kits.size();
-}
-
-bool last_tile_refit(uint32_t& kit, uint64_t& rehop_ms)
-{
-    kit = g_refit_kit.load();
-    rehop_ms = g_refit_ms.load();
-    return kit != 0;
 }
 
 // Hot reload: the looks built without their kit, as coll, kit, age

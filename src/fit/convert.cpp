@@ -74,7 +74,9 @@ std::vector<uint64_t> g_wanted; // models wanted on demand, not written yet (g_w
 // for this session (g_want_mutex)
 std::vector<uint64_t> g_face_wanted;
 std::set<std::pair<uint32_t, uint64_t>> g_face_asked;
-std::unordered_set<uint64_t> g_asked; // models written to convert_priority.txt this session (g_want_mutex)
+// models written to convert_priority.txt this session -> when (GetTickCount64, g_want_mutex)
+std::unordered_map<uint64_t, uint64_t> g_asked;
+std::atomic<uint64_t> g_served_ms{0};                   // the converter went through every model asked for up to then
 std::unordered_map<uint64_t, int> g_model_kind_of_hash; // listed model -> kind (filled at the configure)
 std::atomic<bool> g_game_known{false};                  // g_game is set (read by convert_want_kit on any thread)
 long long g_resume_prio_from = 0; // the next full run goes on in this session: the lines it need not read again
@@ -864,7 +866,7 @@ bool convert_can_fit(uint32_t kit)
     });
 }
 
-bool convert_want_kit(uint32_t kit)
+bool convert_want_kit(uint32_t kit, bool looked_at)
 {
     if (!body_fit_on() || !g_game_known.load())
         return false;
@@ -879,8 +881,15 @@ bool convert_want_kit(uint32_t kit)
         if (k == g_model_kind_of_hash.end() || !g_want[k->second])
             continue;
         any = true;
-        if (!g_asked.count(m) && std::find(g_wanted.begin(), g_wanted.end(), m) == g_wanted.end())
-            g_wanted.push_back(m);
+        if (g_asked.count(m))
+            continue;
+        // the converter takes the last line first
+        const auto at = std::find(g_wanted.begin(), g_wanted.end(), m);
+        if (at != g_wanted.end() && !looked_at)
+            continue;
+        if (at != g_wanted.end())
+            g_wanted.erase(at);
+        g_wanted.insert(looked_at ? g_wanted.end() : g_wanted.begin(), m);
     }
     if (face)
         for (uint64_t m : face_models) {
@@ -892,6 +901,24 @@ bool convert_want_kit(uint32_t kit)
                 g_face_wanted.push_back(m);
         }
     return any;
+}
+
+bool convert_kit_is_awaited(uint32_t kit)
+{
+    const std::vector<uint64_t> models = body_fit_unfitted_models(kit);
+    const uint32_t face = models.empty() ? face_sets_worn_head() : 0;
+    const std::vector<uint64_t> face_models = face ? body_fit_unfitted_face_models(kit) : std::vector<uint64_t>{};
+    const uint64_t served = g_served_ms.load();
+    std::lock_guard<SafeMutex> g(g_want_mutex);
+    return std::any_of(models.begin(), models.end(),
+                       [&](uint64_t m) {
+                           const auto asked = g_asked.find(m);
+                           return asked != g_asked.end()
+                                      ? asked->second > served
+                                      : std::find(g_wanted.begin(), g_wanted.end(), m) != g_wanted.end();
+                       }) ||
+           std::any_of(face_models.begin(), face_models.end(),
+                       [&](uint64_t m) { return g_face_asked.count({face, m}) != 0; });
 }
 
 // The player is in a shop menu: convert_hold.txt is written every 2 s (esconvert takes an older one for a crash's
@@ -924,7 +951,7 @@ static void write_wanted_models()
         wanted.swap(g_wanted);
         for_face.swap(g_face_wanted);
         for (uint64_t m : wanted)
-            g_asked.insert(m);
+            g_asked[m] = GetTickCount64();
     }
     if (!for_face.empty())
         face_sets_fit_on_demand(for_face);
@@ -1244,9 +1271,30 @@ static bool restart_stuck_run(bool have, const ConvertProgress& p)
     return true;
 }
 
+// Styles are waited for at an open shop tile: what they need goes to the converter at once and its lines come in as they
+// are written, not at the next full second (2026-12-26: up to 3 s of every wait were the mod's own).
+static void serve_shop_tiles(double dt)
+{
+    static double since = 0.0;
+    if ((since += dt) < 0.1 || !g_holding)
+        return;
+    since = 0.0;
+    write_wanted_models();
+    if (!g_proc || !g_only)
+        return;
+    ConvertProgress p;
+    const uint64_t now = GetTickCount64();
+    const bool idle = read_convert_progress(g_dir, p) && p.state == "waiting";
+    live_tail(); // after the look at the progress: what the converter was done with then is in
+    constexpr uint64_t kReadsWithinMs = 2000; // it looks at the list every 150 ms while it waits
+    if (idle && now > kReadsWithinMs)
+        g_served_ms = now - kReadsWithinMs;
+}
+
 void convert_tick(double dt)
 {
     g_since_start += dt;
+    serve_shop_tiles(dt);
     if ((g_poll += dt) < 1.0)
         return;
     g_poll = 0.0;
@@ -1380,6 +1428,8 @@ void convert_tick(double dt)
         if (copies_run && code == 0)
             ini_set(L"close_up_copies", L"done");
         merge_converted_list();
+        if (!g_prio_pending)
+            g_served_ms = GetTickCount64(); // also after an error: nothing fits them any more
         if (was_report)
             overlay_show(tr("Reported style fitted"), tr("It takes the new shape in a moment"), 5.0f, kProgressKey,
                          OverlayTone::Done);
