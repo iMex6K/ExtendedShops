@@ -1391,6 +1391,25 @@ bool is_new_install_ini(const std::wstring& ini)
     return true;
 }
 
+// VISE looked for the game's image before it loaded the mod: its address saves the mod's own search.
+void take_game_image_from_vise(const vise::Host& h)
+{
+    vise_target_image_info_v1 image{};
+    if (h.target_image(&image) == VISE_OK && image.build.data)
+        extshops::use_game_image_of_vise(image.base_address, {image.build.data, image.build.len});
+}
+
+std::string describe_game_image()
+{
+    if (!g_image_base)
+        return "NOT 1.0.2.1: the mod stays off";
+    const uint32_t size = extshops::image_size_at(g_image_base);
+    std::string text = "1.0.2.1 (the build the mod is made for)";
+    if (size > extshops::kImageSize1021)
+        text += ", " + std::to_string(size - extshops::kImageSize1021) + " bytes of the runner's own behind it";
+    return text;
+}
+
 // The session's header in ExtendedShops.log: what a bug report needs to know first.
 void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings& s)
 {
@@ -1405,7 +1424,7 @@ void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings
         {"mod", std::string("ExtendedShops ") + kVersion + (g_hot_reloaded ? " (hot reload)" : "")},
         {"runner", extshops::narrow(exe)},
         {"VISE ABI", std::to_string(host->abi_major) + "." + std::to_string(host->abi_minor)},
-        {"game", g_image_base ? "1.0.2.1 (the build the mod is made for)" : "NOT 1.0.2.1: the mod stays off"},
+        {"game", describe_game_image()},
         {"character", "written as soon as the game says (line \"played character\")"},
         {"log", std::string("level ") + extshops::log_level_name(ls.level) + (s.developer ? ", developer=1" : "") +
                     "; areas in plugins\\ExtendedShops\\logs, codes in docs/logging.md"},
@@ -1445,6 +1464,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (!host || host->abi_major != VISE_ABI_MAJOR || host->abi_minor < 1)
         return VISE_ERR_ABI_MISMATCH;
     g_host = host;
+    take_game_image_from_vise(h);
 
     g_dir = plugin_directory();
     CreateDirectoryW(g_dir.c_str(), nullptr);

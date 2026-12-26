@@ -598,7 +598,8 @@ using InsertAfterFn = void (*)(void* element, void* previous);
 std::atomic<CopyElementFn> g_copy_element{nullptr};
 std::atomic<InsertAfterFn> g_insert_after{nullptr};
 int g_row_lines = 0;
-std::atomic<uint32_t> g_own_row_id{0}; // VISE's id of the mod's entry, 0: not known
+std::atomic<uint32_t> g_own_row_id{0};  // VISE's id of the mod's entry, 0: not known
+std::atomic<bool> g_has_own_row{false}; // not when the entry is in VISE's list "VISE Plugins"
 
 void put_in_pause_row(void* element)
 {
@@ -654,6 +655,7 @@ void pause_icon_configure(bool on, void (*log)(const std::string&), bool rename)
 void pause_row_configure(uintptr_t image_base, uint32_t vise_row_id)
 {
     g_own_row_id = vise_row_id;
+    g_has_own_row = true;
     const auto at = [image_base](uint32_t rva) { return reinterpret_cast<const void*>(image_base + rva); };
     const bool copy_ok = image_base && readable(at(kCopyElementRva), sizeof kCopyElementCode) &&
                          std::memcmp(at(kCopyElementRva), kCopyElementCode, sizeof kCopyElementCode) == 0;
@@ -715,6 +717,8 @@ void pause_icon_before_parse(void* element)
                     return;                         // not the pause list, or VISE's copy is not in yet
                 g_pause_list_ms = GetTickCount64(); // The pause menu was just built (also without research)
                 g_icon_lists[g_icon_next++ % std::size(g_icon_lists)] = at;
+                if (!g_has_own_row.load())
+                    return; // every copy is another plugin's
                 // VISE 0.9.1 and newer write the entry's id into its row's name: with entries of other plugins, or
                 // VISE's own rows, any copy can be the mod's (issue 748). Without an id (older VISE, put_in_pause_row)
                 // it is the first copy, right under the game's own Settings row. Rows another mod or runner adds

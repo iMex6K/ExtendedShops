@@ -15,6 +15,11 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   <sub><i>The Setup installs or updates it. With an older VISE the mod still starts but asks at every start to
   update.</i></sub>
   </details>
+- <details><summary>The Setup supports Coroq and Kelvaroq</summary>
+  <sub><i>It puts the mod into the folder of the VISE script hook and leaves VISE itself alone there. Before, it could
+  install a VISE these runners do not load.</i></sub>
+  </details>
+- The Setup knows 19 more runners by name, among them CoinTosser, LarpSandwich, Hustler and VIBox
 
 ### Bug Fixes
 
@@ -42,6 +47,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed some 300 NPC styles, mostly tattoos, that only showed up after minutes
 - **Mod Menu**
   - Fixed the pause menu staying open under the mod menu in Larp More Better
+  - <details><summary>Fixed the mod missing from the pause menu when other mods take all rows there</summary>
+    <sub><i>There is room for four. If they are taken, ExtendedShops is found under "VISE Plugins".</i></sub>
+    </details>
 - **Clothing Stores**
   - <details><summary>Fixed a mask coming back at every change of clothes after it was taken off or pulled down</summary>
     <sub><i>Since 1.3.2 a mask worn once, also one from a mission, went on again with every hat, pair of glasses or
@@ -57,6 +65,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed moments in which Jason or Lucia could stand there without clothes
   - Removed Nudist Crop Top 3, which was never visible
 - **Other Mods**
+  - <details><summary>Fixed the mod switching itself off on Anachronic and other runners based on Hustler</summary>
+    <sub><i>The log said "game image 1.0.2.1 not found" although the game was the right version. These runners need
+    VISE 1.0.0 or newer.</i></sub>
+    </details>
   - Fixed imported characters of Modmee being blocked
 
 ## [1.3.2] - 2026-12-25

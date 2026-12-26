@@ -11,6 +11,7 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "game/vise_game_ui.hpp"
+#include "plugin/pause_row_register.hpp"
 
 namespace es_plugin {
 
@@ -205,29 +206,6 @@ void give_pause_commands_back()
 
 } // namespace
 
-namespace {
-
-// VISE 0.9.8 gathers the plugins' entries in one row "VISE Plugins" unless an entry asks for a row of its own. VISE
-// up to 0.9.7 gives every entry its own row and refuses a flag it does not know.
-constexpr uint32_t kOwnRowFlag = 1; // VISE_PAUSE_ENTRY_FLAG_TOP_LEVEL
-
-vise_status_t register_own_row(const vise::Host& h, const std::string& label)
-{
-    vise_pause_entry_desc_v1 entry{};
-    entry.size = sizeof entry;
-    entry.flags = kOwnRowFlag;
-    entry.label = vise::view(label);
-    entry.on_select = &on_pause_select;
-    entry.on_command = &on_pause_command;
-    const vise_status_t status = h.register_pause_entry(&entry, &g_pause_entry);
-    if (status != VISE_ERR_INVALID_ARG)
-        return status;
-    entry.flags = 0;
-    return h.register_pause_entry(&entry, &g_pause_entry);
-}
-
-} // namespace
-
 void register_pause_entry(const vise_host_api_v1* host)
 {
     extshops::gui_on_closed_while_tick_stands(&give_pause_commands_back);
@@ -237,12 +215,24 @@ void register_pause_entry(const vise_host_api_v1* host)
         return;
     }
     const std::string label = g_mod_name.empty() ? std::string("ExtendedShops") : g_mod_name;
-    const vise_status_t st = register_own_row(h, label);
-    if (st != VISE_OK) {
-        log_line(std::string("pause menu: row not added (") + vise_status_name(st) + ")");
+    const uint32_t row_id = extshops::vise_id_of_next_pause_row();
+    const extshops::PauseEntryPlace place = extshops::add_pause_entry([&](uint32_t flags) {
+        vise_pause_entry_desc_v1 entry{};
+        entry.size = sizeof entry;
+        entry.flags = flags;
+        entry.label = vise::view(label);
+        entry.on_select = &on_pause_select;
+        entry.on_command = &on_pause_command;
+        return h.register_pause_entry(&entry, &g_pause_entry);
+    });
+    if (place.status != VISE_OK) {
+        log_line(std::string("pause menu: row not added (") + vise_status_name(place.status) + ")");
         return;
     }
-    const uint32_t row_id = extshops::vise_id_of_last_pause_row();
+    if (!place.own_row) {
+        log_line("pause menu: all rows are taken by other plugins, \"" + label + "\" is in the list \"VISE Plugins\"");
+        return;
+    }
     char id[16];
     std::snprintf(id, sizeof id, "%08X", row_id);
     log_line("pause menu: row \"" + label + "\" added (id " + (row_id ? id : "not known") + ")");

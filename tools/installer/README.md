@@ -146,6 +146,11 @@ older than the newest; ExtendedShops needs VISE 0.9.8 or newer.
 That installer keeps `vise.ini`, user scripts and plugins and writes its own install manifest. A VISE switched off
 with `xinput1_4.dll.off` is left alone.
 
+Coroq and Kelvaroq ignore `xinput1_4.dll`: VISE is a script hook there (`vise_kelvaroq_hook.dll`), in a folder of its
+own with `vise_core.dll` and `plugins\`, often `VISE-Hook` below the program. The Setup finds that folder and puts the
+mod into it, but never installs, updates or removes VISE there (VISE's installer would put `xinput1_4.dll` in). Coroq's
+and Kelvaroq's own folder is not listed, and picking it says where the mod goes ([`vise_place.hpp`](vise_place.hpp)).
+
 The mod's files are built into the .exe, so it is a single download. `pack_payload.py` stores each with its SHA-256;
 the Setup checks them all at start (a damaged download installs nothing) and the Check page compares the written
 files by hash. Only one Setup window runs at a time; a second start brings it to the front.

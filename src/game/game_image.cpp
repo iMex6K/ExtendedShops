@@ -150,18 +150,56 @@ bool read(uintptr_t addr, T& out)
 } // namespace
 
 namespace {
+
+struct ImageHeader {
+    uint32_t time = 0; // TimeDateStamp
+    uint32_t size = 0; // SizeOfImage
+};
+
+bool read_image_header(uintptr_t base, ImageHeader& out)
+{
+    uint16_t mz = 0;
+    int32_t lfanew = 0;
+    uint32_t pe = 0;
+    return read(base, mz) && mz == 0x5A4D && read(base + 0x3C, lfanew) && lfanew > 0 && lfanew < 0x1000 &&
+           read(base + lfanew, pe) && pe == 0x4550 && read(base + lfanew + 8, out.time) &&
+           read(base + lfanew + 24 + 56, out.size);
+}
+
+std::atomic<uintptr_t> g_game_image{0};
+
 uintptr_t search_game_image();
+
+} // namespace
+
+bool is_game_image_1021(uintptr_t base)
+{
+    ImageHeader h;
+    return read_image_header(base, h) && h.time == kImageTime1021 && h.size >= kImageSize1021;
+}
+
+uint32_t image_size_at(uintptr_t base)
+{
+    ImageHeader h;
+    return read_image_header(base, h) ? h.size : 0;
+}
+
+bool use_game_image_of_vise(uint64_t base, std::string_view build)
+{
+    if (build != "1.0.2.1" || !is_game_image_1021(static_cast<uintptr_t>(base)))
+        return false;
+    g_game_image.store(static_cast<uintptr_t>(base), std::memory_order_relaxed);
+    return true;
 }
 
 // The game's image does not move while the process runs: searched for once (the search walks the whole address
 // space and takes over 0.1 s).
 uintptr_t find_game_image()
 {
-    static std::atomic<uintptr_t> found{0};
-    uintptr_t base = found.load(std::memory_order_relaxed);
+    uintptr_t base = g_game_image.load(std::memory_order_relaxed);
     if (!base) {
         base = search_game_image();
-        found.store(base, std::memory_order_relaxed);
+        g_game_image.store(base, std::memory_order_relaxed);
     }
     return base;
 }
@@ -174,15 +212,8 @@ uintptr_t search_game_image()
     while (VirtualQuery(reinterpret_cast<const void*>(cur), &mbi, sizeof mbi)) {
         const auto base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
         const uintptr_t next = base + mbi.RegionSize;
-        if (mbi.State == MEM_COMMIT && mbi.AllocationBase == mbi.BaseAddress) {
-            uint16_t mz = 0;
-            int32_t lfanew = 0;
-            uint32_t pe = 0, size = 0;
-            if (read(base, mz) && mz == 0x5A4D && read(base + 0x3C, lfanew) && lfanew > 0 && lfanew < 0x1000 &&
-                read(base + lfanew, pe) && pe == 0x4550 && read(base + lfanew + 24 + 56, size) &&
-                size == kImageSize1021)
-                return base;
-        }
+        if (mbi.State == MEM_COMMIT && mbi.AllocationBase == mbi.BaseAddress && is_game_image_1021(base))
+            return base;
         if (next <= cur)
             break;
         cur = next;

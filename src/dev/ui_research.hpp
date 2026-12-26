@@ -44,8 +44,9 @@ void pause_icon_configure(bool on, void (*log)(const std::string&),
                           bool rename = true); // rename: [ExtendedShops] pause_row_name (0.32.276)
 void pause_icon_before_parse(void* element);   // from the layout parser detour, before the game reads `element`
 // dev.711: where the game's element copy and insert-after are (checked by their first bytes); with them the mod puts
-// its pause row in itself when rows of another mod make VISE pass the list by. Call once the row is registered.
-// `vise_row_id`: VISE's id of the mod's row (vise_id_of_last_pause_row), by which the row for the icon is found.
+// its pause row in itself when rows of another mod make VISE pass the list by. Call once the row is registered, and
+// only for a row of the mod's own: until then no row gets the mod's icon.
+// `vise_row_id`: VISE's id of the mod's row (vise_id_of_next_pause_row), by which the row for the icon is found.
 void pause_row_configure(uintptr_t image_base, uint32_t vise_row_id);
 } // namespace extshops
 

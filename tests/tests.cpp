@@ -23,9 +23,11 @@
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
 #include "plugin/mod_api.hpp"
+#include "plugin/pause_row_register.hpp"
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
+#include "../tools/installer/vise_place.hpp"
 #include "ui/native_view_key.hpp"
 #include "shop/item_lookup_stub.hpp"
 #include "shop/unlock_check_stub.hpp"
@@ -1433,6 +1435,45 @@ void pause_row_copies_are_known_by_name()
     CHECK(!is_mod_row_copy(""));
 }
 
+// Coroq and Kelvaroq load VISE as a script hook and ignore xinput1_4.dll: the Setup must not install it there.
+void setup_tells_a_script_hook_from_a_runner()
+{
+    const auto place = [](std::vector<std::wstring> files) {
+        return vise_place(
+            [&files](const std::wstring& name) { return std::find(files.begin(), files.end(), name) != files.end(); });
+    };
+    CHECK(place({}) == VisePlace::beside_runner);
+    CHECK(place({L"xinput1_4.dll", L"vise_core.dll"}) == VisePlace::beside_runner);
+    CHECK(place({L"xinput1_4.dll", L"vise_kelvaroq_hook.dll"}) == VisePlace::beside_runner);
+    CHECK(place({L"vise_core.dll", L"vise_kelvaroq_hook.dll"}) == VisePlace::hook_folder);
+    CHECK(place({L"coroq*.exe"}) == VisePlace::hook_host);
+    CHECK(place({L"kelvaroq*.exe", L"xinput1_4.dll", L"vise_core.dll"}) == VisePlace::hook_host);
+    CHECK(place({L"coroq_simd.dll", L"vise_kelvaroq_hook.dll"}) == VisePlace::hook_folder);
+}
+
+// VISE has four rows in the pause menu. Taken by other plugins, it answered out of memory and the entry stayed out.
+void pause_entry_goes_into_vises_list_when_no_row_is_free()
+{
+    std::vector<uint32_t> asked;
+    const auto answers = [&asked](vise_status_t to_own_row, vise_status_t to_list) {
+        asked.clear();
+        return [&asked, to_own_row, to_list](uint32_t flags) {
+            asked.push_back(flags);
+            return flags ? to_own_row : to_list;
+        };
+    };
+    PauseEntryPlace p = add_pause_entry(answers(VISE_OK, VISE_ERR_INTERNAL));
+    CHECK(p.status == VISE_OK && p.own_row && asked == std::vector<uint32_t>{1});
+    p = add_pause_entry(answers(VISE_ERR_OUT_OF_MEMORY, VISE_OK));
+    CHECK(p.status == VISE_OK && !p.own_row && asked == (std::vector<uint32_t>{1, 0}));
+    p = add_pause_entry(answers(VISE_ERR_INVALID_ARG, VISE_OK)); // VISE up to 0.9.7
+    CHECK(p.status == VISE_OK && p.own_row);
+    p = add_pause_entry(answers(VISE_ERR_OUT_OF_MEMORY, VISE_ERR_OUT_OF_MEMORY));
+    CHECK(p.status == VISE_ERR_OUT_OF_MEMORY);
+    p = add_pause_entry(answers(VISE_ERR_NOT_SUPPORTED, VISE_OK)); // the pause menu is off in vise.ini
+    CHECK(p.status == VISE_ERR_NOT_SUPPORTED && asked.size() == 1);
+}
+
 } // namespace
 
 // A shop catalog as the game holds it (shop_tabs.cpp describes it), with one shop type per tree.
@@ -2709,6 +2750,38 @@ void memory_given_back_is_noticed_at_once()
     CHECK(!readable_now(p + 0x1000, 8));
 }
 
+// Runners in Hustler's native mode map the game with sections of their own behind it (issue 933, 2026-12-26)
+void game_image_is_known_with_a_runners_sections_behind_it()
+{
+    static uint8_t header[0x200] = {};
+    const auto base = reinterpret_cast<uintptr_t>(header);
+    const auto put = [](size_t at, uint32_t value) { std::memcpy(header + at, &value, sizeof value); };
+    constexpr size_t kPe = 0x80, kTime = kPe + 8, kSize = kPe + 24 + 56;
+    put(0, 0x5A4D);
+    put(0x3C, kPe);
+    put(kPe, 0x4550);
+    put(kTime, 0x6AF783D4);
+    put(kSize, 0x0B06D000);
+    CHECK(is_game_image_1021(base));
+    CHECK(image_size_at(base) == kImageSize1021);
+    put(kSize, 0x0B073000); // as the issue's log shows it
+    CHECK(is_game_image_1021(base));
+    CHECK(!use_game_image_of_vise(base, "1.0.3.0"));
+    CHECK(!use_game_image_of_vise(0, "1.0.2.1"));
+    put(kSize, 0x0B06C000);
+    CHECK(!use_game_image_of_vise(base, "1.0.2.1"));
+    put(kSize, 0x0B073000);
+    put(kTime, 0x6AF783D5); // another build of the game
+    CHECK(!is_game_image_1021(base));
+    CHECK(!use_game_image_of_vise(base, "1.0.2.1"));
+    put(kTime, 0x6AF783D4);
+    CHECK(use_game_image_of_vise(base, "1.0.2.1"));
+    CHECK(find_game_image() == base);
+    put(0, 0);
+    CHECK(!is_game_image_1021(base));
+    CHECK(image_size_at(base) == 0);
+}
+
 void missing_base_kits_are_found_by_their_place()
 {
     const auto category = [](uint32_t kit) -> uint32_t {
@@ -3367,6 +3440,7 @@ int main()
     built_in_languages_can_be_read();
     missing_base_kits_are_found_by_their_place();
     memory_given_back_is_noticed_at_once();
+    game_image_is_known_with_a_runners_sections_behind_it();
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     saved_state_survives_a_held_file();
@@ -3401,6 +3475,8 @@ int main()
     game_call_mark_names_the_last_call();
     hook_target_tells_game_code_from_another_mods_jump();
     pause_row_copies_are_known_by_name();
+    pause_entry_goes_into_vises_list_when_no_row_is_free();
+    setup_tells_a_script_hook_from_a_runner();
     hook_count_stub_counts_and_passes_on();
     log_files_split_rotate_and_summarise();
     the_areas_logs_stay_quiet_without_debug_log();
