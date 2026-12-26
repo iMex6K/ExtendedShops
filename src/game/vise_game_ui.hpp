@@ -19,4 +19,8 @@ bool vise_game_ui(vise_gameui_api_v1& ui);
 // of the mod's own is added, its id read, and it is taken off again. 0: not known. Same thread, right after registering.
 uint32_t vise_id_of_last_pause_row();
 
+// Closes the game's pause menu, also while no script runs. Any thread. False: VISE older than 0.9.8, no pause menu open,
+// or refused.
+bool vise_close_pause_menu();
+
 } // namespace extshops

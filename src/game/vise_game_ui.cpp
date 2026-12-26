@@ -40,4 +40,14 @@ uint32_t vise_id_of_last_pause_row()
     return next - 1;
 }
 
+bool vise_close_pause_menu()
+{
+    vise_gameui_api_v1 ui{};
+    constexpr size_t kNeeded = offsetof(vise_gameui_api_v1, pause_close) + sizeof ui.pause_close;
+    if (!vise_game_ui(ui) || ui.size < kNeeded || !ui.pause_close)
+        return false;
+    const GameCallMark mark("game", "VISE pause close");
+    return ui.pause_close(ui.ctx) == VISE_OK;
+}
+
 } // namespace extshops
