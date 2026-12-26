@@ -129,6 +129,8 @@ inline constexpr LogCode kLogCodes[] = {
     {"STYL-W20",
      "the saved outfits could not be put into the save's data whole: NPC clothing may leave them at a start",
      "VISE refused it, or the outfits need more than 4096 bytes", "styles/kept_styles_saved_outfits.cpp"},
+    {"STYL-W21", "the limit of NPC outfits held for the session is reached",
+     "something asked for far more NPC clothing than the leads wear and own", "styles/npc_outfits.cpp"},
     {"RAND-W01", "the random look's face camera could not be made", "the game refused a scripted camera",
      "styles/kept_styles_face_camera.cpp"},
     {"RAND-W02", "the clothes could not be saved: nothing was taken off for underwear", "the outfit was not readable",

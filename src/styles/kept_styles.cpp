@@ -1103,6 +1103,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     load_garments_of_saved_outfits();
     if (worn_look_tick(ped, model))
         return;
+    hold_garments_of_the_wheel();
     if (put_picked_garments_on(ped, model))
         return;
     dev_log_what_player_wears(ped);

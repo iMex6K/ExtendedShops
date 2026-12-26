@@ -52,6 +52,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W18` | a lead without a head or body did not get the own base kits back | the game did not take the kits, or another mod takes them off again | `src/styles/kept_styles_missing_body.cpp` |
 | `STYL-W19` | the styles worn could not be put into the save's data: that save shares the list of all saves | VISE refused it, or one save wears more than fits into its 4096 bytes | `src/styles/kept_styles_per_save.cpp` |
 | `STYL-W20` | the saved outfits could not be put into the save's data whole: NPC clothing may leave them at a game start | VISE refused it, or the outfits need more than 4096 bytes | `src/styles/kept_styles_saved_outfits.cpp` |
+| `STYL-W21` | the limit of NPC outfits held for the session (160) is reached: further NPC clothing is held only while it is wanted | something asked for far more NPC clothing than the leads wear and own, a fault of the mod or another mod walking through all garments | `src/styles/npc_outfits.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |

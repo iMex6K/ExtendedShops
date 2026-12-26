@@ -82,6 +82,8 @@ uint32_t stored_outfit_of_player(uint32_t* character = nullptr, uint32_t* outfit
 uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit = nullptr);
 // The collection of one of the character's stored outfits, 0: there is none.
 uint32_t stored_outfit_in(uint32_t character, uint32_t outfit);
+// Whether the character's look is stored in `outfit` now (both ways the scripts ask for it).
+bool is_active_outfit(uint32_t character, uint32_t outfit);
 // MISC::_GET_ELEMENTS_OF_OUTFIT: `list` gets the script's array object of the collection's entries, nullptr when it
 // has none. False: the call is missing.
 bool elements_of_collection(uint32_t coll, const void*& list);

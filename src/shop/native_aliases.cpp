@@ -1301,25 +1301,6 @@ std::string costliest_item_natives()
     return text;
 }
 
-// Whether code at `address` is the mod's own (its module's image). Asked for every preview insert: the module's
-// range is looked up once, not GetModuleHandleExW (which takes the loader lock) per call.
-bool is_own_code(const void* address)
-{
-    static const std::pair<uintptr_t, uintptr_t> range = [] {
-        HMODULE m = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           reinterpret_cast<LPCWSTR>(&other_caller), &m);
-        const auto base = reinterpret_cast<uintptr_t>(m);
-        if (!base)
-            return std::pair<uintptr_t, uintptr_t>{0, 0};
-        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-        return std::pair<uintptr_t, uintptr_t>{base, base + nt->OptionalHeader.SizeOfImage};
-    }();
-    const auto at = reinterpret_cast<uintptr_t>(address);
-    return at >= range.first && at < range.second;
-}
-
 // One body for every item native: the detours below only pass their number and their caller on (as a template body
 // each of the ~190 was a full copy of this function: 2.3 MB of the .asi and a minute of every build). The static
 // counters and lists in it each belong to the one native their branch asks for.
