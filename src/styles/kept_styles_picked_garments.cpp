@@ -12,8 +12,9 @@
 //
 // WORKAROUND for the first seconds after a load: those outfits are asked for as soon as the save is in, but take their
 // time, and nothing tells the game to wait for a kit. A garment picked before its kit came goes on as the kit arrives;
-// whatever changes the look before ends that, so nothing the player took off comes back (issue 907). Can go once the kits
-// are there before the player can press.
+// whatever changes the look before ends that, so nothing the player took off comes back (issue 907). Still needed
+// (2026-12-26): the kits are there 1.9 to 2.8 s after a load, and of more than kMostPerLead owned pieces some are never
+// held. Can go once a kit can be loaded without its NPC's outfit.
 //
 // The mod's dressing after a load puts on what the save's look holds. A pick before it goes into that look, else the
 // dressing would put the old one on over it (2026-12-26).
