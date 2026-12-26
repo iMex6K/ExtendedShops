@@ -3498,6 +3498,18 @@ void the_lead_is_dressed_as_the_loading_screen_goes()
     CHECK(settle.step(false, true, waited) && waited == extshops::kSettleSeconds);
 }
 
+// The same load at 16:40: the game puts two looks on behind the screen, 1.2 s apart, the last one 31 s before it goes
+void bought_styles_go_on_behind_the_loading_screen()
+{
+    extshops::DressedBehindScreen game;
+    CHECK(!game.step(false, 7));                          // playing, looks of before do not count
+    CHECK(!game.step(true, 7) && !game.step(true, 7));    // not dressed yet
+    CHECK(!game.step(true, 8) && game.step(true, 8));     // one look, then a round without another
+    CHECK(!game.step(true, 8));                           // once
+    CHECK(!game.step(true, 9) && game.step(true, 9));     // the second look took the style off again
+    CHECK(!game.step(false, 10) && !game.step(true, 10)); // a look after the screen is not this step's
+}
+
 void a_shops_look_leaves_the_clothes_on()
 {
     constexpr uint64_t kTag = 0x44E21C90ull << 32;
@@ -3517,6 +3529,7 @@ void a_shops_look_leaves_the_clothes_on()
 int main()
 {
     the_lead_is_dressed_as_the_loading_screen_goes();
+    bought_styles_go_on_behind_the_loading_screen();
     a_shops_look_leaves_the_clothes_on();
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();

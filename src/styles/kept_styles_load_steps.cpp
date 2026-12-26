@@ -133,7 +133,38 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
     }
 }
 
-bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
+namespace {
+
+// The bought styles the save has on the lead whose kits are in by now and which the game's look lacks
+std::vector<uint32_t> styles_the_load_left_off(EntityHandle ped, uint32_t model)
+{
+    std::vector<uint32_t> on, parts, missing;
+    const uint32_t inv = inventory_calls_ready() ? inventory_of_model(model) : 0;
+    if (!inv || !ped_worn_kits(ped, on, parts))
+        return missing;
+    for (const uint32_t kit : kept_styles_of_model(model))
+        if (std::find(on.begin(), on.end(), kit) == on.end() && kit_in_store_now(kit) &&
+            inventory_item_count(inv, kit) > 0 && inventory_item_worn(inv, kit))
+            missing.push_back(kit);
+    return missing;
+}
+
+// So bought hair is there when the picture opens. The dressing after the load comes all the same, for the clothes.
+void dress_behind_loading_screen(EntityHandle ped, uint32_t model, bool loading)
+{
+    static DressedBehindScreen game;
+    if (!game.step(loading, looks_put_on_the_player()) || !ped.valid() || !is_lead_model(model))
+        return;
+    const std::vector<uint32_t> missing = styles_the_load_left_off(ped, model);
+    log("behind the loading screen: the game has dressed the lead, bought styles it left off:%s",
+        keys_text(missing).c_str());
+    if (!missing.empty())
+        start_dressing(ped, model, true);
+}
+
+} // namespace
+
+bool settle_after_load_or_new_ped(EntityHandle ped, uint32_t model, bool loading)
 {
     static LoadSettle settle;
     if (double waited = 0.0; settle.step(loading, !ped.valid() || !(ped == g_last_ped), waited)) {
@@ -156,6 +187,7 @@ bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
             g_after_load = true;
             g_state = Dress::Settling;
             g_waited = waited;
+            dress_behind_loading_screen(ped, model, loading);
         }
         return true;
     }
