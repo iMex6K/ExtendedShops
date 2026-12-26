@@ -266,9 +266,6 @@ void hide_kits_of_worn_game_items(uint32_t model)
 {
     const std::vector<uint32_t> kits = worn_game_kits_of_kind(StyleGroup::FacialHair, true, model);
     note_game_dresses_from_look();
-    const uint32_t lead = model ? model : shop_lead_model();
-    note_look_goes_on_lead(lead_of_inventory(inventory_of_lead_or_last(lead)),
-                           npc_styles_of_makeup(lead, worn_game_kits_of_kind(StyleGroup::Makeup, true, lead)));
     static std::atomic<uint32_t> told[2]{};
     const auto style = std::find_if(kits.begin(), kits.end(), [](uint32_t kit) { return is_virtual_item(kit); });
     if (style != kits.end() && told[model == kLuciaModel ? 1 : 0].exchange(*style, std::memory_order_relaxed) != *style)

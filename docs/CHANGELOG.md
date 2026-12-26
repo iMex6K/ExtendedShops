@@ -33,6 +33,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
   - Fixed a worn make-up shown as not worn when an older one with the same parts had been taken off before
   - Fixed some 300 NPC styles, mostly tattoos, that only showed up after minutes
+- **Mod Menu**
+  - Fixed the pause menu staying open under the mod menu in Larp More Better
 - **Clothing Stores**
   - <details><summary>Fixed a mask coming back at every change of clothes after it was taken off or pulled down</summary>
     <sub><i>Since 1.3.2 a mask worn once, also one from a mission, went on again with every hat, pair of glasses or

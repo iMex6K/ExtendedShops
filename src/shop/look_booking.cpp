@@ -29,15 +29,6 @@ constexpr size_t kGameWornKits = 8;
 std::atomic<uint32_t> g_game_worn_kits[2][kGameWornKits];
 std::atomic<uint64_t> g_game_dresses_until{0};
 constexpr uint64_t kGameDressingMs = 1500; // the inventory follows the look within a few frames
-// The same for a game make-up: nearly all of them bring brows and lashes that are NPC styles too (EA0CE93C puts on
-// DC1FC815 and BB0A7FD4). One of them took the make-up's worn mark 0.1 s after the purchase, and the shop's remove took
-// only that one off (2026-12-24). These styles have tiles of their own, unlike most beard parts, so only the code that
-// books a look gets "no item" for them, not the menus.
-struct WornMakeup {
-    std::atomic<uint32_t> kits[kGameWornKits];
-    std::atomic<uint64_t> until{0};
-};
-WornMakeup g_worn_makeup[2];
 // A save's look is booked right after its inventory was read, 8 s into the load, before any look goes on a ped the mod
 // sees and before the inventory can be asked: there the kits of every game beard and make-up count (2026-12-25: Jason's 34AF6B37 and
 // 078C943A turned into E8E55D0E and 7BF39BA2 at a load). Only for the code that books a look's kits: the one that reads
@@ -72,14 +63,29 @@ bool is_hidden_kit_of_worn_game_item(uint32_t key)
     return holds(g_game_worn_kits[0], key) || holds(g_game_worn_kits[1], key);
 }
 
-bool look_books_kit_of_worn_makeup(uint32_t key, uintptr_t caller_rva)
+BookingPlan plan_look_booking(const std::vector<uint32_t>& look, const std::vector<GameItemKits>& items,
+                              bool (*is_own_kit_of)(uint32_t kit, uint32_t game_kit))
 {
-    if (!key || caller_rva != kLookBookingCaller)
-        return false;
-    const uint64_t now = GetTickCount64();
-    return std::any_of(std::begin(g_worn_makeup), std::end(g_worn_makeup), [&](const WornMakeup& worn) {
-        return now < worn.until.load(std::memory_order_relaxed) && holds(worn.kits, key);
-    });
+    BookingPlan plan;
+    for (const GameItemKits& item : items) {
+        std::vector<RenamedKit> renamed;
+        const bool complete = !item.kits.empty() && std::all_of(item.kits.begin(), item.kits.end(), [&](uint32_t kit) {
+            if (std::find(look.begin(), look.end(), kit) != look.end())
+                return true;
+            const auto own =
+                std::find_if(look.begin(), look.end(), [&](uint32_t in_look) { return is_own_kit_of(in_look, kit); });
+            if (own == look.end())
+                return false;
+            renamed.push_back({static_cast<size_t>(own - look.begin()), kit});
+            return true;
+        });
+        if (!complete)
+            continue;
+        plan.renamed.insert(plan.renamed.end(), renamed.begin(), renamed.end());
+        std::copy_if(item.kits.begin(), item.kits.end(), std::back_inserter(plan.no_items),
+                     [&](uint32_t kit) { return kit != item.item; });
+    }
+    return plan;
 }
 
 bool load_books_kit_of_game_item(uint32_t key, uintptr_t caller_rva)
@@ -102,15 +108,6 @@ void set_kits_of_worn_game_items(Lead lead, const std::vector<uint32_t>& kits)
     if (lead == Lead::None)
         return;
     fill(g_game_worn_kits[index_of(lead)], kits);
-}
-
-void note_look_goes_on_lead(Lead lead, const std::vector<uint32_t>& makeup_kits)
-{
-    if (lead == Lead::None)
-        return;
-    WornMakeup& worn = g_worn_makeup[index_of(lead)];
-    fill(worn.kits, makeup_kits);
-    worn.until.store(makeup_kits.empty() ? 0 : GetTickCount64() + kGameDressingMs, std::memory_order_relaxed);
 }
 
 void note_game_dresses_from_look()

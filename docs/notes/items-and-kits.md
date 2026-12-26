@@ -236,10 +236,18 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   on DC1FC815 and BB0A7FD4, both NPC styles. 0.1 s after the purchase the lashes took the worn mark, and the shop's
   remove took only them off. A look is booked by a native of its own at `03E8FC80` (ped, collection, kits), which the
   game's scripts call after a dressing, and only through `027C6B8E` (the whole code searched). So for these kits only
-  that caller gets "no item" (`shop/look_booking.cpp`): they have tiles of their own the menus look up. As they are no
+  that caller gets "no item" (`shop/look_booking_hook.cpp`): they have tiles of their own the menus look up. As they are no
   items then, two more places know them: `take_off_unbought_previews` leaves the kits of a worn game item alone (a try
   without that, 2026-12-24, took the lashes off after the shop), and `on_item_used_up` takes them off with the make-up,
   as the game takes off the item alone.
+  The booking `027C65E0` (ped, flags, slots) copies the ped's look at `027C660F` and then works on the copy: worn items
+  of most slots whose kit is missing lose the mark; each kit's item is marked worn, or added if the inventory lacks it;
+  last, an item with a record at `03E479A0` (kits at +0x3C / +0x40: make-ups, beards, game hair) is marked worn when all of its
+  kits are in the look and not worn when one is missing (`027C7B1F`, reason `058D61C1`). Two faults came from there
+  (logs of 2026-12-26): Jason wears the mod's own kits `A355B400` and `C44003C1` in place of DC1FC815 and BB0A7FD4,
+  so EA0CE93C lost its mark for good; and a purchase for the lead who only stands by booked the two as items of their
+  own. The booking now reads own kits under the game's names, and the kits of a game make-up or beard the look shows in
+  full are no items for that one booking (`plan_look_booking`).
   A dressing from a look can also take a beard's worn mark without another item getting it (Lucia after a night's sleep,
   2026-12-25): the beard is on, its tile reads as not worn. `mark_worn_beard_again` asks for the mark where the mod looks
   at the lead after such an event, three times a session at most for each beard.

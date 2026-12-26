@@ -10,6 +10,7 @@
 
 #include "game/played_body.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -18,9 +19,6 @@ namespace extshops {
 // The kits the game items of beard kind that lead wears put on the ped, where the mod lists that same kit as an NPC
 // style of its own (kit = item): while the game dresses a ped from a look, such a kit is no item (item lookup).
 void set_kits_of_worn_game_items(Lead lead, const std::vector<uint32_t>& kits);
-// A look is about to go on that lead (not on a shop's ped): `makeup_kits` are the kits of the game make-up worn that are
-// NPC styles of their own. The code that books the look finds no item for them; none = nothing is hidden.
-void note_look_goes_on_lead(Lead lead, const std::vector<uint32_t>& makeup_kits);
 // The game is about to dress a ped from a look (INVENTORY::_ADD_INVENTORY_ITEM_TO_PED).
 void note_game_dresses_from_look();
 constexpr size_t kMostKitsHiddenByALoad = 64;
@@ -29,7 +27,26 @@ void note_load_dresses(const std::vector<uint32_t>& kits);
 void note_load_over();
 // The questions of the item lookups (native_hooks.cpp). `caller_rva`: the code that asks.
 bool is_hidden_kit_of_worn_game_item(uint32_t key);
-bool look_books_kit_of_worn_makeup(uint32_t key, uintptr_t caller_rva);
 bool load_books_kit_of_game_item(uint32_t key, uintptr_t caller_rva);
+
+// A game item of the inventory (make-up, beard) and the kits it puts on
+struct GameItemKits {
+    uint32_t item = 0;
+    std::vector<uint32_t> kits;
+};
+// The look's kit at `index` is an own kit of the mod, drawn in place of the game's `kit`
+struct RenamedKit {
+    size_t index = 0;
+    uint32_t kit = 0;
+};
+struct BookingPlan {
+    std::vector<RenamedKit> renamed;
+    std::vector<uint32_t> no_items; // kits that belong to a game item the look shows in full
+};
+// How a look is to be read by the code that books it. The game marks an item worn while every kit of it is in the look,
+// and adds the item of each kit it finds one for. So an own kit has to read as the game's, and a kit of a make-up
+// must not be booked as the NPC style it is too.
+BookingPlan plan_look_booking(const std::vector<uint32_t>& look, const std::vector<GameItemKits>& items,
+                              bool (*is_own_kit_of)(uint32_t kit, uint32_t game_kit));
 
 } // namespace extshops
