@@ -466,6 +466,13 @@ void all_worn_garments_come_back()
     CHECK(look_before_after_change({}, {default_pants}, night).empty()); // the game keeps its own clothes itself
     CHECK(wears_look_before(day, night, {0x0E4CE3C3u, default_shirt}));
     CHECK(!wears_look_before(day, night, night) && !wears_look_before({}, night, {default_shirt}));
+    // The lead standing by got other clothes since the save (Lucia at the first switch, 2026-12-26)
+    const Garments saved = {0x5DF2CDCAu, 0x1B95F267u, 0xD4526D76u, 0x10A0D931u, 0xB0CCF1B0u};
+    const Garments others = {0x5845B63Au, 0xDAE69AF9u, 0x01DBA7ABu};
+    CHECK(game_dressed_anew(saved, others, none));
+    CHECK(!game_dressed_anew(saved, others, all)); // still marked worn: not the game's choice
+    CHECK(!game_dressed_anew(saved, {0x5DF2CDCAu, 0xDAE69AF9u}, none) && !game_dressed_anew(saved, {}, none));
+    CHECK(!game_dressed_anew({0x01DBA7ABu, 0x10A0D931u}, {0x5845B63Au, 0xDAE69AF9u}, none)); // stand-ins
     CHECK(worn_look_followed(record, {}, all, false) == record);                             // undressed for a scene
     CHECK(worn_look_followed({}, worn, all, false) == worn); // the first look with this version
 }

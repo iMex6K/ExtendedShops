@@ -107,6 +107,10 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
 - Lucia's piercing set `022B34A7` went off for good as the styles were put on anew 20 s after a start with her save
   (2 of 2, dev.4317): taken off and applied in one tick, the game left it off, though the look named it. Why this one and
   none of Jason's is not known. What such a renewal loses goes on once more (`put_back_what_a_renewal_lost`).
+- The game can give the lead standing by other clothes than the save's before the first switch to them (Lucia,
+  2026-12-26 03:45:33: jeans, top and the NPC garment `01DBA7AB` in place of the save's). The mod took the clothes for
+  stand-ins and put the save's NPC hat and glasses on beside them. Told apart by the game's own clothes of the record
+  (`game_dressed_anew`): the game can always draw those, so a stand-in never replaces all of them.
 - The game's dressing at a character switch looks like a wardrobe that closes (outfit "Nightwear", 5 s before the mod
   dresses the lead). Until the mod's dressing after a load is through, it says nothing about what is worn.
 

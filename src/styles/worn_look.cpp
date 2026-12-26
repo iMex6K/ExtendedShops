@@ -122,6 +122,15 @@ bool wears_look_before(const Garments& before, const Garments& record, const Gar
     return shares_clothes(before, on) && !shares_clothes(record, on);
 }
 
+bool game_dressed_anew(const Garments& record, const Garments& on, const std::function<bool(uint32_t)>& marked)
+{
+    Garments clothes; // the game's own
+    std::copy_if(record.begin(), record.end(), std::back_inserter(clothes),
+                 [](uint32_t kit) { return is_game_garment(kit) && dresses_the_body(kit); });
+    return is_whole_other_look(clothes, on) && !shares_clothes(record, on) &&
+           std::none_of(clothes.begin(), clothes.end(), marked);
+}
+
 Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, const Garments& on,
                       const Garments& record)
 {

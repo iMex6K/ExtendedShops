@@ -384,6 +384,15 @@ void add_worn_look_of_save(EntityHandle ped, uint32_t model, std::vector<uint32_
             keys_text(before).c_str());
         set_worn_look(model, before);
         record = before;
+    } else if (ped_worn_kits(ped, on, parts) &&
+               game_dressed_anew(record, on, [&](uint32_t kit) { return inventory_item_worn(inv, kit); })) {
+        // The lead standing by got other clothes since the save: at the first switch to Lucia the hat and glasses of
+        // the save came onto them, for 25 s and with the next save for good (2026-12-26 03:45:33)
+        log("after the load: the game gave the lead other clothes than the save's%s, they stay on: worn now:%s",
+            keys_text(record).c_str(), keys_text(on).c_str());
+        std::erase_if(on, [](uint32_t kit) { return !belongs_into_worn_look(kit); });
+        set_worn_look(model, on);
+        return;
     }
     if (const Garments kept = without_masks_but(record, l.picked_mask); kept != record) {
         log("after the load: the mask of this save stays off, as the game does it with its own");
