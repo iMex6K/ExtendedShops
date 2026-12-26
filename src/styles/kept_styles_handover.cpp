@@ -66,7 +66,6 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     lost_at_rack_hand_over(out["lost_at_rack"]);
     worn_before_visit_hand_over(out["worn_before_visit"]);
     tiles_without_kit_hand_over(out["tiles_without_kit"]);
-    fitting_kits_hand_over(out["fitting_kits"]);
     skin_probe_hand_over(out["skin_probe"]);
     look_as_hand_over(out["look_as"]);
     play_as_pick_hand_over(out["play_as_pick"]);
@@ -138,7 +137,6 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     const size_t lost_at_rack = lost_at_rack_take_over(list("lost_at_rack"));
     const size_t worn_before = worn_before_visit_take_over(list("worn_before_visit"));
     const size_t without_kit = tiles_without_kit_take_over(list("tiles_without_kit"));
-    const size_t fitting = fitting_kits_take_over(list("fitting_kits"));
     const size_t skin_probe = skin_probe_take_over(list("skin_probe"));
     const size_t look_as = look_as_take_over(list("look_as"));
     const size_t play_as_pick = play_as_pick_take_over(list("play_as_pick"));
@@ -154,7 +152,7 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
         "%zu previewed, %zu own hair kits of a tied-back visit, "
         "%zu kits a remove tile's preview took off, %zu own hair kits owed, %zu styles taken off just now, "
         "%zu tile looks built before their kit, %zu tattoo studio list, %zu kits worn as the visit began, "
-        "%zu skin probe head to put back, %zu look-as probe kits to take off, %zu styles being fitted for tiles, "
+        "%zu skin probe head to put back, %zu look-as probe kits to take off, "
         "%zu play-as picks, %zu stance places written, %zu styles a clothing store took off, "
         "%zu kits of the other lead's underwear only, %zu kits held in the store, "
         "%zu worn garments still waiting for their kits, %zu picked garments still to come on, %zu garments of the "
@@ -165,8 +163,8 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
         seconds(visit[kOtherPedAge]), static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]),
         seconds(visit[kShopPedGoneAge]), static_cast<unsigned>(visit[kBoughtMakeup]),
         static_cast<unsigned>(visit[kBoughtNails]), removed.size(), previewed.size() / 2, own_hair, preview_off, owed,
-        just_off, without_kit, studio, worn_before, skin_probe, look_as, fitting, play_as_pick, stance, lost_at_rack,
-        parked, held, late, picked, checked, outfits,
+        just_off, without_kit, studio, worn_before, skin_probe, look_as, play_as_pick, stance, lost_at_rack, parked,
+        held, late, picked, checked, outfits,
         menu_is_wardrobe()    ? ", a wardrobe's menu"
         : shop_menu_is_grid() ? ", a grid"
                               : "");

@@ -489,8 +489,14 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
     if (c->arg_count < 2 || !c->args || (c->args[1] >> 32) != kKitRefTag)
         return false;
     const uint32_t kit = low(c->args[1]);
-    if (!is_npc_garment(kit) || !npc_clothing_on() || kit_in_store_now(kit))
-        return false;
+    const bool unfitted = garment_waits_for_fit(kit);
+    if (unfitted)
+        hold_garment_until_fitted(kit);
+    if (!is_npc_garment(kit) || !npc_clothing_on() || kit_in_store_now(kit)) {
+        if (unfitted && c->result)
+            c->result[0] = 1;
+        return unfitted;
+    }
     npc_garment_holder_wanted(garment_holder_model(kit), kit, false);
     hold_garment_preview_again(kit);
     if (c->result)

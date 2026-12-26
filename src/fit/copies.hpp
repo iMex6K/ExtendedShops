@@ -48,6 +48,9 @@ void copies_expect_preview(uint32_t kit, int rig);
 // Game start, while the save is read (body_fit_early_hook): the copies of the styles of the last session
 // (needed_models.txt, written from what copies_want_kits was asked for).
 void copies_early();
+// A kit being fitted to the body of `rig` right now: looks of that body built meanwhile leave it out, as if the kit were
+// not in the store yet; their lists keep naming it. False ends that for the looks built from now on. Any thread.
+void copies_leave_out(uint32_t kit, int rig, bool on);
 // Every frame (game thread): registers wanted copies for about a millisecond.
 void copies_tick();
 // Worn kits whose copies became ready since they were put on: dressed again to show them (once each).
@@ -120,7 +123,6 @@ bool copies_take_body_fit_ended();
 // The map of the lead's body zones onto big body `body` (3 fb1, 4 mb1) is known: else the next fit run asks for it.
 bool copies_body_zones_known(int body);
 // The same flag for a shop that is open when the run ends: its preview is shown again. Any thread.
-bool copies_take_body_fit_ended_in_shop();
 // A run of copies_fit_*_for_body is going. Game thread.
 bool copies_body_fit_running();
 // The kit is in the kit store and the model data of one of its part models is loaded: it can be drawn. A kit record

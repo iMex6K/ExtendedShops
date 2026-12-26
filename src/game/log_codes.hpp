@@ -144,6 +144,8 @@ inline constexpr LogCode kLogCodes[] = {
      "the outfit of its NPC could not be loaded", "styles/kept_styles_character_steps.cpp"},
     {"STYL-W27", "the game did not take NPC clothing back into a saved outfit",
      "the outfit is full or was replaced meanwhile", "styles/kept_styles_saved_outfits.cpp"},
+    {"STYL-W28", "a style looked at in a shop could not be fitted to the played body: shown as it is",
+     "see convert_errors.txt", "styles/kept_styles_fit_wait.cpp"},
     {"RAND-W01", "the random look's face camera could not be made", "the game refused a scripted camera",
      "styles/kept_styles_face_camera.cpp"},
     {"RAND-W02", "the clothes could not be saved: nothing was taken off for underwear", "the outfit was not readable",

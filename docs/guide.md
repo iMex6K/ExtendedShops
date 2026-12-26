@@ -326,7 +326,7 @@ The menu page **Fit NPC styles** has one switch, **Fit NPC styles**, and one cho
 
 | When to fit | What happens |
 |---|---|
-| **On demand** (default, recommended) | A style is fitted when you wear it or look at it in a shop. This takes a few seconds. The tile shows "Being fitted to Jason" (or Lucia) until the style is ready |
+| **On demand** (default, recommended) | A style is fitted when you wear it or look at it in a shop. This takes a few seconds. Until then the shop shows "Fitting this style to Jason..." (or Lucia) and leaves the style off, then it appears by itself |
 | **All in advance** | Every style is fitted once in the background. Fitting pauses while you are in a shop and continues after a game restart. It runs again after an update that improves the fitting |
 
 - **Faces from other mods:** if another mod gives Jason or Lucia a new face, the styles are fitted to that face too

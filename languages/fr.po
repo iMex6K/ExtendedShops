@@ -3341,6 +3341,11 @@ msgstr "Monter / descendre (ordre modifié)"
 msgid "Move up / down"
 msgstr "Monter / descendre"
 
+#: src/styles/kept_styles_fit_wait.cpp src/styles/kept_styles_play_as.cpp
+#: src/styles/kept_styles_play_as_pick.cpp
+msgid "this character"
+msgstr "ce personnage"
+
 #: src/styles/kept_styles_internal.hpp src/styles/kept_styles_random_panel.cpp
 msgid "Beard color"
 msgstr "Couleur de barbe"
@@ -3597,11 +3602,6 @@ msgstr "Non gardé dans la sauvegarde"
 msgid "Your next save does not hold this pick"
 msgstr "Votre prochaine sauvegarde ne contiendra pas ce choix"
 
-#: src/styles/kept_styles_play_as.cpp src/styles/kept_styles_play_as_pick.cpp
-#: src/styles/kept_styles_purchase.cpp
-msgid "this character"
-msgstr "ce personnage"
-
 #: src/styles/kept_styles_play_as.cpp
 msgid "Cannot play as {name}"
 msgstr "Impossible d'incarner {name}"
@@ -3622,6 +3622,10 @@ msgstr "Réessayez dans un instant"
 msgid "Could not play as {name}"
 msgstr "Échec : impossible d'incarner {name}"
 
+#: src/styles/kept_styles_purchase.cpp
+msgid "Fitting this style to {name}..."
+msgstr "Ajustement de ce style pour {name}..."
+
 #: src/styles/kept_styles_purchase.cpp src/styles/kept_styles_tile_hair.cpp
 msgid "Loading hairstyle..."
 msgstr "Chargement de la coiffure..."
@@ -3629,14 +3633,6 @@ msgstr "Chargement de la coiffure..."
 #: src/styles/kept_styles_purchase.cpp
 msgid "Loading style..."
 msgstr "Chargement du style..."
-
-#: src/styles/kept_styles_purchase.cpp
-msgid "Fitted: it shows the next time you look at this style."
-msgstr "Ajusté : il s'affichera la prochaine fois que vous regarderez ce style."
-
-#: src/styles/kept_styles_purchase.cpp
-msgid "Being fitted to {name}: it changes in a moment."
-msgstr "Ajustement pour {name} en cours : il change dans un instant."
 
 #: src/styles/kept_styles_purchase.cpp
 msgid "Not fitted to {name} yet: this style may be displayed incorrectly."
@@ -4313,6 +4309,12 @@ msgstr "MENU MASQUÉ · {button} POUR L'AFFICHER"
 #: src/ui/notify.cpp
 msgid "Press Enter or A to close"
 msgstr "Entrée ou A pour fermer"
+
+#~ msgid "Fitted: it shows the next time you look at this style."
+#~ msgstr "Ajusté : il s'affichera la prochaine fois que vous regarderez ce style."
+
+#~ msgid "Being fitted to {name}: it changes in a moment."
+#~ msgstr "Ajustement pour {name} en cours : il change dans un instant."
 
 #~ msgid "Reloaded: version {version} is ready"
 #~ msgstr "Rechargé : la version {version} est prête"

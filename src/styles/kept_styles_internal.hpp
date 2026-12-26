@@ -599,8 +599,10 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
 void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle player);
 void tiles_without_kit_hand_over(std::vector<uint64_t>& out);        // hot reload: those looks
 size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
-void fitting_kits_hand_over(std::vector<uint64_t>& out);             // hot reload: kits fitted for tiles looked at
-size_t fitting_kits_take_over(const std::vector<uint64_t>& in);      // ... taken over, returns how many
+// kept_styles_fit_wait.cpp
+void fit_tiles_ahead(uint32_t focused); // the focused tile's style is fitted first, then those of the tiles beside it
+void end_fit_waits();                   // the shop visit is over: nothing is left out of looks any more
+std::string fitted_lead_name();         // whom the shop's styles are fitted to: the lead or the character played as
 void note_booked_purchase();
 void watch_grill_tile(EntityHandle ped); // each tick: whether the focused tile's grill is worn, and one taken off
 extern std::atomic<bool> g_other_mod;

@@ -333,7 +333,7 @@ Die Menüseite **Fit NPC styles** hat einen Schalter, **Fit NPC styles**, und ei
 
 | When to fit | Was passiert |
 |---|---|
-| **On demand** (Standard, empfohlen) | Ein Style wird angepasst, wenn du ihn trägst oder im Shop ansiehst. Das dauert einige Sekunden. Bis der Style fertig ist, zeigt die Kachel "Being fitted to Jason" (oder Lucia) |
+| **On demand** (Standard, empfohlen) | Ein Style wird angepasst, wenn du ihn trägst oder im Shop ansiehst. Das dauert einige Sekunden. Bis dahin zeigt der Shop "Dieser Style wird an Jason angepasst..." (oder Lucia) und lässt den Style weg, danach erscheint er von selbst |
 | **All in advance** | Jeder Style wird einmal im Hintergrund angepasst. Während du in einem Shop bist, pausiert das Anpassen. Nach einem Neustart des Spiels wird es fortgesetzt. Nach einem Update, das das Anpassen verbessert, läuft es noch einmal |
 
 - **Gesichter anderer Mods:** Gibt ein anderer Mod Jason oder Lucia ein neues Gesicht, werden die Styles auch daran
