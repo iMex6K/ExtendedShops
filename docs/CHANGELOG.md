@@ -22,6 +22,13 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   either. You keep pieces you already bought.</i></sub>
   </details>
 
+### Play as
+
+- <details><summary>Added a list to choose the exact person where a row stands for several people</summary>
+  <sub><i>For example 57 different dancers of the strip club. Select the row to open the list. "Random person" at the top
+  still picks one by chance.</i></sub>
+  </details>
+
 ### Bug Fixes
 
 - **Clothing Stores**

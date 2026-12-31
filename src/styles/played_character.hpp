@@ -17,9 +17,10 @@
 namespace extshops::kept_styles_parts {
 
 struct Played {
-    uint64_t character = 0; // its 64-bit model hash
-    uint32_t person = 0;    // which ped of a crowd model it is (play_as_picks.hpp), 0 for a story character
-    uint32_t outfit = 0;    // the outfit of the model that brings its kits, as far as the mod found out
+    uint64_t character = 0;    // its 64-bit model hash
+    uint32_t person = 0;       // which ped of a crowd model it is (play_as_picks.hpp), 0 for a story character
+    uint32_t outfit = 0;       // the outfit of the model that brings its kits, as far as the mod found out
+    bool outfit_known = false; // its ped was made in that outfit: it tells the person of a crowd model
     std::string name;
     std::vector<uint32_t> face, body; // the character's kits: eyes, head, brows, lashes / torso, legs
     std::vector<uint32_t> own;        // the lead's kits they took the place of

@@ -44,6 +44,24 @@ struct CrowdHits {
 // controller can search for) is the label's first: every model name of the staff starts with "s".
 CrowdHits find_crowd(std::string_view search, std::optional<CrowdGroup> group, bool female, size_t most);
 
+// A person of a crowd model: the first of the model's outfits (in the game's order) with that face and body.
+struct CrowdPerson {
+    int outfit = 0;
+    int face = 0, body = 0; // from 1 on; the bodies are counted for each face
+    bool several_bodies = false;
+    std::string number() const; // "12", "12-2" for the second body of a face with several
+};
+// Everyone of a model (generated/play_as_persons.hpp), by face and body; empty when it is none of the crowd.
+std::vector<CrowdPerson> crowd_people(uint64_t model);
+// How many outfits the table knows of the model: with another number in the game it does not fit this game version.
+size_t crowd_outfit_count(uint64_t model);
+bool is_same_crowd_person(uint64_t model, int outfit, int other_outfit);
+// "Strip Club Dancer #12"; the label alone for an outfit without a person.
+std::string crowd_person_name(uint64_t model, int outfit);
+// The outfit of a person of the model drawn with `random` (any number), not the one of `not_outfit` (-1: anyone) as
+// long as there is another; -1 when the table has nobody.
+int random_crowd_outfit(uint64_t model, int not_outfit, uint32_t random);
+
 // The first letters of the labels of a group, in order, each once.
 std::string crowd_letters(CrowdGroup group, bool female);
 

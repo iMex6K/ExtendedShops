@@ -107,24 +107,32 @@ size_t kits_in_store(const NpcKitModel& m)
     return n;
 }
 
+// The request that names an outfit of a model; false while the model's data is not there. Loads nothing.
+bool name_outfit(uintptr_t base, uint64_t model, uint32_t index, Request& id, uint32_t* count)
+{
+    const auto model_info = reinterpret_cast<ModelInfoFn>(base + kModelInfoRva);
+    const auto outfit_id = reinterpret_cast<OutfitIdFn>(base + kOutfitIdRva);
+    const ModelInfo* info = model_info(model);
+    if (!info || !info->outfit_count || !info->outfits)
+        return false;
+    if (count)
+        *count = info->outfit_count;
+    outfit_id(&id, model, info->outfits[(index % info->outfit_count) * 8]); // 32-byte entries, outfit hash first
+    return true;
+}
+
 // Asks the game to load the first outfit of a model: that brings all of the model's kits. Returns whether the game
 // took the request (false also when its model data is not there yet); the request is written to `taken`.
 bool request_outfit(uintptr_t base, uint64_t model, Request* taken, uint32_t index = 0, uint32_t* count = nullptr)
 {
-    const auto model_info = reinterpret_cast<ModelInfoFn>(base + kModelInfoRva);
-    const auto outfit_id = reinterpret_cast<OutfitIdFn>(base + kOutfitIdRva);
     const auto request_load = reinterpret_cast<RequestLoadFn>(base + kRequestLoadRva);
     alignas(32) const unsigned char on_loaded[32]{};
     alignas(32) const unsigned char on_failed[32]{};
     alignas(16) const unsigned char zero[16]{};
     const GameCallMark mark("styles", "the game's NPC outfit load request");
-    const ModelInfo* info = model_info(model);
-    if (!info || !info->outfit_count || !info->outfits)
-        return false;
     Request id{};
-    if (count)
-        *count = info->outfit_count;
-    outfit_id(&id, model, info->outfits[(index % info->outfit_count) * 8]); // 32-byte entries, outfit hash first
+    if (!name_outfit(base, model, index, id, count))
+        return false;
     Request loading{};
     request_load(&loading, &id, kRequestOwner, zero, on_loaded, on_failed);
     const bool ok = loading.lo == id.lo && loading.hi == id.hi && (id.lo || id.hi);
@@ -156,6 +164,7 @@ struct Leaving {
     uint32_t look_kit = 0; // a shop's look (its own once loaded): the NPC style in it that it needs to get there
 };
 std::vector<Leaving> g_leaving;
+uint64_t g_gave_back_ms = 0; // when the last one went
 
 void give_back_once_loaded(const Request& r) { g_leaving.push_back({r, GetTickCount64()}); }
 
@@ -181,6 +190,7 @@ bool give_back_loaded_ones(uint64_t now_ms, void (*log)(const std::string&))
         if (!loaded && log && told < 20 && ++told)
             log("dev: NPC outfits: an outfit no longer needed did not load within 60 s, given back all the same");
         release_request(it->request);
+        g_gave_back_ms = now_ms;
         it = g_leaving.erase(it);
         ++given;
     }
@@ -654,6 +664,29 @@ void give_back_what_the_last_copy_held(void (*log)(const std::string&))
             " outfit requests of the mod's last copy (hot reload) given back to the game");
 }
 
+// Whether the engine functions used here are those of this game build; looked at once.
+bool is_game_code_known(uintptr_t base, void (*log)(const std::string&))
+{
+    static int known = -1;
+    if (known >= 0)
+        return known != 0;
+    known = code_matches(base, kModelInfoRva, kModelInfoCode, sizeof kModelInfoCode) &&
+            code_matches(base, kOutfitIdRva, kOutfitIdCode, sizeof kOutfitIdCode) &&
+            code_matches(base, kRequestLoadRva, kRequestLoadCode, sizeof kRequestLoadCode);
+    if (!known) {
+        if (log)
+            log("NPC outfits: code does not match this game build, left alone");
+        return false;
+    }
+    if (is_native_handler(base + kReleaseRequestRva, kReleaseRequestHash))
+        g_release_handler = reinterpret_cast<Handler>(base + kReleaseRequestRva);
+    else if (log)
+        log("NPC outfits: MISC::_RELEASE_OUTFIT_REQUEST does not match this game build: outfits are kept for the "
+            "session");
+    give_back_what_the_last_copy_held(log);
+    return true;
+}
+
 // The outfits of NPC models that wear a garment the player looks at on a clothing store's rack (or bought). Kept
 // apart from the NPC styles' models: a rack is walked tile by tile, so only the last few are held.
 // The focused tile, the ones ahead of it and the first tiles of the rack's other tabs: with 8 those took the places of
@@ -950,6 +983,8 @@ void ask_for_held_characters(uintptr_t base, uint64_t now_ms, void (*log)(const 
     }
 }
 
+std::vector<Request> g_held_for_peds; // script thread: npc_outfit_ask
+
 std::vector<uint32_t> g_worn_by_the_leads; // under g_garment_mutex
 
 // The hold that gives way is one like on a rack from now on: its outfit goes back in the next tick.
@@ -1041,6 +1076,46 @@ std::optional<uint32_t> npc_outfit_that_brought(uint64_t model, const std::vecto
     return std::nullopt;
 }
 
+OutfitAsk npc_outfit_ask(uint64_t model, uint32_t outfit, size_t outfits, OutfitRequest& taken)
+{
+    const uintptr_t base = find_game_image();
+    if (!base || !is_game_code_known(base, nullptr))
+        return OutfitAsk::NotYet;
+    Request request{};
+    uint32_t count = 0;
+    {
+        const GameCallMark mark("styles", "the name of an NPC outfit");
+        if (!name_outfit(base, model, outfit, request, &count))
+            return OutfitAsk::NotYet;
+    }
+    if (count != outfits)
+        return OutfitAsk::OtherGameVersion;
+    const auto on_its_way_back = std::find_if(g_leaving.begin(), g_leaving.end(), [&](const Leaving& l) {
+        return !l.look_kit && l.request.lo == request.lo && l.request.hi == request.hi;
+    });
+    if (on_its_way_back != g_leaving.end()) {
+        g_leaving.erase(on_its_way_back); // still held: it stays
+    } else {
+        // never given back and asked for within one tick (the trap at +0xB46F7C, see ask_a_moment_later)
+        constexpr uint64_t kApartMs = 50;
+        if (GetTickCount64() - g_gave_back_ms < kApartMs || !request_outfit(base, model, &request, outfit))
+            return OutfitAsk::NotYet;
+    }
+    g_held_for_peds.push_back(request);
+    taken = {request.lo, request.hi};
+    return OutfitAsk::Taken;
+}
+
+void npc_outfit_give_back(const OutfitRequest& taken)
+{
+    const auto it = std::find_if(g_held_for_peds.begin(), g_held_for_peds.end(),
+                                 [&](const Request& r) { return r.lo == taken.lo && r.hi == taken.hi; });
+    if (it == g_held_for_peds.end())
+        return;
+    give_back_once_loaded(*it);
+    g_held_for_peds.erase(it);
+}
+
 void npc_garments_worn_by_leads(std::vector<uint32_t> kits)
 {
     std::lock_guard<SafeMutex> g(g_garment_mutex);
@@ -1092,7 +1167,7 @@ void npc_outfits_shutdown()
 {
     if (g_dir.empty())
         return;
-    size_t requests = g_leaving.size();
+    size_t requests = g_leaving.size() + g_held_for_peds.size();
     for (const auto& h : g_held)
         requests += h.size();
     for (const HeldCharacter& c : g_characters)
@@ -1113,6 +1188,8 @@ void npc_outfits_shutdown()
     for (const auto& h : g_held)
         for (const Request& r : h)
             std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(r.lo), r.hi);
+    for (const Request& r : g_held_for_peds)
+        std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(r.lo), r.hi);
     for (const HeldCharacter& c : g_characters)
         if (c.held)
             std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(c.request.lo), c.request.hi);
@@ -1124,7 +1201,6 @@ void npc_outfits_shutdown()
 
 void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&))
 {
-    static int code_ok = -1;
     static double since_check = kCheckSeconds, clock = 0.0;
     static double asked_at[kModels];
     static int asks[kModels];
@@ -1135,25 +1211,10 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         std::lock_guard<SafeMutex> g(g_garment_mutex);
         garments = !g_garment_holds.empty();
     }
-    if (!base || code_ok == 0 ||
-        (!wishes.all && !wishes.face_tattoos && g_characters.empty() && !garments && g_leaving.empty()))
+    if (!base || (!wishes.all && !wishes.face_tattoos && g_characters.empty() && !garments && g_leaving.empty()))
         return;
-    if (code_ok < 0) {
-        code_ok = code_matches(base, kModelInfoRva, kModelInfoCode, sizeof kModelInfoCode) &&
-                  code_matches(base, kOutfitIdRva, kOutfitIdCode, sizeof kOutfitIdCode) &&
-                  code_matches(base, kRequestLoadRva, kRequestLoadCode, sizeof kRequestLoadCode);
-        if (!code_ok) {
-            if (log)
-                log("NPC outfits: code does not match this game build, left alone");
-            return;
-        }
-        if (is_native_handler(base + kReleaseRequestRva, kReleaseRequestHash))
-            g_release_handler = reinterpret_cast<Handler>(base + kReleaseRequestRva);
-        else if (log)
-            log("NPC outfits: MISC::_RELEASE_OUTFIT_REQUEST does not match this game build: outfits are kept for the "
-                "session");
-        give_back_what_the_last_copy_held(log);
-    }
+    if (!is_game_code_known(base, log))
+        return;
     const uint64_t now_ms = GetTickCount64();
     const bool gave_back = give_back_loaded_ones(now_ms, wishes.developer ? log : nullptr);
     ask_for_held_characters(base, now_ms, log);

@@ -3997,6 +3997,9 @@ void the_rows_around_the_cursor_are_made_ready()
     CHECK(extshops::rows_to_prepare(rows, "", 1, 2).empty());
     // one of the crowd played now stands at the top and in the list: its neighbours are those of the list
     CHECK((extshops::rows_to_prepare({self, c, a, b, c, d}, "c", 1, 1) == Rows{c, d, b}));
+    // people of one model are told apart by their outfit
+    const extshops::PlayAsRow any{"any", 9, "Dancer"}, one{"one", 9, "Dancer #1", 0}, two{"two", 9, "Dancer #2", 3};
+    CHECK((extshops::rows_to_prepare({any, one, two}, "one", 1, 2) == Rows{one, two, any}));
 }
 
 void a_new_peds_body_counts_once_it_holds_still()
@@ -4088,6 +4091,34 @@ void people_of_a_crowd_model_have_numbers()
     CHECK(one && one == person_number({0x22u, 0x11u}, {{0xB2u, -0.25f}, {0xA1u, 0.5f}}));
     CHECK(one != person_number({0x11u, 0x33u}, {{0xA1u, 0.5f}, {0xB2u, -0.25f}}));
     CHECK(one != person_number({0x11u, 0x22u}, {{0xA1u, 0.7f}, {0xB2u, -0.25f}}));
+}
+
+// 2026-12-31: one of a kind of people can be picked. The numbers must hold, the picks are named by them.
+void each_person_of_a_crowd_model_is_listed_once()
+{
+    constexpr uint64_t kDancers = 0x56B067BC55B53E42ull;
+    const std::vector<extshops::CrowdPerson> dancers = extshops::crowd_people(kDancers);
+    CHECK(dancers.size() == 57 && dancers.back().face == 28);
+    CHECK(extshops::crowd_outfit_count(kDancers) == 101); // as the game's log said on 2026-12-28
+    CHECK(extshops::crowd_people(1).empty() && extshops::crowd_outfit_count(1) == 0);
+    CHECK(extshops::random_crowd_outfit(1, -1, 7) == -1);
+    for (const extshops::CrowdModel& c : extshops::kPlayAsCrowd) {
+        const std::vector<extshops::CrowdPerson> people = extshops::crowd_people(c.model);
+        CHECK(!people.empty());
+        for (size_t i = 0; i < people.size(); ++i) {
+            CHECK(static_cast<size_t>(people[i].outfit) < extshops::crowd_outfit_count(c.model));
+            CHECK(!i || !extshops::is_same_crowd_person(c.model, people[i - 1].outfit, people[i].outfit));
+        }
+        // a random one is someone else than before, as long as there is someone else
+        for (uint32_t random = 0; random < 3; ++random) {
+            const int drawn = extshops::random_crowd_outfit(c.model, people[0].outfit, random);
+            CHECK(drawn >= 0);
+            CHECK(extshops::is_same_crowd_person(c.model, drawn, people[0].outfit) == (people.size() == 1));
+        }
+    }
+    CHECK(!extshops::is_same_crowd_person(kDancers, -1, -1));
+    CHECK((extshops::CrowdPerson{4, 12, 2, true}.number() == "12-2"));
+    CHECK((extshops::CrowdPerson{4, 12, 1, false}.number() == "12"));
 }
 
 void crowd_is_found_by_name_and_model_name()
@@ -6919,6 +6950,7 @@ int main()
     play_as_picks_round_trip();
     a_characters_controls_are_text_as_printf_writes_them();
     people_of_a_crowd_model_have_numbers();
+    each_person_of_a_crowd_model_is_listed_once();
     crowd_is_found_by_name_and_model_name();
     crowd_table_is_complete_and_grown_up();
     cursor_follows_its_row();

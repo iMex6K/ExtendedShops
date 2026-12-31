@@ -660,6 +660,23 @@ before that build.
   control ("none" in the body check), which most likely is no fault.
 - The outfits held for characters no longer played are given back once the next look is on (`npc_outfits_hold_only`).
 
+### Which people a crowd model has (2026-12-31, from the game files)
+
+- An outfit of a model fixes head, eyes, torso, legs and height. So a person is the first outfit with its head and its
+  torso and legs: the club dancers have 101 outfits, 28 faces, 57 people. All 169 crowd people of a player's
+  `play_as.txt` were found in an outfit of their model. 1556 of the 1962 models have more than one person, the median is
+  10, the most 88.
+- `kitped_definitions.zmt`, block of type 0x100: 24 bytes per model (`joaat` of its name, outfit count +8, reference
+  +0x10) to 32-byte entries (outfit hash +0, the one the engine's model info lists; record key +4; height factor +0x1C).
+  The order is the engine's.
+- The model's kit file, block `A9D57751`: 80 bytes per record (key +0, element count +0x38, 64-bit reference +0x40) to
+  elements of 8 bytes (kit or nested record, tag). Categories: head `378AD10C`, eyes `EA24B45E`, general head `F87BA513`,
+  torso `3817131D`, legs `44925BFD`.
+- `tools/gen_play_as_persons.py` writes the table (`src/generated/play_as_persons.hpp`). Run it after
+  `tools/gen_play_as_crowd.py`, whose models it covers. The number of a person in the menu is its place in this table.
+- `PED::_CREATE_PED_OUTFIT_VARIANT`: cells 7 and 8 are the outfit request of 12 bytes, all zero = the game picks one.
+  Read from the function next to it (`_CREATE_PED_OUTFIT`), not tried in the game yet.
+
 ## Clothing racks: who draws what (2026-12-22, 1.2.2-dev.4239 to dev.4251)
 
 - About 80 ms after a key the rack puts the new tile's look on its own ped with `INVENTORY::_ADD_INVENTORY_ITEM_TO_PED`;

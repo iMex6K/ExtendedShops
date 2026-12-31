@@ -288,8 +288,8 @@ bool submit(const vise::Host& host, uintptr_t base, TestPed& p, uint64_t model, 
     c.push_u64(1);
     c.push_u64(0);
     c.push_u64(1);
-    c.push_u64(0);
-    c.push_u64(0);
+    c.push_u64(p.outfit.lo); // the 12-byte outfit request, zero: the game takes one of the model's at random
+    c.push_u64(p.outfit.hi);
     c.push_u64(static_cast<uint32_t>(-15793149));
     c.push_u64(1);
     c.push_u64(0);

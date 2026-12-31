@@ -922,6 +922,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         pages.push_back(styles_page());
         pages.push_back(help_page());
         pages.push_back(random_panel_keys_page()); // opened from Controls: not in the bar, so it comes last
+        pages.push_back(play_as_people_page());    // the same, opened from Play as
         return pages;
     }
     GuiPage fin{tr_later("Done"), tr("You can change all of this later: pause menu > ExtendedShops."), {}};

@@ -449,8 +449,11 @@ police, gang members and people from missions, close to 2,000 kinds of people.
   `s_f_x_pg_stripclubdancers_00`; space and underscore (the key right of the digits) work too. The model hash works as
   well, for example `0x56B067BC55B53E42`. This also finds the story characters. Or pick a group in the
   row **Show**, for example **Gangs**, and then a letter. That also works on a controller
-- **Someone else each time:** most rows stand for several people with different faces, for example the staff of a
-  shop. You become one of them. Select the same row again to become another one. The save keeps exactly that person
+- **Choosing the exact person:** most rows stand for several people with different faces and bodies, for example the
+  dancers of the strip club. Select such a row to open the list of these people. **Random person** at the top picks one
+  of them, and selecting it again picks another. Below it, each person has a number that stays the same. If a face
+  exists with several bodies, a second number tells them apart, for example **Person 12-2**. The preview works
+  here too, and Back returns to the list of characters. The save keeps exactly that person
 - **Not in the list:** children, animals and shop mannequins
 - **What changes:** face, skin, brows and lashes. If **Body shape and height** is on (default), the body changes as
   well, your clothes are fitted to it, and you stand, walk and run the way the character does

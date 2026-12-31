@@ -197,7 +197,8 @@ void add_entry(std::string& text, uint32_t model, const Played& p)
                   static_cast<unsigned long long>(p.character), p.fit_body, p.has_size ? 1 : 0, 0, p.size, p.own_size);
     text += numbers + p.name + "\n";
     if (p.person) { // right after the "lead" line
-        std::snprintf(numbers, sizeof numbers, "person %08X %08X %u\n", model, p.person, p.outfit);
+        std::snprintf(numbers, sizeof numbers, "person %08X %08X %u %d\n", model, p.person, p.outfit,
+                      p.outfit_known ? 1 : 0);
         text += numbers;
     }
     add_kits_line(text, "face", model, p.face);
@@ -289,10 +290,12 @@ void read()
             continue;
         else if (!std::strcmp(word, "person")) {
             unsigned person = 0, outfit = 0;
-            if (std::sscanf(rest, "%x %u", &person, &outfit) < 1 || !person)
+            int outfit_known = 0; // builds up to 1.3.5 did not write it
+            if (std::sscanf(rest, "%x %u %d", &person, &outfit, &outfit_known) < 1 || !person)
                 continue;
             entry->person = person;
             entry->outfit = outfit;
+            entry->outfit_known = outfit_known != 0;
             // the entry was made under the model alone: it goes under the person
             auto node = g_known.extract({model, PlayAsPick{entry->character}});
             node.key().second = entry->pick();
@@ -1597,6 +1600,12 @@ uint64_t play_as_character(uint32_t model)
     return p ? p->character : 0;
 }
 
+int play_as_outfit(uint32_t model)
+{
+    const Played* p = chosen(model);
+    return p && p->outfit_known ? static_cast<int>(p->outfit) : -1;
+}
+
 // The first moment after a load the lead stands in the world: its height and stance follow the character at once, so
 // it is not seen floating until the look is dressed some seconds later (2026-12-19). The dressing writes them
 // again.
@@ -2119,7 +2128,7 @@ void note_outfit_found(uint32_t model)
         return;
     looked_at = now;
     Played* p = played(model);
-    if (!p || !p->person || p->leaving)
+    if (!p || !p->person || p->leaving || p->outfit_known)
         return;
     const std::optional<uint32_t> found = npc_outfit_that_brought(p->character, kits_of(*p));
     if (!found || *found == p->outfit)
