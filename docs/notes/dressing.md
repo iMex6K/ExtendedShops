@@ -670,7 +670,7 @@ before that build.
 
 - An outfit of a model fixes head, eyes, torso, legs and height. So a person is the first outfit with its head and its
   torso and legs: the club dancers have 101 outfits, 28 faces, 57 people. All 169 crowd people of a player's
-  `play_as.txt` were found in an outfit of their model. 1556 of the 1962 models have more than one person, the median is
+  `play_as.txt` were found in an outfit of their model. 1556 of the 1961 models have more than one person, the median is
   10, the most 88.
 - `kitped_definitions.zmt`, block of type 0x100: 24 bytes per model (`joaat` of its name, outfit count +8, reference
   +0x10) to 32-byte entries (outfit hash +0, the one the engine's model info lists; record key +4; height factor +0x1C).
