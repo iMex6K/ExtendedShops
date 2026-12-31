@@ -1991,6 +1991,18 @@ void women_are_listed_for_lucia()
     CHECK(found == 4);
 }
 
+// No clothes of a lead fit them (2026-12-31)
+void monsters_are_not_offered()
+{
+    using namespace extshops;
+    const uint64_t kyle = model_hash("cs_kyle_monster"), gang = model_hash("ag_beuz_m_01");
+    for (const uint64_t monster : {kyle, gang}) {
+        CHECK(!crowd_model(monster));
+        CHECK(std::none_of(std::begin(kPlayAsCandidates), std::end(kPlayAsCandidates),
+                           [&](const PlayAsCandidate& c) { return c.model == monster; }));
+    }
+}
+
 void piercing_sets_and_lobe_piercings_share_a_place()
 {
     CHECK(piercing_place(kEarLobeCategory) == piercing_place(kPiercingSetCategory));
@@ -6906,6 +6918,7 @@ int main()
     what_hangs_beside_clothes_dresses_nobody();
     play_as_candidates_carry_their_model_hash();
     women_are_listed_for_lucia();
+    monsters_are_not_offered();
     piercing_sets_and_lobe_piercings_share_a_place();
     a_tiles_piece_replaces_the_worn_one_in_the_studios_copy();
     the_style_a_look_is_made_for_can_follow_underwear();

@@ -179,7 +179,6 @@ inline constexpr PlayAsCandidate kPlayAsCandidates[] = {
     {0x5DFD9010628F2753ull, "cs_kordell", false},
     {0x0E60896E7DE02D39ull, "cs_kordell_grant", false},
     {0xF096E6B4AAD30EC3ull, "cs_kyle", false},
-    {0x4C602B0FD4B9212Bull, "cs_kyle_monster", false},
     {0x5D695AD7FA3BD255ull, "cs_lavaughn", false},
     {0x21CE21B0DD9129C8ull, "cs_lc_racer_05", true},
     {0xD075224EF5F90F74ull, "cs_lc_racer_contact", false},
