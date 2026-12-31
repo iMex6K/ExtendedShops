@@ -355,10 +355,11 @@ void play_as_check_looks_at(std::vector<PlayAsRow> rows, bool goes_on)
 
 ShownPerson play_as_shown_person(uint64_t character)
 {
-    const Person* const p = person_of(character);
+    const PlayAsWho who{character}; // the check's rows name a model, not one person of it
+    const Person* const p = person_of(who);
     if (!p)
         return {};
-    return {p->ped.ped, &p->look, p->failed, p->ready && !p->failed && g_shows && g_shown.character == character};
+    return {p->ped.ped, &p->look, p->failed, p->ready && !p->failed && g_shows && g_shown.who == who};
 }
 
 void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading)
