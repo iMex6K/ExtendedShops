@@ -1978,6 +1978,19 @@ void play_as_candidates_carry_their_model_hash()
     CHECK(vicki);
 }
 
+// 2026-12-31: two women whose outfits hold more things of men stood in Jason's list, his body came out deformed
+void women_are_listed_for_lucia()
+{
+    size_t found = 0;
+    for (const PlayAsCandidate& c : kPlayAsCandidates)
+        for (const char* woman : {"cs_cal_sister", "cs_sam_billysgang", "cs_viper", "cs_jess"})
+            if (std::string_view(c.name) == woman) {
+                ++found;
+                CHECK(c.female);
+            }
+    CHECK(found == 4);
+}
+
 void piercing_sets_and_lobe_piercings_share_a_place()
 {
     CHECK(piercing_place(kEarLobeCategory) == piercing_place(kPiercingSetCategory));
@@ -6892,6 +6905,7 @@ int main()
     every_garment_has_a_sort();
     what_hangs_beside_clothes_dresses_nobody();
     play_as_candidates_carry_their_model_hash();
+    women_are_listed_for_lucia();
     piercing_sets_and_lobe_piercings_share_a_place();
     a_tiles_piece_replaces_the_worn_one_in_the_studios_copy();
     the_style_a_look_is_made_for_can_follow_underwear();

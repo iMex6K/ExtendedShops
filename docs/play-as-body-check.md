@@ -35,3 +35,16 @@ SAME | Cal | 0123456789ABCDEF | 208 controls compared, 0 off, 4 off against one 
 
 It compares the game's numbers, not the picture on screen: look at a few characters yourself as well. At the end the
 lead plays as whoever it played before. Do not save the game while it runs. A character switch ends it.
+
+## Everyone at once (scan)
+
+`play_as_scan.request` goes through everyone the played lead can play as, story characters and crowd, in the fast way
+of the PLAY AS rows: nobody is picked, no save and no file of the mod hears of it. Code:
+`src/styles/kept_styles_body_scan.cpp`. Open the PLAY AS page, then drop the file beside `ExtendedShops.ini`. Words in it:
+
+- `all` (or nothing): everyone; `from 300`: from that number on; 64-bit model hashes: only these
+- `zero`: also with the body controls only the lead has set to 0, the bones measured again
+- `pictures`: everyone stays on for a moment, `dev\play_as_scan_now.txt` names who it is (for a script that takes pictures)
+
+`dev\play_as_scan.txt` gets one line per person: the kits of face and body with the models they draw, body and height,
+the controls that are off or left from the lead, and the bones that are off against the very ped the look was read from.

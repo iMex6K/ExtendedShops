@@ -566,8 +566,19 @@ std::vector<BodyControl> play_as_learnt_controls(uint32_t model); // as written 
 struct BodyReading play_as_learnt_body(uint32_t model);
 std::string learnt_kits_not_drawn(EntityHandle lead, uint32_t model);
 bool play_as_body_is_on(uint32_t model);
+uint64_t play_as_look_put_on_ms(); // GetTickCount64 of the lead's last look, 0: none yet
 std::string character_kits_not_drawn(EntityHandle lead, uint32_t model, EntityHandle character);
 void play_as_body_check_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
+// For the developer scan of everyone (kept_styles_body_scan.cpp): it says whom the lead shows instead of the page while
+// it goes on, and compares the lead with the very ped the look was read from.
+void play_as_check_looks_at(std::vector<struct PlayAsRow> rows, bool goes_on);
+struct ShownPerson {
+    EntityHandle ped;
+    const struct Played* look = nullptr; // what was read from it, gone with the next tick
+    bool failed = false, shown = false;
+};
+ShownPerson play_as_shown_person(uint64_t character);
+void play_as_body_scan_tick(EntityHandle player, uint32_t model, bool loading);
 // For the developer test of scenes of two people (kept_styles_contact_test.cpp): the height factors of the character the
 // lead plays as and of the lead itself; known: false when it plays as nobody or keeps its own body.
 struct PlayAsHeights {

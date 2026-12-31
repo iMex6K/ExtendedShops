@@ -55,6 +55,7 @@ struct Person {
 std::vector<std::unique_ptr<Person>> g_people; // script thread, like all here
 std::vector<EntityHandle> g_left_peds; // hidden peds the copy before a hot reload made: deleted at the first tick
 std::vector<PlayAsRow> g_rows;         // what the page wants ready now, the row under the cursor first
+bool g_rows_of_check = false;          // developer: the body scan says whom to show, not the page
 
 struct Pick {
     PlayAsWho who; // character 0: none
@@ -340,7 +341,25 @@ std::string play_as_person_name(uint64_t model)
 
 uint64_t play_as_picking() { return g_pick.who.character; }
 
-void play_as_look_at(std::vector<PlayAsRow> rows) { g_rows = std::move(rows); }
+void play_as_look_at(std::vector<PlayAsRow> rows)
+{
+    if (!g_rows_of_check)
+        g_rows = std::move(rows);
+}
+
+void play_as_check_looks_at(std::vector<PlayAsRow> rows, bool goes_on)
+{
+    g_rows = std::move(rows);
+    g_rows_of_check = goes_on;
+}
+
+ShownPerson play_as_shown_person(uint64_t character)
+{
+    const Person* const p = person_of(character);
+    if (!p)
+        return {};
+    return {p->ped.ped, &p->look, p->failed, p->ready && !p->failed && g_shows && g_shown.character == character};
+}
 
 void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading)
 {

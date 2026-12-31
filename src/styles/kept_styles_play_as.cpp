@@ -1937,6 +1937,8 @@ void play_as_note_look_put_on()
     body_controls_expect_look(uint32_t(kLookSettlesMs));
 }
 
+uint64_t play_as_look_put_on_ms() { return g_look_put_on_ms.load(std::memory_order_relaxed); }
+
 namespace {
 
 // Clothing rack tiles fitted to the body before the lead wears them (2026-12-20: the clothes were not

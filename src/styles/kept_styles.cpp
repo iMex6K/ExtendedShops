@@ -955,6 +955,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     kept_lists_per_save_tick(g_in_loading);
     saved_outfits_tick(g_in_loading);
     play_as_body_check_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
+    play_as_body_scan_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     contact_test_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     scene_height_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     walk_style_test_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);

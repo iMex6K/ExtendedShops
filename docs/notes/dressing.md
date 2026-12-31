@@ -647,6 +647,12 @@ before that build.
 
 - `tools/gen_play_as_crowd.py` lists the 1962 named human models that are not story characters of the other list, from
   the kits of every character model. Women carry the torso kit `FA713808`, men `2DFAD671` or `0E7BA402`.
+- Bodies of their own (553 people scanned and real peds put beside the lead, 2026-12-31): the people of `ag_beu_*` and
+  `ag_beuz_m_00` have heads 1.23 to 1.34 times as large in the game too (body control `9C978205`, 0.25 for them, about 0 for
+  others). `ag_beuz_m_01` and `cs_kyle_monster` (torso model `6A7A1966CDAA912E`, height 1.30 and 1.68) are monsters no
+  clothes of the lead fit. Torso kit `0E7BA402` (model `872FD03C63FD3121`): `css_ufoara_m_01`, a skeleton, and single
+  outfits of `ag_beu_m_00` and `ag_beuz_m_00`. `cs_papa_audacity` has no torso kit, `cs_kent_paul` and `cs_merman` no
+  legs: there the lead's own is drawn.
 - Children: all eight child models carry the kit `24CD4D3F`; child heads hang on `F934E9F8`, babies on `2FC91CEB`. The
   generator leaves out whoever has one of them, or a head on a base that no known adult has. Models without a name are
   left out as well.

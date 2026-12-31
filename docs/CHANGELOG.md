@@ -31,6 +31,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Bug Fixes
 
+- **Play as**
+  - Fixed two women being offered to Jason instead of Lucia (Cal Sister, Sam Billysgang)
 - **Clothing Stores**
   - Fixed Jason or Lucia standing there without briefs or bra when trying on NPC stockings or overalls
   - Fixed some NPC jumpsuits not showing while NPC overalls were worn
