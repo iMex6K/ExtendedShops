@@ -538,6 +538,12 @@ before that build.
   kits; only the collection handed to `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT` (the stored outfit, the one that
   goes into the save) has them for that copy and its own kits back right after (`detour_copy_to_stored`, fit.log
   "stored as the game's kits").
+- The shower makes its outfit `A714BF1A` anew each time (shower script, `func_2EB048`): the appearance of the ped, for
+  women the underwear `7998A2D4`, stored with `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT`, emptied afterwards. That
+  store swaps own kits for the game's by removing them from the look first, and the game says yes to the removal of a kit
+  the look never held: every fitted garment on the lead went in. Clothes now go in only when the look lists them
+  (`is_stored_as_the_game`, issue 1157, 2027-01-01). Read from the code and the scripts; a shower in clothes that are not
+  fitted was fine before (1.3.6-dev.4492).
 - Standing as Cal the body turned to Jason's for a moment at the mod's dressings (dev.4019: twice in 7 s, both from
   the face tattoo redress of `npc_outfits.cpp`, which fired whenever the set of face tattoo kits changed with all of
   them there). Cause: the own kits in the mod's copies (above). That redress now comes only when a kit was missing;

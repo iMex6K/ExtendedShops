@@ -1160,9 +1160,9 @@ void tell_layout_which_menu_opens(uint32_t type)
         g_head_neck_open.store(false, std::memory_order_relaxed);
     }
     if (kind == ShopMenuKind::Mod) {
-        item_texts_show_colour_keys(true);
+        item_texts_show_colour_lines(true);
     } else if (kind == ShopMenuKind::Wardrobe && taken) {
-        item_texts_show_colour_keys(false);
+        item_texts_show_colour_lines(false);
         told = false;
     } else if (kind == ShopMenuKind::Wardrobe && !std::exchange(told, true) && g_log) {
         g_log("the wardrobe's lists are read while a shop's menu is open: it stays the shop's");
