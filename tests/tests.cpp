@@ -6362,6 +6362,25 @@ void own_kits_of_clothes_leave_the_appearance()
     CHECK(extshops::own_kits_to_leave_appearance(Kits{}, game_kit_of, is_put_on).empty());
 }
 
+// The fitted clothes on the lead went into the shower's outfit, which the game makes of the appearance alone (issue 1157)
+void fitted_clothes_stay_out_of_an_outfit_without_them()
+{
+    constexpr uint32_t kTop = 0x3AFB1023, kOwnTop = 0x24A9D004, kTurnedTop = 0x24A9D005, kHair = 0x9A20772D;
+    constexpr uint64_t kTag = 0x44E21C90ull << 32;
+    const auto game_kit_of = [](uint32_t kit) { return kit == kOwnTop || kit == kTurnedTop ? kTop : 0u; };
+    const auto is_garment = [](uint32_t kit) { return kit == kTop; };
+    using Entries = std::vector<uint64_t>;
+    const auto stored = [&](uint32_t game, const Entries& look) {
+        return extshops::is_stored_as_the_game(game, look, game_kit_of, is_garment);
+    };
+    CHECK(!stored(kTop, Entries{kTag | kHair}));
+    CHECK(!stored(kTop, Entries{}));
+    CHECK(stored(kTop, Entries{kTag | kHair, kTag | kOwnTop})); // an outfit saved with it
+    CHECK(stored(kTop, Entries{kTag | kTurnedTop}));
+    CHECK(stored(kTop, Entries{kTag | kTop}));
+    CHECK(stored(kHair, Entries{})); // the list leaves some of the appearance out, nails for one
+}
+
 // A swap mod did not find its character's lipstick, lashes and brows under the names of the fitted copies (2026-12-28)
 void a_copy_of_the_appearance_names_the_games_kits()
 {
@@ -7021,6 +7040,7 @@ int main()
     a_kit_taken_out_of_a_look_takes_its_copies_along();
     scripts_read_worn_kits_under_the_games_names();
     own_kits_of_clothes_leave_the_appearance();
+    fitted_clothes_stay_out_of_an_outfit_without_them();
     a_copy_of_the_appearance_names_the_games_kits();
     bought_styles_go_into_the_stored_appearance();
     a_kit_takes_a_property_from_its_base();

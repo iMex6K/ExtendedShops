@@ -10,6 +10,7 @@
 // or piercing a script took off came back from the copy (2026-12-26 17:02, 22:01 and 22:17).
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -26,6 +27,20 @@ std::vector<uint32_t> own_kits_to_leave_appearance(const std::vector<uint32_t>& 
         if (const uint32_t game = game_kit_of(kit); game && game != kit && is_put_on(game))
             leave.push_back(kit);
     return leave;
+}
+
+// Whether a worn own kit of `game` goes into a stored outfit under the game's name. A garment only when the look that is
+// stored holds it (`look`: its entries, by any name). The game says yes to the removal of a kit a look never held, so
+// every fitted garment on the lead went into the outfit the shower script makes of the appearance alone, and the lead
+// showered dressed (issue 1157, 2027-01-01).
+template <class GameKitOf, class IsGarment>
+bool is_stored_as_the_game(uint32_t game, const std::vector<uint64_t>& look, GameKitOf game_kit_of,
+                           IsGarment is_garment)
+{
+    return !is_garment(game) || std::any_of(look.begin(), look.end(), [&](uint64_t entry) {
+        const auto kit = static_cast<uint32_t>(entry);
+        return kit == game || game_kit_of(kit) == game;
+    });
 }
 
 // A swap mod knows its character's outfit by the names of the kits in it. Under the names of the mod's fitted copies,
