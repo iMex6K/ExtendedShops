@@ -207,9 +207,8 @@ gilt als älter als dieses Release. Update-Prüfung und Setup bieten nur Release
 
 1. **Zuerst empfohlen:** im Spiel das Menü des Mods öffnen, auf **Styles** gehen und für Jason und für Lucia **Remove
    all styles of the mod** benutzen. Das zieht auch NPC-Kleidung aus und ersetzt sie durch Kleidung des Spiels, die du
-   besitzt. Kann ein Teil nicht ersetzt werden, erscheint eine Meldung. Wenn du **Play as** benutzt, wähle dort
-   Jason und Lucia wieder selbst aus, damit beide ihr eigenes Gewicht zurückbekommen. Danach das Spiel speichern.
-   NPC-Styles und NPC-Kleidung, die noch in einem Spielstand stehen, kann das Spiel ohne den Mod nicht zeigen.
+   besitzt. Kann ein Teil nicht ersetzt werden, erscheint eine Meldung. Danach das Spiel speichern. NPC-Styles und
+   NPC-Kleidung, die noch in einem Spielstand stehen, kann das Spiel ohne den Mod nicht zeigen.
 2. Spiel schließen und **Uninstall ExtendedShops** starten (in Windows unter *Installierte Apps* oder
    `plugins\ExtendedShops\Uninstall ExtendedShops.exe`). Es sichert zuerst deine Spielstände. Deine Einstellungen
    und angepassten Styles bleiben erhalten, wenn du nichts anderes wählst. Nach einer Installation von Hand:
@@ -476,11 +475,8 @@ Polizei, Gangmitglieder und Leute aus Missionen, knapp 2.000 Arten von Personen.
 - **Nicht in der Liste:** Kinder, Tiere und Schaufensterpuppen
 - **Was sich ändert:** Gesicht, Haut, Brauen und Wimpern. Ist **Body shape and height** an (Standard), ändert sich
   auch der Körper, deine Kleidung wird an ihn angepasst, und du stehst, gehst und rennst wie die Figur
-- **Fitness und Gewicht:** Eine Figur beginnt mit ihrem eigenen Körper, egal ob kräftig oder schlank. Jason oder Lucia
-  bekommt im Spiel das passende Gewicht. So kann eine kräftige Figur abnehmen und eine schlanke zunehmen, so wie sonst
-  auch. Kraft und Ausdauer bleiben die von Jason oder Lucia, und Training ist auch am Körper der Figur zu sehen. Das
-  eigene Gewicht wird in jedem Spielstand gemerkt. Es kommt zurück, wenn du wieder du selbst bist oder **Body shape and
-  height** ausschaltest. Was du als Figur zu- oder abnimmst, zählt nicht für Jason oder Lucia
+- **Fitness und Gewicht:** Eine Figur beginnt mit ihrem eigenen Körper, egal ob kräftig oder schlank. Wird Jason oder
+  Lucia danach fitter, schwerer oder schlanker, ändert sich der Körper der Figur im selben Maß. Das gilt mit und ohne **Körperform und Größe**.
 - **Umarmungen, Betten und Spiegel:** Diese Szenen sind für die Größe von Jason und Lucia gemacht. Während eine läuft,
   hast du ihre übliche Größe, damit Hände und Gesichter zusammenpassen. Danach ändert sich die Größe beim Gehen zurück.
   **Usual height in scenes** schaltet das ab
