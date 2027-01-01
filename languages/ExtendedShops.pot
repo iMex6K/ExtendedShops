@@ -2192,7 +2192,7 @@ msgid "Body shape and height"
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change."
+msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change. Very large bodies then keep the skin of your own."
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp

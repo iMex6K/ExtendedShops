@@ -18,6 +18,7 @@
 // A character is learnt from its ped (play_as_keep): the PLAY AS page's pick (kept_styles_play_as_pick.cpp) or the
 // developer probe ("look_as_keep.request") hands one over.
 #include "styles/kept_styles_internal.hpp"
+#include "styles/present_body.hpp"
 #include "styles/redress_turns.hpp"
 #include "game/language.hpp"
 
@@ -381,11 +382,11 @@ std::string wearer_name(uint32_t model)
     return p ? p->name : is_lucia_model(model) ? "Lucia" : "Jason";
 }
 
-// The character's kits the lead wears: the face always, the body with play_as_body.
+// The character's kits the lead wears: the face always, the body as draws_their_body says.
 std::vector<uint32_t> kits_of(const Played& p)
 {
     std::vector<uint32_t> kits = p.face;
-    if (g_options.play_as_body)
+    if (draws_their_body(g_options.play_as_body, p.fit_body))
         kits.insert(kits.end(), p.body.begin(), p.body.end());
     return kits;
 }
@@ -539,7 +540,7 @@ void dress_at_once(uint32_t model)
 }
 
 // A body of another build than the leads' (big, XXL): 5 and 6 are the leads' own, moved by the controls alone.
-bool is_other_body(int fit_body) { return fit_body && fit_body != 5 && fit_body != 6; }
+bool is_other_body(int fit_body) { return fit_body && !is_leads_own_mesh(fit_body); }
 
 // The lead's own body, which copies keeps the lead's state by: 1 Lucia, 2 Jason.
 int lead_rig_of(uint32_t model) { return is_lucia_model(model) ? 1 : 2; }
@@ -584,7 +585,7 @@ void settle_look(EntityHandle ped, uint32_t model)
         return;
     }
     if (!g_options.play_as_body) {
-        // the setting was turned off: the body kits went with this dressing, shape and height follow
+        // the setting is off: the lead keeps its own shape and height, whatever the body kits are
         if (!p.own_controls.empty())
             set_ped_body_controls(ped, p.own_controls);
         if (p.has_size)
@@ -642,7 +643,7 @@ void find_pairs(Played& p)
 std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool also_body)
 {
     std::vector<std::pair<uint32_t, uint32_t>> pairs = p.pairs;
-    if (!also_body && !g_options.play_as_body)
+    if (!also_body && !draws_their_body(g_options.play_as_body, p.fit_body))
         std::erase_if(pairs, [&](const auto& pair) { return has(p.body, pair.second); });
     return pairs;
 }

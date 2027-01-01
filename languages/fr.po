@@ -2212,8 +2212,8 @@ msgid "Body shape and height"
 msgstr "Corpulence et taille"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change."
-msgstr "Oui : la corpulence et la taille changent aussi, et vos vêtements s'adaptent au nouveau corps. Non : seuls le visage et la peau changent."
+msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change. Very large bodies then keep the skin of your own."
+msgstr "Oui : la corpulence et la taille changent aussi, et vos vêtements s'adaptent au nouveau corps. Non : seuls le visage et la peau changent. Avec un très grand corps, votre propre peau reste alors."
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Usual height in scenes"

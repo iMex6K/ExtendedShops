@@ -370,7 +370,7 @@ void add_what_changes_rows(extshops::GuiPage& page, const std::string& own)
     body.id = "play_as_body";
     body.label = tr("Body shape and height");
     body.help = tr("On: body shape and height also change, and your clothes are fitted to the new body. Off: only face "
-                   "and skin change.");
+                   "and skin change. Very large bodies then keep the skin of your own.");
     body.on = s.play_as_body;
     body.recommended = tr("On");
     body.changed = !s.play_as_body;
