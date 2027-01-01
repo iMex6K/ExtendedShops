@@ -957,6 +957,30 @@ void kept_styles_tick(const vise::Host& host, double dt)
     play_as_body_check_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     contact_test_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     scene_height_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
+    // Probe (2027-01-01): does any scene signal fire before the game's undress beat? The undress beat
+    // (the outfit flip) is the first thing this mod can see; if anim/scenario/greeting flip earlier, the
+    // naked look can go on before the camera finds her instead of a second after the strip. Log on change.
+    {
+        static uint64_t probe_last = 0;
+        static int seen_anim = -2, seen_scr = -2, seen_greet = -2;
+        const uint64_t now = GetTickCount64();
+        const EntityHandle probe_ped = current_player_ped();
+        if (now - probe_last >= 200 && !g_in_loading && probe_ped.valid()) {
+            probe_last = now;
+            const PlayedScene ps = played_scene(host, probe_ped, g_player_model.load() != kJasonModel);
+            if (ps.anim_scene != seen_anim || ps.scripted_scene != seen_scr || ps.greeting != seen_greet) {
+                if (ps.anim_scene && seen_anim == 0)
+                    g_early_scene_ms = GetTickCount64();
+                if (!ps.anim_scene && seen_anim == 1)
+                    g_early_done = false; // the scene is over: the next one may undress her early again
+                seen_anim = ps.anim_scene;
+                seen_scr = ps.scripted_scene;
+                seen_greet = ps.greeting;
+                log("scene signal probe: anim=%d scripted=%d greeting=%d",
+                    int(ps.anim_scene), int(ps.scripted_scene), ps.greeting);
+            }
+        }
+    }
     walk_style_test_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     tick_step("met characters");
     met_characters_tick(current_player_ped(), g_in_loading);

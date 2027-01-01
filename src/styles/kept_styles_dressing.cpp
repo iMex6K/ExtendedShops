@@ -717,6 +717,10 @@ void store_players_look(EntityHandle ped, uint32_t model)
         log("stored outfit: not written, the player's look holds no head kit now");
         return;
     }
+    // Probe (2027-01-01): if the game's scene looks are built from what this mod stores, skipping the write makes
+    // the shower's verdict clear. Put the write back once the culprit slot is known.
+    log("stored outfit: not written, probe build (scene-look test)");
+    return;
     uint32_t who = 0, outfit = 0;
     const uint32_t stored = stored_outfit_of_player(&who, &outfit);
     if (model != g_store_model || !stored) {
@@ -1732,6 +1736,14 @@ void poll_dressing(double dt)
         g_have_request = g_request.lo != 0 || g_request.hi != 0;
     }
     if (g_have_request && outfit_request_loaded(g_request)) {
+        // The shower and the bed take garments off without changing the outfit: a dressing already begun puts the
+        // saved look back over it unless the scene is held here too (2027-01-01). The hair swap is quiet and keeps
+        // its own path.
+        if (!g_dress_quiet && scene_strip_on(lead_model_of_ped(g_dress_ped))) {
+            g_state = Dress::Settling;
+            g_waited = 0; // the scene is on: settle again once it is over
+            return;
+        }
         tell_what_came_while_look_loaded();
         g_dressing = true;
         for (uint32_t kit : g_renew_now)

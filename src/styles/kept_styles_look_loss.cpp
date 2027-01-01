@@ -441,6 +441,26 @@ void before_other_mod_look(const uint64_t* args, int count, const char* by)
     std::vector<uint32_t> kits = kept_of(model);
     kept_styles_parts::filter_by_save(model, kits, false);
     const std::vector<uint32_t> chosen = chosen_items_of(coll);
+    // Probe (2027-01-01): what the game's scene outfits hold when they are force-applied to the player, and what
+    // the kept styles would add: the shower mystery needs the contents, not a guess.
+    {
+        char word[12];
+        std::string ch, kp, collw;
+        std::snprintf(word, sizeof word, "%08X", coll);
+        collw = word;
+        for (uint32_t c : chosen) {
+            std::snprintf(word, sizeof word, " %08X", c);
+            ch += word;
+        }
+        for (uint32_t k : kits) {
+            std::snprintf(word, sizeof word, " %08X", k);
+            kp += word;
+        }
+        log_info(LogArea::Styles,
+                 "a look is force-applied to the player: collection " + collw + " holds:" +
+                     (ch.empty() ? "-" : ch) + "; kept:" + (kp.empty() ? "-" : kp),
+                 {{"by", by}});
+    }
     kept_styles_parts::note_items_over_garments(model, chosen, by);
     const std::vector<uint32_t> own_hair = own_hair_to_put_back(model);
     size_t in = 0, filled = 0, failed = 0;

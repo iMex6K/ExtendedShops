@@ -1109,6 +1109,15 @@ size_t ask_clothes_of(EntityHandle ped, uint32_t model, uint32_t coll, bool (*ke
 
 size_t play_as_ask_clothes_anew(uint32_t model, uint32_t coll)
 {
+    // The shower and the bed take garments off without changing the outfit: while the scene is on, the rebuild
+    // waits instead of putting the saved look back over it (2027-01-01).
+    if (scene_strip_on(model))
+        return 0;
+    // An outfit of the game's own is on (the home, the shower, a job): the garments of the save wait until the
+    // picked clothes are back, as issue 1083's own words say. Without this the rebuild puts the saved top back
+    // over the shower (2027-01-01).
+    if (wears_outfit_of_the_game(model))
+        return 0;
     if (!std::exchange(g_clothes_anew, false))
         return 0;
     const EntityHandle ped = current_player_ped();
