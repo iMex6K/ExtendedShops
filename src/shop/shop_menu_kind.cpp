@@ -18,7 +18,10 @@
 namespace extshops {
 namespace {
 
-constexpr uint64_t kMenuOpensWithinMs = 10000; // from a shop's first ask to its first focused tile
+// From a shop's ask for its lists to its first focused tile: 47 and 62 ms were seen (2027-01-01). It was 10 s, and a store
+// reads its lists without a menu too, as the player walks in and after a purchase: a changing room opened 8 s later
+// passed for a rack, where the colour keys showed colours that were not bought (issue 1131).
+constexpr uint64_t kMenuOpensWithinMs = 1000;
 
 std::atomic<bool> g_is_wardrobe{false};
 std::atomic<bool> g_takes_grid{false};      // a shop of the mod's asked last; no shop yet: the game's own row
@@ -28,6 +31,8 @@ std::atomic<bool> g_is_grid{false};
 std::atomic<uint64_t> g_shop_asked_ms{0};
 std::atomic<uint64_t> g_wardrobe_asked_ms{0};
 std::atomic<uint32_t> g_wardrobe_asks{0}; // since the last menu opened
+
+uint64_t ms_since_shop_asked() { return GetTickCount64() - g_shop_asked_ms.load(std::memory_order_relaxed); }
 
 // Scripts can read another shop's lists while the player stands in one of the mod's shops: that takes nothing from the
 // menu on screen. Before a tile has the focus it counts, a shop only driven past must not hold the next one's menu.
@@ -53,6 +58,11 @@ bool ends_studio_visit(uint32_t type)
     return type != kTattooLucia && type != kTattooJason && menu_kind_of(type) != ShopMenuKind::Other;
 }
 
+bool shop_keeps_menu(bool tile_focused, uint64_t ms_since_shop_asked)
+{
+    return tile_focused || ms_since_shop_asked <= kMenuOpensWithinMs;
+}
+
 void shop_tabs_asked(ShopMenuKind kind)
 {
     if (kind == ShopMenuKind::Mod)
@@ -71,7 +81,8 @@ bool shop_list_asked(ShopMenuKind kind)
     } else if (kind == ShopMenuKind::Wardrobe) {
         g_wardrobe_asked_ms.store(GetTickCount64(), std::memory_order_relaxed);
         g_wardrobe_asks.fetch_add(1, std::memory_order_relaxed);
-        if (g_shop_menu_holds.load(std::memory_order_relaxed))
+        if (g_shop_menu_holds.load(std::memory_order_relaxed) &&
+            shop_keeps_menu(g_tile_focused.load(std::memory_order_relaxed), ms_since_shop_asked()))
             return false;
         g_is_wardrobe.store(true, std::memory_order_relaxed);
     } else {
@@ -83,7 +94,7 @@ bool shop_list_asked(ShopMenuKind kind)
 void shop_menu_focus(bool focused, bool closed)
 {
     g_tile_focused.store(focused, std::memory_order_relaxed);
-    if (closed || (!focused && GetTickCount64() - g_shop_asked_ms.load(std::memory_order_relaxed) > kMenuOpensWithinMs))
+    if (closed || !shop_keeps_menu(focused, ms_since_shop_asked()))
         g_shop_menu_holds.store(false, std::memory_order_relaxed);
 }
 

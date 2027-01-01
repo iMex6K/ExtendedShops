@@ -6224,6 +6224,11 @@ void only_the_mods_shops_get_the_grid()
     CHECK(!opening.wardrobe && opening.wardrobe_asks == 1 && opening.shop_asked_ms >= 0);
     CHECK(opening.wardrobe_asked_ms >= 0 && take_menu_opening().wardrobe_asks == 0);
 
+    // a changing room opened 7.9 s after the store read its lists passed for a rack (issue 1131); a rack's own menu
+    // opened 62 ms after its ask
+    CHECK(!extshops::shop_keeps_menu(false, 7875) && extshops::shop_keeps_menu(false, 62));
+    CHECK(extshops::shop_keeps_menu(true, 60000));
+
     // a hot reload, from this version and from one that handed over two answers
     shop_menu_kind_take_over({1, 0, 0, 0});
     CHECK(!menu_takes_grid() && !shop_menu_is_grid());
