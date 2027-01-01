@@ -29,6 +29,10 @@ constexpr uint32_t kSetControlRva = 0x04F95310;
 constexpr uint8_t kSetControlCode[] = {0xC5, 0xF8, 0x29, 0x7C, 0x24, 0x40, 0xC5, 0xF8,
                                        0x29, 0x74, 0x24, 0x30, 0x80, 0xB9, 0xE8, 0x00}; // from kSetterStartSize on
 
+// Where a look sets the controls its kits hold, the body stage's among them (seen 2026-12-26, build 1.0.2.1). The
+// other callers set them back to nothing first, or are another mod's sliders.
+constexpr uintptr_t kLookSetsControlRva = 0x01184325;
+
 // Developer research: builds a body's table anew (body, part list) and carries the values over.
 constexpr uint32_t kRebuildControlsRva = 0x054F9A40;
 constexpr uint8_t kRebuildControlsCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
@@ -84,6 +88,8 @@ float filter_set_control(void* body, uint32_t hash, float value, const void* cal
     // Whenever it comes: a colour whose model is still loading goes on seconds after the rack asked for it, and the
     // lead's body showed after going through many colours (2026-12-22, looked at for 3 s after a look only).
     const float wanted = g_kept.value_for(body, hash, value);
+    if (rva_of(caller) == kLookSetsControlRva)
+        g_kept.note_stage(body, hash, value);
     if (dev_triggers() && (wanted != value || a_look_goes_on())) {
         const int place = g_kept.place_of(body);
         const bool watched = hash == kWatchedControls[0] || hash == kWatchedControls[1];
@@ -144,6 +150,8 @@ void keep_body_controls_of(size_t place, const void* body, const std::vector<Bod
         hook_body_controls();
     g_kept.keep(place, body, controls);
 }
+
+std::vector<BodyControl> leads_stage_at(size_t place) { return g_kept.stage_at(place); }
 
 void body_controls_expect_look(uint32_t ms)
 {

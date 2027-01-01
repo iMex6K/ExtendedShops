@@ -9,6 +9,7 @@
 // at every shop tile. The setter's hook (body_control_hook.cpp) asks here what to write instead.
 #pragma once
 
+#include "game/body_stage.hpp"
 #include "game/game_calls.hpp"
 #include "game/safe_lock.hpp"
 
@@ -43,6 +44,8 @@ public:
         if (!body && !k.body.load(std::memory_order_acquire))
             return;
         const std::lock_guard lock(mutex_);
+        if (k.body.load(std::memory_order_acquire) != (controls.empty() ? nullptr : body))
+            k.stage.clear(); // another body, maybe another lead's
         k.body.store(controls.empty() ? nullptr : body, std::memory_order_release);
         if (body && !same(k.controls, controls))
             k.controls = controls;
@@ -72,6 +75,30 @@ public:
         return value;
     }
 
+    // The game sets a control of the lead's body stage (game/body_stage.hpp): the value the lead itself would have.
+    void note_stage(const void* body, uint32_t hash, float value)
+    {
+        if (place_of(body) < 0 || !stage_control(hash))
+            return;
+        const std::lock_guard lock(mutex_);
+        const int place = place_of(body);
+        if (place < 0)
+            return;
+        std::vector<BodyControl>& stage = kept_[size_t(place)].stage;
+        const auto it = std::find_if(stage.begin(), stage.end(), [&](const BodyControl& c) { return c.hash == hash; });
+        if (it == stage.end())
+            stage.push_back({hash, value});
+        else
+            it->value = value;
+    }
+
+    // What the game set of the stage since this body is kept, empty: nothing yet
+    std::vector<BodyControl> stage_at(size_t place)
+    {
+        const std::lock_guard lock(mutex_);
+        return kept_[place].stage;
+    }
+
 private:
     static bool same(const std::vector<BodyControl>& a, const std::vector<BodyControl>& b)
     {
@@ -81,7 +108,7 @@ private:
     }
     struct Kept {
         std::atomic<const void*> body{nullptr};
-        std::vector<BodyControl> controls;
+        std::vector<BodyControl> controls, stage;
     };
     std::array<Kept, kPlaces> kept_;
     SafeMutex mutex_;
