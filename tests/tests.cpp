@@ -2026,15 +2026,15 @@ void women_are_listed_for_lucia()
     CHECK(found == 4);
 }
 
-// No clothes of a lead fit them (2026-12-31)
-void monsters_are_not_offered()
+// Two monsters, a model of nothing but skeletons and a man with skin of bark (2026-12-31, 2027-01-01)
+void only_ordinary_humans_are_offered()
 {
     using namespace extshops;
-    const uint64_t kyle = model_hash("cs_kyle_monster"), gang = model_hash("ag_beuz_m_01");
-    for (const uint64_t monster : {kyle, gang}) {
-        CHECK(!crowd_model(monster));
+    for (const char* name : {"cs_kyle_monster", "ag_beuz_m_01", "css_ufoara_m_01", "cs_mister_mangrove"}) {
+        const uint64_t left_out = model_hash(name);
+        CHECK(!crowd_model(left_out));
         CHECK(std::none_of(std::begin(kPlayAsCandidates), std::end(kPlayAsCandidates),
-                           [&](const PlayAsCandidate& c) { return c.model == monster; }));
+                           [&](const PlayAsCandidate& c) { return c.model == left_out; }));
     }
 }
 
@@ -4172,7 +4172,6 @@ void each_person_of_a_crowd_model_is_listed_once()
     const std::vector<extshops::CrowdPerson> gang = extshops::crowd_people(kGang);
     CHECK(extshops::crowd_outfit_count(kGang) == 82 && gang.back().face == 53);
     CHECK(!extshops::is_same_crowd_person(kGang, 81, 81));
-    CHECK(extshops::crowd_people(0x4D7DEA5EACF496ACull).size() > 1); // a model of nothing but skeletons keeps them
     CHECK(extshops::crowd_people(1).empty() && extshops::crowd_outfit_count(1) == 0);
     CHECK(extshops::random_crowd_outfit(1, -1, 7) == -1);
     for (const extshops::CrowdModel& c : extshops::kPlayAsCrowd) {
@@ -7039,7 +7038,7 @@ int main()
     what_hangs_beside_clothes_dresses_nobody();
     play_as_candidates_carry_their_model_hash();
     women_are_listed_for_lucia();
-    monsters_are_not_offered();
+    only_ordinary_humans_are_offered();
     piercing_sets_and_lobe_piercings_share_a_place();
     a_tiles_piece_replaces_the_worn_one_in_the_studios_copy();
     the_style_a_look_is_made_for_can_follow_underwear();
