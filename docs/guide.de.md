@@ -983,7 +983,7 @@ für einen Screenshot aus.
 | **Controls** | Die Kombinationen, die dieses Menü und den Zufalls-Look öffnen oder einen falschen Style im Shop melden: Zeile auswählen und die neuen Tasten drücken. Schalter für die Tasten in den Shops und, hinter einer Zeile, für die im Panel des Zufalls-Looks. **Next color or variant** und **Previous color or variant** nehmen je eine eigene Taste, einen Buchstaben oder F1 bis F12; **Previous on the controller** nimmt R3 oder L3 |
 | **Fit NPC styles** | Links: der Schalter Fit NPC styles und "When to fit" (On demand oder All in advance). Rechts: der Fortschritt, alle neu anpassen (bei All in advance) und die angepassten Dateien löschen |
 | **Styles** | Links: alle Styles des Mods oder eine Art abnehmen, ohne Shop, und NPC-Kleidung ausziehen, alles oder eine Art. Rechts: NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)), den Zufalls-Look starten |
-| **Help** | **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), **Repair invisible character**, die Anleitung, die Website; Version, Probleme dieser Sitzung, die Installationsprüfung, was gerade läuft; die neuesten Log-Zeilen, die Log-Dateien, Logs leeren; Mod-Info, Panel mit getragenen Styles, **Open the mod folder** |
+| **Help** | **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), **Save the report zip only** (nur die Zip), **Repair invisible character**, die Anleitung, die Website; Version, Probleme dieser Sitzung, die Installationsprüfung, was gerade läuft; die neuesten Log-Zeilen, die Log-Dateien, Logs leeren; Mod-Info, Panel mit getragenen Styles, **Open the mod folder** |
 
 Ein Knopf mit abgeschnittenen Ecken führt sofort eine Aktion aus. Eine Zeile mit Pfeil › öffnet eine weitere Seite
 oder Liste. Ein Schalter schaltet eine Einstellung ein oder aus; ist er halb an, ist nur ein Teil der Einstellungen
@@ -1701,6 +1701,9 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
    einen Screenshot hinzu. Sende das Formular ab.
 
 Du brauchst ein GitHub-Konto. Der Mod verschickt den Bericht nicht selbst.
+
+Um Logs zu einem schon gesendeten Bericht nachzureichen, drücke stattdessen **Save the report zip only**. Der Mod
+speichert dieselbe Zip und öffnet ihren Ordner, aber nicht GitHub. Zieh die Zip in einen Kommentar unter deinem Bericht.
 
 <details>
 <summary><b>Was in der Zip ist</b></summary>

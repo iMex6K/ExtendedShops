@@ -957,7 +957,7 @@ the menu for a screenshot.
 | **Controls** | The combos that open this menu and Random look or report a wrong style in a shop: select a line and press the new keys. Switches for the keys in the shops and, behind a line, for those inside the Random look panel. **Next color or variant** and **Previous color or variant** each take a key of your own, a letter or F1 to F12; **Previous on the controller** takes R3 or L3 |
 | **Fit NPC styles** | Left: the switch Fit NPC styles and "When to fit" (On demand or All in advance). Right: the progress, fit all again (with All in advance) and delete the fitted files |
 | **Styles** | Left: take off all styles of the mod, or one kind, without a shop, and NPC clothing, all of it or one kind. Right: put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)), start Random look |
-| **Help** | **Report a problem on GitHub** (logs as a zip, opens the bug report form), **Repair invisible character**, the guide, the website; version, problems of this session, the install check, what runs right now; the newest log lines, the log files, clearing them; mod info, worn styles panel, **Open the mod folder** |
+| **Help** | **Report a problem on GitHub** (logs as a zip, opens the bug report form), **Save the report zip only**, **Repair invisible character**, the guide, the website; version, problems of this session, the install check, what runs right now; the newest log lines, the log files, clearing them; mod info, worn styles panel, **Open the mod folder** |
 
 A button with cut corners runs an action immediately. A row with an arrow › opens another page or list. A switch turns
 a setting on or off; if it is half on, only some of the settings it controls are on. The bottom row shows the keys for
@@ -1642,6 +1642,9 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
    Submit the form.
 
 You need a GitHub account. The mod does not send the report itself.
+
+To add logs to a report you have already sent, press **Save the report zip only** instead. The mod saves the same zip and
+opens its folder, but not GitHub. Drag the zip into a comment on your report.
 
 <details>
 <summary><b>What is in the zip</b></summary>

@@ -1904,6 +1904,14 @@ msgid "Packs a report and the logs into a zip, without your user name, and opens
 msgstr "Met un rapport et les journaux dans un zip, sans votre nom d'utilisateur, et ouvre le formulaire dans le navigateur ainsi que le dossier du zip. Le mod n'envoie rien : glissez le zip dans le formulaire, décrivez le problème et envoyez. Compte GitHub nécessaire. Activez d'abord les journaux de débogage plus bas sur cette page et reproduisez le problème : sans eux, les journaux contiennent peu de choses."
 
 #: src/plugin/plugin_menu.cpp
+msgid "Save the report zip only"
+msgstr "Enregistrer seulement le zip du rapport"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Packs the same zip and opens its folder, without opening GitHub. Use this to add the logs to a report you have already sent, or to pass them on some other way. Nothing is sent by the mod. First turn on Debug logs further down on this page and make the problem happen again."
+msgstr "Crée le même zip et ouvre son dossier, sans ouvrir GitHub. Utile pour ajouter les journaux à un rapport déjà envoyé ou les transmettre autrement. Le mod n'envoie rien. Activez d'abord les journaux de débogage plus bas sur cette page et reproduisez le problème."
+
+#: src/plugin/plugin_menu.cpp
 msgid "Repair invisible character"
 msgstr "Réparer un personnage invisible"
 
@@ -2309,6 +2317,10 @@ msgstr "Look au hasard : terminé (le vôtre revient)"
 #: src/plugin/plugin_report.cpp
 msgid "The report could not be written to plugins\\ExtendedShops\\reports"
 msgstr "Impossible d'écrire le rapport dans plugins\\ExtendedShops\\reports"
+
+#: src/plugin/plugin_report.cpp
+msgid "Report zip saved and its folder opened. Nothing was sent: drag the marked zip to where you want to send it, or paste it with Ctrl+V"
+msgstr "Zip du rapport enregistré et dossier ouvert. Rien n'a été envoyé : glissez le zip sélectionné là où vous voulez l'envoyer, ou collez-le avec Ctrl+V"
 
 #: src/plugin/plugin_report.cpp
 msgid "Report zip saved and GitHub opened in your browser. Nothing was sent: drag the marked zip into the issue (or paste it with Ctrl+V), describe what happened and submit"
