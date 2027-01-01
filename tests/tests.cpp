@@ -138,6 +138,7 @@
 #include "styles/outfit_record.hpp"
 #include "shop/appearance_copy.hpp"
 #include "shop/own_kit_calls.hpp"
+#include "shop/worn_kit_names.hpp"
 #include "shop/complete_lists.hpp"
 #include "shop/slot_list_reading.hpp"
 #include "styles/load_settle.hpp"
@@ -6286,6 +6287,36 @@ void a_kit_taken_out_of_a_look_takes_its_copies_along()
     CHECK(extshops::call_for_own_kits(&c, 1, own, 2, extshops::OwnKitCall::Every, take_out) == 0 && c.result[0] == 0);
 }
 
+// The item wheel did not know worn armour: it read AA9DECEF under the name of its fitted copy F14C057A (issue 1149)
+void scripts_read_worn_kits_under_the_games_names()
+{
+    constexpr uint32_t kArmour = 0xAA9DECEF, kOwnArmour = 0xF14C057A, kTrousers = 0x1CCF08BD, kEntry = 0x14;
+    std::vector<uint8_t> list(extshops::kWornEntriesAt + 2 * kEntry + 4, 0xEE);
+    const auto put = [&](size_t at, uint32_t value) { std::memcpy(list.data() + at, &value, 4); };
+    const auto word = [&](size_t at) {
+        uint32_t value = 0;
+        std::memcpy(&value, list.data() + at, 4);
+        return value;
+    };
+    put(extshops::kWornCountAt, 2);
+    put(extshops::kWornEntrySizeAt, kEntry);
+    put(extshops::kWornEntriesAt, kTrousers);
+    put(extshops::kWornEntriesAt + kEntry, kOwnArmour);
+    const std::vector<uint8_t> before = list;
+    const auto game_name_of = [](uint32_t kit) { return kit == kOwnArmour ? kArmour : 0u; };
+    CHECK(extshops::worn_entries_size(list.data()) == 2 * kEntry);
+    CHECK(extshops::name_worn_kits_as_the_game(list.data(), game_name_of) == 1);
+    CHECK(word(extshops::kWornEntriesAt) == kTrousers && word(extshops::kWornEntriesAt + kEntry) == kArmour);
+    put(extshops::kWornEntriesAt + kEntry, kOwnArmour);
+    CHECK(list == before); // nothing else was touched
+    put(extshops::kWornCountAt, 0);
+    CHECK(extshops::worn_entries_size(list.data()) == 0);
+    CHECK(extshops::name_worn_kits_as_the_game(list.data(), game_name_of) == 0);
+    put(extshops::kWornCountAt, 2);
+    put(extshops::kWornEntrySizeAt, 4); // another layout is left alone
+    CHECK(extshops::worn_entries_size(list.data()) == 0);
+}
+
 // The mod's own kits of clothes and jewellery got into the game's copy of the appearance, and a hidden jacket came back
 // from there (2026-12-26 22:17:24)
 void own_kits_of_clothes_leave_the_appearance()
@@ -6959,6 +6990,7 @@ int main()
     bought_styles_go_on_behind_the_loading_screen();
     looks_of_an_earlier_load_do_not_count_for_the_next_one();
     a_kit_taken_out_of_a_look_takes_its_copies_along();
+    scripts_read_worn_kits_under_the_games_names();
     own_kits_of_clothes_leave_the_appearance();
     a_copy_of_the_appearance_names_the_games_kits();
     bought_styles_go_into_the_stored_appearance();

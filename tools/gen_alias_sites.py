@@ -53,7 +53,9 @@ EXTRA = {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "MISC::_GET_KIT_PROPERTY_VALUES
          # a script takes a kit out of a look: the mod's own kit drawn in its place has to go too
          "MISC::_REMOVE_OUTFIT_COLLECTION_ITEM",
          # the studio asks it for "Applied": a style drawn from its per-character copy is worn under the copy's kit
-         "PED::IS_META_PED_USING_COMPONENT"}
+         "PED::IS_META_PED_USING_COMPONENT",
+         # the item wheel reads what the lead wears from these two (shop/worn_kit_names.hpp)
+         "PED::_GET_EQUIPPED_ITEM_KIT_DATA_FOR_PED", "PED::_GET_ITEMSLOT_KIT_FOR_PED"}
 WANT = re.compile(r"^(ITEMDATABASE|INVENTORY|UNLOCK)::")
 
 natives = json.load(open(sys.argv[1]))["natives"]

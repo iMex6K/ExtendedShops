@@ -39,6 +39,7 @@
 #include "generated/alias_sites.hpp"
 #include "shop/appearance_copy.hpp"
 #include "shop/own_kit_calls.hpp"
+#include "shop/worn_kit_names.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
 #include "game/save_data.hpp"
@@ -273,6 +274,8 @@ size_t g_compare_guids = SIZE_MAX;
 size_t g_is_equipped = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_using_component = SIZE_MAX;
+size_t g_worn_kit_list = SIZE_MAX;
+size_t g_worn_kit_way = SIZE_MAX;
 size_t g_remove_outfit_item = SIZE_MAX;
 size_t g_remove_kit_from_ped = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
@@ -695,6 +698,32 @@ int call_again_for_own_kits(size_t site, NativeCallContext* c, size_t arg, OwnKi
     uint32_t own[kMostOwnKits];
     const int count = copies_own_kits_of(low(c->args[arg]), own);
     return call_for_own_kits(c, arg, own, count, how, [site](NativeCallContext* call) { g_orig[site](call); });
+}
+
+// The list of worn kits a script was given names the game's. The kits of playing as a character keep their own names: the
+// game's would draw the lead's own face and body.
+void give_script_the_games_names(const NativeCallContext* c)
+{
+    auto* const list = reinterpret_cast<uint8_t*>(c->result[0]);
+    if (c->result[0] < 0x10000 || !readable_now(list, kWornEntriesAt))
+        return;
+    if (const size_t bytes = worn_entries_size(list); bytes && readable_now(list + kWornEntriesAt, bytes, true))
+        name_worn_kits_as_the_game(
+            list, [](uint32_t kit) { return copies_kit_draws_character(kit) ? 0u : copies_made_kit_original(kit); });
+}
+
+// _GET_ITEMSLOT_KIT_FOR_PED(ped, kit) -> the way the kit is worn in, 0 for one that is not on: asked for a game kit worn
+// as a fitted copy, the copy's.
+void answer_way_of_own_kit(size_t site, NativeCallContext* c)
+{
+    uint32_t own[kMostOwnKits];
+    const uint64_t asked = c->args[2];
+    const int count = copies_own_kits_of(low(asked), own);
+    for (int i = 0; i < count && !low(c->result[0]); ++i) {
+        c->args[2] = (asked & 0xFFFFFFFF00000000ull) | own[i];
+        g_orig[site](c);
+    }
+    c->args[2] = asked;
 }
 
 void note_own_kits_taken(uint32_t look, uint32_t kit, int taken)
@@ -1980,6 +2009,10 @@ void note_menu_names_its_list(const NativeCallContext* c)
         if (const bool worn = lead_wears_for_shop({c->args[0], c->args[1]}, low(c->args[2]), on_ped); worn != on_ped)
             c->result[0] = worn ? 1 : 0;
     }
+    if (I == g_worn_kit_list && c->result)
+        give_script_the_games_names(c);
+    if (I == g_worn_kit_way && c->arg_count >= 3 && c->args && c->result)
+        answer_way_of_own_kit(I, c);
     // The same for a script that takes a kit off: UNEQUIP on a worn piercing takes the game's kit out of the tile's look.
     // The own kit stayed in, went back on and brought the worn mark back (Jason's piercing 08CD164A, worn as 77876A5F,
     // 2026-12-26 16:54).
@@ -2085,6 +2118,10 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_apply_item_collection = i;
         else if (std::strcmp(name, "PED::IS_META_PED_USING_COMPONENT") == 0)
             g_using_component = i;
+        else if (std::strcmp(name, "PED::_GET_EQUIPPED_ITEM_KIT_DATA_FOR_PED") == 0)
+            g_worn_kit_list = i;
+        else if (std::strcmp(name, "PED::_GET_ITEMSLOT_KIT_FOR_PED") == 0)
+            g_worn_kit_way = i;
         else if (std::strcmp(name, "MISC::_REMOVE_OUTFIT_COLLECTION_ITEM") == 0)
             g_remove_outfit_item = i;
         else if (std::strcmp(name, "PED::_REMOVE_OUTFIT_KIT_FROM_PED") == 0)
