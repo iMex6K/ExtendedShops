@@ -332,7 +332,8 @@ before that build.
   female, `FB2426FC` the stage, `36313CC7` one of its own per kit (probably the shape). Nine stages for Jason, ten for
   Lucia (`88B37D85` only she has, probably the bodybuilder). Seen worn: `07A6CB53` (`3D95302F` Jason, `9D40F390` Lucia),
   `16E84506` (`154286CD` Jason, `E3213548` Lucia), `AD22B2C5` (`8595C4C1` Jason). Between stages 23 body controls change
-  (`game/body_stage.hpp`), the same 23 each look sets back to the lead's own value, from `+0x1184325`. A lead that plays
+  (`game/body_stage.hpp`). A look takes those of the look before back to 0 (from `+0x3998155`) and sets those its
+  stage has a value for (from `+0x1184325`); one at 0 in both is set by neither (counted 2027-01-02). A lead that plays
   as somebody wears its stage kit on, but the mod kept the character's fixed values over it. The
   crowd on the leads' mesh is heavy, fit or thin by these 23 too (195 people of a `play_as.txt`, 2027-01-01): heavy ones
   have one value from 0.2 to 1 in `083E8443`, `2267FEEB`, `33C4E1EA`, `F8CA1901` and seven more, fit ones in

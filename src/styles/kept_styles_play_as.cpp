@@ -1913,15 +1913,19 @@ void take_leads_stage(EntityHandle ped, uint32_t model, Played& p, const std::ve
 // mixture was kept as the lead's own (2027-01-01).
 void follow_leads_stage(const vise::Host& host, size_t place, EntityHandle ped, uint32_t model)
 {
+    constexpr uint64_t kStageStandsMs = 300;
     static std::vector<BodyControl> last_set[KeptBodyControls::kPlaces];
+    static uint64_t set_at[KeptBodyControls::kPlaces];
     Played* p = ped.valid() ? played(model) : nullptr;
     if (!p || p->leaving || !g_options.play_as_body || !look_of(model).drawn ||
         !is_ped_of_lead(host, place, ped, model))
         return;
-    // a look sets them one after the other: they count once a tick finds them as the one before did
+    // a look takes them back and sets them one after the other: they count once they stand
     const std::vector<BodyControl> stage = leads_stage_at(place, ped_body_of_controls(ped));
     const std::vector<BodyControl> before = std::exchange(last_set[place], stage);
-    if (before.size() == stage.size() && same_stage(before, stage))
+    if (before.size() != stage.size() || !same_stage(before, stage))
+        set_at[place] = GetTickCount64();
+    else if (GetTickCount64() - set_at[place] >= kStageStandsMs)
         take_leads_stage(ped, model, *p, stage);
 }
 

@@ -5497,22 +5497,33 @@ void a_played_body_follows_the_leads_stage()
 
     KeptBodyControls kept;
     const int body = 0, next = 0;
-    kept.note_stage(&body, kStage, 0.9f); // nobody's body
+    const auto noted = [&](uint32_t hash) { return value(kept.stage_at(0, &body), hash); };
+    kept.note_stage(&body, kStage, 0.9f, true); // nobody's body
     kept.keep(0, &body, heavy);
     CHECK(kept.stage_at(0, &body).empty());
-    kept.note_stage(&body, kStage, 0.8f);
-    kept.note_stage(&body, kStage, 0.9f);
-    kept.note_stage(&body, kOther, 0.4f);
-    CHECK(kept.stage_at(0, &body).size() == 1 && kept.stage_at(0, &body)[0].value == 0.9f);
+    kept.note_stage(&body, kStage, 0.8f, false); // a look seen from the middle on
+    CHECK(kept.stage_at(0, &body).empty());
+    kept.note_stage(&body, kStage, 0.0f, true);
+    kept.note_stage(&body, kStage, 0.9f, false);
+    kept.note_stage(&body, kOther, 0.4f, false);
+    CHECK(noted(kStage) == 0.9f && noted(kStage2) == 0.0f);
+    CHECK(kept.stage_at(0, &body).size() == std::size(kStageControls));
     kept.keep(0, &body, now); // the same body at another shape
-    CHECK(kept.stage_at(0, &body).size() == 1);
+    CHECK(noted(kStage) == 0.9f);
+    // the next look has another stage: what only the one before had is at nothing, in the lead's own values too
+    kept.note_stage(&body, kStage, 0.0f, true);
+    kept.note_stage(&body, kStage2, 0.3f, false);
+    Controls own = {{kStage, 0.9f}, {kStage2, 0.0f}, {kStageControls[2], 0.75f}, {kOther, 0.1f}};
+    CHECK(take_stage(own, kept.stage_at(0, &body)));
+    CHECK(value(own, kStage) == 0.0f && value(own, kStage2) == 0.3f);
+    CHECK(value(own, kStageControls[2]) == 0.0f); // the other lead's value, kept by an earlier version
+    CHECK(value(own, kOther) == 0.1f);
     // behind the loading screen: the lead's values are noted and written as they are
     kept.keep(0, &body, {});
     CHECK(kept.value_for(&body, kStage, 0.7f) == 0.7f);
-    kept.note_stage(&body, kStage, 0.7f);
-    CHECK(kept.stage_at(0, &body).size() == 1 && kept.stage_at(0, &body)[0].value == 0.7f);
+    kept.note_stage(&body, kStage, 0.7f, false);
     kept.keep(0, &body, heavy); // the picture opened: what was noted is still there
-    CHECK(kept.stage_at(0, &body).size() == 1);
+    CHECK(noted(kStage) == 0.7f);
     // a character switch: the next lead is asked for while the one before is still kept there
     CHECK(kept.stage_at(0, &next).empty() && kept.stage_at(0, nullptr).empty());
     kept.keep(0, &next, heavy);
