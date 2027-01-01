@@ -323,6 +323,25 @@ before that build.
   A person Play as was used for before counts as another mod's look too when `dress_after_look_swap` saw the head come
   while the game ran (`is_look_of_another_mod`). At a load nothing tells the two apart: such a look is then taken for a
   leftover until the other mod puts it on again.
+- Skin of a character without its shape (issue 1136, 2027-01-01, not tried in the game yet): the colour of torso, arms
+  and legs is in the torso and leg kits, the shape of `fr1` and `mr1` people only in the body controls. So with
+  `play_as_body=0` those two kits are drawn while the lead keeps its own controls and height (`draws_their_body`). On
+  the big and XXL bodies the mesh itself is the shape: there the kits stay off and only the face changes.
+- Fitness and weight of the leads (issue 1136, read from the game's files and the probe's readings of 2026-12-26). The
+  stage is a kit without a model of category `1E047664`, in every look of a lead. Its properties: `FA177698` male or
+  female, `FB2426FC` the stage, `36313CC7` one of its own per kit (probably the shape). Nine stages for Jason, ten for
+  Lucia (`88B37D85` only she has, probably the bodybuilder). Seen worn: `07A6CB53` (`3D95302F` Jason, `9D40F390` Lucia),
+  `16E84506` (`154286CD` Jason, `E3213548` Lucia), `AD22B2C5` (`8595C4C1` Jason). Between stages 23 body controls change
+  (`game/body_stage.hpp`), the same 23 each look sets back to the lead's own value, from `+0x1184325`. A lead that plays
+  as somebody wears its stage kit on, but the mod kept the character's fixed values over it. Now a character starts as
+  it is, heavy or slim, and its values move by as much as the lead's stage did since the pick (`stage_at_pick`, in the
+  save and in `play_as.txt`). Not tried in the game yet: whether the other stages move more controls (a line of the
+  model probe with another kit of the category tells), and how big and XXL bodies look with it. VISE's own menu (MIT,
+  1.2.2) shows and sets a lead's muscle and weight ranks (0 to 100, tiers at 40, 60, 80, 90 and 100) in the story
+  scripts' physique record; its text says the body follows after a save and a load. That is the quick way to another
+  stage in a test. Put off on 2027-01-01: giving the lead the weight of the character's body in that record, so that a
+  heavy character has room to lose weight whatever the lead weighs, and the own weight back afterwards. It changes the
+  lead's progress in the save; built and taken out again untried in the game (PR 1147).
 - Body piercings sit right on Lucia's, Jason's and the big female body as they are (under 1 mm off, measured on the
   models). On the big male body they lay 2 to 4 cm inside; moved vertex by vertex they came out a third to a half too
   big. esconvert 1312 (body fit 10) moves each navel or nipple as one piece, turned with the skin (`shift_pieces`). They
@@ -485,6 +504,11 @@ before that build.
   a body copy get their other name in the look (`copies_ask_clothes_anew`: the game's kit instead of the big body's
   own one, or the other way round), with the tag of the way they are worn. Beside another mod's face the
   nails keep the game's name: that mod counts them ([items and kits](items-and-kits.md)).
+- The whole look is kept so: where a look of the same kit names is still alive, the game puts that one on and asks for no
+  kit object at all. Running through the rows of Play as (a look every 0.3 s, all naming the lead's own kits) 45 of 62
+  looks were not built and showed the person of two looks before (the worn head's address was that look's, 45 of 45);
+  with 0.87 s or more in between every look was built (2027-01-01). So each look asked for a character names the
+  head by a name of its own (`own_head_name_of_turn`); the build gives the plain own name back to the look's lists.
 - After a hot reload the body copies are listed, but not registered for some seconds. A garment asked for in that
   time gets a placeholder record with its own name (it stays on, drawn as the game has it); a placeholder is never
   answered from the cache, own hashes of a big-body look are asked as their game kits, and once the copies are
@@ -509,6 +533,12 @@ before that build.
   kits; only the collection handed to `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT` (the stored outfit, the one that
   goes into the save) has them for that copy and its own kits back right after (`detour_copy_to_stored`, fit.log
   "stored as the game's kits").
+- The shower makes its outfit `A714BF1A` anew each time (shower script, `func_2EB048`): the appearance of the ped, for
+  women the underwear `7998A2D4`, stored with `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT`, emptied afterwards. That
+  store swaps own kits for the game's by removing them from the look first, and the game says yes to the removal of a kit
+  the look never held: every fitted garment on the lead went in. Clothes now go in only when the look lists them
+  (`is_stored_as_the_game`, issue 1157, 2027-01-01). Read from the code and the scripts; a shower in clothes that are not
+  fitted was fine before (1.3.6-dev.4492).
 - Standing as Cal the body turned to Jason's for a moment at the mod's dressings (dev.4019: twice in 7 s, both from
   the face tattoo redress of `npc_outfits.cpp`, which fired whenever the set of face tattoo kits changed with all of
   them there). Cause: the own kits in the mod's copies (above). That redress now comes only when a kit was missing;
@@ -619,6 +649,12 @@ before that build.
   `fb1_shoulder` + `fb1_lowerbody` close on Raina's nape. `mb1_body` alone leaves Shanese's nape open and holds the hair off
   Raina's chest like a cape. `src/fit/hair_shapes.cpp` does it for each hairstyle a look of such a body draws. The men's
   bodies get the game's shapes of their size; seen on Abel over a jacket only.
+- The first group of a garment's list holds cloth parts (1,026 entries of 1,218 garments with a known name, no hair shape
+  among them), the second what hair and cloth collide with, and some fur and fringe (2027-01-01). Bucket hat `0913B88F`
+  (`hatbucket_fr1_005`) has one and five. The model data of a fitted garment had the whole list emptied for the cloth's
+  sake, so braids `EA65FC96` came through the crown of the fitted hat (issue 1149, game, dev.4487). Only the first group
+  goes now (`leave_first_group_out`). Fur jacket `2B763314` on a big body had lost its fur the same way (it names collar,
+  arms and body in the second group) and has it again, with small bare spots left (game, dev.4490, cause not looked for).
 - `fb1_lowerbody` is waist and hips, no arms: strands of `E5B081A3` and `59A05B59` sank into Raina's shoulders (game,
   dev.4424). Measured offline, each body's skin in its bind pose above the breast against the capsules on the bones of
   `ambient_femalebody`: `fr1` with its own shapes has 12 % of the skin more than 20 mm outside them, `fb1` with
@@ -645,8 +681,18 @@ before that build.
 
 ## The crowd as Play-as characters (2026-12-27, from the game files; tried in the game 2026-12-28)
 
-- `tools/gen_play_as_crowd.py` lists the 1962 named human models that are not story characters of the other list, from
+- `tools/gen_play_as_crowd.py` lists the 1960 named human models that are not story characters of the other list, from
   the kits of every character model. Women carry the torso kit `FA713808`, men `2DFAD671` or `0E7BA402`.
+- Bodies of their own (553 people scanned and real peds put beside the lead, 2026-12-31): the people of `ag_beu_*` and
+  `ag_beuz_m_00` have heads 1.23 to 1.34 times as large in the game too (body control `9C978205`, 0.25 for them, about 0 for
+  others). `ag_beuz_m_01` and `cs_kyle_monster` (torso model `6A7A1966CDAA912E`, height 1.30 and 1.68) are monsters no
+  clothes of the lead fit. Torso kit `0E7BA402` (model `872FD03C63FD3121`) is a skeleton: all of `css_ufoara_m_01` and
+  single outfits of `ag_beu_m_00` and `ag_beuz_m_00`. `cs_mister_mangrove` has skin of bark. The lists leave them all out.
+  `cs_papa_audacity` has no torso kit, `cs_kent_paul` and `cs_merman` no legs: there the lead's own is drawn.
+- How to find such bodies in the files: the third map of a torso part (+32 in the 184 bytes) is one of two for all people
+  of the game, but for these, kit `47CAFAAD` (no wrists, hands in pieces; one outfit each of `ag_beu_m_00`, `ag_beuz_m_00`, left out,
+  and of `cs_donnie`, whose usual outfit is whole) and the
+  lead's double `ag_tss_player02_f_00`.
 - Children: all eight child models carry the kit `24CD4D3F`; child heads hang on `F934E9F8`, babies on `2FC91CEB`. The
   generator leaves out whoever has one of them, or a head on a base that no known adult has. Models without a name are
   left out as well.
@@ -659,6 +705,24 @@ before that build.
 - The body controls read from a person include those of its clothes and hair; a lead that does not wear them has no such
   control ("none" in the body check), which most likely is no fault.
 - The outfits held for characters no longer played are given back once the next look is on (`npc_outfits_hold_only`).
+
+### Which people a crowd model has (2026-12-31, from the game files)
+
+- An outfit of a model fixes head, eyes, torso, legs and height. So a person is the first outfit with its head and its
+  torso and legs: the club dancers have 101 outfits, 28 faces, 57 people. All 169 crowd people of a player's
+  `play_as.txt` were found in an outfit of their model. 1555 of the 1960 models have more than one person, the median is
+  10, the most 88.
+- `kitped_definitions.zmt`, block of type 0x100: 24 bytes per model (`joaat` of its name, outfit count +8, reference
+  +0x10) to 32-byte entries (outfit hash +0, the one the engine's model info lists; record key +4; height factor +0x1C).
+  The order is the engine's.
+- The model's kit file, block `A9D57751`: 80 bytes per record (key +0, element count +0x38, 64-bit reference +0x40) to
+  elements of 8 bytes (kit or nested record, tag). Categories: head `378AD10C`, eyes `EA24B45E`, general head `F87BA513`,
+  torso `3817131D`, legs `44925BFD`.
+- `tools/gen_play_as_persons.py` writes the table (`src/generated/play_as_persons.hpp`). Run it after
+  `tools/gen_play_as_crowd.py`, whose models it covers. The number of a person in the menu is its place in this table.
+- `PED::_CREATE_PED_OUTFIT` makes a ped in a given outfit: cells 7 and 8 are its request of 12 bytes. The game's scripts
+  do so after `MISC::_REQUEST_OUTFIT_FROM_MODEL`. `PED::_CREATE_PED_OUTFIT_VARIANT` has one cell more, a tag, and picks
+  the outfit itself: with a request in those cells it refuses every ped (seen 2027-01-01, dev.4482).
 
 ## Clothing racks: who draws what (2026-12-22, 1.2.2-dev.4239 to dev.4251)
 

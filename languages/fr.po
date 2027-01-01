@@ -1904,6 +1904,14 @@ msgid "Packs a report and the logs into a zip, without your user name, and opens
 msgstr "Met un rapport et les journaux dans un zip, sans votre nom d'utilisateur, et ouvre le formulaire dans le navigateur ainsi que le dossier du zip. Le mod n'envoie rien : glissez le zip dans le formulaire, décrivez le problème et envoyez. Compte GitHub nécessaire. Activez d'abord les journaux de débogage plus bas sur cette page et reproduisez le problème : sans eux, les journaux contiennent peu de choses."
 
 #: src/plugin/plugin_menu.cpp
+msgid "Save the report zip only"
+msgstr "Enregistrer seulement le zip du rapport"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Packs the same zip and opens its folder, without opening GitHub. Use this to add the logs to a report you have already sent, or to pass them on some other way. Nothing is sent by the mod. First turn on Debug logs further down on this page and make the problem happen again."
+msgstr "Crée le même zip et ouvre son dossier, sans ouvrir GitHub. Utile pour ajouter les journaux à un rapport déjà envoyé ou les transmettre autrement. Le mod n'envoie rien. Activez d'abord les journaux de débogage plus bas sur cette page et reproduisez le problème."
+
+#: src/plugin/plugin_menu.cpp
 msgid "Repair invisible character"
 msgstr "Réparer un personnage invisible"
 
@@ -2044,6 +2052,10 @@ msgid "Favourite shop"
 msgstr "Boutique favorite"
 
 #: src/plugin/plugin_play_as_page.cpp
+msgid "Person"
+msgstr "Personne"
+
+#: src/plugin/plugin_play_as_page.cpp
 msgid "People in the street"
 msgstr "Gens dans la rue"
 
@@ -2068,24 +2080,60 @@ msgid "Play as"
 msgstr "Incarner"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "You play as this person now. Select again to become someone else of this kind. ({model})"
-msgstr "Vous jouez cette personne. Sélectionnez à nouveau pour devenir quelqu'un d'autre de ce type. ({model})"
+msgid "There are {count} different people of this kind. Opens the list to choose one of them or a random one. ({model})"
+msgstr "Il existe {count} personnes différentes de ce type. Ouvre la liste pour en choisir une ou en tirer une au hasard. ({model})"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "Changes face and skin, and the body and height if Body shape is on. Everyone of this kind has another face, you become one of them. Clothes, hair, bought styles, weapons, money and save of {lead} do not change. ({model})"
-msgstr "Change le visage et la peau, ainsi que le corps et la taille si la morphologie est activée. Chaque personne de ce type a un autre visage, vous devenez l'une d'elles. Les vêtements, cheveux, styles achetés, armes, argent et sauvegarde de {lead} ne changent pas. ({model})"
+msgid "You play as {lead} now."
+msgstr "Vous incarnez {lead}."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. Clothes, hair, bought styles, weapons, money and save of {lead} do not change. ({model})"
+msgstr "Change le visage et la peau, ainsi que le corps et la taille si « Corpulence et taille » est sur Oui. Vêtements, coiffure, styles achetés, armes, argent et sauvegarde de {lead} ne changent pas. ({model})"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "getting ready ..."
 msgstr "préparation..."
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "More people"
-msgstr "Autres personnes"
+msgid "you play as one of them"
+msgstr "vous jouez l'une d'elles"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "{group} · {count}"
 msgstr "{group} · {count}"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Random person"
+msgstr "Personne au hasard"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "You play as one of these people, chosen at random. Select it again to play as someone else of them."
+msgstr "Vous jouez l'une de ces personnes, choisie au hasard. Sélectionnez à nouveau pour en jouer une autre."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Person {number}"
+msgstr "Personne {number}"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. This face exists with several bodies: the number after the dash counts them. Clothes, hair and styles of {lead} do not change."
+msgstr "Change le visage et la peau, ainsi que le corps et la taille si « Corpulence et taille » est sur Oui. Ce visage existe avec plusieurs corps : le chiffre après le tiret les compte. Vêtements, coiffure et styles de {lead} ne changent pas."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. Clothes, hair and styles of {lead} do not change."
+msgstr "Change le visage et la peau, ainsi que le corps et la taille si « Corpulence et taille » est sur Oui. Vêtements, coiffure et styles de {lead} ne changent pas."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as is off"
+msgstr "Incarner est désactivé"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as is disabled while {mod} is loaded, because both mods change your character's face and body. To use Play as, remove {mod} from the game."
+msgstr "Incarner est désactivé tant que {mod} est chargé, car les deux mods changent le visage et le corps de votre personnage. Pour utiliser Incarner, retirez {mod} du jeu."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "More people"
+msgstr "Autres personnes"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "{count} more"
@@ -2122,10 +2170,6 @@ msgstr "Changez la recherche, ou effacez-la avec Retour arrière ou gauche / dro
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Your character"
 msgstr "Votre personnage"
-
-#: src/plugin/plugin_play_as_page.cpp
-msgid "You play as {lead} now."
-msgstr "Vous incarnez {lead}."
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Changes back to {lead}'s own face and body."
@@ -2204,8 +2248,8 @@ msgid "Body shape and height"
 msgstr "Corpulence et taille"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change."
-msgstr "Oui : la corpulence et la taille changent aussi, et vos vêtements s'adaptent au nouveau corps. Non : seuls le visage et la peau changent."
+msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change. Very large bodies then keep the skin of your own."
+msgstr "Oui : la corpulence et la taille changent aussi, et vos vêtements s'adaptent au nouveau corps. Non : seuls le visage et la peau changent. Avec un très grand corps, votre propre peau reste alors."
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Usual height in scenes"
@@ -2256,16 +2300,16 @@ msgid "Play as is only available for Jason and Lucia."
 msgstr "Incarner est disponible seulement pour Jason et Lucia."
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "Play as is off"
-msgstr "Incarner est désactivé"
-
-#: src/plugin/plugin_play_as_page.cpp
-msgid "Play as is disabled while {mod} is loaded, because both mods change your character's face and body. To use Play as, remove {mod} from the game."
-msgstr "Incarner est désactivé tant que {mod} est chargé, car les deux mods changent le visage et le corps de votre personnage. Pour utiliser Incarner, retirez {mod} du jeu."
-
-#: src/plugin/plugin_play_as_page.cpp
 msgid "Select plays as this person."
 msgstr "Valider : incarner cette personne."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your character shows each person right away. Select plays as the person shown."
+msgstr "Votre personnage montre aussitôt chaque personne. Sélectionnez pour jouer la personne affichée."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Go back and choose a kind of people from the list."
+msgstr "Revenez en arrière et choisissez un type de personnes dans la liste."
 
 #: src/plugin/plugin_random_settings.cpp
 #: src/styles/kept_styles_random_panel.cpp
@@ -2309,6 +2353,10 @@ msgstr "Look au hasard : terminé (le vôtre revient)"
 #: src/plugin/plugin_report.cpp
 msgid "The report could not be written to plugins\\ExtendedShops\\reports"
 msgstr "Impossible d'écrire le rapport dans plugins\\ExtendedShops\\reports"
+
+#: src/plugin/plugin_report.cpp
+msgid "Report zip saved and its folder opened. Nothing was sent: drag the marked zip to where you want to send it, or paste it with Ctrl+V"
+msgstr "Zip du rapport enregistré et dossier ouvert. Rien n'a été envoyé : glissez le zip sélectionné là où vous voulez l'envoyer, ou collez-le avec Ctrl+V"
 
 #: src/plugin/plugin_report.cpp
 msgid "Report zip saved and GitHub opened in your browser. Nothing was sent: drag the marked zip into the issue (or paste it with Ctrl+V), describe what happened and submit"
@@ -4309,10 +4357,6 @@ msgid "The mod's styles were taken off. Some NPC clothing stays on because you o
 msgstr "Les styles du mod ont été retirés. Certains vêtements de PNJ restent, car vous n'avez aucun vêtement du jeu pour les remplacer. Mettez-en un en magasin ou depuis la garde-robe."
 
 #: src/styles/kept_styles_underwear.cpp
-msgid "Studio"
-msgstr "Studio"
-
-#: src/styles/kept_styles_underwear.cpp
 msgid "Set {number}"
 msgstr "Ensemble {number}"
 
@@ -4337,8 +4381,8 @@ msgid "Underwear set saved as \"{name}\""
 msgstr "Ensemble de sous-vêtements enregistré : « {name} »"
 
 #: src/styles/kept_styles_underwear.cpp
-msgid "Underwear only is not ready for this character yet. Open the menu of the tattoo studio once to load the underwear"
-msgstr "« Sous-vêtements seulement » n'est pas encore prêt pour ce personnage. Ouvrez une fois le menu du tatoueur pour charger les sous-vêtements"
+msgid "There is no underwear for this character"
+msgstr "Il n'y a pas de sous-vêtements pour ce personnage"
 
 #: src/styles/tattoo_camera.cpp
 msgid "face, front right"
@@ -9031,6 +9075,15 @@ msgstr ""
 #: src/generated/item_names.hpp
 msgid "Zipped Hoodie"
 msgstr ""
+
+#~ msgid "Choose a person"
+#~ msgstr "Choisir une personne"
+
+#~ msgid "Studio"
+#~ msgstr "Studio"
+
+#~ msgid "Underwear only is not ready for this character yet. Open the menu of the tattoo studio once to load the underwear"
+#~ msgstr "« Sous-vêtements seulement » n'est pas encore prêt pour ce personnage. Ouvrez une fois le menu du tatoueur pour charger les sous-vêtements"
 
 #, fuzzy
 #~| msgid "Face and skin"

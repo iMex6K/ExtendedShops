@@ -89,7 +89,7 @@ std::array<uint32_t, 2> wardrobe_types();
 // kind most of its game items (`items`, `count`) have. Empty when the switch is off.
 std::vector<uint32_t> garments_for_rack(uint32_t type, uint32_t rack, const uint32_t* items, size_t count);
 // A garment no rack offers: another one shows its look, the game cannot draw it, or it is a costume
-// (generated/costume_garments.hpp).
+// (generated/costume_garments.hpp) or NSFW (generated/nsfw_items.hpp).
 bool is_left_out_of_racks(uint32_t kit);
 // The garment to show in place of one left out (a copy, or a bare template that draws nothing itself), else 0. A copy of
 // a game item has none: one bought before stays the item it is.
@@ -147,6 +147,13 @@ bool is_jacket(uint32_t kit);
 // Whether both dress the same part of the body, are both jackets, or are of one kind. A lead wears only one of the two at
 // a time, but for a T-shirt under another top (are_tops_worn_together, top_layers.hpp).
 bool garments_share_a_place(uint32_t a, uint32_t b);
+// One of the two is a pair of stockings or arm sleeves and the other is not: they cover no part anybody is bare at and
+// are worn with whatever else hangs on their rack.
+bool are_worn_beside_each_other(uint32_t a, uint32_t b);
+bool hides_stockings(uint32_t kit); // leggings to the ankle
+bool is_one_piece(uint32_t kit);    // a dress, jumpsuit or overalls
+bool is_bra(uint32_t kit);
+bool is_undies(uint32_t kit);
 // The parts of the body (as bits) a garment, the game's or an NPC's, dresses by itself: a shirt the upper body, a dress
 // that and the legs, boots the feet; 0 for what is worn beside others (glasses, bracelets, a jacket).
 uint8_t garment_regions(uint32_t kit);

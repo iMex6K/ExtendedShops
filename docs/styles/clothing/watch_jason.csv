@@ -1,17 +1,17 @@
 kit,name in the store,type,look,price,model,in the stores
-08E06229,Nudist Sports Watch 1,watchcasual,Casual,60,996,yes
-0F8D0D80,Nudist Sports Watch 2,watchcasual,Casual,60,996,yes
-0FDD89F0,Nudist Sports Watch 3,watchcasual,Casual,31,996,yes
+08E06229,Nudist Sports Watch 1,watchcasual,Casual,60,996,no: NSFW
+0F8D0D80,Nudist Sports Watch 2,watchcasual,Casual,60,996,no: NSFW
+0FDD89F0,Nudist Sports Watch 3,watchcasual,Casual,31,996,no: NSFW
 117F22CB,Gym Sports Watch 3,watchcasual,Casual,60,996,yes
 29E66094,Gym Sports Watch 4,watchcasual,Casual,60,996,yes
-35DCE88C,Nudist Sports Watch 4,watchcasual,Casual,60,996,yes
+35DCE88C,Nudist Sports Watch 4,watchcasual,Casual,60,996,no: NSFW
 4E9D3F8E,Sports Watch 4,watchcasual,Story,60,996,yes
 69D3F99C,Sports Watch 5,watchcasual,Work,31,996,yes
 805FA312,Beach Sports Watch,watchcasual,Casual,31,996,no: same as 4E9D3F8E Sports Watch 4
 AE1A4E44,Sports Watch 9,watchcasual,Casual,60,996,yes
 C6A82890,Gym Sports Watch 10,watchcasual,Casual,60,996,yes
-E2CF7FD7,Nudist Sports Watch 5,watchcasual,Casual,60,996,yes
-FE9723C3,Nudist Sports Watch 6,watchcasual,Casual,60,996,yes
+E2CF7FD7,Nudist Sports Watch 5,watchcasual,Casual,60,996,no: NSFW
+FE9723C3,Nudist Sports Watch 6,watchcasual,Casual,60,996,no: NSFW
 5056E5B4,B&G Watch 7,watchcasual,Casual,39,1042,yes
 2F1227C7,Big Shot B&G Watch 1,watchcasual,Casual,839,1081,yes
 35856F49,Hip-Hop B&G Watch 1,watchcasual,Casual,839,1081,yes
@@ -74,13 +74,13 @@ E84BA5A1,Patriot Medici Watch,watchcasual,Casual,60,1266,yes
 6E1405A0,Art Scene Crowex Watch 3,watchcasual,Casual,839,1318,yes
 724C9F27,Final Chapter Crowex Watch,watchcasual,Street,39,1318,yes
 A64D48F7,Art Scene Crowex Watch 4,watchcasual,Casual,839,1318,yes
-ADA8505E,Nudist Crowex Watch 2,watchcasual,Story,39,1318,yes
+ADA8505E,Nudist Crowex Watch 2,watchcasual,Story,39,1318,no: NSFW
 B0356BC2,Tourist Crowex Watch 12,watchcasual,Casual,839,1318,yes
 BFE2F4D3,Streetwear Crowex Watch 2,watchcasual,Casual,39,1318,yes
 E1FC4F4F,Crowex Watch 14,watchcasual,Story,39,1318,yes
 E852FA18,Big Shot Crowex Watch 9,watchcasual,Casual,839,1318,yes
 ECAC93F1,Streetwear Crowex Watch 4,watchcasual,Story,39,1318,yes
-EE4BBDBC,Nudist Crowex Watch 4,watchcasual,Casual,39,1318,yes
+EE4BBDBC,Nudist Crowex Watch 4,watchcasual,Casual,39,1318,no: NSFW
 F45300A8,Crowex Watch 16,watchcasual,Story,39,1318,yes
 F643C90C,Streetwear Crowex Watch 5,watchcasual,Casual,39,1318,yes
 55E59829,Crowex Watch 5,watchcasual,Casual,60,1330,yes
@@ -117,7 +117,7 @@ F4C6DA2D,Retiree Watch 5,watchcasual,Swim,60,1413,yes
 36925A43,Crowex Watch 3,watchcasual,Casual,60,1435,yes
 3AF20908,Brian's Crowex Watch,watchcasual,Story,60,1435,yes
 3B18B11C,Nightlife Crowex Watch,watchcasual,Going Out,839,1435,yes
-41B00452,Nudist Crowex Watch 1,watchcasual,Casual,839,1435,yes
+41B00452,Nudist Crowex Watch 1,watchcasual,Casual,839,1435,no: NSFW
 47B64335,Dj's Crowex Watch,watchcasual,Story,60,1435,yes
 59709373,Big Shot Crowex Watch 3,watchcasual,Casual,839,1435,yes
 675ED8A9,Andres' Crowex Watch,watchcasual,Story,60,1435,yes
@@ -214,10 +214,10 @@ C12BA7D3,Sugar Daddy Crowex Watch 7,watchcasual,Casual,839,1735,yes
 C9AA9E1E,Crowex Watch 12,watchcasual,Casual,41,1735,yes
 D5C45104,Big Shot Crowex Watch 6,watchcasual,Casual,839,1735,yes
 D75A6E61,Sugar Daddy Crowex Watch 8,watchcasual,Swim,839,1735,yes
-D7C5DC1A,Nudist Crowex Watch 3,watchcasual,Casual,41,1735,yes
+D7C5DC1A,Nudist Crowex Watch 3,watchcasual,Casual,41,1735,no: NSFW
 E122BC52,Big Shot Crowex Watch 7,watchcasual,Casual,839,1735,yes
 E38B7278,Big Shot Crowex Watch 8,watchcasual,Casual,839,1735,yes
-F3E1E1D0,Nudist Crowex Watch 5,watchcasual,Casual,41,1735,yes
+F3E1E1D0,Nudist Crowex Watch 5,watchcasual,Casual,41,1735,no: NSFW
 1EF0FA0C,Tourist Dress Watch 2,watchdress,Casual,1450,1049,yes
 2A6F468D,Retiree Dress Watch 1,watchdress,Casual,1450,1049,yes
 44AC4582,Retiree Dress Watch 2,watchdress,Casual,1450,1049,yes

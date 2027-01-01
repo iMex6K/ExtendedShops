@@ -2,7 +2,7 @@ kit,name in the store,type,look,price,model,in the stores
 1113CFFC,Headscarf 2,bandanaheadband,Casual,25,987,yes
 1198B6D2,Biker Headscarf 1,bandanaheadband,Casual,25,987,yes
 1412B481,Final Chapter Headscarf 1,bandanaheadband,Street,25,987,yes
-143044A5,Nudist Headscarf 1,bandanaheadband,Casual,25,987,yes
+143044A5,Nudist Headscarf 1,bandanaheadband,Casual,25,987,no: NSFW
 23F851AD,Factory Headscarf 1,bandanaheadband,Work,25,987,yes
 2B90A38A,Street Headscarf 1,bandanaheadband,Casual,25,987,yes
 3397EE5C,Headscarf 9,bandanaheadband,Casual,25,987,yes
@@ -22,21 +22,21 @@ kit,name in the store,type,look,price,model,in the stores
 90412410,Street Headscarf 3,bandanaheadband,Casual,25,987,yes
 9D6CE7B3,Country Headscarf 5,bandanaheadband,Casual,25,987,yes
 A44F6B1F,Factory Headscarf 2,bandanaheadband,Work,25,987,yes
-A7C45C90,Nudist Headscarf 2,bandanaheadband,Casual,25,987,yes
+A7C45C90,Nudist Headscarf 2,bandanaheadband,Casual,25,987,no: NSFW
 A87D324F,Headscarf 25,bandanaheadband,Story,25,987,yes
 AEEE0B0D,Headscarf 26,bandanaheadband,Casual,25,987,yes
 B4E5FF03,Tourist Headscarf 11,bandanaheadband,Casual,59,987,yes
-BDC02502,Nudist Headscarf 3,bandanaheadband,Casual,25,987,yes
-BDF5ACA7,Nudist Headscarf 4,bandanaheadband,Casual,25,987,yes
+BDC02502,Nudist Headscarf 3,bandanaheadband,Casual,25,987,no: NSFW
+BDF5ACA7,Nudist Headscarf 4,bandanaheadband,Casual,25,987,no: NSFW
 BE45A5E4,Casual Headscarf 5,bandanaheadband,Casual,25,987,yes
 C0614C3D,Dock Headscarf 2,bandanaheadband,Work,25,987,yes
-DF8E7D2D,Nudist Headscarf 5,bandanaheadband,Casual,25,987,yes
+DF8E7D2D,Nudist Headscarf 5,bandanaheadband,Casual,25,987,no: NSFW
 DFA07665,Tourist Headscarf 13,bandanaheadband,Casual,59,987,yes
 E41AF799,Gang Headscarf,bandanaheadband,Street,25,987,yes
 E997077D,Tourist Headscarf 14,bandanaheadband,Casual,59,987,yes
 EFB4EE8D,Biker Headscarf 5,bandanaheadband,Story,25,987,yes
-F48E99D8,Nudist Headscarf 6,bandanaheadband,Casual,25,987,yes
-F9554CBD,Nudist Headscarf 7,bandanaheadband,Casual,25,987,yes
+F48E99D8,Nudist Headscarf 6,bandanaheadband,Casual,25,987,no: NSFW
+F9554CBD,Nudist Headscarf 7,bandanaheadband,Casual,25,987,no: NSFW
 FDFE9351,Dock Headscarf 3,bandanaheadband,Work,25,987,yes
 00A4E2C6,Headband 1,bandanaheadband,Story,25,1008,yes
 187BCA76,Headband 5,bandanaheadband,Story,25,1008,yes
@@ -126,19 +126,19 @@ F4D03C81,Headband 43,bandanaheadband,Story,59,1585,yes
 3C9F89CC,Street Headband 3,bandanaheadband,Casual,59,1643,yes
 4180515C,Trailer Park Headband,bandanaheadband,Casual,25,1643,yes
 4697F0B1,Street Headband 4,bandanaheadband,Casual,25,1643,yes
-55E33214,Nudist Headband 6,bandanaheadband,Story,59,1643,yes
+55E33214,Nudist Headband 6,bandanaheadband,Story,59,1643,no: NSFW
 6134DC7D,Kingfishers Headband 2,bandanaheadband,Street,59,1643,yes
-6B7285C2,Nudist Headband 8,bandanaheadband,Casual,59,1643,yes
-6BCBC06B,Nudist Headband 9,bandanaheadband,Casual,59,1643,yes
+6B7285C2,Nudist Headband 8,bandanaheadband,Casual,59,1643,no: NSFW
+6BCBC06B,Nudist Headband 9,bandanaheadband,Casual,59,1643,no: NSFW
 8242E23A,M7 Mara Headband 4,bandanaheadband,Casual,59,1643,yes
-84DE33F1,Nudist Headband 11,bandanaheadband,Casual,59,1643,yes
+84DE33F1,Nudist Headband 11,bandanaheadband,Casual,59,1643,no: NSFW
 928BA13D,Street Headband 10,bandanaheadband,Casual,25,1643,yes
-A45E3D3A,Nudist Headband 13,bandanaheadband,Casual,25,1643,yes
-AA6F130B,Nudist Headband 14,bandanaheadband,Casual,59,1643,yes
+A45E3D3A,Nudist Headband 13,bandanaheadband,Casual,25,1643,no: NSFW
+AA6F130B,Nudist Headband 14,bandanaheadband,Casual,59,1643,no: NSFW
 B2806B66,Kingfishers Headband 3,bandanaheadband,Street,59,1643,yes
 BC99D0AB,Bohemian Headband 2,bandanaheadband,Story,59,1643,yes
 D699F2F9,Street Headband 13,bandanaheadband,Casual,25,1643,yes
-DA99578B,Nudist Headband 20,bandanaheadband,Casual,59,1643,yes
+DA99578B,Nudist Headband 20,bandanaheadband,Casual,59,1643,no: NSFW
 F7A87977,Street Headband 15,bandanaheadband,Casual,25,1643,yes
 F966216B,M7 Mara Headband 9,bandanaheadband,Street,59,1643,yes
 0C8D2CFF,Basketball Headscarf 1,bandanaheadband,Sport,59,1776,yes
@@ -344,7 +344,7 @@ AE837192,Street Beanie 31,hatbeanie,Casual,29,1759,yes
 B054D923,Streetwear Beanie 4,hatbeanie,Casual,65,1759,yes
 B0933268,Beanie 28,hatbeanie,Story,65,1759,yes
 B532E1AB,Beanie 30,hatbeanie,Casual,65,1759,yes
-B56128D9,Nudist Beanie 1,hatbeanie,Casual,65,1759,yes
+B56128D9,Nudist Beanie 1,hatbeanie,Casual,65,1759,no: NSFW
 B92A5A2D,Casual Beanie 23,hatbeanie,Casual,29,1759,yes
 B9664931,Felipe's Beanie,hatbeanie,Story,65,1759,yes
 BAFB2A1B,Beanie 31,hatbeanie,Casual,65,1759,yes
@@ -355,8 +355,8 @@ CBD1E7CE,Hipster Beanie 4,hatbeanie,Casual,65,1759,yes
 CBF39E8E,Beanie 36,hatbeanie,Story,65,1759,yes
 D6122C99,Street Beanie 39,hatbeanie,Casual,29,1759,yes
 D7EF88E0,Hipster Beanie 5,hatbeanie,Casual,65,1759,yes
-DCF96A2B,Nudist Beanie 2,hatbeanie,Casual,65,1759,yes
-DFFB7B68,Nudist Beanie 3,hatbeanie,Story,65,1759,yes
+DCF96A2B,Nudist Beanie 2,hatbeanie,Casual,65,1759,no: NSFW
+DFFB7B68,Nudist Beanie 3,hatbeanie,Story,65,1759,no: NSFW
 E01E07B0,Hipster Beanie 6,hatbeanie,Casual,65,1759,yes
 E082860B,Street Beanie 42,hatbeanie,Casual,29,1759,yes
 E547FE25,Beanie 41,hatbeanie,Story,65,1759,no: same as 01BCB70E Beanie 1
@@ -424,9 +424,9 @@ FDCC9902,Casual Bucket Hat 13,hatbucket,Casual,35,1041,yes
 FFECFA52,Bucket Hat 41,hatbucket,Casual,29,1041,no: same as 95BB25F0 Bucket Hat 18
 0B12D33F,Tourist Bucket Hat 8,hatbucket,Casual,29,1669,yes
 1B5B09E9,Tourist Bucket Hat 14,hatbucket,Casual,22,1669,yes
-2080EAE2,Nudist Bucket Hat 1,hatbucket,Casual,140,1669,yes
+2080EAE2,Nudist Bucket Hat 1,hatbucket,Casual,140,1669,no: NSFW
 24BA27BC,Casual Bucket Hat 2,hatbucket,Casual,160,1669,yes
-25FE8758,Nudist Bucket Hat 2,hatbucket,Casual,140,1669,yes
+25FE8758,Nudist Bucket Hat 2,hatbucket,Casual,140,1669,no: NSFW
 295FEC74,Tourist Bucket Hat 16,hatbucket,Swim,140,1669,yes
 471FB986,Casual Bucket Hat 3,hatbucket,Casual,160,1669,yes
 481C82C8,Tourist Bucket Hat 25,hatbucket,Casual,140,1669,yes
@@ -454,7 +454,7 @@ D6983830,Tourist Bucket Hat 63,hatbucket,Casual,22,1669,yes
 3DE016C2,Beach Bucket Hat 6,hatbucket,Casual,19,1753,yes
 40949D04,Bucket Hat 7,hatbucket,Story,19,1753,yes
 437F54CE,Fishing Bucket Hat 4,hatbucket,Casual,19,1753,yes
-485E106F,Nudist Bucket Hat 4,hatbucket,Street,19,1753,yes
+485E106F,Nudist Bucket Hat 4,hatbucket,Street,19,1753,no: NSFW
 4D7C0ACF,Kingfishers Bucket Hat 2,hatbucket,Story,19,1753,yes
 56AC6DDE,Country Bucket Hat 2,hatbucket,Swim,19,1753,yes
 5E20CC81,Bucket Hat 10,hatbucket,Story,19,1753,yes
@@ -467,7 +467,7 @@ B35FB453,Ranch Bucket Hat 2,hatbucket,Casual,19,1753,yes
 B50983B9,Bucket Hat 27,hatbucket,Story,22,1753,yes
 B9A5975A,Municipal Bucket Hat,hatbucket,Casual,19,1753,yes
 C6614E9D,Beach Bucket Hat 21,hatbucket,Casual,19,1753,yes
-C8D60FA4,Nudist Bucket Hat 9,hatbucket,Casual,19,1753,yes
+C8D60FA4,Nudist Bucket Hat 9,hatbucket,Casual,19,1753,no: NSFW
 D1BE95FC,Beach Bucket Hat 25,hatbucket,Casual,16,1753,yes
 DCF9D2B1,Gang Bucket Hat 4,hatbucket,Street,19,1753,yes
 DF82A657,Beach Bucket Hat 26,hatbucket,Swim,19,1753,yes
@@ -490,30 +490,30 @@ F96D6E5B,Fishing Bucket Hat 11,hatbucket,Casual,19,1753,yes
 67185688,Beach Bucket Hat 11,hatbucket,Casual,16,1769,yes
 6E5DE951,Tourist Bucket Hat 37,hatbucket,Casual,16,1769,yes
 719ECF90,Raver Bucket Hat 2,hatbucket,Story,160,1769,yes
-727FAFA5,Nudist Bucket Hat 5,hatbucket,Casual,16,1769,yes
+727FAFA5,Nudist Bucket Hat 5,hatbucket,Casual,16,1769,no: NSFW
 7A6785BE,Tourist Bucket Hat 41,hatbucket,Casual,16,1769,yes
 7F000690,Street Art Bucket Hat,hatbucket,Casual,16,1769,yes
 89E83251,Golf Bucket Hat 2,hatbucket,Sport,16,1769,yes
 8E254805,Beach Bucket Hat 15,hatbucket,Casual,16,1769,yes
 9192606F,Beach Bucket Hat 16,hatbucket,Casual,19,1769,yes
 96DA5F81,Tourist Bucket Hat 49,hatbucket,Casual,16,1769,no: same as 500C5319 Bucket Hat 9
-AABE146F,Nudist Bucket Hat 6,hatbucket,Casual,16,1769,yes
+AABE146F,Nudist Bucket Hat 6,hatbucket,Casual,16,1769,no: NSFW
 AB8A1F76,Beach Bucket Hat 18,hatbucket,Casual,160,1769,yes
 ACBDFFDE,Beach Bucket Hat 19,hatbucket,Casual,19,1769,yes
 B7EEBADD,Raver Bucket Hat 4,hatbucket,Going Out,160,1769,yes
 BA62FAD8,Casual Bucket Hat 11,hatbucket,Casual,16,1769,yes
-BC78CE3C,Nudist Bucket Hat 8,hatbucket,Casual,16,1769,yes
+BC78CE3C,Nudist Bucket Hat 8,hatbucket,Casual,16,1769,no: NSFW
 C93F4FF1,Bucket Hat 28,hatbucket,Work,9,1769,yes
 CC3B828C,Casual Bucket Hat 12,hatbucket,Casual,14,1769,yes
 CE1D0943,Beach Bucket Hat 22,hatbucket,Casual,16,1769,yes
 D2BB2E2A,Tourist Bucket Hat 62,hatbucket,Casual,16,1769,yes
 D936CFAE,Bucket Hat 33,hatbucket,Story,16,1769,yes
 E4B606DE,Bucket Hat 34,hatbucket,Work,11,1769,no: same as C93F4FF1 Bucket Hat 28
-E8708577,Nudist Bucket Hat 10,hatbucket,Casual,14,1769,yes
+E8708577,Nudist Bucket Hat 10,hatbucket,Casual,14,1769,no: NSFW
 ECC81706,Bucket Hat 37,hatbucket,Work,9,1769,no: same as C93F4FF1 Bucket Hat 28
 ED006332,Tourist Bucket Hat 67,hatbucket,Casual,14,1769,yes
-F243F920,Nudist Bucket Hat 11,hatbucket,Casual,16,1769,yes
-FB441B5F,Nudist Bucket Hat 12,hatbucket,Casual,14,1769,yes
+F243F920,Nudist Bucket Hat 11,hatbucket,Casual,16,1769,no: NSFW
+FB441B5F,Nudist Bucket Hat 12,hatbucket,Casual,14,1769,no: NSFW
 FCB14A85,Tourist Bucket Hat 69,hatbucket,Casual,16,1769,yes
 1E3BCE88,Police Campaign Hat 2,hatcaparmy,Work,12,1000,yes
 FF468DD1,Police Campaign Hat 5,hatcaparmy,Work,12,1000,yes
@@ -737,7 +737,7 @@ CACF56FD,Motorcycle Helmet 54,hatcaparmy,Story,17,1788,yes
 21AAE547,Visor 4,hatcapcasual,Story,40,984,yes
 32A6A532,Gym Visor 5,hatcapcasual,Casual,40,984,yes
 37ED7A06,Golf Visor 4,hatcapcasual,Sport,40,984,yes
-38885889,Nudist Visor 2,hatcapcasual,Casual,40,984,yes
+38885889,Nudist Visor 2,hatcapcasual,Casual,40,984,no: NSFW
 4053CD93,Visor 9,hatcapcasual,Casual,40,984,yes
 466360D4,Gym Visor 7,hatcapcasual,Casual,36,984,yes
 503A3C2D,Tennis Visor 2,hatcapcasual,Sport,39,984,yes
@@ -1054,7 +1054,7 @@ E1358234,Tourist Visor 50,hatcapcasual,Casual,5,1233,yes
 0902A996,Tourist Visor 4,hatcapcasual,Casual,29,1401,yes
 1262D656,Country Visor 1,hatcapcasual,Casual,36,1401,yes
 4CB1E5DC,Kai's Visor 1,hatcapcasual,Story,36,1401,yes
-7B703F58,Nudist Visor 8,hatcapcasual,Casual,36,1401,yes
+7B703F58,Nudist Visor 8,hatcapcasual,Casual,36,1401,no: NSFW
 935AA545,Kai's Visor 2,hatcapcasual,Story,36,1401,yes
 A59F2AD3,Country Visor 5,hatcapcasual,Casual,36,1401,yes
 B24B4600,Tourist Visor 45,hatcapcasual,Casual,29,1401,yes
@@ -1211,7 +1211,7 @@ E4C808D5,Beach Visor 24,hatcapcasual,Casual,36,1401,yes
 549729BE,Cap 198,hatcapcasual,Casual,32,1419,yes
 54DE1384,Street Cap 19,hatcapcasual,Casual,22,1419,yes
 5550FE54,Kolt Cap 6,hatcapcasual,Street,32,1419,yes
-55E291D9,Nudist Cap 9,hatcapcasual,Casual,34,1419,yes
+55E291D9,Nudist Cap 9,hatcapcasual,Casual,34,1419,no: NSFW
 569CB9EA,Trailer Park Cap 12,hatcapcasual,Casual,23,1419,yes
 573E1277,Swim Cap 19,hatcapcasual,Swim,35,1419,yes
 57CBDAD4,Country Cap 31,hatcapcasual,Casual,35,1419,yes
@@ -1429,7 +1429,7 @@ C47DF251,Cap 453,hatcapcasual,Story,34,1419,yes
 C5A29E40,Country Cap 77,hatcapcasual,Casual,22,1419,yes
 C61F0E8B,Pete's Cap,hatcapcasual,Story,36,1419,yes
 C69A230D,Country Cap 78,hatcapcasual,Casual,23,1419,yes
-C74A3CAC,Nudist Cap 19,hatcapcasual,Casual,22,1419,yes
+C74A3CAC,Nudist Cap 19,hatcapcasual,Casual,22,1419,no: NSFW
 C826115F,Fishing Cap 41,hatcapcasual,Casual,36,1419,yes
 C89A9F93,Kolt Cap 18,hatcapcasual,Street,34,1419,yes
 CA90393F,Country Cap 79,hatcapcasual,Casual,35,1419,yes
@@ -1574,7 +1574,7 @@ FF2ECD0D,Casual Cap 146,hatcapcasual,Casual,23,1419,no: same as B9CEB8DE Street 
 41E7197E,Street Cap 14,hatcapcasual,Casual,23,1431,yes
 42503AB0,Tourist Cap 29,hatcapcasual,Swim,47,1431,yes
 4376F7C7,Gym Cap 45,hatcapcasual,Casual,22,1431,yes
-450A6AF2,Nudist Cap 4,hatcapcasual,Casual,43,1431,yes
+450A6AF2,Nudist Cap 4,hatcapcasual,Casual,43,1431,no: NSFW
 478F8272,Hip-Hop Cap 11,hatcapcasual,Casual,23,1431,yes
 48F287D5,Cap 176,hatcapcasual,Casual,23,1431,yes
 4AD56289,San4San Cap 5,hatcapcasual,Street,47,1431,yes
@@ -1588,9 +1588,9 @@ FF2ECD0D,Casual Cap 146,hatcapcasual,Casual,23,1419,no: same as B9CEB8DE Street 
 4F4C37A5,Parlour Cap 2,hatcapcasual,Work,23,1431,yes
 5063DEC5,Gym Cap 51,hatcapcasual,Work,22,1431,no: same as 17283BF1 Gym Cap 17
 50ADEBEA,Cap 189,hatcapcasual,Casual,43,1431,yes
-511D2537,Nudist Cap 5,hatcapcasual,Casual,43,1431,yes
-51A4CB2D,Nudist Cap 6,hatcapcasual,Casual,43,1431,yes
-5314974E,Nudist Cap 7,hatcapcasual,Casual,43,1431,yes
+511D2537,Nudist Cap 5,hatcapcasual,Casual,43,1431,no: NSFW
+51A4CB2D,Nudist Cap 6,hatcapcasual,Casual,43,1431,no: NSFW
+5314974E,Nudist Cap 7,hatcapcasual,Casual,43,1431,no: NSFW
 53E2D6A1,Final Chapter Cap 4,hatcapcasual,Street,43,1431,yes
 56A1BC9A,Hip-Hop Cap 12,hatcapcasual,Casual,47,1431,yes
 576C051E,Street Cap 20,hatcapcasual,Casual,22,1431,yes
@@ -1611,7 +1611,7 @@ FF2ECD0D,Casual Cap 146,hatcapcasual,Casual,23,1419,no: same as B9CEB8DE Street 
 6B965F1D,Hip-Hop Cap 15,hatcapcasual,Casual,43,1431,yes
 6C8BAB39,Tourist Cap 56,hatcapcasual,Casual,210,1431,yes
 6D18D82E,EJ's Cap 1,hatcapcasual,Story,43,1431,yes
-6EBC0E12,Nudist Cap 12,hatcapcasual,Casual,43,1431,yes
+6EBC0E12,Nudist Cap 12,hatcapcasual,Casual,43,1431,no: NSFW
 6FD572AC,Streetwear Cap 10,hatcapcasual,Casual,43,1431,yes
 70299958,Sports Fan Cap 5,hatcapcasual,Casual,47,1431,yes
 7120AA5C,Cap 261,hatcapcasual,Story,43,1431,no: same as 404B9897 Cap 159
@@ -1637,7 +1637,7 @@ FF2ECD0D,Casual Cap 146,hatcapcasual,Casual,23,1419,no: same as B9CEB8DE Street 
 8EE65E82,Tourist Cap 83,hatcapcasual,Casual,210,1431,yes
 8EFC321A,DJ Cap 3,hatcapcasual,Work,23,1431,yes
 9006705F,Cap 335,hatcapcasual,Casual,23,1431,yes
-9068145E,Nudist Cap 16,hatcapcasual,Casual,47,1431,yes
+9068145E,Nudist Cap 16,hatcapcasual,Casual,47,1431,no: NSFW
 90A3A67E,Cap 340,hatcapcasual,Story,43,1431,no: same as 7E5DDAC4 Casual Cap 71
 92589E5F,Hip-Hop Cap 18,hatcapcasual,Casual,47,1431,yes
 93C30D48,Casual Cap 85,hatcapcasual,Casual,47,1431,yes
@@ -1649,7 +1649,7 @@ FF2ECD0D,Casual Cap 146,hatcapcasual,Casual,23,1419,no: same as B9CEB8DE Street 
 9BA2A63C,Tourist Cap 92,hatcapcasual,Casual,43,1431,yes
 9C3B491D,DJ Cap 4,hatcapcasual,Work,22,1431,yes
 9D0A41F2,Tourist Cap 95,hatcapcasual,Casual,43,1431,yes
-9DBA620F,Nudist Cap 17,hatcapcasual,Casual,47,1431,yes
+9DBA620F,Nudist Cap 17,hatcapcasual,Casual,47,1431,no: NSFW
 9DE3B489,Parlour Cap 7,hatcapcasual,Work,23,1431,yes
 9E1EA71E,Tourist Cap 97,hatcapcasual,Casual,210,1431,yes
 9ED6C622,Casual Cap 89,hatcapcasual,Casual,43,1431,yes
@@ -1667,7 +1667,7 @@ B298BDD5,M7 Mara Cap 5,hatcapcasual,Street,43,1431,yes
 B29F5921,Kolt Cap 15,hatcapcasual,Story,43,1431,yes
 B350A2F4,Hip-Hop Cap 22,hatcapcasual,Casual,47,1431,yes
 B713B268,Cap 420,hatcapcasual,Casual,43,1431,yes
-B7CC75D1,Nudist Cap 18,hatcapcasual,Casual,47,1431,yes
+B7CC75D1,Nudist Cap 18,hatcapcasual,Casual,47,1431,no: NSFW
 B808D5C8,Bush's Cap 2,hatcapcasual,Story,47,1431,yes
 B955B7B4,Tourist Cap 119,hatcapcasual,Casual,43,1431,yes
 BAA6D446,Vice City Cap 4,hatcapcasual,Casual,43,1431,yes
@@ -1704,7 +1704,7 @@ E70B8515,Sports Fan Cap 21,hatcapcasual,Casual,47,1431,yes
 E89436AE,Hip-Hop Cap 27,hatcapcasual,Casual,43,1431,yes
 E8D99453,Swim Cap 48,hatcapcasual,Swim,43,1431,yes
 EA6CC8BF,Final Chapter Cap 14,hatcapcasual,Story,43,1431,yes
-EC524325,Nudist Cap 22,hatcapcasual,Casual,47,1431,yes
+EC524325,Nudist Cap 22,hatcapcasual,Casual,47,1431,no: NSFW
 EC6A628B,Cap 518,hatcapcasual,Story,47,1431,yes
 EED7D206,Casual Cap 136,hatcapcasual,Casual,22,1431,yes
 EEFC57B0,Cap 524,hatcapcasual,Casual,23,1431,yes
@@ -1752,7 +1752,7 @@ FF14556D,Gym Cap 129,hatcapcasual,Casual,43,1431,yes
 0BB52432,Speedway Cap 3,hatcapcasual,Casual,36,1507,yes
 0BE6B78E,Gardener Cap 3,hatcapcasual,Work,35,1507,yes
 0C00E70D,Gym Cap 5,hatcapcasual,Casual,39,1507,yes
-0C858CB4,Nudist Cap 1,hatcapcasual,Casual,39,1507,yes
+0C858CB4,Nudist Cap 1,hatcapcasual,Casual,39,1507,no: NSFW
 0CD6F939,Concession Cap 1,hatcapcasual,Work,30,1507,yes
 0CD9C07E,Cap 35,hatcapcasual,Story,37,1507,yes
 0E380BDB,Police Cap 4,hatcapcasual,Work,32,1507,yes
@@ -2450,15 +2450,15 @@ C8D69F59,Uniform Cap 24,hatcapcasual,Story,42,1668,yes
 1C4EB42E,Jason's Cap 1,hatcapcasual,Casual,210,1790,no: same as 20F77BDF Gym Cap 21
 444D7204,Jason's Cap 2,hatcapcasual,Casual,210,1790,no: same as B48E26BC Beach Visor 21
 6F7AAA63,Jason's Cap 3,hatcapcasual,Casual,225,1790,no: same as 269B67A5 Cap 98
-16F9DF15,Nudist Cowboy Hat 1,hatcowboy,Casual,5,1067,yes
+16F9DF15,Nudist Cowboy Hat 1,hatcowboy,Casual,5,1067,no: NSFW
 2844DB7D,Cowboy Hat 1,hatcowboy,Story,5,1067,yes
-432912DF,Nudist Cowboy Hat 2,hatcowboy,Story,5,1067,yes
+432912DF,Nudist Cowboy Hat 2,hatcowboy,Story,5,1067,no: NSFW
 472EA600,Cowboy Hat 5,hatcowboy,Story,5,1067,yes
 5D98DEDF,Cowboy Hat 7,hatcowboy,Story,5,1067,yes
-AB91E761,Nudist Cowboy Hat 4,hatcowboy,Story,5,1067,yes
-B46DEE92,Nudist Cowboy Hat 5,hatcowboy,Casual,5,1067,yes
+AB91E761,Nudist Cowboy Hat 4,hatcowboy,Story,5,1067,no: NSFW
+B46DEE92,Nudist Cowboy Hat 5,hatcowboy,Casual,5,1067,no: NSFW
 CAE51B6B,Polilla Negra Cowboy Hat 6,hatcowboy,Street,5,1067,yes
-D9A3870B,Nudist Cowboy Hat 6,hatcowboy,Casual,5,1067,yes
+D9A3870B,Nudist Cowboy Hat 6,hatcowboy,Casual,5,1067,no: NSFW
 DCAA9A09,Polilla Negra Cowboy Hat 7,hatcowboy,Work,5,1067,yes
 0EBA0517,Country Cowboy Hat 2,hatcowboy,Casual,5,1319,yes
 10E10139,Speedway Cowboy Hat 1,hatcowboy,Casual,35,1319,yes
@@ -2480,7 +2480,7 @@ DCAA9A09,Polilla Negra Cowboy Hat 7,hatcowboy,Work,5,1067,yes
 60664071,Chester's Cowboy Hat 5,hatcowboy,Story,5,1319,no: same as 1932B20B Chester's Cowboy Hat 1
 622604A2,Speedway Cowboy Hat 2,hatcowboy,Casual,5,1319,yes
 6B585C1D,Patriot Cowboy Hat 2,hatcowboy,Casual,5,1319,yes
-6FD6AB07,Nudist Cowboy Hat 3,hatcowboy,Casual,5,1319,yes
+6FD6AB07,Nudist Cowboy Hat 3,hatcowboy,Casual,5,1319,no: NSFW
 75E76B73,Chester's Cowboy Hat 6,hatcowboy,Story,5,1319,no: same as 1932B20B Chester's Cowboy Hat 1
 7972055F,Farmhand Cowboy Hat 2,hatcowboy,Work,5,1319,yes
 910CC98C,Kingfishers Cowboy Hat,hatcowboy,Street,5,1319,yes
@@ -2577,7 +2577,7 @@ EF0BE4BA,Beach Flat Cap 2,hatfedora,Casual,59,1264,yes
 CDE297C5,Tourist Fedora 12,hatfedora,Casual,65,1285,yes
 E28B223D,Tourist Fedora 15,hatfedora,Casual,65,1285,yes
 E837D8B0,Beach Fedora 7,hatfedora,Casual,59,1285,yes
-265D7966,Nudist Fedora,hatfedora,Casual,65,1357,yes
+265D7966,Nudist Fedora,hatfedora,Casual,65,1357,no: NSFW
 27C85D3F,Tourist Fedora 2,hatfedora,Casual,65,1357,yes
 A200B386,Retiree Fedora 1,hatfedora,Casual,65,1357,yes
 A80EE67F,Tourist Fedora 10,hatfedora,Casual,65,1357,yes

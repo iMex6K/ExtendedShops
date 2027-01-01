@@ -97,6 +97,8 @@ version, the README, the guide, the wiki, the mod's page, the pictures, issues a
   The stores' English names there are in `tools/store_names.tsv`.
 - Costumes among the NPC clothes are on no rack until they get a store of their own (`tools/gen_costume_garments.py`;
   run it after a change of `src/generated/npc_garments.hpp`, before the guide's tables).
+- Clothing and styles named "Nudist ..." and the harness bras are in no shop (2026-12-31); `tools/gen_nsfw_items.py` lists them, run it
+  after a change of `src/generated/item_names.hpp`, before the guide's tables.
 - What a clothing store sells with its own range is decided in `tools/gen_store_ranges.py` (the kinds of the stores and
   the labels stand at its top). After a change of the garment tables run `gen_npc_garments.py`, `gen_garment_groups.py`,
   `gen_garment_racks.py` and `gen_store_ranges.py` in this order.

@@ -316,7 +316,8 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   `BF4F47CE`, without a copy, had one (07:38:42); a grill lost its mark 150 ms after the purchase, and Lucia's beard
   `34AF6B37` after a night's sleep. The booking reads the own kits of all items the lead owns under the game's names now
   (`plan_look_booking`), so the game marks them itself and nothing asks for marks afterwards. `STYL-W23` tells of a style
-  worn without its mark. Clothing has own kits only while a lead plays as a character of the big body.
+  worn without its mark. Clothing has own kits while a lead plays
+  as somebody of another body, and since 1.3.5 while another mod changes the lead's body.
   UNEQUIP in the tattoo studio clears the item's mark, takes the kit out of the tile's look with
   `_REMOVE_OUTFIT_COLLECTION_ITEM` and puts a look on the lead that `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC` makes from
   the tile's look and the studio's copy of the lead (shops.md). An own kit was in both: left in either, it went back on and
@@ -325,6 +326,14 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   (`shop/own_kit_calls.hpp`), and own kits of jewellery and clothes stay out of the lead's appearance, the other source
   of these looks (`shop/appearance_copy.hpp`): a copy for a neighbour tile, the stored outfit `3DB5F65A` for the lead's own
   look after UNEQUIP.
+  The item wheel (script `5B5EEFFE`) reads what is worn from `_GET_EQUIPPED_ITEM_KIT_DATA_FOR_PED(ped)`: a pointer to an
+  array object (count +0x08, entry size +0x10, entries from +0x28: kit, way of being worn, ...), asks each kit's tags and
+  then `_ITEMDATABASE_IS_KEY_VALID`. Under the own name `F14C057A` armour `AA9DECEF` was no item: no ON / OFF, no TAKE OFF,
+  and bucket hat `0913B88F` (`52C2511A`) was called "Unsaved Headwear" (issue 1149, seen with dev.4487 on Lucia as a dancer
+  of her own body type, 2027-01-01). Since 1.3.5 clothes are fitted to a body another mod gives the lead as well, so it
+  also came without Play as. The list names the game's kits now, and `_GET_ITEMSLOT_KIT_FOR_PED(ped, kit)` (the way a
+  kit is worn in) answers for them (`shop/worn_kit_names.hpp`). The armour protected all along (150 in both cases). At home
+  the game itself greys TAKE OFF out for armour.
   Hair has one place in the inventory: booking a look with another hairstyle takes the bought one out (count 0), and the
   next look with it puts it in again, by its name. Lying down does both within 70 ms: first the look stored with the
   bed's clothes, which holds the hairstyle worn when it was stored, then the look worn. A bought hairstyle drawn by an
@@ -441,3 +450,15 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   the store put no look on, and the mod's dressing in place took all other clothes off: Jason stood there naked
   (2026-12-27, 1.3.5-dev.4364). NPC garments with such a category go by the one in their kit's record (armour
   `F8BB65BE`: takes off armour and coats only).
+- Underwear has no rules of its own (2026-12-31, read from the kit files, the full set): bras are `A997270C`, `E9D037BD`
+  and `4AAC0254` (sports), briefs `768BC00A`. Trousers `1D4C528A`, shorts `917311A8` and dresses leave the briefs on;
+  leggings and compression shorts (`2F063534 0E08B774 E8EED549 6D8881F0 AFBC0048`), swimsuits and jumpsuits take them
+  off. Dresses `E067789F` and `71D534F0` take bras off, `C8BDBE8D` leaves them on. Stockings (`9356AF00`, `7B420F92`) take
+  off only each other. `generated/garment_cover.hpp` lists what covers less than its kind says.
+- Pasties (`B4489362`) take off only pasties, bib overalls (`D6BF1AD0`) bra and briefs but no T-shirt. No game garment has
+  either category; `garment_category_worn` answers with a bra's and with trousers'.
+- The store takes the worn piece of the tile's rack out of a look, whatever the tile's garment covers, and leaves worn
+  overalls in under a jumpsuit, which was then never drawn. `complete_store_look` puts that right just before the look
+  goes on (`shop/store_look_cover.hpp`); underwear it adds to a bought look is marked worn in the inventory.
+- The net dress `F05984F3` (`dressmini_fr1_011`) lies up to 10 mm inside the strapless bra `28D00594` in the game's own
+  models, in the rest pose as on the club dancer; fitting moves no vertex on `fr1`.

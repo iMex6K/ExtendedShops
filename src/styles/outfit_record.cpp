@@ -100,7 +100,12 @@ bool outfit_still_waits(const OutfitEntries& record, const OutfitEntries& waitin
 
 std::string outfits_text(const SavedOutfits& outfits, size_t most, size_t* left_out)
 {
-    std::string text = kForm;
+    return outfits_texts(outfits, most, 1, left_out).front();
+}
+
+std::vector<std::string> outfits_texts(const SavedOutfits& outfits, size_t most, size_t parts, size_t* left_out)
+{
+    std::vector<std::string> texts(parts, kForm);
     size_t out = 0;
     for (const SavedOutfit& o : outfits) {
         std::string line;
@@ -111,14 +116,16 @@ std::string outfits_text(const SavedOutfits& outfits, size_t most, size_t* left_
             add_number(line, static_cast<uint32_t>(entry >> 32));
         }
         line += '\n';
-        if (text.size() + line.size() <= most)
-            text += line;
+        const auto room = std::find_if(texts.begin(), texts.end(),
+                                       [&](const std::string& text) { return text.size() + line.size() <= most; });
+        if (room != texts.end())
+            *room += line;
         else
             ++out;
     }
     if (left_out)
         *left_out = out;
-    return text;
+    return texts;
 }
 
 bool outfits_from(const std::string& text, SavedOutfits& outfits)

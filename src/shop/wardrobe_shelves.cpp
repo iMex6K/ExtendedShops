@@ -8,6 +8,7 @@
 
 #include "game/game_image.hpp"
 #include "game/log.hpp"
+#include "shop/complete_lists.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/other_lead_garments.hpp"
 #include "shop/shop_tabs.hpp"
@@ -68,15 +69,24 @@ void append_missing_garments(const ItemList& list, const std::unordered_map<uint
     }
 }
 
+CompleteLists g_complete; // script thread
+
 // Gives one rack a list of its own with the garments of its templates that it lacks. How many it added.
 size_t add_missing_garments(ItemList& rack)
 {
+    const uint64_t sign = sign_of_list(rack);
+    if (g_complete.was_complete(sign)) {
+        g_complete.note_complete(sign);
+        return 0;
+    }
     std::vector<TabItem> items(rack.items, rack.items + rack.count);
     std::unordered_set<uint32_t> listed;
     for (const TabItem& t : items)
         listed.insert(t.item);
     append_missing_garments(rack, garments_by_template(), listed, items);
     const size_t added = items.size() - rack.count;
+    if (!added)
+        g_complete.note_complete(sign);
     return added && replace_items(rack, items) ? added : 0;
 }
 
@@ -95,9 +105,22 @@ void take_garments_off(ItemList& shelf)
         replace_items(shelf, own);
 }
 
+uint64_t sign_of_group(uint32_t wardrobe, const ShelfGroup& group)
+{
+    uint64_t sign = mix_into_sign(wardrobe, group.key);
+    for (const auto& [key, list] : group.shelves)
+        sign = sign_of_list(*list, mix_into_sign(sign, key));
+    return sign;
+}
+
 // Puts the garments that belong to the shelves of one group on the group's own shelf. How many it added.
 size_t fill_own_shelf(uintptr_t image_base, uint32_t wardrobe, const ShelfGroup& group)
 {
+    const uint64_t sign = sign_of_group(wardrobe, group);
+    if (g_complete.was_complete(sign)) {
+        g_complete.note_complete(sign);
+        return 0;
+    }
     ItemList* own = nullptr;
     uint32_t model = 0;
     std::unordered_set<uint32_t> listed;
@@ -118,8 +141,10 @@ size_t fill_own_shelf(uintptr_t image_base, uint32_t wardrobe, const ShelfGroup&
             model = key;
         take_garments_off(*list);
     }
-    if (added.empty())
+    if (added.empty()) {
+        g_complete.note_complete(sign); // a shelf a garment was just taken off has another sign from now on
         return 0;
+    }
     items.insert(items.end(), added.begin(), added.end());
     const bool done = own ? replace_items(*own, items)
                           : add_shelf(image_base, wardrobe, group.key, model, own_shelf_key(group.key), items);
@@ -149,6 +174,7 @@ bool put_garments_on_shelves(uintptr_t image_base)
         for (const ShelfGroup& group : groups)
             count(fill_own_shelf(image_base, wardrobe, group));
     }
+    g_complete.end_round();
     if (lists)
         log_info(LogArea::Shop, "wardrobe shelves: " + std::to_string(garments) + " garments of the mod's put on " +
                                     std::to_string(on_racks) + " racks of the game's shop catalog and " +

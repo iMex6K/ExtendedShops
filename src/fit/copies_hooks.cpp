@@ -34,6 +34,7 @@
 #include "game/played_body.hpp"
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
+#include "shop/appearance_copy.hpp"
 #include "shop/saved_outfits.hpp"
 #include "shop/virtual_items.hpp"
 #include "shop/native_hooks.hpp"
@@ -245,6 +246,37 @@ bool look_lists_kit(const uint8_t* look, uint32_t kit)
     return false;
 }
 
+// The kits a look is built from: its items, where it has some (the list can still hold the look before).
+std::vector<uint32_t> kits_of_look(const uint8_t* look)
+{
+    std::vector<uint32_t> kits;
+    const uint32_t items = *reinterpret_cast<const uint32_t*>(look + 0x350);
+    for (uint32_t i = 0; i < items && items <= 16 * 16; ++i) {
+        const uint8_t* const block = *reinterpret_cast<uint8_t* const*>(look + 0x358 + size_t(i >> 4) * 8);
+        if (!block || !readable_remembered(block, 0x80))
+            break;
+        const uint8_t* const entry = block + size_t(i & 15) * 8;
+        if (entry[0] == 4)
+            kits.push_back(*reinterpret_cast<const uint32_t*>(entry + 4));
+    }
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(look + 0x18C);
+    const uint8_t* const list = *reinterpret_cast<uint8_t* const*>(look + 0x190);
+    if (!kits.empty() || !list || !count || count > 256 || !readable_remembered(list, size_t(count) * 24))
+        return kits;
+    for (uint32_t i = 0; i < count; ++i)
+        kits.push_back(*reinterpret_cast<const uint32_t*>(list + size_t(i) * 24));
+    return kits;
+}
+
+// The look names a lead's head under the name of its turn: the head's own kit object is not made yet.
+bool look_names_head_of_turn(const uint8_t* look, uint32_t head)
+{
+    for (const uint32_t named : kits_of_look(look))
+        if (const uint32_t own = name_without_turn(named); own != named && copies_is_own_kit_of(own, head))
+            return true;
+    return false;
+}
+
 // A look built from what the ped wears names a lead's kit under the own hash of the body it was drawn for last. After
 // a change between a character of the lead's body type and one of the big body that is the other body's hash: Raina
 // after Yvonne was taken for a look of the lead's body and her clothes stayed unfitted (self-test 2026-12-22).
@@ -255,7 +287,7 @@ bool look_lists_leads_kit(const uint8_t* look, uint32_t kit, int lead_rig)
     for (int rig = 1; rig < kRigs; ++rig)
         if (base_rig(rig) == lead_rig && look_lists_kit(look, own_kit_hash(kit, rig)))
             return true;
-    return false;
+    return kit == own_head_of(lead_rig == 1 ? Lead::Lucia : Lead::Jason) && look_names_head_of_turn(look, kit);
 }
 
 // The lead's own look names no body while it is built. A lead that plays as a character of its own body type has
@@ -1584,6 +1616,7 @@ uint8_t* answer_kit_lookup(uint32_t store, uint32_t hash)
     uint8_t* found = look_up_game_kit(store, hash);
     if (found)
         return found;
+    hash = name_without_turn(hash);
     // the mod's own kits (before the copies: a look of the other body asks for the own kit of one)
     if ((found = own_kit_record(store & 0xFF, hash, &look_up_game_kit)) != nullptr)
         return found;
@@ -1714,6 +1747,7 @@ uint32_t own_kit_tag(uint32_t own)
 // The game kit an own kit of any body stands for; a kit the store holds itself (every other one) stays as it is.
 uint32_t game_kit_of_own(uint32_t store, uint32_t kit)
 {
+    kit = name_without_turn(kit);
     if (game_record(store, kit))
         return kit;
     for (int rig = 1; rig < kRigs; ++rig)
@@ -2114,28 +2148,6 @@ int shaft_over_kit(uint32_t kit)
     return shaft;
 }
 
-// The kits a look is built from: its items, where it has some (the list can still hold the look before).
-std::vector<uint32_t> kits_of_look(const uint8_t* look)
-{
-    std::vector<uint32_t> kits;
-    const uint32_t items = *reinterpret_cast<const uint32_t*>(look + 0x350);
-    for (uint32_t i = 0; i < items && items <= 16 * 16; ++i) {
-        const uint8_t* const block = *reinterpret_cast<uint8_t* const*>(look + 0x358 + size_t(i >> 4) * 8);
-        if (!block || !readable_remembered(block, 0x80))
-            break;
-        const uint8_t* const entry = block + size_t(i & 15) * 8;
-        if (entry[0] == 4)
-            kits.push_back(*reinterpret_cast<const uint32_t*>(entry + 4));
-    }
-    const uint32_t count = *reinterpret_cast<const uint32_t*>(look + 0x18C);
-    const uint8_t* const list = *reinterpret_cast<uint8_t* const*>(look + 0x190);
-    if (!kits.empty() || !list || !count || count > 256 || !readable_remembered(list, size_t(count) * 24))
-        return kits;
-    for (uint32_t i = 0; i < count; ++i)
-        kits.push_back(*reinterpret_cast<const uint32_t*>(list + size_t(i) * 24));
-    return kits;
-}
-
 // The kit has a copy of its own for this rig, ready to be drawn
 bool has_ready_copy(const CopyList& list, uint32_t kit, int rig)
 {
@@ -2387,7 +2399,8 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     // own record is made from the copies registered by now (the store may still hold one made while they were not,
     // which draws the game's models: the holes of 2026-12-19 after a hot reload and after a shop visit).
     const uint32_t asked = kit;
-    uint32_t kit_part = part; // the way of wearing it is drawn in
+    kit = name_without_turn(kit); // the lists get the plain name below
+    uint32_t kit_part = part;     // the way of wearing it is drawn in
     // a look copied from a ped that wears the piercing under clothes: asked anew, the clothes may be off by now
     if (const uint32_t covered = t_look ? piercing_under_clothes(kit) : 0)
         kit = covered;
@@ -2532,13 +2545,24 @@ void note_stored_kit_entry(EntityHandle player, uint32_t kit)
     log_write(LogLevel::Debug, LogArea::Fit, nullptr, head + text);
 }
 
+bool is_garment(uint32_t kit) { return is_npc_garment(kit) || is_game_garment(kit); }
+
+// The entries of a look that is stored. False: the game's list cannot be asked, nothing is known then.
+bool entries_to_store(uint32_t coll, std::vector<uint64_t>& entries)
+{
+    const OwnOutfitCalls own;
+    const void* list = nullptr;
+    return elements_of_collection(coll, list, true) && (!list || entries_of_list(list, entries));
+}
+
 // Own kits of the player's look found in the collection, swapped for the game's kits: the pairs (own, game).
 // `character`: whose stored outfit the collection goes into. Only the played lead's: the player's ped is the other
 // lead's at a switch of characters, and its kits went into this lead's stored outfit as the game's kits (LarpCity
 // self-test 2026-12-21: Jason came out of a switch with the face Lucia played as, her brows and her top).
 // Clothes and jewellery stay out of the stored appearance, as with the game's own kits. The game's answer to a removal
 // does not tell: it is a yes for a kit the collection never held, and each jacket worn while playing as a character went
-// into the appearance and from there back on the lead at the next purchase (2026-12-26 22:17:24).
+// into the appearance and from there back on the lead at the next purchase (2026-12-26 22:17:24). The same for clothes
+// in any other outfit made without them, such as the shower's (shop/appearance_copy.hpp).
 std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll, uint32_t character, uint32_t outfit)
 {
     std::vector<std::pair<uint32_t, uint32_t>> swapped;
@@ -2561,12 +2585,15 @@ std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll, uin
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
     if (!player.valid() || !ped_drawn_kits(player, kits, parts))
         return swapped;
+    std::vector<uint64_t> look;
+    const bool look_known = entries_to_store(coll, look);
     int refused = 0;
     for (uint32_t kit : kits)
         // The fitted copies of bought styles too: under its own name the piercing 08CD164A was no item in the worn outfit
         // for the wardrobe's check (2026-12-26 16:05:01, 77876A5F)
         if (const uint32_t game = copies_game_kit_of(kit);
             game && game != kit && !(outfit == kAppearanceOutfit && is_put_on_over_appearance(game)) &&
+            (!look_known || is_stored_as_the_game(game, look, copies_game_kit_of, is_garment)) &&
             remove_collection_item(coll, kit)) {
             note_stored_kit_entry(player, kit);
             const uint32_t tag = own_kit_tag(kit);
@@ -2893,6 +2920,12 @@ uint32_t copies_made_kit_original(uint32_t kit)
     return it != g_own_names.end() ? it->second : 0;
 }
 
+uint32_t copies_name_for_scripts(uint32_t kit)
+{
+    const uint32_t game = copies_made_kit_original(kit);
+    return game && !copies_parts::lead_alias_of(game) ? game : 0;
+}
+
 bool copies_is_own_kit_of(uint32_t kit, uint32_t game_kit)
 {
     for (int rig = 1; rig < kRigs; ++rig)
@@ -2911,6 +2944,7 @@ bool copies_is_own_kit_for(uint32_t kit, uint32_t game_kit, int rig)
 
 uint32_t copies_game_kit_of(uint32_t kit)
 {
+    kit = name_without_turn(kit);
     if (const uint32_t game = copies_made_kit_original(kit))
         return game;
     // Read as a kit of its own, it was a worn piece the store does not hold: the lead was not dressed any more and a
@@ -3237,6 +3271,15 @@ uint32_t copies_relief_missing(uint64_t ped_lo, uint64_t ped_hi, uint32_t kit, b
     return worn ? pressed_name_wanted(kits, *drawn, kit, 1, body) : 0;
 }
 
+namespace {
+// The head's name for the next look (kLookTurns)
+uint32_t next_head_name(uint32_t head, int rig)
+{
+    static std::atomic<uint32_t> looks{0};
+    return own_head_name_of_turn(head, rig, looks.fetch_add(1, std::memory_order_relaxed) % kLookTurns + 1);
+}
+} // namespace
+
 size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig, uint64_t ped_lo, uint64_t ped_hi,
                                bool (*keeps_game_name)(uint32_t))
 {
@@ -3258,7 +3301,9 @@ size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig, uint64_t ped_lo, uin
             // The lead's face and body: never the game's name while a character is played, it draws the lead for a
             // moment. Body and clothes of a big body are cut for each other: with the body kept from the character
             // before an arm came through the sleeve (self-test 2026-12-22).
-            name = character ? own_kit_hash(game, body ? body : lead_rig) : game;
+            const int rig = body ? body : lead_rig;
+            const bool is_head = game == own_head_of(lead_rig == 1 ? Lead::Lucia : Lead::Jason);
+            name = !character ? game : is_head ? next_head_name(game, rig) : own_kit_hash(game, rig);
             if (name == drawn)
                 continue;
         } else if (!body && drawn == game && is_made_for_other_lead(game, lead_rig) && has_body_copy(game, lead_rig)) {

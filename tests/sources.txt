@@ -54,12 +54,14 @@ src/styles/play_as_text.cpp
 src/styles/play_as_crowd.cpp
 src/styles/kept_lists.cpp
 src/styles/worn_look.cpp
+src/styles/underwear_sets.cpp
 src/styles/outfit_record.cpp
 src/styles/look_backup_file.cpp
 src/game/saved_state.cpp
 src/shop/tile_places.cpp
 src/shop/item_names.cpp
 src/shop/rack_looks.cpp
+src/shop/store_look_cover.cpp
 src/shop/shop_tabs.cpp
 src/shop/shop_menu_kind.cpp
 src/shop/wardrobe_shelves.cpp

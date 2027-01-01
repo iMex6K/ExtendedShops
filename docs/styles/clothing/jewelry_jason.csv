@@ -5,7 +5,7 @@ kit,name in the store,type,look,price,model,in the stores
 3BF40826,Hippie Bangle 1,braceletbangle,Casual,20,1033,yes
 8036EFE6,Hippie Bangle 2,braceletbangle,Casual,20,1033,yes
 93129E21,Driver Bangle,braceletbangle,Casual,20,1033,yes
-C08A7D97,Nudist Bangle 2,braceletbangle,Casual,20,1033,yes
+C08A7D97,Nudist Bangle 2,braceletbangle,Casual,20,1033,no: NSFW
 CB7FA6C8,Raver Bangle 15,braceletbangle,Going Out,725,1033,yes
 335E3B66,Sugar Daddy Bangle 1,braceletbangle,Casual,725,1112,yes
 40CC6F3E,Hip-Hop Bangle 1,braceletbangle,Casual,20,1112,yes
@@ -203,14 +203,14 @@ F2CC4A55,Cycling Gloves 27,braceletbeaded,Sport,24,1498,yes
 F4091F68,Gym Gloves,braceletbeaded,Story,24,1498,yes
 F628289E,Cycling Gloves 28,braceletbeaded,Casual,24,1498,yes
 FFF75DD2,Gloves 7,braceletbeaded,Story,24,1498,yes
-21DE7345,Nudist Beaded Bracelet 1,braceletbeaded,Casual,27,1521,yes
+21DE7345,Nudist Beaded Bracelet 1,braceletbeaded,Casual,27,1521,no: NSFW
 31E37627,Raver Beaded Bracelet,braceletbeaded,Going Out,27,1521,yes
-4437533D,Nudist Beaded Bracelet 4,braceletbeaded,Casual,24,1521,yes
-48DBAEB6,Nudist Beaded Bracelet 5,braceletbeaded,Casual,24,1521,yes
+4437533D,Nudist Beaded Bracelet 4,braceletbeaded,Casual,24,1521,no: NSFW
+48DBAEB6,Nudist Beaded Bracelet 5,braceletbeaded,Casual,24,1521,no: NSFW
 539B5514,Hippie Beaded Bracelet 1,braceletbeaded,Casual,24,1521,yes
-6CFFF219,Nudist Beaded Bracelet 9,braceletbeaded,Casual,27,1521,yes
-9A26ADF5,Nudist Beaded Bracelet 14,braceletbeaded,Casual,24,1521,yes
-A9D6C4AF,Nudist Beaded Bracelet 15,braceletbeaded,Casual,24,1521,yes
+6CFFF219,Nudist Beaded Bracelet 9,braceletbeaded,Casual,27,1521,no: NSFW
+9A26ADF5,Nudist Beaded Bracelet 14,braceletbeaded,Casual,24,1521,no: NSFW
+A9D6C4AF,Nudist Beaded Bracelet 15,braceletbeaded,Casual,24,1521,no: NSFW
 06023F8A,Disposable Gloves 1,braceletbeaded,Work,23,1528,yes
 135F5B90,Cleaner Disposable Gloves,braceletbeaded,Work,23,1528,yes
 1BDC3D3B,Street Art Disposable Gloves 1,braceletbeaded,Casual,24,1528,yes
@@ -260,7 +260,7 @@ CDFE1D71,Ankle Weights 1,braceletchain,Story,225,1047,yes
 D4079ECE,Ankle Weights 2,braceletchain,Story,225,1047,yes
 0ACB1C24,Swim Chain Bracelet 1,braceletchain,Casual,999,1108,yes
 3B3B9482,Big Shot Chain Bracelet 2,braceletchain,Going Out,999,1108,yes
-434E1975,Nudist Chain Bracelet 1,braceletchain,Casual,175,1108,yes
+434E1975,Nudist Chain Bracelet 1,braceletchain,Casual,175,1108,no: NSFW
 474B4C36,Swim Chain Bracelet 4,braceletchain,Casual,999,1108,yes
 4E973A4D,Big Shot Chain Bracelet 3,braceletchain,Casual,999,1108,yes
 56C08458,Chain Bracelet 9,braceletchain,Casual,195,1108,yes
@@ -349,13 +349,13 @@ E11A7717,Sugar Daddy Diamond Bracelet,braceletdisposable,Casual,11,1279,yes
 0AA8AD50,Wristband 1,braceletdisposable,Story,11,1420,yes
 508C5F83,Wristband 3,braceletdisposable,Story,11,1420,yes
 D033F6E0,Wristband 9,braceletdisposable,Story,11,1420,yes
-1381746F,Nudist Woven Bracelet 1,braceletwoven,Casual,12,1084,yes
+1381746F,Nudist Woven Bracelet 1,braceletwoven,Casual,12,1084,no: NSFW
 391A4274,Street Woven Bracelet 2,braceletwoven,Story,12,1084,yes
 5D820B43,Street Woven Bracelet 3,braceletwoven,Story,12,1084,yes
 6FA0AF80,Woven Bracelet 2,braceletwoven,Story,12,1084,yes
 921B7475,Woven Bracelet 4,braceletwoven,Story,12,1084,yes
 94043E64,Street Woven Bracelet 7,braceletwoven,Casual,12,1084,yes
-993A437C,Nudist Woven Bracelet 2,braceletwoven,Casual,12,1084,yes
+993A437C,Nudist Woven Bracelet 2,braceletwoven,Casual,12,1084,no: NSFW
 CB382CCB,Bar Woven Bracelet,braceletwoven,Work,12,1084,yes
 D579414D,Woven Bracelet 5,braceletwoven,Story,12,1084,yes
 E7AAE5B0,Street Woven Bracelet 9,braceletwoven,Casual,12,1084,yes
@@ -417,16 +417,16 @@ F612293F,Mafia Chain Necklace,necklacechain,Street,3200,1278,yes
 C833767C,Big Shot Layered Necklace 3,necklacechain,Casual,5150,1300,yes
 D7D2F8EB,Parlour Layered Necklace,necklacechain,Casual,2850,1300,yes
 2C9965C4,Country Bead Necklace 1,necklacechain,Casual,3700,1305,yes
-46C2DFF6,Nudist Bead Necklace 3,necklacechain,Casual,3700,1305,yes
-4AA408B0,Nudist Bead Necklace 4,necklacechain,Casual,3700,1305,yes
+46C2DFF6,Nudist Bead Necklace 3,necklacechain,Casual,3700,1305,no: NSFW
+4AA408B0,Nudist Bead Necklace 4,necklacechain,Casual,3700,1305,no: NSFW
 63D3270F,Country Bead Necklace 2,necklacechain,Casual,3700,1305,yes
-96AFF2B3,Nudist Bead Necklace 12,necklacechain,Casual,3700,1305,yes
+96AFF2B3,Nudist Bead Necklace 12,necklacechain,Casual,3700,1305,no: NSFW
 A0298012,Yoga Bead Necklace,necklacechain,Story,3700,1305,yes
-A39CB6E0,Nudist Bead Necklace 13,necklacechain,Casual,3700,1305,yes
+A39CB6E0,Nudist Bead Necklace 13,necklacechain,Casual,3700,1305,no: NSFW
 C74612D8,Street Bead Necklace 2,necklacechain,Casual,5600,1305,yes
-EDA14FEF,Nudist Bead Necklace 18,necklacechain,Casual,3700,1305,yes
-5285F1BA,Nudist Bead Necklace 5,necklacechain,Story,1700,1361,yes
-95169698,Nudist Bead Necklace 11,necklacechain,Story,1700,1361,yes
+EDA14FEF,Nudist Bead Necklace 18,necklacechain,Casual,3700,1305,no: NSFW
+5285F1BA,Nudist Bead Necklace 5,necklacechain,Story,1700,1361,no: NSFW
+95169698,Nudist Bead Necklace 11,necklacechain,Story,1700,1361,no: NSFW
 DF01EA87,Nudist Bead Necklace 17,necklacechain,Story,1700,1361,no: same as 95169698 Nudist Bead Necklace 11
 0023199C,Mud Park Chain Necklace 1,necklacechain,Casual,415,1437,yes
 0E04D88E,Mud Park Chain Necklace 2,necklacechain,Casual,2100,1437,yes
@@ -489,10 +489,10 @@ A1DE9F25,Tourist Chain Necklace 6,necklacechain,Story,5150,1645,yes
 E0738A71,Tourist Chain Necklace 9,necklacechain,Story,5150,1645,yes
 EC3FCA76,Gang Chain Necklace,necklacechain,Street,5150,1645,yes
 05478211,Hippie Bead Necklace,necklacechain,Story,245,1694,yes
-5802509C,Nudist Bead Necklace 6,necklacechain,Casual,245,1694,yes
+5802509C,Nudist Bead Necklace 6,necklacechain,Casual,245,1694,no: NSFW
 63EB1D2E,Mud Park Bead Necklace 9,necklacechain,Casual,245,1694,yes
-6ACC2723,Nudist Bead Necklace 8,necklacechain,Casual,415,1694,yes
-846BC3FB,Nudist Bead Necklace 10,necklacechain,Casual,415,1694,yes
+6ACC2723,Nudist Bead Necklace 8,necklacechain,Casual,415,1694,no: NSFW
+846BC3FB,Nudist Bead Necklace 10,necklacechain,Casual,415,1694,no: NSFW
 AFF1EC7C,Beach Bead Necklace 3,necklacechain,Casual,245,1694,yes
 D5BC1B1A,Big Shot Bead Necklace 1,necklacechain,Casual,245,1694,yes
 EE4FCCB3,Big Shot Bead Necklace 2,necklacechain,Casual,245,1694,yes
@@ -568,13 +568,13 @@ CA63851A,Kingfishers Pendant 7,necklacependant,Street,12,1282,yes
 06B55A75,Hippie Pendant,necklacependant,Story,12,1289,yes
 2C6044EC,Gang Pendant,necklacependant,Street,12,1289,yes
 5E37146A,Kingfishers Pendant 2,necklacependant,Casual,12,1289,yes
-7815AFC2,Nudist Pendant 7,necklacependant,Casual,12,1289,yes
+7815AFC2,Nudist Pendant 7,necklacependant,Casual,12,1289,no: NSFW
 7856848D,Parlour Pendant 2,necklacependant,Casual,7,1289,yes
 92622B4C,Kingfishers Pendant 4,necklacependant,Casual,12,1289,yes
 94E1E5A2,Kingfishers Pendant 5,necklacependant,Casual,12,1289,yes
 96D2CE9E,Cal's Pendant,necklacependant,Story,12,1289,yes
 D0C1668A,Motocross Pendant,necklacependant,Story,12,1289,yes
-DABB9752,Nudist Pendant 11,necklacependant,Casual,12,1289,yes
+DABB9752,Nudist Pendant 11,necklacependant,Casual,12,1289,no: NSFW
 F876F26D,Scuba Pendant 3,necklacependant,Casual,12,1289,yes
 476BBC2A,Guardia Pendant 2,necklacependant,Street,12,1351,yes
 EE2F4A5B,Guardia Pendant 9,necklacependant,Street,12,1351,yes

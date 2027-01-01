@@ -859,6 +859,11 @@ extshops::GuiPage help_page()
            "browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, "
            "write what happened and submit. You need a GitHub account. First turn on Debug logs further down on "
            "this page and make the problem happen again: without it the logs hold little.")));
+    help.rows.push_back(action_row(
+        "report_zip", tr("Save the report zip only"),
+        tr("Packs the same zip and opens its folder, without opening GitHub. Use this to add the logs to a report you "
+           "have already sent, or to pass them on some other way. Nothing is sent by the mod. First turn on Debug logs "
+           "further down on this page and make the problem happen again.")));
     help.rows.push_back(action_row("repair_body", tr("Repair invisible character"),
                                    tr("Use this if Jason's or Lucia's head or body is missing. It restores the missing "
                                       "parts of the current character and loads the look again. The other character is "
@@ -922,6 +927,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         pages.push_back(styles_page());
         pages.push_back(help_page());
         pages.push_back(random_panel_keys_page()); // opened from Controls: not in the bar, so it comes last
+        pages.push_back(play_as_people_page());    // the same, opened from Play as
         return pages;
     }
     GuiPage fin{tr_later("Done"), tr("You can change all of this later: pause menu > ExtendedShops."), {}};
@@ -1039,7 +1045,7 @@ std::string file_tail(const std::wstring& path, size_t max_bytes)
 
 namespace {
 
-void write_problem_report()
+void write_problem_report(ReportFor use)
 {
     const extshops::RuleSettings& s = g_rules.settings();
     wchar_t exe[MAX_PATH] = {};
@@ -1075,7 +1081,7 @@ void write_problem_report()
          file_tail(extshops::mod_file(extshops::ModPlace::Reports, L"ExtendedShops_worn_styles.txt"), 32 * 1024) + "\n";
     r += "== vise.log (end) ==\n" + file_tail(exe_dir + L"vise.log", 24 * 1024) + "\n";
     r += "== logs\\summary.txt ==\n" + file_tail(extshops::log_folder() + L"summary.txt", 16 * 1024) + "\n";
-    pack_problem_report(r, now);
+    pack_problem_report(r, now, use);
 }
 
 void finish_setup()
@@ -1103,6 +1109,8 @@ void remove_one_kind(const std::string& id)
     std::for_each(std::begin(kGuiClothingKinds), std::end(kGuiClothingKinds), remove);
 }
 
+void set_gui_content();
+
 void gui_do(const extshops::GuiInput& in)
 {
     if (shops_page_do(in) || controls_page_do(in) || log_pages_do(in) || install_page_do(in) ||
@@ -1114,8 +1122,12 @@ void gui_do(const extshops::GuiInput& in)
     const int dir = in.dir;
     const auto flip = [&](bool now) { return dir == 0 ? !now : dir > 0; };
     if (id == "__closed") {
+        const bool had_popup = g_update_popup || g_folder_popup;
         g_update_popup = false;
         g_folder_popup = false;
+        // The closed window gets new pages only every 2 s: opened before that, it would show the popup again
+        if (had_popup)
+            set_gui_content();
         // No message after it (1.0.2): the setup's last page already says where the settings are
         if (dir == 1 || !g_setup_done)
             finish_setup();
@@ -1242,7 +1254,9 @@ void gui_do(const extshops::GuiInput& in)
         extshops::update_check_now(kVersion, &log_update);
         menu_message(tr("Checking for updates ..."), "update-now");
     } else if (id == "report") {
-        write_problem_report();
+        write_problem_report(ReportFor::NewIssue);
+    } else if (id == "report_zip") {
+        write_problem_report(ReportFor::ZipOnly);
     } else if (id == "open_guide" || id == "open_website") {
         ShellExecuteW(nullptr, L"open",
                       id == "open_guide" ? L"https://github.com/iMex6K/ExtendedShops/wiki"
@@ -1287,6 +1301,16 @@ void gui_do(const extshops::GuiInput& in)
     g_gui_build_wait = 0.0; // show the change at once
 }
 
+// Opens the window on the popup just switched on, the first page. The pages come before the window: opened with the old
+// ones it could show the menu for a moment.
+void show_popup()
+{
+    set_gui_content();
+    if (!extshops::gui_is_open())
+        extshops::gui_open(false);
+    extshops::gui_set_page(0);
+}
+
 // A newer version known at game start: the update popup, a few seconds after the player is in the game and only when
 // no shop menu or window is open.
 void ask_about_update(const vise::Host& host, double dt)
@@ -1296,10 +1320,7 @@ void ask_about_update(const vise::Host& host, double dt)
         g_update_popup_forced = false;
         log_update("auto-update: popup shown (developer menu)");
         g_update_popup = true;
-        g_gui_build_wait = 0.0;
-        if (!extshops::gui_is_open())
-            extshops::gui_open(false);
-        extshops::gui_set_page(0);
+        show_popup();
         return;
     }
     static double since_check = 0.0; // the quiet check again while playing ([ExtendedShops] update_check_minutes)
@@ -1316,9 +1337,7 @@ void ask_about_update(const vise::Host& host, double dt)
         return;
     log_update("auto-update: popup shown");
     g_update_popup = true;
-    g_gui_build_wait = 0.0;
-    extshops::gui_open(false);
-    extshops::gui_set_page(0);
+    show_popup();
 }
 
 // A run asked for with no game folder known: the popup at once over an open window (the player pressed "Start
@@ -1333,10 +1352,7 @@ void ask_about_game_folder(const vise::Host& host)
     waiting = false;
     log_line("game folder popup shown");
     g_folder_popup = true;
-    g_gui_build_wait = 0.0;
-    if (!extshops::gui_is_open())
-        extshops::gui_open(false);
-    extshops::gui_set_page(0);
+    show_popup();
 }
 
 } // namespace

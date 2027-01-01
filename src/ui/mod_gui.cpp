@@ -251,11 +251,13 @@ State g_state;
 std::atomic<bool> g_open_flag{false};
 std::atomic<int> g_open_request{0}; // 1 open, 2 open as setup, 3 close
 
-// Mutex held. Keeps the page's cursor on a selectable row and in view.
+// Mutex held. Keeps the page's cursor on a selectable row and in view, and out of the page bar on a popup.
 void fix_cursor(State& s, int page, int dir)
 {
     if (page < 0 || page >= static_cast<int>(s.pages.size()))
         return;
+    if (page == s.page && !page_has_bar(s.pages, page))
+        s.in_bar = false;
     s.cursor.resize(s.pages.size(), -1);
     s.scroll.resize(s.pages.size(), 0);
     s.scroll_right.resize(s.pages.size(), 0);
@@ -909,8 +911,7 @@ void send_insert(bool down)
 // other, so the D-pad must reach them, not only LB / RB); popups have no bar.
 bool can_enter_bar(const State& s)
 {
-    if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.pages[s.page].popup ||
-        !s.pages[s.page].opened_from.empty())
+    if (!page_has_bar(s.pages, s.page) || !s.pages[s.page].opened_from.empty())
         return false;
     const int c = s.page < static_cast<int>(s.cursor.size()) ? s.cursor[s.page] : -1;
     return c < 0 || column_of(s.pages[s.page], c) == 0;

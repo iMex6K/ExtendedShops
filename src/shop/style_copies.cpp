@@ -9,6 +9,7 @@
 
 #include "fit/body_piercings.hpp"
 #include "game/safe_lock.hpp"
+#include "generated/nsfw_items.hpp"
 #include "generated/proven_copies.hpp"
 #include "shop/virtual_items.hpp"
 
@@ -101,6 +102,8 @@ bool never_loads(uint32_t kit)
 {
     return std::binary_search(std::begin(kStylesThatNeverLoad), std::end(kStylesThatNeverLoad), kit);
 }
+
+bool is_nsfw_item(uint32_t kit) { return std::binary_search(std::begin(kNsfwItems), std::end(kNsfwItems), kit); }
 
 uint32_t game_item_of_kit(uint32_t kit)
 {

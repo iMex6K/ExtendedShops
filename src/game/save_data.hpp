@@ -36,6 +36,9 @@ struct SaveData {
 // The mod's blobs in a save. The names stay: saves hold them.
 inline constexpr const char* kSavedStyles = "ExtendedShops.styles";
 inline constexpr const char* kSavedOutfits = "ExtendedShops.outfits";
+// More of the same where one blob is too small: more than ten saved outfits for each lead
+inline constexpr const char* kSavedOutfits2 = "ExtendedShops.outfits2";
+inline constexpr const char* kSavedOutfits3 = "ExtendedShops.outfits3";
 inline constexpr const char* kSavedPlayAs = "ExtendedShops.play_as";
 
 SaveData save_data_read(const char* name);

@@ -227,7 +227,7 @@ FE49C629,Hip-Hop Sneakers 44,shoessneakers,Story,41,1222,yes
 9A345959,Golf Sneakers 9,shoessneakers,Sport,32,1250,yes
 AD094087,Gym Sneakers 95,shoessneakers,Casual,110,1250,yes
 AEF2773F,Retiree Sneakers 23,shoessneakers,Work,32,1250,yes
-AF8FC819,Nudist Sneakers 11,shoessneakers,Casual,110,1250,yes
+AF8FC819,Nudist Sneakers 11,shoessneakers,Casual,110,1250,no: NSFW
 B11DB5B8,Golf Sneakers 13,shoessneakers,Casual,110,1250,yes
 B8F88600,Gym Sneakers 105,shoessneakers,Casual,110,1250,yes
 BB1CBFFA,Bar Sneakers 10,shoessneakers,Story,110,1250,yes
@@ -289,13 +289,13 @@ F4E2338D,Biker Sneakers 14,shoessneakers,Casual,130,1280,yes
 F4E726E0,Biker Sneakers 15,shoessneakers,Casual,130,1280,yes
 03B613F7,Sneakers 2,shoessneakers,Story,192,1333,yes
 03E97469,Gang Sneakers 1,shoessneakers,Work,190,1333,yes
-242A430D,Nudist Sneakers 2,shoessneakers,Casual,192,1333,yes
-2B4C8564,Nudist Sneakers 3,shoessneakers,Casual,192,1333,yes
-58D0CD56,Nudist Sneakers 6,shoessneakers,Story,190,1333,yes
-5D4D1BBA,Nudist Sneakers 7,shoessneakers,Casual,190,1333,yes
-7F7BACC1,Nudist Sneakers 9,shoessneakers,Work,115,1333,yes
+242A430D,Nudist Sneakers 2,shoessneakers,Casual,192,1333,no: NSFW
+2B4C8564,Nudist Sneakers 3,shoessneakers,Casual,192,1333,no: NSFW
+58D0CD56,Nudist Sneakers 6,shoessneakers,Story,190,1333,no: NSFW
+5D4D1BBA,Nudist Sneakers 7,shoessneakers,Casual,190,1333,no: NSFW
+7F7BACC1,Nudist Sneakers 9,shoessneakers,Work,115,1333,no: NSFW
 9A44C7F2,Sneakers 130,shoessneakers,Work,115,1333,yes
-B2CD9293,Nudist Sneakers 12,shoessneakers,Casual,195,1333,yes
+B2CD9293,Nudist Sneakers 12,shoessneakers,Casual,195,1333,no: NSFW
 B94D6910,Gang Sneakers 5,shoessneakers,Work,190,1333,yes
 BB183D1C,Sneakers 150,shoessneakers,Work,115,1333,yes
 D7978930,Fast Food Sneakers 2,shoessneakers,Story,190,1333,yes
@@ -344,7 +344,7 @@ F6A45148,Skater Sneakers 10,shoessneakers,Casual,90,1364,yes
 36962C87,Gym Sneakers 27,shoessneakers,Casual,57,1412,yes
 378B92B7,Fishing Sneakers 1,shoessneakers,Casual,56,1412,yes
 43342D33,Street Sneakers 7,shoessneakers,Casual,56,1412,yes
-4471A8E0,Nudist Sneakers 4,shoessneakers,Story,69,1412,yes
+4471A8E0,Nudist Sneakers 4,shoessneakers,Story,69,1412,no: NSFW
 6B80A9EA,Beach Sneakers 4,shoessneakers,Casual,67,1412,yes
 7838B9F3,Sneakers 99,shoessneakers,Casual,59,1412,yes
 835D00B5,Gym Sneakers 67,shoessneakers,Casual,56,1412,yes
@@ -382,11 +382,11 @@ C813831E,Sneakers 163,shoessneakers,Story,115,1470,yes
 DEFC0EC1,Shop Sneakers 15,shoessneakers,Work,36,1470,yes
 EEACA992,Casual Sneakers 57,shoessneakers,Casual,36,1470,yes
 FED06734,Street Sneakers 42,shoessneakers,Casual,37,1470,yes
-6FBAFC88,Nudist Sneakers 8,shoessneakers,Story,33,1492,yes
+6FBAFC88,Nudist Sneakers 8,shoessneakers,Story,33,1492,no: NSFW
 8F1B8B44,Bret's Sneakers,shoessneakers,Story,33,1492,"no: same as an item of the game, or draws nothing by itself"
 DD18ADBE,Sneakers 186,shoessneakers,Story,33,1492,yes
 E896C4BA,Sneakers 197,shoessneakers,Story,33,1492,yes
-EC49906C,Nudist Sneakers 15,shoessneakers,Story,33,1492,yes
+EC49906C,Nudist Sneakers 15,shoessneakers,Story,33,1492,no: NSFW
 1B47D8AC,Gym Sneakers 18,shoessneakers,Casual,149,1500,yes
 1FC0322E,Dardan's Sneakers,shoessneakers,Story,149,1500,yes
 308E2791,Gym Sneakers 22,shoessneakers,Casual,150,1500,yes
@@ -619,7 +619,7 @@ A7601CE3,Shopper Sneakers 4,shoessneakers,Casual,50,1682,yes
 AA7AD246,Sneakers 140,shoessneakers,Story,55,1682,yes
 B56BC219,Shopper Sneakers 5,shoessneakers,Casual,50,1682,yes
 C01AF33A,Club Sneakers 4,shoessneakers,Casual,48,1682,yes
-C785CA7F,Nudist Sneakers 13,shoessneakers,Casual,55,1682,yes
+C785CA7F,Nudist Sneakers 13,shoessneakers,Casual,55,1682,no: NSFW
 C97AFF86,Sneakers 166,shoessneakers,Casual,51,1682,yes
 CC3EA164,Hip-Hop Sneakers 38,shoessneakers,Casual,449,1682,yes
 CF83BF50,Hip-Hop Sneakers 39,shoessneakers,Going Out,449,1682,yes

@@ -17,16 +17,18 @@
 namespace extshops::kept_styles_parts {
 
 struct Played {
-    uint64_t character = 0; // its 64-bit model hash
-    uint32_t person = 0;    // which ped of a crowd model it is (play_as_picks.hpp), 0 for a story character
-    uint32_t outfit = 0;    // the outfit of the model that brings its kits, as far as the mod found out
+    uint64_t character = 0;    // its 64-bit model hash
+    uint32_t person = 0;       // which ped of a crowd model it is (play_as_picks.hpp), 0 for a story character
+    uint32_t outfit = 0;       // the outfit of the model that brings its kits, as far as the mod found out
+    bool outfit_known = false; // its ped was made in that outfit: it tells the person of a crowd model
     std::string name;
     std::vector<uint32_t> face, body; // the character's kits: eyes, head, brows, lashes / torso, legs
     std::vector<uint32_t> own;        // the lead's kits they took the place of
     // the lead's kit and the character's kit drawn in its place; found once, when both are in the kit store
     std::vector<std::pair<uint32_t, uint32_t>> pairs;
     std::vector<BodyControl> controls, own_controls;
-    float size = 0.0f, own_size = 0.0f; // height factors minus one, as the ped holds them
+    std::vector<BodyControl> stage_at_pick; // of the lead (game/body_stage.hpp): the character's body counts from there
+    float size = 0.0f, own_size = 0.0f;     // height factors minus one, as the ped holds them
     bool has_size = false;
     int fit_body = 0;     // the body the clothes are fitted to (copies_fit_body_of_kit), 0: none known
     bool leaving = false; // the next dressing puts the lead's own kits back, then the entry goes

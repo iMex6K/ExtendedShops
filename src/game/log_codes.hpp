@@ -175,6 +175,8 @@ inline constexpr LogCode kLogCodes[] = {
      "styles/kept_styles_face_camera.cpp"},
     {"RAND-W02", "the clothes could not be saved: nothing was taken off for underwear", "the outfit was not readable",
      "styles/kept_styles_underwear.cpp"},
+    {"RAND-W03", "no underwear of the lead is loaded: nothing was taken off", "another game version",
+     "styles/kept_styles_underwear.cpp"},
     {"CONV-E01", "esconvert.exe could not be started",
      "file missing (converter\\esconvert.exe) or blocked by antivirus", "fit/convert.cpp"},
     {"CONV-E02", "the game folder was not found: nothing can be converted",

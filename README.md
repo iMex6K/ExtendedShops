@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="docs/images/readme/banner.jpg?v=13" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
+  <img src="docs/images/readme/banner.jpg?v=14" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
 <h3 align="center">The styles and clothes of GTA VI's NPCs, in the game's own shops.<br>Or play as over 200 story characters and almost anyone else in the game. No trainer menu.</h3>
@@ -39,7 +39,7 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=23" alt="6,400+ NPC styles · 27,700+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
+  <img src="docs/images/readme/features.jpg?v=24" alt="6,400+ NPC styles · 27,300+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
 </p>
 
 **ExtendedShops** adds styles to the shops that only NPCs or the other lead wear in GTA VI, or that are tied to
@@ -51,7 +51,7 @@ saved with your game. You can also play as one of over 200 story characters or a
 | **Barber** | NPC hairstyles, beards, hair colours, make-up, brows and lashes, sorted into tabs |
 | **Tattoo studio** | NPC tattoos for every body zone, gang tattoos, face and body piercings, grillz in more colours |
 | **Nail salon** | NPC nails for fingers and toes |
-| **Clothing&nbsp;stores** | Over 27,700 pieces that only NPCs wear ([which rack, which store](https://github.com/iMex6K/ExtendedShops/wiki/NPC-clothing-racks)), and the other character's flat shoes and baseball jerseys |
+| **Clothing&nbsp;stores** | Over 27,300 pieces that only NPCs wear ([which rack, which store](https://github.com/iMex6K/ExtendedShops/wiki/NPC-clothing-racks)), and the other character's flat shoes and baseball jerseys |
 | **Every shop** | Styles from magazines, chapters, editions and packs are unlocked. The other character's styles are in a separate tab |
 
 **New in version 1.3.5**
@@ -231,7 +231,7 @@ another mod gives your character.
 - **Some styles do not fit correctly.** Hair can float or clip into the head, and grillz can be in the wrong place.
   Please [report](#found-a-bug) styles that do not fit.
 - **Some NPC clothing is displayed incorrectly.** A piece can hide part of the body or be invisible, and small spots
-  of a top can show through a jacket. Not all of the 27,700 pieces have been checked in the game. To take a piece off,
+  of a top can show through a jacket. Not all of the 27,300 pieces have been checked in the game. To take a piece off,
   use a changing room or the wardrobe. Please [report](#found-a-bug) such pieces and collect several of them, with
   their names, in one report.
 - **On big bodies, tight trousers can show through thigh-high boots.** This also applies to a big body from another mod.

@@ -150,6 +150,13 @@ inline int cursor_after_change(const std::vector<GuiRow>& before, int cursor, co
     return best < 0 ? cursor : best;
 }
 
+// Whether the cursor may be in the page bar while this page is shown. A popup stands alone, without the bar: with the
+// cursor left in it, up / down went on to the menu's pages under the update popup (2026-12-31).
+inline bool page_has_bar(const std::vector<GuiPage>& pages, int page)
+{
+    return page >= 0 && page < static_cast<int>(pages.size()) && !pages[page].popup;
+}
+
 // dev.2001 (2026-12-18, the menu with the character in the middle): what stands around the pages. The player's
 // line top right, and on the Start page the play stats ("PLAY TIME", "41 h 12 m") under the Random look card.
 struct GuiSide {

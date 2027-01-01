@@ -58,6 +58,10 @@ thread_local void* t_saved_list = nullptr;
 thread_local std::vector<uint64_t> t_saved_entries;
 thread_local uint32_t t_saved_character = 0;
 
+// The game's list of outfit slots: where its entries are, then how many (2 bytes). Filled anew at every load.
+constexpr uintptr_t kOutfitSlotListRva = 0x78ABA60;
+constexpr size_t kSlotEntrySize = 8, kMostSlots = 512;
+
 constexpr size_t kMostGarments = 128;
 SafeMutex g_garments_mutex;
 std::vector<uint32_t> g_garments; // under g_garments_mutex, as the next
@@ -90,7 +94,7 @@ void note_listed(uint32_t character, uint32_t slot, const void* list)
             l.entries = std::move(now.entries);
             return;
         }
-    if (g_listed.size() < 2 * std::size(kSavedOutfitSlots))
+    if (g_listed.size() < 2 * (std::size(kSavedOutfitSlots) + std::size(kAddedOutfitSlots)))
         g_listed.push_back(std::move(now));
 }
 
@@ -154,7 +158,43 @@ void log_check(uint32_t slot, uint32_t entries, int passed_over, const uint64_t*
 
 bool is_saved_outfit_slot(uint32_t slot)
 {
-    return std::find(std::begin(kSavedOutfitSlots), std::end(kSavedOutfitSlots), slot) != std::end(kSavedOutfitSlots);
+    const auto is_in = [slot](const auto& slots) {
+        return std::find(std::begin(slots), std::end(slots), slot) != std::end(slots);
+    };
+    return is_in(kSavedOutfitSlots) || is_in(kAddedOutfitSlots);
+}
+
+std::vector<uint32_t> added_outfit_slots_in(const uint8_t* entries, size_t count)
+{
+    size_t own = 0;
+    std::vector<uint32_t> added;
+    for (size_t i = 0; i < count; ++i) {
+        uint32_t slot = 0;
+        std::memcpy(&slot, entries + i * kSlotEntrySize, sizeof slot);
+        if (std::find(std::begin(kSavedOutfitSlots), std::end(kSavedOutfitSlots), slot) != std::end(kSavedOutfitSlots))
+            ++own;
+        else if (is_saved_outfit_slot(slot))
+            added.push_back(slot);
+    }
+    return own == std::size(kSavedOutfitSlots) ? added : std::vector<uint32_t>{};
+}
+
+std::vector<uint32_t> saved_outfit_slots()
+{
+    std::vector<uint32_t> slots(std::begin(kSavedOutfitSlots), std::end(kSavedOutfitSlots));
+    const uintptr_t image = find_game_image();
+    const auto* const list = reinterpret_cast<const uint8_t*>(image + kOutfitSlotListRva);
+    const uint8_t* entries = nullptr;
+    uint16_t count = 0;
+    if (!image || !readable_now(list, sizeof entries + sizeof count))
+        return slots;
+    std::memcpy(&entries, list, sizeof entries);
+    std::memcpy(&count, list + sizeof entries, sizeof count);
+    if (!entries || count > kMostSlots || !readable_now(entries, count * kSlotEntrySize))
+        return slots;
+    const std::vector<uint32_t> added = added_outfit_slots_in(entries, count);
+    slots.insert(slots.end(), added.begin(), added.end());
+    return slots;
 }
 
 bool is_players_outfit(uint32_t slot)

@@ -220,14 +220,14 @@ F08CC647,Polilla Negra Ski Mask 4,wrapbalaclava,Street,120,1371,yes
 06DA9636,Polilla Negra Ski Mask 1,wrapbalaclava,Story,115,1543,yes
 403A6A46,Ski Mask 5,wrapbalaclava,Story,41,1543,yes
 6B08D454,Ski Mask 8,wrapbalaclava,Story,41,1543,yes
-6C919508,Nudist Ski Mask 1,wrapbalaclava,Casual,110,1543,yes
+6C919508,Nudist Ski Mask 1,wrapbalaclava,Casual,110,1543,no: NSFW
 702B32B0,Ski Mask 9,wrapbalaclava,Story,41,1543,yes
 83D72B9D,Ski Mask 14,wrapbalaclava,Story,115,1543,yes
 A58643F2,Nudist Ski Mask 2,wrapbalaclava,Story,110,1543,no: same as D5D1F09D Nudist Ski Mask 3
 A77C3806,Bledar's Ski Mask,wrapbalaclava,Story,41,1543,yes
 B80EC4F0,Parlour Ski Mask 3,wrapbalaclava,Work,41,1543,yes
 C0DE3D00,Ski Mask 21,wrapbalaclava,Story,41,1543,yes
-D5D1F09D,Nudist Ski Mask 3,wrapbalaclava,Story,41,1543,yes
+D5D1F09D,Nudist Ski Mask 3,wrapbalaclava,Story,41,1543,no: NSFW
 DCE2E9AB,Ski Mask 23,wrapbalaclava,Story,115,1543,yes
 DD0E08B7,Ski Mask 24,wrapbalaclava,Story,110,1543,yes
 F2A53C14,Ski Mask 25,wrapbalaclava,Story,41,1543,yes
@@ -286,7 +286,7 @@ EA6E846C,Bandana 26,wrapbandana,Story,23,1161,yes
 8E0B3BE7,Bandana 15,wrapbandana,Story,175,1188,yes
 93F5FE95,Bandana 16,wrapbandana,Story,75,1188,yes
 96965938,Biker Bandana,wrapbandana,Story,75,1188,yes
-9CEDE80E,Nudist Bandana 3,wrapbandana,Casual,65,1188,yes
+9CEDE80E,Nudist Bandana 3,wrapbandana,Casual,65,1188,no: NSFW
 A3261F5B,Bandana 18,wrapbandana,Story,75,1188,yes
 A8CCFDA5,Farmhand Bandana 7,wrapbandana,Story,75,1188,yes
 AC31F90A,Bandana 20,wrapbandana,Story,75,1188,yes
@@ -303,7 +303,7 @@ C443B492,San4San Bandana 9,wrapbandana,Story,75,1188,yes
 C47828C8,Bandana 23,wrapbandana,Story,75,1188,yes
 CB3B2666,Bandana 24,wrapbandana,Story,75,1188,yes
 CBC44412,Gang Bandana 13,wrapbandana,Street,75,1188,yes
-CF32372A,Nudist Bandana 4,wrapbandana,Casual,75,1188,yes
+CF32372A,Nudist Bandana 4,wrapbandana,Casual,75,1188,no: NSFW
 D00F82B8,M7 Mara Bandana 4,wrapbandana,Street,75,1188,yes
 D0CDC32E,Farmhand Bandana 10,wrapbandana,Work,75,1188,yes
 D639FEFA,Hiking Bandana 3,wrapbandana,Casual,75,1188,yes

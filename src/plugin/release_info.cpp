@@ -310,8 +310,9 @@ std::vector<std::string> release_highlights(const std::string& notes, size_t max
 {
     std::vector<std::string> out;
     bool inside = false;
+    bool item_open = false; // the lines after a point still belong to it (the changelog breaks its lines)
     size_t at = 0;
-    while (at < notes.size() && out.size() < max_lines) {
+    while (at < notes.size()) {
         size_t nl = notes.find('\n', at);
         if (nl == std::string::npos)
             nl = notes.size();
@@ -320,8 +321,10 @@ std::vector<std::string> release_highlights(const std::string& notes, size_t max
         while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
             line.pop_back();
         const size_t lead = line.find_first_not_of(' ');
-        if (lead == std::string::npos)
+        if (lead == std::string::npos) {
+            item_open = false;
             continue;
+        }
         if (line[lead] == '#') {
             if (inside)
                 break; // the next heading ends the Highlights
@@ -329,9 +332,21 @@ std::vector<std::string> release_highlights(const std::string& notes, size_t max
             inside = text != std::string::npos && starts_with_no_case(line.substr(text), "highlights");
             continue;
         }
-        if (inside && lead == 0 && line.size() > 2 && (line[0] == '-' || line[0] == '*') && line[1] == ' ')
-            out.push_back(without_markup(line.substr(2)));
+        const std::string text = line.substr(lead);
+        const bool starts_point = text.size() > 2 && (text[0] == '-' || text[0] == '*') && text[1] == ' ';
+        if (inside && lead == 0 && starts_point) {
+            if (out.size() >= max_lines)
+                break;
+            out.push_back(text.substr(2));
+            item_open = true;
+        } else if (item_open && lead > 0 && !starts_point && text[0] != '<') {
+            out.back() += " " + text;
+        } else {
+            item_open = false; // a point below the point, or its folded explanation
+        }
     }
+    for (std::string& point : out)
+        point = without_markup(point);
     return out;
 }
 

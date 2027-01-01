@@ -685,10 +685,12 @@ constexpr uint8_t kObjectOfIdCode[] = {0x48, 0x83, 0xEC, 0x28, 0xE8, 0x17, 0x00,
 constexpr uint32_t kFloatControl = 0x2DEEFADDu;
 constexpr uint8_t kNoComponent = 0x1E;
 
+// A ped and its parts lie in the game's large heaps, where asking Windows about the region takes milliseconds: remembered
+// for 2 s, that was a hitch every 2 s for as long as a lead played as somebody (name_kept_bodies; issues 1135, 1138).
 template <typename T>
 bool read_at(const uint8_t* at, T& out)
 {
-    if (!at || !readable_remembered(at, sizeof(T)))
+    if (!at || !readable_now(at, sizeof(T)))
         return false;
     std::memcpy(&out, at, sizeof(T));
     return true;
@@ -778,8 +780,8 @@ bool control_table_of(EntityHandle ped, ControlTable& t)
         !t.count || t.count > 50000)
         return false;
     // Two blocks, checked once each: a VirtualQuery in the game's large heap regions can take milliseconds, so the
-    // lists are checked as a whole (and the regions remembered), never control by control (that made a 300 ms tick every second in 1.2.2-dev.561).
-    if (!readable_remembered(entries, size_t(t.count) * 12))
+    // pages of the lists are asked about, as a whole, never control by control (that made a 300 ms tick every second in 1.2.2-dev.561).
+    if (!readable_now(entries, size_t(t.count) * 12))
         return false;
     t.list.resize(size_t(t.count) * 12);
     std::memcpy(t.list.data(), entries, t.list.size());
@@ -789,7 +791,7 @@ bool control_table_of(EntityHandle ped, ControlTable& t)
         std::memcpy(&index, t.list.data() + i * 12 + 0xA, sizeof index);
         t.value_count = std::max<uint32_t>(t.value_count, index + 1u);
     }
-    return read_at(body + 0x68, t.values) && t.values && readable_remembered(t.values, size_t(t.value_count) * 4);
+    return read_at(body + 0x68, t.values) && t.values && readable_now(t.values, size_t(t.value_count) * 4);
 }
 
 // Whether the body still has the table that was read: a rebuild meanwhile gives it another list and value array.

@@ -20,6 +20,7 @@
 #include "styles/outfit_record.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <map>
 #include <optional>
@@ -29,6 +30,7 @@ namespace extshops::kept_styles_parts {
 namespace {
 
 constexpr size_t kMostInSave = 4096; // VISE's limit for one blob
+constexpr const char* kSaveParts[] = {kSavedOutfits, kSavedOutfits2, kSavedOutfits3};
 constexpr uint64_t kNoSave = ~0ull;
 constexpr uint64_t kFirstLookMs = 3000;    // after the loading screen
 constexpr uint64_t kAskForKitsMs = 180000; // how long kits are asked for, again once the wardrobe lists the outfits
@@ -53,7 +55,7 @@ bool g_give_back = false;             // at that look: the record is the loaded 
 bool g_taken_over = false;            // a copy of the mod before handed its state over
 uint64_t g_quiet_since = 0;           // no loading screen since
 uint64_t g_ask_until = 0;
-std::string g_in_save;
+std::array<std::string, std::size(kSaveParts)> g_in_save;
 
 bool is_mods(uint32_t key) { return is_virtual_item(key) || is_npc_garment(key); }
 
@@ -137,7 +139,7 @@ void look_at_outfits_of(uint32_t character, bool after_load)
 {
     if (!stored_outfit_of(character))
         return; // the character's outfits are not there
-    for (const uint32_t slot : kSavedOutfitSlots)
+    for (const uint32_t slot : saved_outfit_slots())
         if (const std::optional<OutfitEntries> now = entries_of_slot(character, slot)) {
             if (after_load)
                 look_for_lost_entries(character, slot, *now);
@@ -173,7 +175,7 @@ void repair_saved_outfits()
     const OwnOutfitCalls own;
     for (const uint32_t model : {kJasonModel, kLuciaModel}) {
         const uint32_t character = character_of_model(model), head = own_head_of(lead_of_model(model));
-        for (const uint32_t slot : kSavedOutfitSlots) {
+        for (const uint32_t slot : saved_outfit_slots()) {
             const std::optional<OutfitEntries> clothes = entries_of_slot(character, slot);
             const uint32_t stored = clothes && !clothes->empty() ? stored_outfit_in(character, slot) : 0;
             if (!stored)
@@ -227,7 +229,7 @@ std::string keys_and_tags_of(const OutfitEntries& entries)
 
 // Two saved outfits were empty after a restart and nobody saw when they lost their clothes (2026-12-30): while the game
 // ran, with the save or with the load. From the end of each loading screen on, before the mod dresses anybody, every
-// change of how much a saved outfit holds is told. Developer only, 20 outfits once a second.
+// change of how much a saved outfit holds is told. Developer only, all outfits once a second.
 void tell_changed_outfits(bool loading)
 {
     static std::map<std::pair<uint32_t, uint32_t>, size_t> held; // character and slot
@@ -241,7 +243,7 @@ void tell_changed_outfits(bool loading)
         const uint32_t character = character_of_model(model);
         if (!stored_outfit_of(character))
             continue;
-        for (const uint32_t slot : kSavedOutfitSlots) {
+        for (const uint32_t slot : saved_outfit_slots()) {
             const std::optional<OutfitEntries> now = entries_of_slot(character, slot);
             if (!now)
                 continue;
@@ -379,18 +381,47 @@ void take_record_of_save(const SaveData& data)
 {
     SavedOutfits saved;
     const bool own = data.state == SaveDataState::Present && outfits_from(data.payload, saved);
+    for (size_t i = 1; own && i < std::size(kSaveParts); ++i) {
+        SavedOutfits more;
+        if (outfits_from(g_in_save[i], more))
+            for (const SavedOutfit& outfit : more)
+                set_outfit(saved, outfit);
+    }
     g_record = std::move(saved);
     g_give_back = own;
 }
 
+// VISE reads a name only at the loads after it was first asked for.
+void ask_for_further_parts()
+{
+    static bool asked = false;
+    if (asked)
+        return;
+    asked = true;
+    for (size_t i = 1; i < std::size(kSaveParts); ++i)
+        asked = save_data_read(kSaveParts[i]).state != SaveDataState::Missing && asked;
+}
+
+// The first part is written after every load. A further one the save does not have counts as empty, so that a save gets
+// it only when the outfits need it.
+void note_parts_in_save()
+{
+    g_in_save[0].clear();
+    for (size_t i = 1; i < std::size(kSaveParts); ++i) {
+        const SaveData part = save_data_read(kSaveParts[i]);
+        g_in_save[i] = part.state == SaveDataState::Present ? part.payload : outfits_text({}, kMostInSave);
+    }
+}
+
 void follow_loaded_save(bool loading)
 {
+    ask_for_further_parts();
     const SaveData data = save_data_read(kSavedOutfits);
     if (data.state == SaveDataState::Missing || data.state == SaveDataState::Busy || data.generation == g_followed)
         return;
     const bool same_save = g_hot_reload && g_followed == kNoSave && !loading;
     g_followed = data.generation;
-    g_in_save.clear();
+    note_parts_in_save();
     g_save_takes = data.state != SaveDataState::NotRead;
     // A copy that takes over in the running game: the outfits as they are count, with what was handed over. Only where
     // the copy before had not looked at them yet the save's record does.
@@ -409,12 +440,19 @@ void put_record_into_save()
     if (!g_save_takes)
         return;
     size_t left_out = 0;
-    const std::string text = outfits_text(g_record, kMostInSave, &left_out);
-    if (text == g_in_save)
+    const std::vector<std::string> texts = outfits_texts(g_record, kMostInSave, std::size(kSaveParts), &left_out);
+    bool changed = false, taken = true;
+    for (size_t i = 0; i < texts.size(); ++i) {
+        if (texts[i] == g_in_save[i])
+            continue;
+        changed = true;
+        if (save_data_write(kSaveParts[i], g_followed, texts[i]))
+            g_in_save[i] = texts[i];
+        else
+            taken = false;
+    }
+    if (!changed)
         return;
-    const bool taken = save_data_write(kSavedOutfits, g_followed, text);
-    if (taken)
-        g_in_save = text;
     static bool told = false;
     if ((!taken || left_out) && !std::exchange(told, true))
         warn(LogArea::Styles, "STYL-W20", "the saved outfits were not put into the save's data whole (load %llu): %s",

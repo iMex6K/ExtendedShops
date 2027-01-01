@@ -4,7 +4,7 @@ kit,name in the store,type,look,price,model,in the stores
 1F9A1C67,Office Tank Top 1,tanktopcasual,Work,30,9,yes
 2A1A1229,Office Tank Top 2,tanktopcasual,Work,30,9,yes
 39FEAED5,Tank Top 42,tanktopcasual,Work,45,9,yes
-4153406D,Nudist Tank Top 2,tanktopcasual,Casual,279,9,yes
+4153406D,Nudist Tank Top 2,tanktopcasual,Casual,279,9,no: NSFW
 4301708C,Tourist Tank Top 16,tanktopcasual,Work,30,9,yes
 4C672E12,Tank Top 61,tanktopcasual,Work,45,9,yes
 53AB8929,Office Tank Top 3,tanktopcasual,Work,30,9,yes
@@ -21,7 +21,7 @@ B09AA971,Tourist Tank Top 47,tanktopcasual,Casual,45,9,yes
 B1E92793,Tourist Tank Top 48,tanktopcasual,Casual,30,9,yes
 C36FD435,Tank Top 124,tanktopcasual,Work,45,9,no: same as 4C672E12 Tank Top 61
 C8D8A972,Boutique Tank Top,tanktopcasual,Work,30,9,yes
-CCDF1076,Nudist Tank Top 10,tanktopcasual,Story,45,9,yes
+CCDF1076,Nudist Tank Top 10,tanktopcasual,Story,45,9,no: NSFW
 D5605327,Office Tank Top 6,tanktopcasual,Work,30,9,yes
 D5D17889,Tank Top 138,tanktopcasual,Work,45,9,no: same as 4C672E12 Tank Top 61
 DB2E4ECE,Casual Tank Top 72,tanktopcasual,Casual,30,9,yes
@@ -256,8 +256,8 @@ F4097DE2,Annabelle's Tank Top,tanktopcasual,Story,39,571,no: same as 6548872C An
 826B3C1C,Gym Tank Top 16,tanktopcasual,Casual,31,603,yes
 8727809C,Tank Top 89,tanktopcasual,Story,33,603,yes
 87F89D71,Beach Tank Top 26,tanktopcasual,Casual,32,603,yes
-88B4F411,Nudist Tank Top 5,tanktopcasual,Casual,32,603,yes
-8ADE6904,Nudist Tank Top 6,tanktopcasual,Casual,31,603,yes
+88B4F411,Nudist Tank Top 5,tanktopcasual,Casual,32,603,no: NSFW
+8ADE6904,Nudist Tank Top 6,tanktopcasual,Casual,31,603,no: NSFW
 90389F14,Tourist Tank Top 34,tanktopcasual,Casual,32,603,yes
 90F5334F,Gym Tank Top 18,tanktopcasual,Casual,32,603,yes
 9129FB4D,Tourist Tank Top 35,tanktopcasual,Casual,34,603,yes

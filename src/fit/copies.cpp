@@ -351,9 +351,10 @@ uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
     });
     // a garment for another body: its list names its cloth parts (particles and springs in the shape of the lead's
     // body, which pull the garment back under the bigger body's skin: the skin under a T-shirt's collar on a big
-    // body, 2026-12-18); the copy hangs on the body's bones alone
+    // body, 2026-12-18); the copy hangs on the body's bones alone. What hair collides with stays: without its shapes
+    // braids came through the crown of a fitted hat (issue 1149, 2027-01-01)
     if (c.is_garment())
-        std::memset(own_list, 0, 4);
+        leave_first_group_out(own_list, kStrandListSize);
     const uint64_t own_list_at = reinterpret_cast<uintptr_t>(own_list);
     std::memcpy(object + 0x10, &own_list_at, 8);
     return object;

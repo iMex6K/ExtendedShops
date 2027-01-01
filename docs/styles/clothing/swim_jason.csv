@@ -446,17 +446,17 @@ FE3B8A52,Tourist Bikini Bottoms 153,undiesswimming,Swim,46,983,yes
 0EBCFA50,Swim Briefs 1,undiesswimming,Casual,255,1070,yes
 1B1C9AD0,Briefs 1,undiesswimming,Story,255,1070,yes
 20C646FE,Swim Briefs 2,undiesswimming,Swim,255,1070,yes
-2C054144,Nudist Briefs 1,undiesswimming,Casual,255,1070,yes
+2C054144,Nudist Briefs 1,undiesswimming,Casual,255,1070,no: NSFW
 4F2AADDA,Briefs 5,undiesswimming,Story,255,1070,yes
 5F792D31,Briefs 6,undiesswimming,Story,255,1070,yes
 B01FDA7C,Briefs 11,undiesswimming,Casual,255,1070,yes
 B967BA92,Cal's Briefs 2,undiesswimming,Story,255,1070,yes
 C5C832D0,Nudist Briefs 7,undiesswimming,Casual,255,1070,no: same as CA18C4E9 Nudist Briefs 8
-CA18C4E9,Nudist Briefs 8,undiesswimming,Casual,255,1070,yes
-DACB5F42,Nudist Briefs 9,undiesswimming,Casual,255,1070,yes
-E0CB389F,Nudist Briefs 10,undiesswimming,Casual,255,1070,yes
-E7A3CBDE,Nudist Briefs 11,undiesswimming,Casual,255,1070,yes
-E9E8D2A4,Nudist Briefs 12,undiesswimming,Casual,255,1070,yes
+CA18C4E9,Nudist Briefs 8,undiesswimming,Casual,255,1070,no: NSFW
+DACB5F42,Nudist Briefs 9,undiesswimming,Casual,255,1070,no: NSFW
+E0CB389F,Nudist Briefs 10,undiesswimming,Casual,255,1070,no: NSFW
+E7A3CBDE,Nudist Briefs 11,undiesswimming,Casual,255,1070,no: NSFW
+E9E8D2A4,Nudist Briefs 12,undiesswimming,Casual,255,1070,no: NSFW
 41BC0FED,Boxers 5,undiesswimming,Story,255,1097,yes
 5208D453,Boxers 9,undiesswimming,Story,255,1097,yes
 6AFB626B,Boxers 11,undiesswimming,Story,255,1097,yes
@@ -511,8 +511,8 @@ F50C0F92,Tourist Bikini Bottoms 147,undiesswimming,Swim,255,1113,yes
 F6017C4D,Tourist Bikini Bottoms 148,undiesswimming,Swim,280,1113,yes
 FF19DC25,Tourist Bikini Bottoms 154,undiesswimming,Swim,255,1113,yes
 08006A1C,Boxers 1,undiesswimming,Story,255,1236,yes
-097A7D79,Nudist Boxers 1,undiesswimming,Casual,255,1236,yes
-12C37F30,Nudist Boxers 3,undiesswimming,Casual,255,1236,yes
+097A7D79,Nudist Boxers 1,undiesswimming,Casual,255,1236,no: NSFW
+12C37F30,Nudist Boxers 3,undiesswimming,Casual,255,1236,no: NSFW
 21DF7DCD,Andres' Boxers 1,undiesswimming,Story,255,1236,yes
 227F2BCE,San4San Boxers 1,undiesswimming,Street,255,1236,yes
 2338C1AE,Kolt Boxers,undiesswimming,Street,255,1236,yes
@@ -520,7 +520,7 @@ FF19DC25,Tourist Bikini Bottoms 154,undiesswimming,Swim,255,1113,yes
 3AF3AAB6,Tourist Boxers,undiesswimming,Casual,280,1236,yes
 4153DCAE,Boxers 3,undiesswimming,Story,255,1236,yes
 418EDD38,Boxers 4,undiesswimming,Story,255,1236,yes
-4AC64515,Nudist Boxers 5,undiesswimming,Casual,280,1236,yes
+4AC64515,Nudist Boxers 5,undiesswimming,Casual,280,1236,no: NSFW
 4BBE8720,San4San Boxers 3,undiesswimming,Street,255,1236,yes
 4F177835,Boxers 7,undiesswimming,Story,255,1236,yes
 4FD679C7,Boxers 8,undiesswimming,Story,255,1236,yes
@@ -539,25 +539,25 @@ D3091EE7,Andres' Boxers 2,undiesswimming,Story,255,1236,yes
 D62D0676,Boxers 20,undiesswimming,Story,255,1236,yes
 EABD22A5,Boxers 22,undiesswimming,Story,255,1236,yes
 FB5094A6,Boxers 24,undiesswimming,Story,255,1236,yes
-5D0F584F,Nudist G-String 4,undiesswimming,Casual,46,1328,yes
-970E7F9F,Nudist G-String 8,undiesswimming,Story,46,1328,yes
-C3DD28E1,Nudist G-String 11,undiesswimming,Casual,46,1328,yes
-E6DDD3A0,Nudist G-String 12,undiesswimming,Story,46,1328,yes
+5D0F584F,Nudist G-String 4,undiesswimming,Casual,46,1328,no: NSFW
+970E7F9F,Nudist G-String 8,undiesswimming,Story,46,1328,no: NSFW
+C3DD28E1,Nudist G-String 11,undiesswimming,Casual,46,1328,no: NSFW
+E6DDD3A0,Nudist G-String 12,undiesswimming,Story,46,1328,no: NSFW
 16BBDE24,Cal's Briefs 1,undiesswimming,Story,60,1425,yes
 2A31BD38,Briefs 2,undiesswimming,Story,60,1425,yes
 42B107B3,Briefs 4,undiesswimming,Story,60,1425,yes
-43CE33C5,Nudist Briefs 2,undiesswimming,Casual,60,1425,yes
-4B46B9E1,Nudist Briefs 3,undiesswimming,Casual,60,1425,yes
-67D87D4B,Nudist Briefs 4,undiesswimming,Casual,60,1425,yes
+43CE33C5,Nudist Briefs 2,undiesswimming,Casual,60,1425,no: NSFW
+4B46B9E1,Nudist Briefs 3,undiesswimming,Casual,60,1425,no: NSFW
+67D87D4B,Nudist Briefs 4,undiesswimming,Casual,60,1425,no: NSFW
 8A06BD50,Briefs 7,undiesswimming,Story,60,1425,yes
 8C7B6196,Briefs 8,undiesswimming,Story,60,1425,yes
 97177D88,Briefs 9,undiesswimming,Story,60,1425,yes
-9CC1B914,Nudist Briefs 5,undiesswimming,Casual,60,1425,yes
+9CC1B914,Nudist Briefs 5,undiesswimming,Casual,60,1425,no: NSFW
 A0649022,Club Dancer Briefs,undiesswimming,Work,60,1425,yes
-A6B836C1,Nudist Briefs 6,undiesswimming,Casual,60,1425,yes
+A6B836C1,Nudist Briefs 6,undiesswimming,Casual,60,1425,no: NSFW
 B35FB296,Briefs 12,undiesswimming,Story,60,1425,yes
 E164B67B,Briefs 13,undiesswimming,Story,60,1425,yes
-E9FA4C4C,Nudist Briefs 13,undiesswimming,Casual,60,1425,yes
+E9FA4C4C,Nudist Briefs 13,undiesswimming,Casual,60,1425,no: NSFW
 08D6B3C6,Swim Hipster Briefs 1,undiesswimming,Swim,39,1517,yes
 59C27950,Swim Hipster Briefs 2,undiesswimming,Swim,39,1517,yes
 7FF0A798,Mario's Hipster Briefs,undiesswimming,Story,39,1517,yes

@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="images/readme/banner.jpg?v=13" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
+  <img src="images/readme/banner.jpg?v=14" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
 
 <h3 align="center">Die Styles und Kleidung der NPCs von GTA VI, in den Shops des Spiels.<br>Oder spiel als über 200 Story-Figuren und fast jeder andere im Spiel. Kein Trainer-Menü.</h3>
@@ -39,7 +39,7 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="images/readme/features.de.jpg?v=23" alt="Über 6.400 NPC-Styles · Über 27.700 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Einstellungen · Kaufen wie im Spiel · Styles entfernen" width="100%">
+  <img src="images/readme/features.de.jpg?v=24" alt="Über 6.400 NPC-Styles · Über 27.300 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Einstellungen · Kaufen wie im Spiel · Styles entfernen" width="100%">
 </p>
 
 **ExtendedShops** bringt Styles in die Shops, die in GTA VI nur NPCs oder die andere Hauptfigur tragen oder die an
@@ -52,7 +52,7 @@ Story-Figuren oder als fast jeder andere im Spiel spielen.
 | **Friseur** | Frisuren, Bärte, Haarfarben, Make-up, Brauen und Wimpern der NPCs |
 | **Tattoostudio** | NPC-Tattoos für jede Körperzone, Gang-Tattoos, Piercings für Gesicht und Körper, Grillz in mehr Farben |
 | **Nagelstudio** | NPC-Nägel für Finger und Zehen |
-| **Kleidungsgeschäfte** | Über 27.700 Teile, die nur NPCs tragen ([welcher Ständer, welcher Laden](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)), dazu die flachen Schuhe und Baseball-Trikots der anderen Figur |
+| **Kleidungsgeschäfte** | Über 27.300 Teile, die nur NPCs tragen ([welcher Ständer, welcher Laden](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)), dazu die flachen Schuhe und Baseball-Trikots der anderen Figur |
 | **Alle Shops** | Styles aus Magazinen, Kapiteln, Editionen und Packs sind freigeschaltet. Die Styles der anderen Figur stehen in einem eigenen Tab |
 
 **Neu in Version 1.3.5**
@@ -240,7 +240,7 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Einige Styles passen nicht richtig.** Haare können schweben oder in den Kopf ragen, und Grillz können an der
   falschen Stelle sitzen. Bitte [melde](#fehler-gefunden) Styles, die nicht passen.
 - **Einige NPC-Kleidung wird falsch dargestellt.** Ein Teil kann eine Stelle des Körpers verdecken oder unsichtbar
-  sein, und kleine Stellen eines Oberteils können durch eine Jacke stechen. Nicht alle der 27.700 Teile wurden im
+  sein, und kleine Stellen eines Oberteils können durch eine Jacke stechen. Nicht alle der 27.300 Teile wurden im
   Spiel geprüft. In einer Umkleide oder am Kleiderschrank kannst du ein Teil ausziehen. Bitte
   [melde](#fehler-gefunden) solche Teile und sammle mehrere davon, mit Namen, in einem Bericht.
 - **An großen Körpern können enge Hosen durch Overknee-Stiefel stechen.** Das gilt auch für einen großen Körper aus

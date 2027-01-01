@@ -3,7 +3,7 @@ kit,name in the store,type,look,price,model,in the stores
 0DFC4319,Country Boat Shoes,shoesbrogues,Story,550,1226,yes
 0EF24354,Retiree Boat Shoes 2,shoesbrogues,Casual,550,1226,yes
 1BE41B71,Sugar Daddy Boat Shoes 1,shoesbrogues,Casual,940,1226,yes
-227F9B90,Nudist Boat Shoes 1,shoesbrogues,Casual,940,1226,yes
+227F9B90,Nudist Boat Shoes 1,shoesbrogues,Casual,940,1226,no: NSFW
 286DDB74,Casual Boat Shoes 1,shoesbrogues,Casual,550,1226,yes
 28C4B0DE,Retiree Boat Shoes 3,shoesbrogues,Casual,550,1226,yes
 2991FB08,Retiree Boat Shoes 4,shoesbrogues,Casual,550,1226,yes
@@ -11,9 +11,9 @@ kit,name in the store,type,look,price,model,in the stores
 4596CF8B,Sugar Daddy Boat Shoes 2,shoesbrogues,Casual,550,1226,yes
 4D70535B,Tourist Boat Shoes 1,shoesbrogues,Casual,550,1226,yes
 509C7011,Retiree Boat Shoes 5,shoesbrogues,Casual,550,1226,yes
-6917770B,Nudist Boat Shoes 2,shoesbrogues,Casual,940,1226,yes
+6917770B,Nudist Boat Shoes 2,shoesbrogues,Casual,940,1226,no: NSFW
 7E3F348E,Boat Shoes 3,shoesbrogues,Casual,940,1226,yes
-7E9B9170,Nudist Boat Shoes 3,shoesbrogues,Casual,940,1226,yes
+7E9B9170,Nudist Boat Shoes 3,shoesbrogues,Casual,940,1226,no: NSFW
 8DC8864A,Retiree Boat Shoes 6,shoesbrogues,Casual,940,1226,yes
 8EE25735,Tourist Boat Shoes 2,shoesbrogues,Casual,550,1226,yes
 8EF47386,Casual Boat Shoes 2,shoesbrogues,Casual,940,1226,yes
@@ -24,13 +24,13 @@ A75D2B0D,Retiree Boat Shoes 7,shoesbrogues,Casual,940,1226,yes
 B1982A5A,Camper Boat Shoes,shoesbrogues,Casual,940,1226,yes
 B6A69FB3,Retiree Boat Shoes 8,shoesbrogues,Casual,550,1226,yes
 B752ED6B,Sugar Daddy Boat Shoes 3,shoesbrogues,Casual,550,1226,yes
-B869F8F8,Nudist Boat Shoes 4,shoesbrogues,Casual,550,1226,yes
+B869F8F8,Nudist Boat Shoes 4,shoesbrogues,Casual,550,1226,no: NSFW
 D4E39578,Retiree Boat Shoes 9,shoesbrogues,Casual,940,1226,yes
 DA58661A,Retiree Boat Shoes 10,shoesbrogues,Casual,550,1226,yes
 DB0E528F,Tourist Boat Shoes 5,shoesbrogues,Casual,550,1226,yes
 E93C454F,Beach Boat Shoes,shoesbrogues,Casual,940,1226,yes
 E9AE8B5F,Boat Shoes 7,shoesbrogues,Casual,550,1226,yes
-F7A0E7E5,Nudist Boat Shoes 5,shoesbrogues,Casual,550,1226,yes
+F7A0E7E5,Nudist Boat Shoes 5,shoesbrogues,Casual,550,1226,no: NSFW
 4D020508,Novelty Shoes 1,shoesbrogues,Story,450,1258,yes
 A839D1AC,Novelty Shoes 2,shoesbrogues,Story,450,1258,yes
 0237B7B3,Country Club Oxfords 1,shoesbrogues,Casual,550,1445,yes
@@ -139,7 +139,7 @@ FD076A3C,Canvas Shoes 26,shoescanvas,Casual,43,1196,yes
 0222A857,Mud Park Clogs 1,shoesclogs,Casual,60,1011,yes
 03546234,Mud Park Clogs 2,shoesclogs,Work,45,1011,yes
 04479644,Street Clogs 1,shoesclogs,Casual,60,1011,yes
-04BE13A5,Nudist Clogs 1,shoesclogs,Casual,70,1011,yes
+04BE13A5,Nudist Clogs 1,shoesclogs,Casual,70,1011,no: NSFW
 0BC0D941,Mud Park Clogs 3,shoesclogs,Casual,60,1011,yes
 10013F58,Tourist Clogs 1,shoesclogs,Casual,85,1011,yes
 16BE49B0,Mud Park Clogs 6,shoesclogs,Casual,60,1011,yes
@@ -178,7 +178,7 @@ FD076A3C,Canvas Shoes 26,shoescanvas,Casual,43,1196,yes
 99C84CEE,Street Clogs 16,shoesclogs,Casual,60,1011,yes
 9ABE6FDE,Street Clogs 17,shoesclogs,Casual,60,1011,yes
 9BF91E05,Tourist Clogs 16,shoesclogs,Casual,60,1011,yes
-A4C1C4D9,Nudist Clogs 5,shoesclogs,Casual,60,1011,yes
+A4C1C4D9,Nudist Clogs 5,shoesclogs,Casual,60,1011,no: NSFW
 AA0F8EB9,Casual Clogs 8,shoesclogs,Casual,45,1011,yes
 AABE623B,Tourist Clogs 17,shoesclogs,Casual,60,1011,yes
 B5C100D8,Tourist Clogs 18,shoesclogs,Casual,60,1011,yes
@@ -275,19 +275,19 @@ F363CF2A,Rich Loafers 9,shoesloafers,Casual,835,1237,yes
 5BDD8089,Loafers 11,shoesloafers,Work,755,1263,yes
 69A1F977,M7 Mara Loafers 1,shoesloafers,Street,879,1263,yes
 818AB662,Loafers 17,shoesloafers,Story,879,1263,yes
-82D8C173,Nudist Loafers 2,shoesloafers,Casual,835,1263,yes
+82D8C173,Nudist Loafers 2,shoesloafers,Casual,835,1263,no: NSFW
 94B10C11,Loafers 19,shoesloafers,Story,835,1263,yes
 97B3227B,San4San Loafers 3,shoesloafers,Story,835,1263,yes
 B2A159B5,Loafers 22,shoesloafers,Story,879,1263,yes
-B7212B50,Nudist Loafers 3,shoesloafers,Casual,835,1263,yes
+B7212B50,Nudist Loafers 3,shoesloafers,Casual,835,1263,no: NSFW
 C1CA2E2D,Office Loafers 12,shoesloafers,Work,170,1263,yes
 C77AD8B1,Loafers 24,shoesloafers,Story,879,1263,yes
 D6EBF98F,Loafers 27,shoesloafers,Story,835,1263,yes
-DAD7183E,Nudist Loafers 4,shoesloafers,Casual,879,1263,yes
-DC2D74AA,Nudist Loafers 5,shoesloafers,Casual,879,1263,yes
+DAD7183E,Nudist Loafers 4,shoesloafers,Casual,879,1263,no: NSFW
+DC2D74AA,Nudist Loafers 5,shoesloafers,Casual,879,1263,no: NSFW
 E74BA6B1,M7 Mara Loafers 2,shoesloafers,Story,835,1263,yes
 EE352B48,Jose's Loafers,shoesloafers,Work,835,1263,yes
-F338922B,Nudist Loafers 6,shoesloafers,Casual,755,1263,yes
+F338922B,Nudist Loafers 6,shoesloafers,Casual,755,1263,no: NSFW
 F8057380,Office Loafers 17,shoesloafers,Work,170,1263,yes
 F9762E7E,Loafers 30,shoesloafers,Story,835,1263,yes
 06D8AB1A,Casual Loafers 1,shoesloafers,Story,835,1463,yes

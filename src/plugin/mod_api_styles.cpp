@@ -49,7 +49,7 @@ ModApiStyle style_of(uint32_t kit, StyleGroup group, uint8_t page)
     if (const uint32_t original = original_of_copy(kit)) {
         s.flags |= ES_STYLE_COPY;
         s.same_as = original;
-    } else {
+    } else if (!is_left_out_copy(kit)) {
         s.flags |= ES_STYLE_IN_SHOPS;
     }
     if (group == StyleGroup::Hair && page == 0 && hair_variant_count(kit) > 1) {

@@ -69,11 +69,11 @@ FEB4ADF9,Street Bangle 18,braceletbangle,Casual,15,396,yes
 17EE984B,Street Bangle 2,braceletbangle,Casual,20,431,yes
 1EA8E9FD,Country Bangle 2,braceletbangle,Street,20,431,yes
 2CD764E9,Street Bangle 3,braceletbangle,Casual,20,431,yes
-7807A09D,Nudist Bangle 1,braceletbangle,Casual,20,431,yes
+7807A09D,Nudist Bangle 1,braceletbangle,Casual,20,431,no: NSFW
 84A036B3,Street Bangle 9,braceletbangle,Casual,20,431,yes
 B988BDDB,Street Bangle 13,braceletbangle,Casual,20,431,yes
 D0C963A8,Mud Park Bangle,braceletbangle,Casual,20,431,yes
-FBE60968,Nudist Bangle 3,braceletbangle,Casual,20,431,yes
+FBE60968,Nudist Bangle 3,braceletbangle,Casual,20,431,no: NSFW
 08FEF8C6,Raver Bangle 1,braceletbangle,Going Out,725,481,yes
 15865785,Raver Bangle 2,braceletbangle,Going Out,1380,481,yes
 1B589E51,Restaurant Bangle 1,braceletbangle,Work,20,481,yes
@@ -177,12 +177,12 @@ F06F7387,Mechanic Work Gloves 2,braceletbeaded,Work,12,30,yes
 50A7770A,Country Beaded Bracelet 1,braceletbeaded,Casual,24,118,yes
 51FF08EE,Beaded Bracelet 1,braceletbeaded,Casual,27,118,yes
 58CBDFE6,Beach Beaded Bracelet 6,braceletbeaded,Casual,27,118,yes
-620DF26A,Nudist Beaded Bracelet 8,braceletbeaded,Casual,24,118,yes
+620DF26A,Nudist Beaded Bracelet 8,braceletbeaded,Casual,24,118,no: NSFW
 77816119,Swim Beaded Bracelet 3,braceletbeaded,Swim,24,118,yes
 793ABEE5,Beach Beaded Bracelet 8,braceletbeaded,Casual,27,118,yes
 9F3F4534,Beach Beaded Bracelet 10,braceletbeaded,Casual,27,118,yes
 A9D122B7,Beach Beaded Bracelet 11,braceletbeaded,Casual,24,118,yes
-BECE6734,Nudist Beaded Bracelet 17,braceletbeaded,Casual,24,118,yes
+BECE6734,Nudist Beaded Bracelet 17,braceletbeaded,Casual,24,118,no: NSFW
 BFABF612,Beach Beaded Bracelet 13,braceletbeaded,Casual,27,118,yes
 D06D5622,Beaded Bracelet 4,braceletbeaded,Casual,24,118,yes
 D7635A3D,Tourist Beaded Bracelet 4,braceletbeaded,Casual,27,118,yes
@@ -200,20 +200,20 @@ D7635A3D,Tourist Beaded Bracelet 4,braceletbeaded,Casual,27,118,yes
 93319E6A,Farmhand Chemical Gloves 8,braceletbeaded,Work,24,176,yes
 C83F0AD1,Farmhand Chemical Gloves 9,braceletbeaded,Story,27,176,yes
 16668B9F,Lori's Beaded Bracelet,braceletbeaded,Story,24,197,yes
-25F7F467,Nudist Beaded Bracelet 2,braceletbeaded,Casual,24,197,yes
-3BF341C7,Nudist Beaded Bracelet 3,braceletbeaded,Story,24,197,yes
-592F58C5,Nudist Beaded Bracelet 6,braceletbeaded,Casual,24,197,yes
-5FB82460,Nudist Beaded Bracelet 7,braceletbeaded,Casual,24,197,yes
-6FBE5295,Nudist Beaded Bracelet 10,braceletbeaded,Casual,24,197,yes
-853690A6,Nudist Beaded Bracelet 11,braceletbeaded,Casual,24,197,yes
-8957E533,Nudist Beaded Bracelet 12,braceletbeaded,Casual,24,197,yes
-AE79B885,Nudist Beaded Bracelet 16,braceletbeaded,Casual,24,197,yes
+25F7F467,Nudist Beaded Bracelet 2,braceletbeaded,Casual,24,197,no: NSFW
+3BF341C7,Nudist Beaded Bracelet 3,braceletbeaded,Story,24,197,no: NSFW
+592F58C5,Nudist Beaded Bracelet 6,braceletbeaded,Casual,24,197,no: NSFW
+5FB82460,Nudist Beaded Bracelet 7,braceletbeaded,Casual,24,197,no: NSFW
+6FBE5295,Nudist Beaded Bracelet 10,braceletbeaded,Casual,24,197,no: NSFW
+853690A6,Nudist Beaded Bracelet 11,braceletbeaded,Casual,24,197,no: NSFW
+8957E533,Nudist Beaded Bracelet 12,braceletbeaded,Casual,24,197,no: NSFW
+AE79B885,Nudist Beaded Bracelet 16,braceletbeaded,Casual,24,197,no: NSFW
 2222930E,Bohemian Beaded Bracelet 1,braceletbeaded,Casual,36,346,yes
 259C5079,Mud Park Beaded Bracelet 1,braceletbeaded,Casual,27,346,yes
 4FA8843D,Bohemian Beaded Bracelet 2,braceletbeaded,Casual,27,346,yes
 895A0EE1,Mud Park Beaded Bracelet 2,braceletbeaded,Casual,36,346,yes
 8D02A5EF,Bohemian Beaded Bracelet 3,braceletbeaded,Casual,36,346,yes
-8F2FF87F,Nudist Beaded Bracelet 13,braceletbeaded,Casual,36,346,yes
+8F2FF87F,Nudist Beaded Bracelet 13,braceletbeaded,Casual,36,346,no: NSFW
 B48C5BBC,Yvonne's Beaded Bracelet,braceletbeaded,Story,27,346,yes
 C5D1E2EC,Bohemian Beaded Bracelet 4,braceletbeaded,Casual,27,346,yes
 FFE1CADB,Street Beaded Bracelet,braceletbeaded,Casual,36,346,yes
@@ -412,19 +412,19 @@ FA9CD76B,Tourist Chain Bracelet 29,braceletchain,Casual,999,500,yes
 4BDC4D94,Streetwear Chain Bracelet 2,braceletchain,Casual,999,513,yes
 58EAE4E9,Biker Chain Bracelet 2,braceletchain,Casual,275,513,yes
 72F8D078,Chain Bracelet 13,braceletchain,Story,275,513,yes
-B0A91A47,Nudist Chain Bracelet 3,braceletchain,Casual,275,513,yes
+B0A91A47,Nudist Chain Bracelet 3,braceletchain,Casual,275,513,no: NSFW
 C821EFD3,Biker Chain Bracelet 3,braceletchain,Casual,225,513,yes
 EAA1A9AF,Biker Chain Bracelet 4,braceletchain,Casual,275,513,yes
 F707064B,Streetwear Chain Bracelet 3,braceletchain,Casual,275,513,yes
-F7FD9E00,Nudist Chain Bracelet 4,braceletchain,Casual,225,513,yes
+F7FD9E00,Nudist Chain Bracelet 4,braceletchain,Casual,225,513,no: NSFW
 0F1F8EAD,Marissa's Chain Bracelet,braceletchain,Story,175,538,yes
 44FABEEA,Tourist Chain Bracelet 13,braceletchain,Casual,175,538,yes
-6C022A3F,Nudist Chain Bracelet 2,braceletchain,Casual,999,538,yes
+6C022A3F,Nudist Chain Bracelet 2,braceletchain,Casual,999,538,no: NSFW
 D4573A9D,Tourist Chain Bracelet 25,braceletchain,Casual,999,538,yes
 DDE50FBD,Country Club Chain Bracelet 1,braceletchain,Casual,999,538,yes
 E07ABED9,Tourist Chain Bracelet 27,braceletchain,Casual,999,538,yes
 F340456E,Country Club Chain Bracelet 2,braceletchain,Casual,999,538,yes
-F831E84F,Nudist Chain Bracelet 5,braceletchain,Casual,175,538,yes
+F831E84F,Nudist Chain Bracelet 5,braceletchain,Casual,175,538,no: NSFW
 27008EF0,Chain Bracelet 6,braceletchain,Story,335,542,yes
 43609BA9,Swim Chain Bracelet 3,braceletchain,Casual,999,542,yes
 5BFDA580,Tourist Chain Bracelet 16,braceletchain,Casual,999,542,yes
@@ -469,7 +469,7 @@ F7C5E4E1,Mud Park Wristband 6,braceletdisposable,Casual,11,153,yes
 4417DE15,Glam Diamond Bracelet 3,braceletdisposable,Casual,11,479,yes
 B8511A06,Glam Diamond Bracelet 5,braceletdisposable,Casual,11,479,yes
 BBE19A72,Glam Diamond Bracelet 6,braceletdisposable,Casual,11,479,yes
-D0A2229F,Nudist Diamond Bracelet,braceletdisposable,Casual,11,479,yes
+D0A2229F,Nudist Diamond Bracelet,braceletdisposable,Casual,11,479,no: NSFW
 D6474275,Glam Diamond Bracelet 7,braceletdisposable,Casual,11,479,yes
 D6A36C44,Glam Diamond Bracelet 8,braceletdisposable,Casual,11,479,yes
 0AF36BB1,Tourist Diamond Bracelet 1,braceletdisposable,Casual,11,505,yes
@@ -544,12 +544,12 @@ D4847E78,Tourist Riviere Necklace 3,necklacebead,Casual,890,477,yes
 DEFEB341,Riviere Necklace 6,necklacebead,Casual,33,477,no: same as 666FDC25 Riviere Necklace 4
 F4F3A2E8,Tourist Riviere Necklace 4,necklacebead,Casual,890,477,yes
 FDF73D9C,Riviere Necklace 7,necklacebead,Casual,29,477,yes
-07FA2A4D,Nudist Riviere Necklace 1,necklacebead,Casual,33,495,yes
+07FA2A4D,Nudist Riviere Necklace 1,necklacebead,Casual,33,495,no: NSFW
 4E162B35,Ines' Riviere Necklace,necklacebead,Story,33,495,yes
-6A3C1D47,Nudist Riviere Necklace 2,necklacebead,Casual,33,495,yes
+6A3C1D47,Nudist Riviere Necklace 2,necklacebead,Casual,33,495,no: NSFW
 718EF90A,Psychic Riviere Necklace,necklacebead,Work,33,495,yes
-8302954A,Nudist Riviere Necklace 3,necklacebead,Story,33,495,yes
-914C746D,Nudist Riviere Necklace 4,necklacebead,Casual,33,495,yes
+8302954A,Nudist Riviere Necklace 3,necklacebead,Story,33,495,no: NSFW
+914C746D,Nudist Riviere Necklace 4,necklacebead,Casual,33,495,no: NSFW
 95E928CB,Riviere Necklace 5,necklacebead,Story,33,495,yes
 273AA3C9,Tourist Bead Necklace 2,necklacebead,Casual,29,584,yes
 451E3DAF,Casual Bead Necklace 1,necklacebead,Casual,29,584,yes
@@ -558,7 +558,7 @@ FDF73D9C,Riviere Necklace 7,necklacebead,Casual,29,477,yes
 89F661D8,Casual Bead Necklace 3,necklacebead,Casual,29,584,yes
 95F486C4,Tourist Bead Necklace 5,necklacebead,Casual,29,584,yes
 E59A380D,Casual Bead Necklace 4,necklacebead,Casual,29,584,yes
-FB639D90,Nudist Bead Necklace 19,necklacebead,Casual,29,584,yes
+FB639D90,Nudist Bead Necklace 19,necklacebead,Casual,29,584,no: NSFW
 32A9A8B8,Festoon Necklace 1,necklacebead,Story,33,665,yes
 3DA55458,Glam Festoon Necklace 1,necklacebead,Story,33,665,yes
 54544E10,Festoon Necklace 2,necklacebead,Story,33,665,yes
@@ -568,13 +568,13 @@ FB639D90,Nudist Bead Necklace 19,necklacebead,Casual,29,584,yes
 EB17B574,Glam Festoon Necklace 4,necklacebead,Casual,890,665,yes
 FB1C3391,Glam Festoon Necklace 5,necklacebead,Story,33,665,yes
 877D1D98,Lori's Bead Necklace,necklacebead,Story,890,689,yes
-BC2897B5,Nudist Bead Necklace 15,necklacebead,Story,890,689,yes
-D5E7F9E6,Nudist Bead Necklace 16,necklacebead,Story,890,689,yes
-10E09734,Nudist Woven Necklace 1,necklacebead,Casual,33,727,yes
-94FB2F2B,Nudist Woven Necklace 2,necklacebead,Story,33,727,yes
-DE3C953B,Nudist Woven Necklace 3,necklacebead,Story,33,727,yes
-DF963C14,Nudist Woven Necklace 4,necklacebead,Casual,33,727,yes
-DFD2534C,Nudist Woven Necklace 5,necklacebead,Casual,33,727,yes
+BC2897B5,Nudist Bead Necklace 15,necklacebead,Story,890,689,no: NSFW
+D5E7F9E6,Nudist Bead Necklace 16,necklacebead,Story,890,689,no: NSFW
+10E09734,Nudist Woven Necklace 1,necklacebead,Casual,33,727,no: NSFW
+94FB2F2B,Nudist Woven Necklace 2,necklacebead,Story,33,727,no: NSFW
+DE3C953B,Nudist Woven Necklace 3,necklacebead,Story,33,727,no: NSFW
+DF963C14,Nudist Woven Necklace 4,necklacebead,Casual,33,727,no: NSFW
+DFD2534C,Nudist Woven Necklace 5,necklacebead,Casual,33,727,no: NSFW
 EB462E93,Casual Woven Necklace,necklacebead,Casual,33,727,yes
 3E89D520,Roxy's Festoon Necklace 1,necklacebead,Story,29,748,yes
 A1F5CA2E,Roxy's Festoon Necklace 2,necklacebead,Story,29,748,yes
@@ -597,16 +597,16 @@ F2F5CFAA,Tourist Festoon Necklace 4,necklacebead,Story,890,855,yes
 88F14427,Tourist Layered Necklace 2,necklacebead,Casual,33,911,yes
 FEC290DE,Tourist Layered Necklace 3,necklacebead,Casual,33,911,yes
 0E2054E6,Boutique Bead Necklace,necklacebead,Story,29,921,yes
-10CB6F80,Nudist Bead Necklace 1,necklacebead,Casual,29,921,yes
+10CB6F80,Nudist Bead Necklace 1,necklacebead,Casual,29,921,no: NSFW
 116E448F,Mud Park Bead Necklace 3,necklacebead,Casual,29,921,yes
-2CAE4D16,Nudist Bead Necklace 2,necklacebead,Casual,29,921,yes
+2CAE4D16,Nudist Bead Necklace 2,necklacebead,Casual,29,921,no: NSFW
 43D2AF0C,Mud Park Bead Necklace 4,necklacebead,Casual,29,921,yes
 4C52B1E8,Mud Park Bead Necklace 6,necklacebead,Casual,29,921,yes
 517104BE,Mud Park Bead Necklace 7,necklacebead,Casual,29,921,yes
-654213D9,Nudist Bead Necklace 7,necklacebead,Casual,29,921,yes
+654213D9,Nudist Bead Necklace 7,necklacebead,Casual,29,921,no: NSFW
 6585405C,Gym Bead Necklace,necklacebead,Casual,29,921,yes
 9EAC9F34,Mud Park Bead Necklace 13,necklacebead,Casual,29,921,no: same as 517104BE Mud Park Bead Necklace 7
-A70AD1D1,Nudist Bead Necklace 14,necklacebead,Casual,29,921,yes
+A70AD1D1,Nudist Bead Necklace 14,necklacebead,Casual,29,921,no: NSFW
 BC49FC4F,Mud Park Bead Necklace 15,necklacebead,Casual,29,921,yes
 CB4F3854,Mud Park Bead Necklace 16,necklacebead,Casual,29,921,yes
 CBC6A70F,Mud Park Bead Necklace 17,necklacebead,Casual,29,921,yes
@@ -619,7 +619,7 @@ FF2CA00C,Nudist Bead Necklace 20,necklacebead,Casual,29,921,no: same as 116E448F
 5A8E6792,Beach Bead Necklace 1,necklacebead,Casual,33,933,yes
 717674C0,Mud Park Bead Necklace 10,necklacebead,Casual,33,933,yes
 75413DF5,Beach Bead Necklace 2,necklacebead,Casual,33,933,yes
-77B63D58,Nudist Bead Necklace 9,necklacebead,Casual,890,933,yes
+77B63D58,Nudist Bead Necklace 9,necklacebead,Casual,890,933,no: NSFW
 8B3CE7E7,Mud Park Bead Necklace 11,necklacebead,Casual,33,933,yes
 96F8E42B,Mud Park Bead Necklace 12,necklacebead,Casual,33,933,yes
 A49B0347,Mud Park Bead Necklace 14,necklacebead,Casual,33,933,yes
@@ -639,13 +639,13 @@ E77B01BD,Country Club Riviere Necklace 5,necklacebead,Casual,33,972,yes
 38EBF7CF,Swim Body Chain 2,necklacebeaded,Swim,27,93,yes
 D244B8FF,Tourist Body Chain 1,necklacebeaded,Casual,27,93,yes
 F6D0A7FD,Tourist Body Chain 2,necklacebeaded,Casual,27,93,yes
-02D5B927,Nudist Chain Necklace 1,necklacechain,Casual,3200,187,yes
-19FAE9C2,Nudist Chain Necklace 2,necklacechain,Swim,3200,187,yes
-4322F6F6,Nudist Chain Necklace 3,necklacechain,Swim,3200,187,yes
-5C096EC5,Nudist Chain Necklace 5,necklacechain,Casual,3200,187,yes
-7FD5FAB1,Nudist Chain Necklace 7,necklacechain,Casual,3200,187,yes
-DCE46737,Nudist Chain Necklace 12,necklacechain,Casual,2850,187,yes
-F5F69F47,Nudist Chain Necklace 13,necklacechain,Casual,3200,187,yes
+02D5B927,Nudist Chain Necklace 1,necklacechain,Casual,3200,187,no: NSFW
+19FAE9C2,Nudist Chain Necklace 2,necklacechain,Swim,3200,187,no: NSFW
+4322F6F6,Nudist Chain Necklace 3,necklacechain,Swim,3200,187,no: NSFW
+5C096EC5,Nudist Chain Necklace 5,necklacechain,Casual,3200,187,no: NSFW
+7FD5FAB1,Nudist Chain Necklace 7,necklacechain,Casual,3200,187,no: NSFW
+DCE46737,Nudist Chain Necklace 12,necklacechain,Casual,2850,187,no: NSFW
+F5F69F47,Nudist Chain Necklace 13,necklacechain,Casual,3200,187,no: NSFW
 1C245009,Glam Chain Necklace 1,necklacechain,Casual,415,216,yes
 553F2F8B,Streetwear Chain Necklace 3,necklacechain,Casual,415,216,yes
 9E3A53FE,Glam Chain Necklace 2,necklacechain,Swim,4300,216,yes
@@ -668,9 +668,9 @@ F1C4C536,Chain Necklace 31,necklacechain,Story,8400,331,yes
 5B231DDF,Hip-Hop Chain Necklace 2,necklacechain,Casual,7500,385,yes
 7B862DF9,Hip-Hop Chain Necklace 3,necklacechain,Casual,5600,385,yes
 8369CEEB,Hip-Hop Chain Necklace 4,necklacechain,Going Out,5600,385,yes
-9273EE74,Nudist Chain Necklace 8,necklacechain,Story,3700,385,yes
+9273EE74,Nudist Chain Necklace 8,necklacechain,Story,3700,385,no: NSFW
 932CD79B,Hip-Hop Chain Necklace 5,necklacechain,Going Out,7500,385,yes
-9CBFBE8D,Nudist Chain Necklace 9,necklacechain,Casual,3200,385,yes
+9CBFBE8D,Nudist Chain Necklace 9,necklacechain,Casual,3200,385,no: NSFW
 B9D8BD24,Hip-Hop Chain Necklace 9,necklacechain,Going Out,5600,385,yes
 DEAE7079,Tourist Chain Necklace 8,necklacechain,Casual,5150,425,no: same as D244B8FF Tourist Body Chain 1
 162805A4,Club Dancer Choker 1,necklacechain,Work,140,471,yes
@@ -693,15 +693,15 @@ DEAE7079,Tourist Chain Necklace 8,necklacechain,Casual,5150,425,no: same as D244
 ACA8E69E,Streetwear Chain Necklace 4,necklacechain,Casual,4300,524,yes
 BEFCCF0A,Chain Necklace 24,necklacechain,Story,1500,524,no: same as 0D8D0414 Water Sports Chain Necklace 1
 27B1EF0F,Casual Chain Necklace 1,necklacechain,Casual,3200,585,yes
-454D21D9,Nudist Chain Necklace 4,necklacechain,Casual,3200,585,yes
+454D21D9,Nudist Chain Necklace 4,necklacechain,Casual,3200,585,no: NSFW
 4D480A29,Gym Chain Necklace 2,necklacechain,Story,3200,585,yes
 4F04EC27,Darianna's Chain Necklace,necklacechain,Story,3700,585,yes
 6332F799,Chain Necklace 11,necklacechain,Casual,3200,585,yes
-6EA89BC8,Nudist Chain Necklace 6,necklacechain,Casual,3200,585,yes
+6EA89BC8,Nudist Chain Necklace 6,necklacechain,Casual,3200,585,no: NSFW
 9A03D1FE,Casual Chain Necklace 3,necklacechain,Casual,3200,585,yes
 ADA291F6,Chain Necklace 22,necklacechain,Casual,3200,585,yes
-BC3877B1,Nudist Chain Necklace 10,necklacechain,Casual,3200,585,yes
-D920DC38,Nudist Chain Necklace 11,necklacechain,Casual,3200,585,yes
+BC3877B1,Nudist Chain Necklace 10,necklacechain,Casual,3200,585,no: NSFW
+D920DC38,Nudist Chain Necklace 11,necklacechain,Casual,3200,585,no: NSFW
 100AB57A,Street Chain Necklace 1,necklacechain,Street,3900,818,yes
 6D678DE9,Street Chain Necklace 2,necklacechain,Street,3900,818,yes
 74DEAF90,M7 Mara Chain Necklace 2,necklacechain,Street,3900,818,yes
@@ -858,7 +858,7 @@ ED24E419,Pendant 50,necklacependant,Work,12,590,yes
 1CBCDADA,Pendant 5,necklacependant,Casual,14,594,yes
 E49CFA0E,Pendant 46,necklacependant,Casual,14,594,yes
 073AD8A1,Gym Pendant 1,necklacependant,Casual,14,601,yes
-5CDA287E,Nudist Pendant 4,necklacependant,Story,14,601,yes
+5CDA287E,Nudist Pendant 4,necklacependant,Story,14,601,no: NSFW
 6829FB7C,Gym Pendant 2,necklacependant,Casual,14,601,yes
 779B884A,Casual Pendant 5,necklacependant,Casual,14,601,yes
 81027F6F,Casual Pendant 7,necklacependant,Casual,14,601,yes
@@ -881,19 +881,19 @@ A985F1D5,Scuba Pendant 2,necklacependant,Casual,14,743,yes
 DFDA89D7,Tourist Pendant 22,necklacependant,Casual,14,743,yes
 E3AFFF37,Tourist Pendant 23,necklacependant,Casual,14,743,yes
 F4B808EA,Bar Pendant 7,necklacependant,Work,12,743,yes
-60F7E46B,Nudist Pendant 5,necklacependant,Casual,12,755,yes
-66332D30,Nudist Pendant 6,necklacependant,Casual,12,755,yes
-8E76B41F,Nudist Pendant 8,necklacependant,Casual,12,755,yes
+60F7E46B,Nudist Pendant 5,necklacependant,Casual,12,755,no: NSFW
+66332D30,Nudist Pendant 6,necklacependant,Casual,12,755,no: NSFW
+8E76B41F,Nudist Pendant 8,necklacependant,Casual,12,755,no: NSFW
 BF0331DE,Pendant 35,necklacependant,Casual,12,755,yes
-E22D8B69,Nudist Pendant 12,necklacependant,Casual,7,755,yes
+E22D8B69,Nudist Pendant 12,necklacependant,Casual,7,755,no: NSFW
 F1C0C5E9,Pendant 51,necklacependant,Casual,12,755,yes
 0860B0F4,Raver Pendant 1,necklacependant,Going Out,105,757,yes
-0C137B55,Nudist Pendant 1,necklacependant,Casual,14,757,yes
-5472567D,Nudist Pendant 2,necklacependant,Casual,60,757,yes
-5981B546,Nudist Pendant 3,necklacependant,Casual,14,757,yes
-B25D08AC,Nudist Pendant 9,necklacependant,Casual,14,757,yes
+0C137B55,Nudist Pendant 1,necklacependant,Casual,14,757,no: NSFW
+5472567D,Nudist Pendant 2,necklacependant,Casual,60,757,no: NSFW
+5981B546,Nudist Pendant 3,necklacependant,Casual,14,757,no: NSFW
+B25D08AC,Nudist Pendant 9,necklacependant,Casual,14,757,no: NSFW
 C30AC3CD,Raver Pendant 2,necklacependant,Work,12,757,yes
-CC67CAFE,Nudist Pendant 10,necklacependant,Casual,14,757,yes
+CC67CAFE,Nudist Pendant 10,necklacependant,Casual,14,757,no: NSFW
 F55C61E5,Vicki's Pendant,necklacependant,Story,14,757,yes
 FF76F583,Raver Pendant 4,necklacependant,Going Out,60,757,yes
 263D48E6,Fishing Pendant 1,necklacependant,Work,12,817,yes
@@ -965,11 +965,11 @@ E7E8B3A9,Isabella's Iced Rings,ringsassort,Story,15,66,yes
 F178238B,Rings 28,ringsassort,Story,15,192,yes
 122C2120,Tourist Rings 3,ringsassort,Casual,15,405,yes
 1F03BCD0,Tourist Rings 5,ringsassort,Casual,15,405,yes
-20F44081,Nudist Rings 2,ringsassort,Casual,15,405,yes
-2416B112,Nudist Rings 3,ringsassort,Casual,15,405,yes
+20F44081,Nudist Rings 2,ringsassort,Casual,15,405,no: NSFW
+2416B112,Nudist Rings 3,ringsassort,Casual,15,405,no: NSFW
 33006038,Lori's Rings,ringsassort,Story,15,405,yes
-4CE15B9B,Nudist Rings 5,ringsassort,Casual,18,405,yes
-7E5032A3,Nudist Rings 6,ringsassort,Story,15,405,yes
+4CE15B9B,Nudist Rings 5,ringsassort,Casual,18,405,no: NSFW
+7E5032A3,Nudist Rings 6,ringsassort,Story,15,405,no: NSFW
 FC59F98E,Tourist Rings 18,ringsassort,Casual,15,405,yes
 037570C2,Scarlet's Rings,ringsassort,Story,15,447,yes
 15DE14A1,Beach Rings 2,ringsassort,Casual,18,447,yes
@@ -1039,27 +1039,27 @@ E0C1F555,Glam Iced Rings 8,ringsassort,Story,15,614,yes
 71ECFD5D,Yacht Signet Ring 2,ringsassort,Casual,15,688,yes
 A5732261,Yacht Signet Ring 3,ringsassort,Story,15,688,yes
 D8A7977F,San4San Signet Ring 3,ringsassort,Street,15,688,yes
-03CFAEE5,Nudist Rings 1,ringsassort,Casual,18,701,yes
+03CFAEE5,Nudist Rings 1,ringsassort,Casual,18,701,no: NSFW
 0F224C4C,Tourist Rings 2,ringsassort,Casual,18,701,yes
 24FC514E,Rings 5,ringsassort,Casual,15,701,yes
 4CF9BCAC,Office Rings 2,ringsassort,Casual,15,701,yes
 63AC7CE0,Rings 12,ringsassort,Casual,18,701,no: same as 792F5B46 Rings 18
 792F5B46,Rings 18,ringsassort,Casual,15,701,yes
 A68AC3FB,Rings 22,ringsassort,Casual,15,701,yes
-C1F6739E,Nudist Rings 7,ringsassort,Casual,15,701,yes
-D937C742,Nudist Rings 9,ringsassort,Casual,18,701,yes
-DB38646F,Nudist Rings 10,ringsassort,Casual,15,701,yes
+C1F6739E,Nudist Rings 7,ringsassort,Casual,15,701,no: NSFW
+D937C742,Nudist Rings 9,ringsassort,Casual,18,701,no: NSFW
+DB38646F,Nudist Rings 10,ringsassort,Casual,15,701,no: NSFW
 DC01CC82,Tourist Rings 17,ringsassort,Swim,18,701,yes
 1EE58D0E,Iced Rings 1,ringsassort,Story,15,728,yes
 30B1572E,Shop Iced Rings,ringsassort,Work,15,728,yes
 325DEC1C,Tal's Iced Rings 1,ringsassort,Story,15,728,yes
 BD28C7BB,Tal's Iced Rings 2,ringsassort,Story,15,728,yes
-307FDF27,Nudist Rings 4,ringsassort,Casual,15,729,yes
+307FDF27,Nudist Rings 4,ringsassort,Casual,15,729,no: NSFW
 335D8185,Rings 6,ringsassort,Casual,15,729,yes
 3A385D51,Rings 7,ringsassort,Casual,15,729,yes
 A81F31B0,Tourist Rings 13,ringsassort,Story,15,729,yes
 AF4A9510,Final Chapter Rings,ringsassort,Work,15,729,yes
-C467783C,Nudist Rings 8,ringsassort,Casual,15,729,yes
+C467783C,Nudist Rings 8,ringsassort,Casual,15,729,no: NSFW
 F287E78F,Rings 29,ringsassort,Story,15,729,yes
 FF7C7028,Street Rings 3,ringsassort,Casual,15,729,yes
 0A10E92C,Gym Iced Rings 1,ringsassort,Casual,18,749,yes
@@ -1071,12 +1071,12 @@ FF7C7028,Street Rings 3,ringsassort,Casual,15,729,yes
 BBA7BEA1,Gym Iced Rings 6,ringsassort,Casual,18,749,yes
 CBFE6566,Glam Iced Rings 6,ringsassort,Casual,18,749,yes
 6249C815,Tourist Signet Ring 8,ringsassort,Casual,15,777,yes
-B53C2DBA,Nudist Signet Ring 1,ringsassort,Casual,15,777,yes
-BA5A1312,Nudist Signet Ring 2,ringsassort,Casual,15,777,yes
-C0AEEA00,Nudist Signet Ring 3,ringsassort,Casual,15,777,yes
-CA553FBB,Nudist Signet Ring 4,ringsassort,Casual,15,777,yes
-D300FD7C,Nudist Signet Ring 5,ringsassort,Casual,15,777,yes
-EF3D6916,Nudist Signet Ring 6,ringsassort,Casual,15,777,yes
+B53C2DBA,Nudist Signet Ring 1,ringsassort,Casual,15,777,no: NSFW
+BA5A1312,Nudist Signet Ring 2,ringsassort,Casual,15,777,no: NSFW
+C0AEEA00,Nudist Signet Ring 3,ringsassort,Casual,15,777,no: NSFW
+CA553FBB,Nudist Signet Ring 4,ringsassort,Casual,15,777,no: NSFW
+D300FD7C,Nudist Signet Ring 5,ringsassort,Casual,15,777,no: NSFW
+EF3D6916,Nudist Signet Ring 6,ringsassort,Casual,15,777,no: NSFW
 FECB8C36,Signet Ring 7,ringsassort,Story,15,777,yes
 05553BFC,Tourist Biker Rings 1,ringsassort,Work,15,844,yes
 0EA7360A,Tourist Biker Rings 2,ringsassort,Casual,15,844,yes

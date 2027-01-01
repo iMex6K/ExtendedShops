@@ -13,12 +13,14 @@
 #include "generated/garment_categories.hpp"
 #include "generated/costume_garments.hpp"
 #include "generated/garment_copies.hpp"
+#include "generated/garment_cover.hpp"
 #include "generated/garment_groups.hpp"
 #include "generated/jacket_rack_places.hpp"
 #include "generated/npc_garments.hpp"
 #include "generated/store_ranges.hpp"
 #include "shop/garment_racks.hpp"
 #include "shop/shop_ranges.hpp"
+#include "shop/style_copies.hpp"
 #include "shop/virtual_items.hpp"
 
 #include <windows.h>
@@ -121,7 +123,7 @@ bool is_left_out_of_racks(uint32_t kit)
     if (std::find(std::begin(kGarmentsWithoutModels), std::end(kGarmentsWithoutModels), kit) !=
         std::end(kGarmentsWithoutModels))
         return true;
-    if (std::binary_search(std::begin(kCostumeGarments), std::end(kCostumeGarments), kit))
+    if (std::binary_search(std::begin(kCostumeGarments), std::end(kCostumeGarments), kit) || is_nsfw_item(kit))
         return true;
     const auto end = std::begin(kGarmentCopies) + kGarmentCopyCount;
     const auto it = std::lower_bound(std::begin(kGarmentCopies), end, kit,
@@ -319,8 +321,26 @@ bool is_whole_outfit_category(uint32_t category)
     return std::binary_search(std::begin(kWholeOutfitCategories), std::end(kWholeOutfitCategories), category);
 }
 
+namespace {
+GarmentCover garment_cover(uint32_t kit)
+{
+    const auto* const at = std::lower_bound(std::begin(kGarmentCovers), std::end(kGarmentCovers), kit,
+                                            [](const GarmentCoverOf& c, uint32_t key) { return c.kit < key; });
+    return at != std::end(kGarmentCovers) && at->kit == kit ? at->cover : GarmentCover::AsItsKind;
+}
+} // namespace
+
 uint32_t garment_category_worn(uint32_t key, uint32_t own)
 {
+    // Pasties and bib overalls have categories no game garment of the stores has. The first take off nothing but each
+    // other, so a bra stayed on over them; the second take off bra and briefs and leave the breasts bare (2026-12-31).
+    constexpr uint32_t kPasties = 0xB4489362u, kBra = 0xA997270Cu;
+    constexpr uint32_t kBibOveralls = 0xD6BF1AD0u, kTrousers = 0x1D4C528Au;
+    const NpcGarment* const g = find_garment(key);
+    if (own == kPasties && g && kind_starts_with(g->kind, {"bra"}))
+        return kBra;
+    if (own == kBibOveralls || garment_cover(key) == GarmentCover::BibOveralls)
+        return kTrousers; // worn like them: T-shirt, bra and briefs stay on underneath
     return own && !is_whole_outfit_category(own) ? own : garment_category_of_kind(key);
 }
 
@@ -647,8 +667,34 @@ uint32_t no_jacket_category(uint32_t kit)
 
 bool is_jacket(uint32_t kit) { return kind_starts_with(garment_kind(kit), {"jacket"}) && !no_jacket_category(kit); }
 
+namespace {
+bool covers_nothing(GarmentCover cover)
+{
+    return cover == GarmentCover::Stockings || cover == GarmentCover::ArmSleeves;
+}
+} // namespace
+
+bool are_worn_beside_each_other(uint32_t a, uint32_t b)
+{
+    const GarmentCover of_a = garment_cover(a), of_b = garment_cover(b);
+    return of_a != of_b && (covers_nothing(of_a) || covers_nothing(of_b));
+}
+
+bool hides_stockings(uint32_t kit) { return garment_cover(kit) == GarmentCover::LongTights; }
+
+bool is_one_piece(uint32_t kit) { return kind_starts_with(garment_kind(kit), {"dress", "fullbody"}); }
+
+bool is_bra(uint32_t kit)
+{
+    return kind_starts_with(garment_kind(kit), {"bra"}) && !kind_starts_with(garment_kind(kit), {"bracelet"});
+}
+
+bool is_undies(uint32_t kit) { return kind_starts_with(garment_kind(kit), {"undies"}); }
+
 bool garments_share_a_place(uint32_t a, uint32_t b)
 {
+    if (are_worn_beside_each_other(a, b))
+        return false; // stockings hang on the rack of the sports leggings
     if (is_jacket(a) && is_jacket(b))
         return true; // a denim jacket and a bomber are two kinds, but one is worn in place of the other
     if (no_jacket_category(a) != no_jacket_category(b))
@@ -656,19 +702,21 @@ bool garments_share_a_place(uint32_t a, uint32_t b)
     const uint16_t kind_a = garment_kind(a), kind_b = garment_kind(b);
     if (kind_a == 0xFFFF || kind_b == 0xFFFF)
         return false;
-    return kind_a == kind_b || (dressed_regions(kind_a) & dressed_regions(kind_b)) != 0;
+    return kind_a == kind_b || (garment_regions(a) & garment_regions(b)) != 0;
 }
 
 uint8_t garment_regions(uint32_t kit)
 {
     const uint16_t kind = garment_kind(kit);
+    if (garment_cover(kit) == GarmentCover::BibOveralls)
+        return kLowerBody; // the bib leaves the chest to what is worn under it
     return kind == 0xFFFF ? 0 : dressed_regions(kind);
 }
 
 uint8_t garment_half_regions(uint32_t kit)
 {
     const uint16_t kind = garment_kind(kit);
-    return kind == 0xFFFF ? 0 : half_dressed_regions(kind);
+    return kind == 0xFFFF || covers_nothing(garment_cover(kit)) ? 0 : half_dressed_regions(kind);
 }
 
 uint8_t garment_decent_regions(uint32_t kit)
@@ -676,7 +724,7 @@ uint8_t garment_decent_regions(uint32_t kit)
     const uint16_t kind = garment_kind(kit);
     if (kind == 0xFFFF)
         return 0;
-    return dressed_regions(kind) | (kind_starts_with(kind, {"jacket", "gilet"}) ? 0 : half_dressed_regions(kind));
+    return garment_regions(kit) | (kind_starts_with(kind, {"jacket", "gilet"}) ? 0 : garment_half_regions(kit));
 }
 
 GarmentSort garment_sort(uint32_t kit)
@@ -723,8 +771,7 @@ GarmentsOffPlan plan_garments_off(const std::vector<uint32_t>& worn, const std::
     }
     for (uint8_t region : {uint8_t(kUpperBody), uint8_t(kLowerBody), uint8_t(kFeet)}) {
         const auto covers = [&](uint32_t kit) {
-            const uint16_t kind = garment_kind(kit);
-            return ((dressed_regions(kind) | half_dressed_regions(kind)) & region) != 0;
+            return ((garment_regions(kit) | garment_half_regions(kit)) & region) != 0;
         };
         if ((dressed & region) || std::none_of(plan.off.begin(), plan.off.end(), covers))
             continue;
@@ -739,15 +786,14 @@ GarmentsOffPlan plan_garments_off(const std::vector<uint32_t>& worn, const std::
         for (uint32_t kit : plan.off)
             if (covers(kit)) {
                 plan.stay.push_back(kit);
-                dressed |= dressed_regions(garment_kind(kit)); // a dress that stays covers the legs as well
+                dressed |= garment_regions(kit); // a dress that stays covers the legs as well
             }
         std::erase_if(plan.off, covers);
     }
     // A dress that stays for the legs' sake needs no top beside it
     std::erase_if(plan.put_on, [&](uint32_t item) {
-        return std::any_of(plan.stay.begin(), plan.stay.end(), [&](uint32_t kit) {
-            return (dressed_regions(garment_kind(kit)) & dressed_regions(garment_kind(item))) != 0;
-        });
+        return std::any_of(plan.stay.begin(), plan.stay.end(),
+                           [&](uint32_t kit) { return (garment_regions(kit) & garment_regions(item)) != 0; });
     });
     return plan;
 }

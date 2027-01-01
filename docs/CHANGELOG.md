@@ -13,6 +13,83 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 - In the shower scene the kept NPC clothing now comes off: it is removed at the scene's undress beat, before the
   reveal cutscene, and the mod takes it off again if the scene puts it back on mid-scene
+### Clothing Stores
+
+- NPC stockings can be worn together with compression shorts
+- NPC pasties take the place of a bra, and a bra that of the pasties
+- NPC overalls leave the T-shirt, bra and briefs under them on
+
+### Shops
+
+- <details><summary>Removed clothing and styles named "Nudist" and all harness bras from the shops</summary>
+  <sub><i>460 items, for example swimwear, jewelry, hats, tattoos and hair colors. They are no longer part of random looks
+  either. You keep pieces you already bought.</i></sub>
+  </details>
+
+### Play as
+
+- <details><summary>Added a list to choose the exact person where a row stands for several people</summary>
+  <sub><i>For example 57 different dancers of the strip club. Select the row to open the list. "Random person" at the top
+  still picks one by chance.</i></sub>
+  </details>
+- <details><summary>Fitness and weight now also change the body of the character you play as</summary>
+  <sub><i>A character starts with their own body, heavy or slim, and gets fitter, heavier or slimmer from there together
+  with Jason or Lucia. When you change back, Jason and Lucia have the body they have by then, not the one from the
+  moment you chose the character.</i></sub>
+  </details>
+
+### Mod Menu
+
+- <details><summary>Added "Save the report zip only" on the page Help</summary>
+  <sub><i>Packs the same zip as "Report a problem on GitHub" and opens its folder, without opening GitHub: for logs you
+  add to a report you have already sent.</i></sub>
+  </details>
+
+### Bug Fixes
+
+- **Play as**
+  - Fixed two women being offered to Jason instead of Lucia (Cal Sister, Sam Billysgang)
+  - Only ordinary humans are offered now: removed the monsters Beuz 2 and Kyle Monster, all skeletons (Ufoara 1, one
+    person each in Beu and Beuz), the man with broken hands in the same two gangs and Mister Mangrove
+  - Fixed a short hitch every two seconds while playing as another character
+  - Fixed the wrong face staying on after running through the list quickly
+  - <details><summary>Fixed the skin of the body not matching the face with "Body shape and height" off</summary>
+    <sub><i>Only the head changed. Characters with a very large body still bring only their face then.</i></sub>
+    </details>
+- **Performance**
+  - Fixed small regular hitches every second and every ten seconds
+- **Clothing Stores**
+  - Fixed Jason or Lucia standing there without briefs or bra when trying on NPC stockings or overalls
+  - Fixed some NPC jumpsuits not showing while NPC overalls were worn
+- **Wardrobe**
+  - <details><summary>Fixed NPC clothing being lost from the added outfits of the mod More Saved Outfits</summary>
+    <sub><i>After loading a save, outfits number 11 and up had clothes of the game instead. Save those outfits once more,
+    pieces that are already lost do not come back.</i></sub>
+    </details>
+  - Fixed a store's changing room offering colors you had not bought, which then could not be worn
+  - Removed the line "Color 2/24" under NPC clothing there and at home, where the color cannot be changed
+- **Item wheel**
+  - <details><summary>Fixed body armor that could not be taken off and had no "ON" or "OFF"</summary>
+    <sub><i>It happened when your clothes were fitted to another body: in Play as, or when another mod changed the body of
+    Jason or Lucia. Hats were also called "Unsaved Headwear" then.</i></sub>
+    </details>
+- **Shower**
+  - <details><summary>Fixed Jason and Lucia showering with their clothes on</summary>
+    <sub><i>It happened when your clothes were fitted to another body: in Play as, or when another mod changed the body of
+    Jason or Lucia.</i></sub>
+    </details>
+- **Hats**
+  - Fixed hair coming through hats that were fitted to another body
+- **Fur jackets**
+  - Fixed missing fur on jackets that were fitted to another body
+- **Random look**
+  - <details><summary>Fixed "Underwear" showing normal clothes</summary>
+    <sub><i>Clothes tried on in a store were taken for underwear. Jason and Lucia now have ready-made sets, and all their
+    clothes come off. Sets you saved yourself stay.</i></sub>
+    </details>
+- **Updates**
+  - Fixed cut-off sentences in the highlights of the update window
+  - Fixed the update window changing to the mod's menu and back when pressing up or down
 
 ## [1.3.5] - 2026-12-31
 

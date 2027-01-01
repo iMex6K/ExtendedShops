@@ -23,7 +23,7 @@ FEF82FBE,Tourist Flip Flops 106,shoesflipflops,Casual,40,42,yes
 11B2BE3B,Retiree Flip Flops 1,shoesflipflops,Casual,35,83,yes
 3B63863B,Casual Flip Flops 9,shoesflipflops,Casual,35,83,yes
 52B9D64C,Retiree Flip Flops 5,shoesflipflops,Casual,35,83,yes
-5900DC04,Nudist Flip Flops 9,shoesflipflops,Casual,35,83,yes
+5900DC04,Nudist Flip Flops 9,shoesflipflops,Casual,35,83,no: NSFW
 5D8CEBA1,Retiree Flip Flops 6,shoesflipflops,Casual,35,83,yes
 67FD5605,Retiree Flip Flops 7,shoesflipflops,Casual,35,83,yes
 841A17C7,Retiree Flip Flops 11,shoesflipflops,Casual,35,83,yes
@@ -35,7 +35,7 @@ FEF82FBE,Tourist Flip Flops 106,shoesflipflops,Casual,40,42,yes
 AE0A8B70,Retiree Flip Flops 13,shoesflipflops,Casual,35,83,yes
 B9B08D74,Rita's Flip Flops 3,shoesflipflops,Story,35,83,yes
 D4FC4B03,Parlour Flip Flops 2,shoesflipflops,Work,23,83,yes
-D50B0EA8,Nudist Flip Flops 19,shoesflipflops,Casual,35,83,yes
+D50B0EA8,Nudist Flip Flops 19,shoesflipflops,Casual,35,83,no: NSFW
 D68C3780,Retiree Flip Flops 15,shoesflipflops,Casual,35,83,yes
 DD65F6DD,Gym Flip Flops 7,shoesflipflops,Casual,35,83,yes
 F16DA79E,Retiree Flip Flops 17,shoesflipflops,Casual,35,83,yes
@@ -145,7 +145,7 @@ E9BF3A69,Casual Flip Flops 34,shoesflipflops,Casual,385,444,yes
 FFD4BF3C,Parlour Flip Flops 3,shoesflipflops,Work,26,444,yes
 00CAA102,Tourist Flip Flops 1,shoesflipflops,Casual,23,544,yes
 0DFC3789,Tourist Flip Flops 9,shoesflipflops,Casual,23,544,yes
-0E9D9666,Nudist Flip Flops 3,shoesflipflops,Casual,23,544,yes
+0E9D9666,Nudist Flip Flops 3,shoesflipflops,Casual,23,544,no: NSFW
 15EF8103,Flip Flops 5,shoesflipflops,Story,23,544,yes
 1F57C4BB,Tourist Flip Flops 16,shoesflipflops,Casual,325,544,yes
 505A7D07,Tourist Flip Flops 35,shoesflipflops,Casual,325,544,yes
@@ -179,10 +179,10 @@ E3C2F8EC,Casual Flip Flops 32,shoesflipflops,Casual,105,706,yes
 0F041BFD,Beach Flip Flops 1,shoesflipflops,Casual,15,868,yes
 30EC1193,Tourist Flip Flops 27,shoesflipflops,Casual,285,868,yes
 31D334ED,Beach Flip Flops 7,shoesflipflops,Casual,285,868,yes
-377A1EE3,Nudist Flip Flops 6,shoesflipflops,Casual,12,868,yes
-39C5F0F1,Nudist Flip Flops 7,shoesflipflops,Casual,15,868,yes
+377A1EE3,Nudist Flip Flops 6,shoesflipflops,Casual,12,868,no: NSFW
+39C5F0F1,Nudist Flip Flops 7,shoesflipflops,Casual,15,868,no: NSFW
 481879DB,Casual Flip Flops 13,shoesflipflops,Casual,12,868,yes
-4C58201F,Nudist Flip Flops 8,shoesflipflops,Casual,15,868,yes
+4C58201F,Nudist Flip Flops 8,shoesflipflops,Casual,15,868,no: NSFW
 56E9BAC8,Flip Flops 16,shoesflipflops,Casual,15,868,yes
 5D542F4E,Beach Flip Flops 14,shoesflipflops,Casual,15,868,yes
 7C35E9E6,Tourist Flip Flops 49,shoesflipflops,Casual,285,868,yes
@@ -200,31 +200,31 @@ D8C8E258,Beach Flip Flops 27,shoesflipflops,Casual,12,868,yes
 E35E2D72,Casual Flip Flops 31,shoesflipflops,Casual,12,868,yes
 E504863D,Casual Flip Flops 33,shoesflipflops,Casual,16,868,yes
 E74D4A78,Country Flip Flops 15,shoesflipflops,Story,12,868,yes
-E89D70FE,Nudist Flip Flops 20,shoesflipflops,Casual,12,868,yes
+E89D70FE,Nudist Flip Flops 20,shoesflipflops,Casual,12,868,no: NSFW
 F74564C0,Casual Flip Flops 35,shoesflipflops,Casual,15,868,yes
 F8EDFA56,Street Flip Flops 22,shoesflipflops,Casual,13,868,yes
 0B7688C3,Rhonda's Sandals 1,shoessandals,Story,120,64,yes
 0E1BDF7C,Tourist Sandals 7,shoessandals,Casual,120,64,yes
 117E524D,Tourist Sandals 10,shoessandals,Casual,415,64,yes
 27736788,Tourist Sandals 20,shoessandals,Casual,120,64,yes
-49AD0566,Nudist Sandals 5,shoessandals,Casual,120,64,yes
+49AD0566,Nudist Sandals 5,shoessandals,Casual,120,64,no: NSFW
 68925496,Sandals 5,shoessandals,Story,120,64,yes
 6BB2F3AA,Tourist Sandals 56,shoessandals,Casual,120,64,yes
 70171BE4,Tourist Sandals 58,shoessandals,Casual,120,64,yes
 72115CC4,Rhonda's Sandals 2,shoessandals,Story,120,64,yes
 774489F3,Tourist Sandals 60,shoessandals,Casual,415,64,yes
-77996675,Nudist Sandals 7,shoessandals,Casual,120,64,yes
+77996675,Nudist Sandals 7,shoessandals,Casual,120,64,no: NSFW
 7F3A2F55,Beach Sandals 7,shoessandals,Casual,120,64,yes
 8DAF716C,Country Sandals 2,shoessandals,Casual,345,64,yes
 97C9448C,Beach Sandals 11,shoessandals,Casual,120,64,yes
 A145AA8A,Beach Sandals 13,shoessandals,Casual,120,64,yes
 A31A3307,Beach Sandals 14,shoessandals,Casual,120,64,yes
-A3FE35DA,Nudist Sandals 8,shoessandals,Casual,120,64,yes
-B8495F3D,Nudist Sandals 10,shoessandals,Casual,120,64,yes
+A3FE35DA,Nudist Sandals 8,shoessandals,Casual,120,64,no: NSFW
+B8495F3D,Nudist Sandals 10,shoessandals,Casual,120,64,no: NSFW
 C0A08A4A,Tourist Sandals 86,shoessandals,Casual,415,64,yes
-CA71A41D,Nudist Sandals 12,shoessandals,Casual,120,64,yes
-D3B9FADA,Nudist Sandals 13,shoessandals,Casual,120,64,yes
-DA2D1F7E,Nudist Sandals 14,shoessandals,Casual,120,64,yes
+CA71A41D,Nudist Sandals 12,shoessandals,Casual,120,64,no: NSFW
+D3B9FADA,Nudist Sandals 13,shoessandals,Casual,120,64,no: NSFW
+DA2D1F7E,Nudist Sandals 14,shoessandals,Casual,120,64,no: NSFW
 E9CD90B9,Tourist Sandals 103,shoessandals,Casual,415,64,yes
 EA34F2E1,Tourist Sandals 104,shoessandals,Casual,120,64,yes
 EA7C1F44,Bohemian Sandals 11,shoessandals,Casual,120,64,yes
@@ -233,7 +233,7 @@ F25735A4,Tourist Sandals 107,shoessandals,Casual,415,64,yes
 F2C286D4,Tourist Sandals 108,shoessandals,Casual,415,64,yes
 F34B82A2,Country Sandals 3,shoessandals,Casual,120,64,yes
 F50D51EF,Country Sandals 4,shoessandals,Casual,120,64,yes
-F8DFCC1D,Nudist Sandals 16,shoessandals,Casual,120,64,yes
+F8DFCC1D,Nudist Sandals 16,shoessandals,Casual,120,64,no: NSFW
 FAFC7552,Tourist Sandals 111,shoessandals,Casual,415,64,yes
 0274BB07,Beach Sandals 1,shoessandals,Casual,120,126,yes
 0DCC37C7,Tourist Sandals 6,shoessandals,Casual,44,126,yes
@@ -271,7 +271,7 @@ EA75B09B,Beach Sandals 23,shoessandals,Casual,47,126,yes
 3299DCE3,Retiree Sandals 9,shoessandals,Casual,39,174,yes
 34887761,Tourist Sandals 26,shoessandals,Casual,38,174,yes
 37A9FF77,Tourist Sandals 30,shoessandals,Casual,38,174,yes
-41CC827E,Nudist Sandals 4,shoessandals,Casual,39,174,yes
+41CC827E,Nudist Sandals 4,shoessandals,Casual,39,174,no: NSFW
 453616DF,Tourist Sandals 36,shoessandals,Casual,415,174,yes
 49678B9C,Country Sandals 1,shoessandals,Casual,39,174,yes
 4AA32EE3,Beach Sandals 2,shoessandals,Casual,38,174,yes
@@ -285,7 +285,7 @@ EA75B09B,Beach Sandals 23,shoessandals,Casual,47,126,yes
 90211083,Tourist Sandals 66,shoessandals,Casual,430,174,yes
 944DD63C,Andy's Sandals 1,shoessandals,Story,39,174,yes
 A01CB964,Sandals 9,shoessandals,Story,38,174,yes
-AC6456A0,Nudist Sandals 9,shoessandals,Casual,39,174,yes
+AC6456A0,Nudist Sandals 9,shoessandals,Casual,39,174,no: NSFW
 B7CBAEB7,Retiree Sandals 15,shoessandals,Casual,415,174,yes
 BB781CC7,Casual Sandals 24,shoessandals,Casual,39,174,yes
 BD7796F3,Tourist Sandals 83,shoessandals,Casual,415,174,yes
@@ -338,8 +338,8 @@ C0C74EB3,Casual Sandals 25,shoessandals,Casual,345,484,yes
 C8111BC6,Tourist Sandals 90,shoessandals,Casual,415,484,yes
 CB3CA1AE,Country Club Sandals 10,shoessandals,Casual,415,484,yes
 DAEE134C,Country Club Sandals 13,shoessandals,Casual,415,484,yes
-0108D9C1,Nudist Sandals 1,shoessandals,Casual,430,521,yes
-09013EF0,Nudist Sandals 2,shoessandals,Casual,430,521,yes
+0108D9C1,Nudist Sandals 1,shoessandals,Casual,430,521,no: NSFW
+09013EF0,Nudist Sandals 2,shoessandals,Casual,430,521,no: NSFW
 0F55DFA6,Tourist Sandals 8,shoessandals,Casual,480,521,yes
 142CA875,Tourist Sandals 12,shoessandals,Casual,430,521,yes
 30694182,Tourist Sandals 23,shoessandals,Casual,430,521,yes
@@ -347,7 +347,7 @@ DAEE134C,Country Club Sandals 13,shoessandals,Casual,415,484,yes
 3D5E0B09,Art Scene Sandals,shoessandals,Casual,430,521,yes
 4BE92504,Glam Sandals 5,shoessandals,Casual,659,521,yes
 510C7FBD,Casual Sandals 13,shoessandals,Casual,430,521,yes
-64F25ADD,Nudist Sandals 6,shoessandals,Casual,430,521,yes
+64F25ADD,Nudist Sandals 6,shoessandals,Casual,430,521,no: NSFW
 65DB2E32,Tourist Sandals 54,shoessandals,Work,390,521,yes
 6FD7D5D9,Casual Sandals 17,shoessandals,Casual,430,521,yes
 869C9D75,Tourist Sandals 63,shoessandals,Casual,430,521,yes

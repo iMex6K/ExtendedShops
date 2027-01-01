@@ -17,17 +17,21 @@ A name is only a guess at a model: the mod lists a character only when the game 
 (kept_styles_met.cpp), so a wrong guess costs nothing. Jason and Lucia are left out, and so is a "_kid" name
 (a child model; the game's own naming marks it, e.g. cs_tomas_kid).
 
-usage: gen_play_as_people.py [repo folder]   writes src/generated/play_as_people.hpp
+usage: gen_play_as_people.py [repo folder [ExtendedShops_character_kits.txt]]   writes src/generated/play_as_people.hpp;
+with the developer scan of the game's character kit files it also fails for everyone listed for the wrong body
 """
 import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gen_play_as_crowd import FEMALE_TORSO, LEADS, MALE_TORSOS, NOT_HUMAN  # noqa: E402
+
 repo = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-LEADS = {"cs_jason", "cs_lucia"}
-# Women whose styles and clothes say nothing about their body: seen in the game (self-test 2026-12-22, both on Jason:
-# his hands and watch off the body, the shirt too flat).
-SEEN_FEMALE = {"cs_jess", "cs_viper"}
+# Women whose styles and clothes say nothing about their body or the wrong thing: the first two seen in the game
+# (self-test 2026-12-22, both on Jason: his hands and watch off the body, the shirt too flat), the others wear the torso
+# of women in the game's character kit files (2026-12-31: both stood in Jason's list, his body came out deformed).
+SEEN_FEMALE = {"cs_jess", "cs_viper", "cs_cal_sister", "cs_sam_billysgang"}
 
 
 def model_hash(name):
@@ -80,7 +84,7 @@ outfit_votes = {}
 
 
 def vote(votes, name, rig):
-    if name in LEADS or rig not in (1, 2):
+    if name in LEADS | NOT_HUMAN or rig not in (1, 2):
         return
     v = votes.setdefault(name, [0, 0])
     v[rig - 1] += 1
@@ -95,7 +99,7 @@ for name, first, count, body_only in re.findall(
 ):
     if body_only == "true":
         continue
-    if name not in LEADS:
+    if name not in LEADS | NOT_HUMAN:
         outfit_votes.setdefault(name, [0, 0])
     for kit in model_kits[int(first) : int(first) + int(count)]:
         vote(outfit_votes, name, rig_of_kit.get(kit, 0))
@@ -143,6 +147,18 @@ for name in sorted(set(own_votes) | set(outfit_votes) | {n for n in garment_vote
         print("body of %s not known, taken as male" % name)
     female, male = votes
     rows.append((name, h, female > male))
+
+if len(sys.argv) > 2:
+    torsos, name = {}, None
+    for line in open(sys.argv[2], errors="replace"):
+        cells = line.split()
+        if cells and cells[0] == "@":
+            name = cells[1]
+        elif len(cells) > 1 and cells[0] in MALE_TORSOS | {FEMALE_TORSO}:
+            torsos.setdefault(name, set()).add(cells[0])
+    wrong = [n for n, _, female in rows if n in torsos and female != (FEMALE_TORSO in torsos[n])]
+    if wrong:
+        sys.exit("listed for the wrong body: %s" % ", ".join(wrong))
 
 out = os.path.join(repo, "src", "generated", "play_as_people.hpp")
 with open(out, "w", newline="\n") as f:

@@ -37,6 +37,10 @@ CHILD_KITS = {"24CD4D3F", "F934E9F8", "2FC91CEB"}
 CHILD_WORDS = {"kid", "kids", "baby", "toddler", "child", "teen"}  # whole words of the model name
 FEMALE_TORSO, MALE_TORSOS = "FA713808", {"2DFAD671", "0E7BA402"}
 LEADS = {"cs_jason", "cs_lucia"}
+# Monsters 1.3 and 1.7 times as tall as a man, with a body of their own (torso model 6A7A1966CDAA912E): no clothes of a
+# lead fit it, the skin came through everywhere. Nobody but ordinary humans is offered by either list (decided 2026-12-31
+# and 2027-01-01), so the model that is only skeletons and the man with skin of bark stay out as well.
+NOT_HUMAN = {"ag_beuz_m_01", "cs_kyle_monster", "css_ufoara_m_01", "cs_mister_mangrove"}
 
 STREET, STAFF, GANG, MISSION, STORY = range(5)
 GROUP_OF = {"a": STREET, "s": STAFF, "g": GANG, "ag": GANG, "cs": STORY, "css": STORY, "csc": STORY}
@@ -162,7 +166,7 @@ def main():
     gangs = gang_names()
     rows = []
     for name, records in read_models(sys.argv[1]).items():
-        if name in listed or name in LEADS or name.startswith("player_") or re.fullmatch(r"[0-9a-f]{16}", name):
+        if name in listed or name in LEADS | NOT_HUMAN or name.startswith("player_") or re.fullmatch(r"[0-9a-f]{16}", name):
             continue
         torsos = {kit for kit, category in records if category == TORSO}
         female, male = FEMALE_TORSO in torsos, bool(torsos & MALE_TORSOS)

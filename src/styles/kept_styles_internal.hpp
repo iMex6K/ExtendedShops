@@ -571,8 +571,19 @@ std::vector<BodyControl> play_as_learnt_controls(uint32_t model); // as written 
 struct BodyReading play_as_learnt_body(uint32_t model);
 std::string learnt_kits_not_drawn(EntityHandle lead, uint32_t model);
 bool play_as_body_is_on(uint32_t model);
+uint64_t play_as_look_put_on_ms(); // GetTickCount64 of the lead's last look, 0: none yet
 std::string character_kits_not_drawn(EntityHandle lead, uint32_t model, EntityHandle character);
 void play_as_body_check_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
+// For the developer scan of everyone (kept_styles_body_scan.cpp): it says whom the lead shows instead of the page while
+// it goes on, and compares the lead with the very ped the look was read from.
+void play_as_check_looks_at(std::vector<struct PlayAsRow> rows, bool goes_on);
+struct ShownPerson {
+    EntityHandle ped;
+    const struct Played* look = nullptr; // what was read from it, gone with the next tick
+    bool failed = false, shown = false;
+};
+ShownPerson play_as_shown_person(uint64_t character);
+void play_as_body_scan_tick(EntityHandle player, uint32_t model, bool loading);
 // For the developer test of scenes of two people (kept_styles_contact_test.cpp): the height factors of the character the
 // lead plays as and of the lead itself; known: false when it plays as nobody or keeps its own body.
 struct PlayAsHeights {
@@ -1177,16 +1188,6 @@ void park_underwear_of(uint32_t model); // the player switched away from this le
 void parked_underwear_hand_over(std::vector<uint64_t>& out);
 size_t parked_underwear_take_over(const std::vector<uint64_t>& in);
 
-// The underwear look as the tattoo studio shows it (underwear like at the tattoo artist). The studio
-// dresses its copy of the player in underwear: the probe compares that copy with the player and learns, per model,
-// which clothing categories come off and which kits (the underwear) go on. Kept in UnderwearLook.txt.
-struct UnderwearLook {
-    std::vector<uint32_t> add;                 // kits put on (underwear)
-    std::vector<uint32_t> cats;                // clothing categories taken off
-    std::vector<std::vector<uint32_t>> sets;   // Own sets (bikinis ...) the player wore and remembered
-    std::vector<std::vector<uint32_t>> studio; // Every underwear a studio showed (other bikinis per studio)
-};
-constexpr size_t kUnderwearMaxCats = 8; // A studio diff takes off ~4 categories; more = the copy was another body
 extern std::atomic<int> g_uw_set;
 extern std::atomic<int> g_uw_choice;
 extern std::atomic<uint64_t> g_uw_apply_at;

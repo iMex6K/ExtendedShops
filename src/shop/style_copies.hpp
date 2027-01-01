@@ -35,10 +35,13 @@ npc_styles_in_game_items(); // NPC styles that are a kit of a beard, make-up or 
 // A style whose look the game never finishes loading: nothing to see on its tile, and the next saved game waits for that
 // look behind its loading screen for good.
 bool never_loads(uint32_t kit);
-// Not offered and not rolled: a copy, a game item's own kit, or a style that never loads.
+// NPC clothing or a style named after the game's nudists, or a harness bra, which covers nothing
+// (generated/nsfw_items.hpp): not offered since 2026-12-31. One bought before stays kept as it is.
+bool is_nsfw_item(uint32_t kit);
+// Not offered and not rolled: a copy, a game item's own kit, a style that never loads, or an NSFW one.
 inline bool is_left_out_copy(uint32_t kit)
 {
-    return original_of_copy(kit) != 0 || game_item_of_kit(kit) != 0 || never_loads(kit);
+    return original_of_copy(kit) != 0 || game_item_of_kit(kit) != 0 || never_loads(kit) || is_nsfw_item(kit);
 }
 // The styles left out as copies of `original` (proven and marked). Any thread. A save of an older version can hold
 // one of them where the mod now keeps the original (1.2.2: 90 piercing copies were left out after 1.2.1).

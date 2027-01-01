@@ -173,9 +173,8 @@ struct RandomLookOptions {
     // 0.32.67 (tags): what "Everything" rolls; a kind switched off stays as it is
     bool inc_hair = true, inc_hair_colour = true, inc_makeup = true, inc_tattoos = true, inc_piercings = true,
          inc_grillz = true;
-    bool grill_mouth = true;      // Mouth open while grillz are rolled (ini [Random] grill_mouth)
-    uint32_t underwear_types = 0; // Off until the studio's underwear is known
-    bool underwear_auto = false;  // Underwear only while random mode is on
+    bool grill_mouth = true;     // Mouth open while grillz are rolled (ini [Random] grill_mouth)
+    bool underwear_auto = false; // Underwear only while random mode is on
 };
 void kept_styles_set_random(const RandomLookOptions& o);
 // Fills in what the player chose in the panel since the start (categories, loop, hair rows ...): the panel changes the
@@ -365,6 +364,9 @@ void hold_garment_until_fitted(uint32_t kit);
 void prepare_garment_preview(uint32_t kit);
 // Those of `kits` the ped wears now, each with its way of wearing (kept_styles_worn_ways.cpp). Script thread.
 std::vector<std::pair<uint32_t, uint32_t>> ways_worn_now(EntityHandle ped, const std::vector<uint32_t>& kits);
+// The store is about to put its look for a tile's garment on `ped`: what is worn with the garment goes in, a second
+// one-piece garment comes out, and nobody is left bare (kept_styles_store_look.cpp). Script thread.
+void complete_store_look(uint32_t look, uint32_t garment, EntityHandle ped);
 
 // The ped model of an NPC near the player who wears this kit (0: none of them): the outfit to load for a hairstyle
 // the mod does not list yet. Game script thread.
@@ -445,6 +447,8 @@ bool random_look_on();
 std::string play_as_name(uint32_t model);
 bool play_as_on_way_back(uint32_t model);   // asked to play as itself, still dressed as the character
 uint64_t play_as_character(uint32_t model); // the character's 64-bit model hash, 0 when it plays as itself
+int play_as_outfit(
+    uint32_t model); // of a crowd model: the outfit that tells the person (play_as_crowd.hpp), -1 unknown
 // The lead of `model` gets its own face and body back at the next dressing; false when it plays as itself.
 bool play_as_stop(uint32_t model);
 // Another mod gives the leads their look itself (Modmee, Protagonist Swap): playing as a character through this mod
@@ -469,8 +473,9 @@ std::string play_as_person_name(uint64_t model);
 
 // Script thread (kept_styles_play_as_pick.cpp). The PLAY AS page picked `character`: once the game runs and no
 // dressing or shop is busy, a ped of it is made that nobody sees, its look is read and the lead plays as it from the
-// next dressing on. A pick while one runs takes its place. A crowd model picked again is another person of it.
-void play_as_pick(uint64_t character, const std::string& name);
+// next dressing on. A pick while one runs takes its place. Of a crowd model `outfit` tells the person, -1: a random one,
+// another one when picked again.
+void play_as_pick(uint64_t character, const std::string& name, int outfit = -1);
 // Every tick while the page is open: its row under the cursor and those around it (rows_to_prepare), empty else. The lead
 // shows the first one as soon as it is ready, those after it are made ready ahead.
 void play_as_look_at(std::vector<struct PlayAsRow> rows);

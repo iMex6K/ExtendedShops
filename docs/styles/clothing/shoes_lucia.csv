@@ -21,11 +21,11 @@ EDC7CE40,Street Clogs 22,shoesclogs,Casual,60,136,yes
 1A02E4CA,Street Clogs 3,shoesclogs,Casual,75,529,yes
 1A1DAE81,Casual Clogs 2,shoesclogs,Casual,89,529,yes
 20ED2AF1,Mud Park Clogs 8,shoesclogs,Casual,89,529,yes
-222FC813,Nudist Clogs 2,shoesclogs,Casual,85,529,yes
+222FC813,Nudist Clogs 2,shoesclogs,Casual,85,529,no: NSFW
 278F7FDF,Street Clogs 5,shoesclogs,Casual,75,529,yes
 2C1F998C,Street Clogs 7,shoesclogs,Story,85,529,yes
 2FD3E02E,Mud Park Clogs 9,shoesclogs,Work,85,529,yes
-32A6CE64,Nudist Clogs 3,shoesclogs,Casual,89,529,yes
+32A6CE64,Nudist Clogs 3,shoesclogs,Casual,89,529,no: NSFW
 34E188B6,Mud Park Clogs 10,shoesclogs,Casual,70,529,yes
 38DCEE95,Fishing Clogs,shoesclogs,Casual,89,529,yes
 3A6A13AD,Mud Park Clogs 11,shoesclogs,Casual,99,529,yes
@@ -51,7 +51,7 @@ EDC7CE40,Street Clogs 22,shoesclogs,Casual,60,136,yes
 98210603,Mud Park Clogs 18,shoesclogs,Casual,75,529,yes
 9D6C693D,Mud Park Clogs 19,shoesclogs,Casual,85,529,yes
 A7BBB100,Water Sports Clogs 3,shoesclogs,Swim,89,529,yes
-A9E3911B,Nudist Clogs 6,shoesclogs,Casual,75,529,yes
+A9E3911B,Nudist Clogs 6,shoesclogs,Casual,75,529,no: NSFW
 A9FF0440,Beach Clogs 6,shoesclogs,Casual,85,529,yes
 AAC33AF7,Street Clogs 18,shoesclogs,Casual,85,529,yes
 AAECDEA8,Mud Park Clogs 20,shoesclogs,Casual,85,529,yes
@@ -59,10 +59,10 @@ ACE92463,Clogs 6,shoesclogs,Casual,85,529,yes
 AD658F74,Casual Clogs 9,shoesclogs,Work,70,529,yes
 B13DB900,Beach Clogs 7,shoesclogs,Casual,89,529,yes
 B1CAE98E,Trailer Park Clogs 3,shoesclogs,Casual,70,529,yes
-B862058B,Nudist Clogs 7,shoesclogs,Casual,85,529,yes
-B968BE0B,Nudist Clogs 8,shoesclogs,Casual,89,529,yes
+B862058B,Nudist Clogs 7,shoesclogs,Casual,85,529,no: NSFW
+B968BE0B,Nudist Clogs 8,shoesclogs,Casual,89,529,no: NSFW
 C38FD1B0,Beach Clogs 8,shoesclogs,Casual,89,529,yes
-C9D18795,Nudist Clogs 9,shoesclogs,Casual,75,529,yes
+C9D18795,Nudist Clogs 9,shoesclogs,Casual,75,529,no: NSFW
 CD6CCF23,Country Clogs 6,shoesclogs,Casual,85,529,yes
 D79C9BCF,Tourist Clogs 20,shoesclogs,Casual,70,529,yes
 D966FD5E,Country Clogs 7,shoesclogs,Casual,75,529,yes
@@ -146,15 +146,15 @@ FE866B71,Lucia's Heels 8,shoescourts,Casual,899,284,yes
 26B6D1AF,Heels 11,shoescourts,Story,950,487,yes
 294E0BEE,Office Heels 9,shoescourts,Casual,2009,487,yes
 373D72BC,Heels 18,shoescourts,Story,1310,487,yes
-391E73D3,Nudist Heels 1,shoescourts,Story,1310,487,yes
+391E73D3,Nudist Heels 1,shoescourts,Story,1310,487,no: NSFW
 46624F36,Heels 25,shoescourts,Story,950,487,yes
 57E6CC91,Heels 29,shoescourts,Work,810,487,yes
 61A3B7F3,Office Heels 16,shoescourts,Going Out,1950,487,yes
 63BC0EBE,Rich Heels 3,shoescourts,Story,1310,487,yes
 641C77D9,Rich Heels 4,shoescourts,Story,1310,487,yes
-682DC62C,Nudist Heels 3,shoescourts,Casual,1310,487,yes
+682DC62C,Nudist Heels 3,shoescourts,Casual,1310,487,no: NSFW
 70C6CB45,Boutique Heels 1,shoescourts,Work,789,487,yes
-7316F31F,Nudist Heels 4,shoescourts,Casual,950,487,yes
+7316F31F,Nudist Heels 4,shoescourts,Casual,950,487,no: NSFW
 7363397F,Office Heels 19,shoescourts,Going Out,2009,487,yes
 78D89FF8,Office Heels 20,shoescourts,Story,925,487,yes
 80C7721D,Heels 38,shoescourts,Work,789,487,yes
@@ -172,7 +172,7 @@ B91279ED,Heels 58,shoescourts,Story,925,487,yes
 C24388CA,Heels 61,shoescourts,Story,950,487,yes
 C9A31068,Office Heels 35,shoescourts,Story,1310,487,yes
 D0BC5779,Heels 66,shoescourts,Story,1310,487,yes
-D1A6101C,Nudist Heels 5,shoescourts,Story,1360,487,yes
+D1A6101C,Nudist Heels 5,shoescourts,Story,1360,487,no: NSFW
 D2F8FF02,Heels 67,shoescourts,Story,950,487,yes
 F0E93EF6,Boutique Heels 2,shoescourts,Story,1310,487,yes
 07198FA6,Country Club Heels 1,shoescourts,Casual,1695,537,yes
@@ -239,7 +239,7 @@ F95519DB,Heels 72,shoescourts,Story,925,669,yes
 32ECC450,Club Dancer Heels 12,shoescourts,Work,640,683,yes
 37186A06,Club Dancer Heels 14,shoescourts,Work,720,683,yes
 371E848F,Heels 17,shoescourts,Work,925,683,yes
-4DB78BBC,Nudist Heels 2,shoescourts,Story,925,683,yes
+4DB78BBC,Nudist Heels 2,shoescourts,Story,925,683,no: NSFW
 724E2AE6,Club Dancer Heels 17,shoescourts,Work,640,683,yes
 76BEB746,Lexy's Heels,shoescourts,Story,925,683,yes
 870D8BF8,Club Dancer Heels 18,shoescourts,Work,720,683,yes
@@ -252,7 +252,7 @@ D45527F9,Club Dancer Heels 24,shoescourts,Work,640,683,yes
 DC17A41F,Club Dancer Heels 25,shoescourts,Work,640,683,yes
 E9B15995,Jada's Heels 2,shoescourts,Story,925,683,yes
 EE231CC2,Club Dancer Heels 27,shoescourts,Work,640,683,yes
-F1540528,Nudist Heels 6,shoescourts,Casual,925,683,yes
+F1540528,Nudist Heels 6,shoescourts,Casual,925,683,no: NSFW
 F906485A,Club Dancer Heels 28,shoescourts,Story,925,683,yes
 F9C41D9E,Club Dancer Heels 29,shoescourts,Work,640,683,yes
 FC0A410F,Club Dancer Heels 30,shoescourts,Work,640,683,yes

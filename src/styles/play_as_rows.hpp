@@ -19,16 +19,27 @@
 
 namespace extshops {
 
-// A row of the page that can be picked. character 0: the lead itself.
+// Whom a row stands for. character 0: the lead itself. Of a crowd model `outfit` tells the person
+// (play_as_crowd.hpp), kAnyPerson: a random one.
+constexpr int kAnyPerson = -1;
+struct PlayAsWho {
+    uint64_t character = 0;
+    int outfit = kAnyPerson;
+    bool operator==(const PlayAsWho&) const = default;
+};
+
+// A row of the page that can be picked.
 struct PlayAsRow {
     std::string id;
     uint64_t character = 0;
     std::string name;
+    int outfit = kAnyPerson;
+    PlayAsWho who() const { return {character, outfit}; }
     bool operator==(const PlayAsRow&) const = default;
 };
 
 // The row under the cursor and those around it, the likely next ones first: the one in the direction the cursor went,
-// then the other side, then one further each way. Each character once; none when the cursor is on no such row.
+// then the other side, then one further each way. Each person once; none when the cursor is on no such row.
 inline std::vector<PlayAsRow> rows_to_prepare(const std::vector<PlayAsRow>& rows, const std::string& cursor_id,
                                               int direction, int each_way)
 {
@@ -41,7 +52,7 @@ inline std::vector<PlayAsRow> rows_to_prepare(const std::vector<PlayAsRow>& rows
     const int here = static_cast<int>(rows.rend() - at) - 1, count = static_cast<int>(rows.size());
     const auto add = [&](int i) {
         if (i >= 0 && i < count &&
-            std::none_of(out.begin(), out.end(), [&](const PlayAsRow& r) { return r.character == rows[i].character; }))
+            std::none_of(out.begin(), out.end(), [&](const PlayAsRow& r) { return r.who() == rows[i].who(); }))
             out.push_back(rows[i]);
     };
     add(here);

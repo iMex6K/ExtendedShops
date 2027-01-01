@@ -73,6 +73,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W34` | the game puts an NPC garment (a mask) on the lead standing by, but its kit is not loaded: it stays off, the next time it is there | the outfit of an NPC that wears it was not held (issue 1084) | `src/styles/kept_styles_picked_garments.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
+| `RAND-W03` | no underwear of the lead is loaded: nothing was taken off | another game version | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/converter_run.cpp` |
 | `CONV-E02` | the game folder was not found: nothing can be converted | an unusual install (`looked_in=` lists the folders and drives tried); pick it in the window that asks for it, or set [Convert] game_folder= in the ini | `src/fit/convert.cpp` |
 | `CONV-E03` | the conversion stopped with an error | see convert_errors.txt beside the ini | `src/fit/convert.cpp` |

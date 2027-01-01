@@ -3,13 +3,13 @@ kit,name in the store,type,look,price,model,in the stores
 22519EF2,Tourist Balcony Bra 2,brabalcony,Swim,49,961,yes
 28D2CD6C,Tourist Balcony Bra 3,brabalcony,Swim,49,961,yes
 30595D86,Tourist Balcony Bra 4,brabalcony,Casual,49,961,yes
-4C55D620,Nudist Balcony Bra 1,brabalcony,Casual,49,961,yes
+4C55D620,Nudist Balcony Bra 1,brabalcony,Casual,49,961,no: NSFW
 56205ABD,Hipster Balcony Bra 1,brabalcony,Casual,49,961,yes
 6849FF10,Balcony Bra 7,brabalcony,Casual,49,961,"no: same as an item of the game, or draws nothing by itself"
 9E9E3628,Nudist Balcony Bra 4,brabalcony,Casual,49,961,no: same as 28BDAC51 Nudist Harness Bra 1
 A3D9CCB0,Tourist Balcony Bra 5,brabalcony,Casual,49,961,no: same as D6CBF061 Tourist Balcony Bra 6
 A8A8E840,Hipster Balcony Bra 2,brabalcony,Casual,49,961,yes
-B5286B38,Nudist Balcony Bra 5,brabalcony,Casual,49,961,yes
+B5286B38,Nudist Balcony Bra 5,brabalcony,Casual,49,961,no: NSFW
 C0B072C9,Hipster Balcony Bra 3,brabalcony,Casual,49,961,yes
 D6CBF061,Tourist Balcony Bra 6,brabalcony,Casual,49,961,yes
 DB75F65C,Parlour Balcony Bra,brabalcony,Work,49,961,yes
@@ -120,10 +120,10 @@ FB52F8B0,Bikini Top 68,brabikini,Swim,255,87,yes
 58F95B56,Mud Park Bikini Top 6,brabikini,Casual,210,108,yes
 854AB660,Missy's Bikini Top,brabikini,Story,210,108,yes
 A78CB163,Mud Park Bikini Top 12,brabikini,Casual,270,108,yes
-AB825AE6,Nudist Bikini Top 1,brabikini,Casual,210,108,yes
+AB825AE6,Nudist Bikini Top 1,brabikini,Casual,210,108,no: NSFW
 AFCB6C96,Tourist Bikini Top 99,brabikini,Casual,285,108,yes
-CFCF85CA,Nudist Bikini Top 2,brabikini,Casual,210,108,yes
-E923AFC3,Nudist Bikini Top 3,brabikini,Casual,210,108,yes
+CFCF85CA,Nudist Bikini Top 2,brabikini,Casual,210,108,no: NSFW
+E923AFC3,Nudist Bikini Top 3,brabikini,Casual,210,108,no: NSFW
 F1F352C2,Swim Bikini Top 43,brabikini,Casual,270,108,no: same as 205AD97B Tourist Bikini Top 20
 F4EA31A8,Mud Park Bikini Top 18,brabikini,Casual,210,108,yes
 86BD2642,Bikini Top 33,brabikini,Story,220,161,yes
@@ -607,11 +607,11 @@ AB7DDE4A,G-String 14,undiesgstring,Work,235,147,yes
 943A7600,Farmhand G-String,undiesgstring,Story,235,186,yes
 A985E0A8,G-String 13,undiesgstring,Story,235,186,yes
 DEFF5243,Annabelle's G-String 2,undiesgstring,Story,235,186,yes
-0EB0C552,Nudist Boxers 2,undiesgstring,Casual,235,259,yes
-3EF1371F,Nudist Boxers 4,undiesgstring,Casual,235,259,yes
+0EB0C552,Nudist Boxers 2,undiesgstring,Casual,235,259,no: NSFW
+3EF1371F,Nudist Boxers 4,undiesgstring,Casual,235,259,no: NSFW
 5E47FFBF,Nudist Boxers 6,undiesgstring,Casual,235,259,no: same as 3EF1371F Nudist Boxers 4
-6A266348,Nudist Boxers 8,undiesgstring,Casual,235,259,yes
-8F3B9F8B,Nudist Boxers 9,undiesgstring,Casual,235,259,yes
+6A266348,Nudist Boxers 8,undiesgstring,Casual,235,259,no: NSFW
+8F3B9F8B,Nudist Boxers 9,undiesgstring,Casual,235,259,no: NSFW
 CFA2D15F,Boxers 18,undiesgstring,Story,235,259,yes
 EC191B81,Boxers 23,undiesgstring,Story,235,259,yes
 1669A3E5,Mona Lisa's G-String 1,undiesgstring,Work,235,616,yes
@@ -635,17 +635,17 @@ D4EB5470,Mona Lisa's G-String 13,undiesgstring,Story,235,616,yes
 1B04FCFE,Club Dancer G-String 3,undiesgstring,Work,235,726,yes
 20C3C88C,Club Dancer G-String 5,undiesgstring,Work,235,726,yes
 23689E82,Club Dancer G-String 6,undiesgstring,Work,235,726,yes
-2B5ED742,Nudist G-String 2,undiesgstring,Casual,260,726,yes
+2B5ED742,Nudist G-String 2,undiesgstring,Casual,260,726,no: NSFW
 2E0EE322,Club Dancer G-String 8,undiesgstring,Work,235,726,yes
 4DD75943,Sugar Baby G-String 2,undiesgstring,Swim,260,726,yes
 5123324A,Sugar Baby G-String 3,undiesgstring,Swim,260,726,yes
-5C1AF4D4,Nudist G-String 3,undiesgstring,Casual,235,726,yes
-610AEF6A,Nudist G-String 5,undiesgstring,Casual,235,726,yes
+5C1AF4D4,Nudist G-String 3,undiesgstring,Casual,235,726,no: NSFW
+610AEF6A,Nudist G-String 5,undiesgstring,Casual,235,726,no: NSFW
 631E8A15,Club Dancer G-String 11,undiesgstring,Work,235,726,yes
 679B1045,Club Dancer G-String 13,undiesgstring,Work,235,726,yes
 680DA330,Club Dancer G-String 14,undiesgstring,Work,235,726,yes
 69B54944,G-String 7,undiesgstring,Story,235,726,yes
-7DD7CEC4,Nudist G-String 6,undiesgstring,Casual,235,726,yes
+7DD7CEC4,Nudist G-String 6,undiesgstring,Casual,235,726,no: NSFW
 8B37B28F,Club Dancer G-String 17,undiesgstring,Swim,235,726,yes
 8D0FAA4A,Swim G-String 4,undiesgstring,Swim,235,726,yes
 8EFFEF4D,Sugar Baby G-String 4,undiesgstring,Swim,260,726,yes
@@ -654,7 +654,7 @@ A4D4E584,Swim G-String 7,undiesgstring,Swim,260,726,yes
 A75A80DF,Club Dancer G-String 20,undiesgstring,Work,235,726,yes
 B0B84E8B,Swim G-String 8,undiesgstring,Swim,235,726,yes
 B4FBAB2E,Club Dancer G-String 21,undiesgstring,Work,235,726,yes
-B68FED8A,Nudist G-String 9,undiesgstring,Casual,235,726,yes
+B68FED8A,Nudist G-String 9,undiesgstring,Casual,235,726,no: NSFW
 B7004BB4,Sugar Baby G-String 5,undiesgstring,Story,235,726,yes
 BE4AB9BC,Club Dancer G-String 23,undiesgstring,Work,235,726,yes
 C0C1D5D0,Club Dancer G-String 25,undiesgstring,Work,235,726,yes
@@ -666,11 +666,11 @@ E1D96CF7,Sugar Baby G-String 6,undiesgstring,Going Out,235,726,yes
 E690063B,Sugar Baby G-String 7,undiesgstring,Swim,260,726,yes
 EB04F1EF,Club Dancer G-String 31,undiesgstring,Work,235,726,yes
 F2C21622,Swim G-String 11,undiesgstring,Swim,235,726,yes
-F4F97716,Nudist G-String 14,undiesgstring,Casual,235,726,yes
+F4F97716,Nudist G-String 14,undiesgstring,Casual,235,726,no: NSFW
 FC71A090,Sugar Baby G-String 9,undiesgstring,Swim,260,726,yes
 02E4BEC3,Glam G-String 1,undiesgstring,Casual,260,734,yes
 041CB7E0,Glam G-String 2,undiesgstring,Casual,260,734,yes
-096894DA,Nudist G-String 1,undiesgstring,Casual,260,734,yes
+096894DA,Nudist G-String 1,undiesgstring,Casual,260,734,no: NSFW
 0AB48D8E,Tourist G-String 1,undiesgstring,Casual,260,734,yes
 0B41714D,G-String 2,undiesgstring,Casual,235,734,yes
 0F001E65,Promo G-String 1,undiesgstring,Casual,260,734,yes
@@ -745,7 +745,7 @@ EF0BA1B4,Water Sports G-String 4,undiesgstring,Swim,235,734,yes
 6EECC733,Club Dancer G-String 15,undiesgstring,Work,235,738,yes
 73952026,Glam G-String 9,undiesgstring,Casual,260,738,yes
 7995443A,Swim G-String 3,undiesgstring,Swim,260,738,no: same as 13C28F77 Car Wash G-String 1
-7E2D74BD,Nudist G-String 7,undiesgstring,Casual,260,738,yes
+7E2D74BD,Nudist G-String 7,undiesgstring,Casual,260,738,no: NSFW
 88570134,Tourist G-String 15,undiesgstring,Casual,260,738,yes
 8A031FEA,Tourist G-String 16,undiesgstring,Swim,235,738,yes
 9CBC4975,Glam G-String 11,undiesgstring,Casual,260,738,yes
@@ -753,7 +753,7 @@ A0B63A2A,Club Dancer G-String 18,undiesgstring,Work,235,738,yes
 A0C44AFC,Swim G-String 6,undiesgstring,Swim,260,738,yes
 A686BA06,Glam G-String 12,undiesgstring,Swim,235,738,yes
 BCDACCA5,G-String 15,undiesgstring,Story,235,738,yes
-BDDF1605,Nudist G-String 10,undiesgstring,Casual,260,738,yes
+BDDF1605,Nudist G-String 10,undiesgstring,Casual,260,738,no: NSFW
 BF9B7BEB,Club Dancer G-String 24,undiesgstring,Work,235,738,yes
 C80E9473,Swim G-String 9,undiesgstring,Swim,260,738,yes
 CEA5AD51,G-String 16,undiesgstring,Story,235,738,yes
@@ -768,7 +768,7 @@ E170D2E7,G-String 22,undiesgstring,Story,235,738,yes
 EBB43DA9,Glam G-String 17,undiesgstring,Casual,260,738,yes
 EEE6A978,Club Dancer G-String 32,undiesgstring,Work,235,738,yes
 F1385D5E,Raver G-String 4,undiesgstring,Story,260,738,yes
-F2A9B9DF,Nudist G-String 13,undiesgstring,Casual,235,738,yes
+F2A9B9DF,Nudist G-String 13,undiesgstring,Casual,235,738,no: NSFW
 F3C17788,G-String 24,undiesgstring,Story,235,738,yes
 13B8AA5E,Streetwear Bikini Bottoms 1,undiesswimming,Casual,280,15,yes
 1426E8CF,Streetwear Bikini Bottoms 2,undiesswimming,Casual,280,15,yes
@@ -989,7 +989,7 @@ D4CD2399,Mud Park Bikini Bottoms 14,undiesswimming,Casual,220,644,yes
 D872DC9A,Swim Bikini Bottoms 48,undiesswimming,Casual,220,644,yes
 DAEFEF38,Beach Bikini Bottoms 59,undiesswimming,Swim,245,644,yes
 DBBE0C88,Glam Bikini Bottoms 3,undiesswimming,Swim,220,644,yes
-DCA65DE4,Nudist Bikini Bottoms,undiesswimming,Swim,220,644,yes
+DCA65DE4,Nudist Bikini Bottoms,undiesswimming,Swim,220,644,no: NSFW
 DE400605,Tourist Bikini Bottoms 133,undiesswimming,Swim,245,644,yes
 E035151D,Beach Bikini Bottoms 60,undiesswimming,Casual,220,644,yes
 E7A6CDF3,Bikini Bottoms 46,undiesswimming,Swim,245,644,yes

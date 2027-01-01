@@ -40,11 +40,25 @@ void shop_tabs_asked(ShopMenuKind kind);
 // The same for a list of tiles. False: the wardrobe's lists, read in the background while a shop's menu is open. About
 // 2 s after a purchase the game walks them (shared.cs func_85F83A).
 bool shop_list_asked(ShopMenuKind kind);
+// Whether a shop that asked for its lists holds its menu against the wardrobe's asks: while one of its tiles has the
+// focus, or while its menu can still be opening.
+bool shop_keeps_menu(bool tile_focused, uint64_t ms_since_shop_asked);
 // Whether a list of this type, once taken (above), says that the lead is no longer in a tattoo studio.
 bool ends_studio_visit(uint32_t type);
 
 // The focused tile, every tick (0 = none). `closed`: the script just took its focus key away, as when a menu closes.
 void shop_menu_focus(bool focused, bool closed);
+
+// Who asked for lists before a menu got its first focused tile. For the log: a store's changing room opened right after
+// one of its racks can pass for a rack (issue 1131), and the game's background walk through the wardrobe's lists looks
+// the same from a single ask.
+struct MenuOpening {
+    bool wardrobe;         // what the menu is taken for
+    int64_t shop_asked_ms; // how long ago, -1: never
+    int64_t wardrobe_asked_ms;
+    uint32_t wardrobe_asks; // since the menu before
+};
+MenuOpening take_menu_opening();
 
 bool menu_is_wardrobe(); // the menu that opens or is open is a wardrobe
 bool menu_takes_grid();  // the menu that opens is one of the mod's shops

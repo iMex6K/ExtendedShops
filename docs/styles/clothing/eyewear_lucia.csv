@@ -220,17 +220,17 @@ FFEA7B86,Tourist Cat Eye Shades 104,shadescateye,Casual,65,373,yes
 5A940883,Butterfly Shades 7,shadescateye,Work,65,467,yes
 5B23D9E3,Yacht Butterfly Shades 5,shadescateye,Casual,70,467,yes
 5F1AED09,Patriot Butterfly Shades,shadescateye,Casual,70,467,no: same as 0F731D08 Tourist Butterfly Shades 2
-653D9DFC,Nudist Butterfly Shades 1,shadescateye,Casual,70,467,yes
+653D9DFC,Nudist Butterfly Shades 1,shadescateye,Casual,70,467,no: NSFW
 695EC985,Butterfly Shades 9,shadescateye,Story,70,467,yes
 6986E033,Yacht Butterfly Shades 6,shadescateye,Casual,70,467,yes
 6CD927DE,Casual Butterfly Shades 3,shadescateye,Casual,70,467,yes
 6E0E7EE4,Yacht Butterfly Shades 7,shadescateye,Casual,70,467,yes
 70B04CAE,Tourist Butterfly Shades 8,shadescateye,Casual,75,467,yes
 7C43D71A,Yoga Butterfly Shades 1,shadescateye,Casual,70,467,yes
-7FFA43BE,Nudist Butterfly Shades 2,shadescateye,Casual,70,467,yes
+7FFA43BE,Nudist Butterfly Shades 2,shadescateye,Casual,70,467,no: NSFW
 843277D9,Andrea's Butterfly Shades,shadescateye,Story,70,467,yes
 8B4B832F,Yoga Butterfly Shades 2,shadescateye,Sport,70,467,yes
-91533166,Nudist Butterfly Shades 3,shadescateye,Casual,65,467,yes
+91533166,Nudist Butterfly Shades 3,shadescateye,Casual,65,467,no: NSFW
 938D40CB,Country Butterfly Shades 1,shadescateye,Casual,75,467,yes
 96245715,Butterfly Shades 10,shadescateye,Casual,70,467,yes
 9BE58687,Beach Butterfly Shades 11,shadescateye,Casual,70,467,yes
@@ -322,7 +322,7 @@ FC8BB906,Cat Eye Shades 39,shadescateye,Story,65,700,yes
 51F608E1,Water Sports Cat Eye Shades 3,shadescateye,Swim,65,788,yes
 5651FF8E,Beach Cat Eye Shades 7,shadescateye,Casual,65,788,yes
 59C81674,Guardia Cat Eye Shades,shadescateye,Street,65,788,yes
-5A4712A4,Nudist Cat Eye Shades,shadescateye,Casual,65,788,yes
+5A4712A4,Nudist Cat Eye Shades,shadescateye,Casual,65,788,no: NSFW
 5A5ACC3E,Tourist Cat Eye Shades 38,shadescateye,Casual,65,788,yes
 5B6066EF,Water Sports Cat Eye Shades 4,shadescateye,Swim,65,788,yes
 5EEC4DAF,Tourist Cat Eye Shades 40,shadescateye,Swim,65,788,yes
@@ -515,10 +515,10 @@ F551BC4A,Rectangle Shades 44,shadesrectangle,Casual,60,673,yes
 A063072C,Office Rectangle Shades 2,shadesrectangle,Casual,52,888,yes
 9DBE4E37,Guardia Round Shades 1,shadesround,Street,13,8,yes
 C6F5FB1D,Guardia Round Shades 2,shadesround,Street,13,8,yes
-3DEC8789,Nudist Round Shades 2,shadesround,Casual,24,290,yes
+3DEC8789,Nudist Round Shades 2,shadesround,Casual,24,290,no: NSFW
 3F0CEB5F,Bohemian Round Shades 1,shadesround,Casual,24,290,yes
-4B6D228A,Nudist Round Shades 3,shadesround,Casual,72,290,yes
-56AB43AA,Nudist Round Shades 5,shadesround,Casual,24,290,yes
+4B6D228A,Nudist Round Shades 3,shadesround,Casual,72,290,no: NSFW
+56AB43AA,Nudist Round Shades 5,shadesround,Casual,24,290,no: NSFW
 58946C76,Round Shades 13,shadesround,Story,24,290,yes
 59EEF356,Round Shades 14,shadesround,Casual,24,290,yes
 652C189E,Tourist Round Shades 12,shadesround,Story,24,290,yes
@@ -527,10 +527,10 @@ C6F5FB1D,Guardia Round Shades 2,shadesround,Street,13,8,yes
 7BB2A4C6,Round Shades 19,shadesround,Story,24,290,yes
 9360B489,Round Shades 22,shadesround,Casual,72,290,yes
 9954C500,Bohemian Round Shades 3,shadesround,Casual,24,290,yes
-EFCD04EA,Nudist Round Shades 9,shadesround,Casual,24,290,yes
+EFCD04EA,Nudist Round Shades 9,shadesround,Casual,24,290,no: NSFW
 F3F7D5C1,Round Shades 39,shadesround,Casual,24,290,yes
 FC5CB0AA,Bohemian Round Shades 6,shadesround,Casual,24,290,yes
-FF97F902,Nudist Round Shades 11,shadesround,Casual,24,290,yes
+FF97F902,Nudist Round Shades 11,shadesround,Casual,24,290,no: NSFW
 32BA9FF0,Tactical Goggles 2,shadesround,Story,21,391,yes
 A6E45AC6,Tactical Goggles 3,shadesround,Story,21,391,yes
 1E5C68D9,Hipster Round Shades 1,shadesround,Casual,589,457,yes
@@ -553,23 +553,23 @@ F4A81681,Tourist Round Shades 36,shadesround,Casual,24,457,yes
 A26457DD,Motocross Sports Goggles 12,shadesround,Casual,24,631,yes
 BE4E4E51,Motocross Sports Goggles 13,shadesround,Casual,21,631,yes
 0D0641EB,Round Shades 4,shadesround,Casual,285,657,yes
-0F07AF96,Nudist Round Shades 1,shadesround,Casual,330,657,yes
+0F07AF96,Nudist Round Shades 1,shadesround,Casual,330,657,no: NSFW
 1EC3E566,Round Shades 7,shadesround,Casual,465,657,yes
 243168D2,Beach Round Shades 1,shadesround,Casual,285,657,yes
 585D2B62,Tourist Round Shades 10,shadesround,Casual,21,657,yes
 63D17FEE,Raver Round Shades 1,shadesround,Going Out,465,657,yes
 6CA59FA1,Hippie Round Shades,shadesround,Casual,465,657,yes
 73336371,Raver Round Shades 2,shadesround,Going Out,465,657,yes
-8DEB1470,Nudist Round Shades 6,shadesround,Casual,330,657,yes
+8DEB1470,Nudist Round Shades 6,shadesround,Casual,330,657,no: NSFW
 944F2481,Tourist Round Shades 21,shadesround,Casual,21,657,yes
 97987C68,Tourist Round Shades 24,shadesround,Casual,21,657,yes
 AAF752F8,Beach Round Shades 2,shadesround,Casual,465,657,yes
-AD9BCE09,Nudist Round Shades 8,shadesround,Casual,285,657,yes
+AD9BCE09,Nudist Round Shades 8,shadesround,Casual,285,657,no: NSFW
 C0C0C4E1,Round Shades 29,shadesround,Casual,285,657,yes
 D3B24E50,Round Shades 35,shadesround,Story,465,657,yes
 E6E975A6,Round Shades 36,shadesround,Casual,589,657,yes
 EE9C5906,Tourist Round Shades 34,shadesround,Casual,21,657,yes
-F6A42EAE,Nudist Round Shades 10,shadesround,Casual,465,657,yes
+F6A42EAE,Nudist Round Shades 10,shadesround,Casual,465,657,no: NSFW
 FC90666B,Raver Round Shades 3,shadesround,Casual,465,657,yes
 11F6BBA5,Safety Goggles 1,shadesround,Story,12,862,yes
 BB94DAA2,Safety Goggles 3,shadesround,Story,12,862,no: same as 11F6BBA5 Safety Goggles 1
@@ -636,7 +636,7 @@ E971BA7A,Beach Shield Shades 6,shadessquare,Casual,17,282,yes
 1FA453AA,Swim Square Shades 3,shadessquare,Casual,510,283,yes
 2267EE3B,Tourist Square Shades 21,shadessquare,Casual,510,283,yes
 50641892,Tourist Square Shades 46,shadessquare,Casual,619,283,yes
-7F9DA3ED,Nudist Square Shades 4,shadessquare,Casual,619,283,yes
+7F9DA3ED,Nudist Square Shades 4,shadessquare,Casual,619,283,no: NSFW
 8FB953C1,Retiree Square Shades 11,shadessquare,Swim,619,283,yes
 90A35FCD,Beach Square Shades 32,shadessquare,Casual,619,283,yes
 AC222BDC,Country Club Square Shades 4,shadessquare,Casual,510,283,yes
@@ -1251,10 +1251,10 @@ EC41AB7F,Round Glasses 27,specsrectangle,Story,185,462,yes
 F170289B,Shop Round Glasses 8,specsrectangle,Casual,185,462,yes
 F8AEE41C,Shop Round Glasses 9,specsrectangle,Work,130,462,yes
 10B7A899,Streetwear Square Glasses 1,specsrectangle,Casual,290,568,yes
-11203E13,Nudist Square Glasses 1,specsrectangle,Casual,290,568,yes
+11203E13,Nudist Square Glasses 1,specsrectangle,Casual,290,568,no: NSFW
 3F7DCB90,Streetwear Square Glasses 2,specsrectangle,Casual,290,568,yes
 86648821,Streetwear Square Glasses 3,specsrectangle,Casual,290,568,yes
-9D3DE021,Nudist Square Glasses 2,specsrectangle,Casual,290,568,yes
+9D3DE021,Nudist Square Glasses 2,specsrectangle,Casual,290,568,no: NSFW
 A56EDE5D,Streetwear Square Glasses 4,specsrectangle,Casual,290,568,yes
 DE703727,Streetwear Square Glasses 5,specsrectangle,Casual,290,568,yes
 EAC31894,Nicole's Square Glasses,specsrectangle,Story,290,568,yes
@@ -1336,11 +1336,11 @@ D0415A27,Restaurant Rectangle Glasses 7,specsrectangle,Work,130,797,yes
 D31036AB,Tourist Rectangle Glasses 20,specsrectangle,Casual,130,797,yes
 DC140376,Rectangle Glasses 39,specsrectangle,Work,130,797,yes
 E85A2434,Rectangle Glasses 41,specsrectangle,Work,130,797,yes
-0263FBDD,Nudist Rectangle Glasses 1,specsrectangle,Casual,290,928,yes
+0263FBDD,Nudist Rectangle Glasses 1,specsrectangle,Casual,290,928,no: NSFW
 09514556,Casual Rectangle Glasses 1,specsrectangle,Casual,290,928,yes
 3B0D1341,Rectangle Glasses 9,specsrectangle,Casual,290,928,yes
-69C1C3FA,Nudist Rectangle Glasses 2,specsrectangle,Casual,290,928,yes
-72DD8D03,Nudist Rectangle Glasses 3,specsrectangle,Casual,290,928,yes
+69C1C3FA,Nudist Rectangle Glasses 2,specsrectangle,Casual,290,928,no: NSFW
+72DD8D03,Nudist Rectangle Glasses 3,specsrectangle,Casual,290,928,no: NSFW
 7BCFB378,Beach Rectangle Glasses 1,specsrectangle,Casual,290,928,yes
 7FF1E56F,Retiree Rectangle Glasses 8,specsrectangle,Casual,290,928,yes
 814A12E5,Retiree Rectangle Glasses 9,specsrectangle,Casual,290,928,yes
@@ -1350,7 +1350,7 @@ AA907118,Retiree Rectangle Glasses 12,specsrectangle,Casual,290,928,yes
 ACE5FC44,Shop Rectangle Glasses 7,specsrectangle,Work,290,928,yes
 B6D6CB3C,Beach Rectangle Glasses 2,specsrectangle,Casual,290,928,yes
 C47DE648,Nasty Dimez' Rectangle Glasses 2,specsrectangle,Story,290,928,yes
-CD5C7744,Nudist Rectangle Glasses 4,specsrectangle,Casual,290,928,yes
+CD5C7744,Nudist Rectangle Glasses 4,specsrectangle,Casual,290,928,no: NSFW
 D27BAA2E,Country Rectangle Glasses 2,specsrectangle,Casual,290,928,yes
 841E7FAB,Square Glasses 18,specsrectangle,Story,130,957,yes
 A54905BC,Country Square Glasses 2,specsrectangle,Casual,130,957,yes

@@ -65,9 +65,10 @@ def names():
     return found
 
 
-def why_not_offered(costumes, no_models, copies, name_of):
+def why_not_offered(costumes, nsfw, no_models, copies, name_of):
     """kit -> the reason the racks leave it out"""
     reasons = {kit: "no: a costume" for kit in costumes}
+    reasons.update({kit: "no: NSFW" for kit in nsfw})
     for kit, original in copies:
         reasons[kit] = f"no: same as {original:08X} {name_of.get(original, '')}".rstrip() if original else \
             "no: same as an item of the game, or draws nothing by itself"
@@ -93,6 +94,7 @@ def main():
     assert len(garments) == len(shelf_of) == len(price_of), (len(garments), len(shelf_of), len(price_of))
     group_of = {kit: (group, look) for kit, group, look in rows("garment_groups.hpp", "kGarmentGroupOf")}
     left_out = why_not_offered(hashes("costume_garments.hpp", "kCostumeGarments"),
+                               hashes("nsfw_items.hpp", "kNsfwItems"),
                                hashes("../shop/npc_garments.cpp", "kGarmentsWithoutModels"), rows("garment_copies.hpp", "kGarmentCopies"), name_of)
 
     lists, offered, models = defaultdict(list), Counter(), defaultdict(set)

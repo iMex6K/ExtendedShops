@@ -209,7 +209,10 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   `D1F7F979`) in the background to sort what is owned (shared.cs func_85F63A, timer 2000 ms, func_85F83A). So a
   `GET_ITEM_SET_ENTRIES` for a wardrobe type does not mean that the wardrobe opens: up to 1.2.2-dev.4278 it turned a
   store opened again into one row and stopped the colour keys. A shop that asked keeps the menu until it closes; the
-  script removes the focus key `CC31EF4A` then (func_0FF3C8).
+  script removes the focus key `CC31EF4A` then (func_0FF3C8). A store reads its racks' lists without a menu too, as the
+  player walks in and after a purchase: its menu has to open within 1 s of the last ask (racks: 47 and 62 ms), else the
+  changing room opened 7.9 s later passed for a rack (issue 1131, 2027-01-01; the limit was 10 s). The colour line of a garment
+  is an empty text while the wardrobe asks (`item_texts_show_colour_lines`).
 - The panel beside the preview, counted from its name label: colour line +0x10 or +0x24, price +0x34 (before a discount
   +0x38, 0 when the same), price shown +0x30, status text +0x68 / shown +0x50, tick +0x58 / shown +0x60 (shared.cs
   func_2D1DD2, func_2D238A, func_2D2883, func_2D21BE). A grid tile, from its name label: `90E38586` at -4, `4CE02008` at
@@ -466,6 +469,13 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   first asked for: after the update to this version a fresh game start is needed. Seen
   in the game with dev.4314 (2026-12-24): Jason's outfits were whole after three restarts, one deleted and one saved
   over stayed as the player left them, also with `npc_clothing=0` in between.
+- The mod More Saved Outfits (`saved_outfits.asi`, MIT, read from its source 1.2.0) gives each lead up to 21 more saved
+  outfits. It puts their names (`5AFE....`) into the game's list of outfit slots (`+0x78ABA60`: address of the entries,
+  then the count; 8 bytes per entry, the name first), so the game stores and saves them as its own ten. Up to 1.3.5 they
+  counted as outfits of the game's own here and nothing put their NPC clothing back after a load (issue 1110).
+  `saved_outfit_slots` takes the added ones from that list, never asking for one the game does not know. 62 outfits do
+  not fit into one blob: `ExtendedShops.outfits2` and `outfits3` hold the rest, only in saves that need them. Not tried in
+  the game yet.
 - Where a lost top, pair of trousers or shoes leaves an outfit bare, the game may put clothing of its own in before the
   mod can look. Lucia's outfit in slot `E251A9C6`, which she wore, came back from the save with the game's top `62D2E13B`
   in place of the NPC top `0C02D6AB`; dev.4314 took that for another outfit and the piece was lost for good. Such a

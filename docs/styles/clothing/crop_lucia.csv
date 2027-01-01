@@ -11,12 +11,12 @@ C46C20BC,Nightlife Bustier 3,bodicebustier,Story,80,472,yes
 D11490E1,Bustier 10,bodicebustier,Story,80,472,yes
 E761BD7B,Bustier 12,bodicebustier,Story,80,472,yes
 F6D15C5A,Bustier 14,bodicebustier,Story,80,472,yes
-26489369,Nudist Bustier 1,bodicebustier,Story,225,798,yes
+26489369,Nudist Bustier 1,bodicebustier,Story,225,798,no: NSFW
 380896C2,Farmhand Bustier,bodicebustier,Story,310,798,yes
-5BA79760,Nudist Bustier 2,bodicebustier,Casual,225,798,yes
+5BA79760,Nudist Bustier 2,bodicebustier,Casual,225,798,no: NSFW
 80E4AC79,Nudist Bustier 3,bodicebustier,Story,80,798,no: same as 26489369 Nudist Bustier 1
 96245E36,Mona Lisa's Bustier 2,bodicebustier,Story,225,798,yes
-F00D49E6,Nudist Bustier 4,bodicebustier,Casual,225,798,yes
+F00D49E6,Nudist Bustier 4,bodicebustier,Casual,225,798,no: NSFW
 F7C8BCAE,Raina's Bustier,bodicebustier,Story,225,798,"no: same as an item of the game, or draws nothing by itself"
 0A1AA4F6,Isabella's Bustier 1,bodicebustier,Story,80,938,yes
 3CE2DDD4,Bustier 4,bodicebustier,Story,80,938,yes
@@ -441,17 +441,17 @@ DDDB82C5,Hiking Cropped Tank 4,tanktopcropped,Casual,26,59,yes
 E8A0B7DC,Cropped Tank 54,tanktopcropped,Casual,29,59,yes
 F6DC59E8,Hip-Hop Cropped Tank 19,tanktopcropped,Casual,30,59,yes
 FF2C3499,Hip-Hop Cropped Tank 20,tanktopcropped,Casual,30,59,yes
-155208AB,Nudist Cropped Tank 3,tanktopcropped,Casual,145,69,yes
-19FBA636,Nudist Cropped Tank 4,tanktopcropped,Casual,145,69,yes
+155208AB,Nudist Cropped Tank 3,tanktopcropped,Casual,145,69,no: NSFW
+19FBA636,Nudist Cropped Tank 4,tanktopcropped,Casual,145,69,no: NSFW
 27170820,Tennis Cropped Tank 1,tanktopcropped,Casual,145,69,yes
-2E0A8B9B,Nudist Cropped Tank 5,tanktopcropped,Casual,145,69,yes
+2E0A8B9B,Nudist Cropped Tank 5,tanktopcropped,Casual,145,69,no: NSFW
 2F978137,Nudist Cropped Tank 6,tanktopcropped,Casual,145,69,no: same as BE652BF7 Nudist Cropped Tank 9
 423533F0,Streetwear Cropped Tank 4,tanktopcropped,Casual,17,69,yes
 42E56E5D,Parlour Cropped Tank 2,tanktopcropped,Work,17,69,yes
 56B05AE4,Tennis Cropped Tank 2,tanktopcropped,Sport,145,69,yes
 844CE2BF,Raina's Cropped Tank,tanktopcropped,Story,145,69,"no: same as an item of the game, or draws nothing by itself"
 96518C6E,Tennis Cropped Tank 3,tanktopcropped,Casual,145,69,yes
-BE652BF7,Nudist Cropped Tank 9,tanktopcropped,Casual,145,69,yes
+BE652BF7,Nudist Cropped Tank 9,tanktopcropped,Casual,145,69,no: NSFW
 D2365247,Cropped Tank 46,tanktopcropped,Casual,145,69,yes
 F918B45E,Casual Cropped Tank 20,tanktopcropped,Story,145,69,yes
 1D9C5163,Hipster Cropped Tank 1,tanktopcropped,Casual,32,73,yes
@@ -514,9 +514,9 @@ E909BBB5,Tourist Cropped Tank 50,tanktopcropped,Going Out,289,170,yes
 076C48A6,Street Cropped Tank 1,tanktopcropped,Casual,30,316,yes
 07A60364,Cropped Tank 1,tanktopcropped,Casual,29,316,yes
 07F8B85E,Country Cropped Tank 1,tanktopcropped,Casual,29,316,yes
-0AEC4BF5,Nudist Cropped Tank 1,tanktopcropped,Casual,289,316,yes
+0AEC4BF5,Nudist Cropped Tank 1,tanktopcropped,Casual,289,316,no: NSFW
 0D1C2AAF,Country Cropped Tank 2,tanktopcropped,Casual,32,316,yes
-0D52F231,Nudist Cropped Tank 2,tanktopcropped,Casual,30,316,yes
+0D52F231,Nudist Cropped Tank 2,tanktopcropped,Casual,30,316,no: NSFW
 19D8A7C9,Cropped Tank 3,tanktopcropped,Story,30,316,yes
 2F2CED94,Casual Cropped Tank 4,tanktopcropped,Casual,30,316,yes
 34F0791F,Bar Cropped Tank 2,tanktopcropped,Work,13,316,yes
@@ -535,7 +535,7 @@ E909BBB5,Tourist Cropped Tank 50,tanktopcropped,Going Out,289,170,yes
 7B7EB1EB,Country Cropped Tank 5,tanktopcropped,Casual,30,316,yes
 8195E647,Trailer Park Cropped Tank 2,tanktopcropped,Casual,13,316,yes
 87AC80B6,Street Cropped Tank 13,tanktopcropped,Casual,14,316,yes
-8824CE5A,Nudist Cropped Tank 7,tanktopcropped,Casual,30,316,yes
+8824CE5A,Nudist Cropped Tank 7,tanktopcropped,Casual,30,316,no: NSFW
 89222A30,Country Cropped Tank 7,tanktopcropped,Casual,30,316,yes
 91AE2667,Street Cropped Tank 15,tanktopcropped,Casual,13,316,yes
 93C220FC,Street Cropped Tank 16,tanktopcropped,Casual,15,316,yes

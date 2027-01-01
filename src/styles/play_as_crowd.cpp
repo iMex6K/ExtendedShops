@@ -11,6 +11,8 @@
 #include <cstdio>
 #include <iterator>
 
+#include "generated/play_as_persons.hpp"
+
 namespace extshops {
 
 namespace {
@@ -117,6 +119,80 @@ std::string crowd_letters(CrowdGroup group, bool female)
         }
     std::sort(letters.begin(), letters.end());
     return letters;
+}
+
+namespace {
+
+const CrowdOutfits* outfits_of(uint64_t model)
+{
+    const auto it = std::lower_bound(std::begin(kCrowdOutfits), std::end(kCrowdOutfits), model,
+                                     [](const CrowdOutfits& entry, uint64_t wanted) { return entry.model < wanted; });
+    return it != std::end(kCrowdOutfits) && it->model == model ? it : nullptr;
+}
+
+// {0, 0} when the table has no person there
+CrowdOutfitPerson person_in_outfit(uint64_t model, int outfit)
+{
+    const CrowdOutfits* const entry = outfits_of(model);
+    if (!entry || outfit < 0 || static_cast<uint32_t>(outfit) >= entry->count)
+        return {0, 0};
+    return kCrowdOutfitPeople[entry->first + static_cast<uint32_t>(outfit)];
+}
+
+} // namespace
+
+std::string CrowdPerson::number() const
+{
+    return several_bodies ? std::to_string(face) + "-" + std::to_string(body) : std::to_string(face);
+}
+
+std::vector<CrowdPerson> crowd_people(uint64_t model)
+{
+    std::vector<CrowdPerson> people;
+    const CrowdOutfits* const entry = outfits_of(model);
+    for (uint32_t i = 0; entry && i < entry->count; ++i) {
+        const CrowdOutfitPerson who = kCrowdOutfitPeople[entry->first + i];
+        if (who.face && std::none_of(people.begin(), people.end(),
+                                     [&](const CrowdPerson& p) { return p.face == who.face && p.body == who.body; }))
+            people.push_back({static_cast<int>(i), who.face, who.body});
+    }
+    std::sort(people.begin(), people.end(), [](const CrowdPerson& a, const CrowdPerson& b) {
+        return a.face != b.face ? a.face < b.face : a.body < b.body;
+    });
+    for (size_t i = 0; i < people.size(); ++i)
+        people[i].several_bodies = (i && people[i - 1].face == people[i].face) ||
+                                   (i + 1 < people.size() && people[i + 1].face == people[i].face);
+    return people;
+}
+
+size_t crowd_outfit_count(uint64_t model)
+{
+    const CrowdOutfits* const entry = outfits_of(model);
+    return entry ? entry->count : 0;
+}
+
+bool is_same_crowd_person(uint64_t model, int outfit, int other_outfit)
+{
+    const CrowdOutfitPerson a = person_in_outfit(model, outfit), b = person_in_outfit(model, other_outfit);
+    return a.face && a.face == b.face && a.body == b.body;
+}
+
+std::string crowd_person_name(uint64_t model, int outfit)
+{
+    const CrowdModel* const c = crowd_model(model);
+    std::string name = c ? c->label : "";
+    for (const CrowdPerson& p : crowd_people(model))
+        if (is_same_crowd_person(model, p.outfit, outfit))
+            name += " #" + p.number();
+    return name;
+}
+
+int random_crowd_outfit(uint64_t model, int not_outfit, uint32_t random)
+{
+    std::vector<CrowdPerson> people = crowd_people(model);
+    if (people.size() > 1)
+        std::erase_if(people, [&](const CrowdPerson& p) { return is_same_crowd_person(model, p.outfit, not_outfit); });
+    return people.empty() ? -1 : people[random % people.size()].outfit;
 }
 
 } // namespace extshops

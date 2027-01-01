@@ -63,6 +63,9 @@ bool outfit_still_waits(const OutfitEntries& record, const OutfitEntries& waitin
 
 // As text for the save. What does not fit into `most` bytes is left out, `left_out` tells how many outfits.
 std::string outfits_text(const SavedOutfits& outfits, size_t most, size_t* left_out = nullptr);
+// The same over `parts` texts of at most `most` bytes each: an outfit goes into the first one with room for it.
+std::vector<std::string> outfits_texts(const SavedOutfits& outfits, size_t most, size_t parts,
+                                       size_t* left_out = nullptr);
 bool outfits_from(const std::string& text, SavedOutfits& outfits); // false: a text of another form
 
 } // namespace extshops

@@ -43,8 +43,18 @@ void detour_outfit_elements(NativeCallContext* c);
 // The slots func_76BB79 checks; every other stored outfit it takes as it is.
 constexpr uint32_t kSavedOutfitSlots[] = {0x563E915A, 0x6D89BEDC, 0x880274E1, 0x9C0B9D3B, 0x9DC7A0B3,
                                           0xB8A05664, 0xCA6379EA, 0xE251A9C6, 0xFD375F91, 0xFEFD631D};
-// Whether `slot` is one of the places the wardrobe keeps the player's saved outfits in.
+// The mod "More Saved Outfits" gives each lead up to 21 more of them under these names (issue 1110, docs/notes/shops.md).
+constexpr uint32_t kAddedOutfitSlots[] = {0x5AFE03AA, 0x5AFE2B72, 0x5AFE2DBE, 0x5AFE51C3, 0x5AFE5245, 0x5AFE5430,
+                                          0x5AFE590D, 0x5AFE5AEC, 0x5AFE649E, 0x5AFE76D8, 0x5AFE8CF1, 0x5AFEB981,
+                                          0x5AFEBF1A, 0x5AFEBFC1, 0x5AFED047, 0x5AFED0B2, 0x5AFEE63F, 0x5AFEE6B6,
+                                          0x5AFEED55, 0x5AFEF65A, 0x5AFEFCCB};
+// Whether `slot` is one of the places the wardrobe keeps the player's saved outfits in, the added ones too.
 bool is_saved_outfit_slot(uint32_t slot);
+// The added ones in the game's list of outfit slots (`count` entries of 8 bytes, the name first). None when one of the
+// game's own ten is not in it: that is no such list.
+std::vector<uint32_t> added_outfit_slots_in(const uint8_t* entries, size_t count);
+// The game's ten and those added ones the game knows now: only these can be asked for their outfit.
+std::vector<uint32_t> saved_outfit_slots();
 // Where the game keeps the clothes the player picked, and the place it uses while they are saved as an outfit.
 constexpr uint32_t kPickedClothesOutfit = 0x9D26590D, kOutfitBeingSaved = 0x765D2DBE;
 // What the leads wear at home and in bed (func_36335C), another one for each chapter.
