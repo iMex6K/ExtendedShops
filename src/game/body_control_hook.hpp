@@ -16,10 +16,11 @@
 
 namespace extshops {
 
-// Where the game's code is. The hook goes in only once a lead is drawn as a character, so whoever does not use Play as
+// Where the game's code is. The hook goes in only once a lead plays as a character, so whoever does not use Play as
 // keeps the game's own setter (2026-12-24). Optional: without it the values are written again after the look.
 void set_body_control_hook_base(uintptr_t image_base, std::string& details);
-// Script thread. The body at `place` (KeptBodyControls) keeps these controls; nullptr: none.
+// Script thread. The body at `place` (KeptBodyControls) keeps these controls, none: it is only
+// watched for its lead's stage. nullptr: no body.
 void keep_body_controls_of(size_t place, const void* body, const std::vector<BodyControl>& controls);
 // Script thread. The body stage of the lead itself, as the looks that went on the body at `place` held it
 // (game/body_stage.hpp); empty: none went on since the body is kept.

@@ -37,16 +37,17 @@ class KeptBodyControls {
 public:
     static constexpr size_t kPlaces = 3; // the player, the shop's ped, the other lead standing by
 
-    // The body at `place` keeps `controls`; no body: nothing is kept there.
+    // The body at `place` keeps `controls`; none: it is only watched for its lead's stage (behind the loading screen).
+    // No body: nothing is kept there.
     void keep(size_t place, const void* body, const std::vector<BodyControl>& controls)
     {
         Kept& k = kept_[place];
         if (!body && !k.body.load(std::memory_order_acquire))
             return;
         const std::lock_guard lock(mutex_);
-        if (k.body.load(std::memory_order_acquire) != (controls.empty() ? nullptr : body))
+        if (k.body.load(std::memory_order_acquire) != body)
             k.stage.clear(); // another body, maybe another lead's
-        k.body.store(controls.empty() ? nullptr : body, std::memory_order_release);
+        k.body.store(body, std::memory_order_release);
         if (body && !same(k.controls, controls))
             k.controls = controls;
     }

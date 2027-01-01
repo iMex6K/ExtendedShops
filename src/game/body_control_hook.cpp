@@ -146,7 +146,7 @@ void keep_body_controls_of(size_t place, const void* body, const std::vector<Bod
 {
     // Once, and it stays until the unload: another mod may have put its own hook on the setter meanwhile.
     static bool hooked = false;
-    if (body && !controls.empty() && g_base && !std::exchange(hooked, true))
+    if (body && g_base && !std::exchange(hooked, true))
         hook_body_controls();
     g_kept.keep(place, body, controls);
 }

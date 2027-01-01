@@ -5505,6 +5505,13 @@ void a_played_body_follows_the_leads_stage()
     CHECK(kept.stage_at(0, &body).size() == 1 && kept.stage_at(0, &body)[0].value == 0.9f);
     kept.keep(0, &body, now); // the same body at another shape
     CHECK(kept.stage_at(0, &body).size() == 1);
+    // behind the loading screen: the lead's values are noted and written as they are
+    kept.keep(0, &body, {});
+    CHECK(kept.value_for(&body, kStage, 0.7f) == 0.7f);
+    kept.note_stage(&body, kStage, 0.7f);
+    CHECK(kept.stage_at(0, &body).size() == 1 && kept.stage_at(0, &body)[0].value == 0.7f);
+    kept.keep(0, &body, heavy); // the picture opened: what was noted is still there
+    CHECK(kept.stage_at(0, &body).size() == 1);
     // a character switch: the next lead is asked for while the one before is still kept there
     CHECK(kept.stage_at(0, &next).empty() && kept.stage_at(0, nullptr).empty());
     kept.keep(0, &next, heavy);

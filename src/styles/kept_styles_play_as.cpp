@@ -1881,25 +1881,6 @@ void correct_companion_stance(const vise::Host& host)
     write_size(g_companion, p->size, *p);
 }
 
-// The lead's stage of fitness and weight as its ped has it, empty: the ped has the character's shape, not its own.
-std::vector<BodyControl> stage_of_ped(EntityHandle ped, const Played& p)
-{
-    std::vector<BodyControl> now;
-    if (!ped_body_controls(ped, now))
-        return {};
-    now = stage_of(now);
-    const bool written_by_mod = same_stage(now, shape_now(p)) || same_stage(now, p.controls);
-    return written_by_mod ? std::vector<BodyControl>{} : now;
-}
-
-// A ped seen for the first time (a load, a character switch): the game made it with the lead's own stage, and the hook
-// was not there to see it set.
-bool is_new_ped_of(uint32_t model, EntityHandle ped)
-{
-    static EntityHandle last[2];
-    return !(std::exchange(last[is_lucia_model(model) ? 0 : 1], ped) == ped);
-}
-
 // At a character switch the ped can be the next lead's already while `model` is still the one before.
 bool is_ped_of_lead(const vise::Host& host, size_t place, EntityHandle ped, uint32_t model)
 {
@@ -1927,7 +1908,9 @@ void take_leads_stage(EntityHandle ped, uint32_t model, Played& p, const std::ve
 }
 
 // The lead got fitter, heavier or slimmer while it plays as somebody (issue 1136): the way back leads to the lead's own
-// body of today, and with `play_as_fitness` the character's body follows.
+// body of today, and with `play_as_fitness` the character's body follows. Only what the game's looks set counts, never
+// the ped itself: read in the middle of a dressing it has the lead's values and some of the character's, and that
+// mixture was kept as the lead's own (2027-01-01).
 void follow_leads_stage(const vise::Host& host, size_t place, EntityHandle ped, uint32_t model)
 {
     static std::vector<BodyControl> last_set[KeptBodyControls::kPlaces];
@@ -1935,8 +1918,6 @@ void follow_leads_stage(const vise::Host& host, size_t place, EntityHandle ped, 
     if (!p || p->leaving || !g_options.play_as_body || !look_of(model).drawn ||
         !is_ped_of_lead(host, place, ped, model))
         return;
-    if (is_new_ped_of(model, ped))
-        take_leads_stage(ped, model, *p, stage_of_ped(ped, *p));
     // a look sets them one after the other: they count once a tick finds them as the one before did
     const std::vector<BodyControl> stage = leads_stage_at(place, ped_body_of_controls(ped));
     const std::vector<BodyControl> before = std::exchange(last_set[place], stage);
@@ -1949,18 +1930,18 @@ void follow_leads_stage(const vise::Host& host, size_t place, EntityHandle ped, 
 void name_kept_bodies(const vise::Host& host, uint32_t model, bool loading)
 {
     const EntityHandle player = current_player_ped(), shop = shown_shop_ped();
+    // Behind the loading screen the player's body is only watched: the looks that go on there hold the lead's stage.
     const auto keep = [&](size_t place, EntityHandle ped, uint32_t lead, const Played* p) {
-        const bool drawn = !loading && ped.valid() && p && !p->leaving && g_options.play_as_body;
+        const bool plays = ped.valid() && p && !p->leaving && g_options.play_as_body;
+        const bool drawn = plays && !loading;
         if (drawn && place != 1)
             has_their_shape(lead) = true;
-        keep_body_controls_of(place, drawn ? ped_body_of_controls(ped) : nullptr,
+        keep_body_controls_of(place, drawn || (plays && place == 0) ? ped_body_of_controls(ped) : nullptr,
                               drawn ? shape_now(*p) : std::vector<BodyControl>{});
     };
-    if (!loading) {
-        follow_leads_stage(host, 0, player, model);
-        if (g_companion_model && !(g_companion == player))
-            follow_leads_stage(host, 2, g_companion, g_companion_model);
-    }
+    follow_leads_stage(host, 0, player, model);
+    if (!loading && g_companion_model && !(g_companion == player))
+        follow_leads_stage(host, 2, g_companion, g_companion_model);
     const Played* mine = look_of(model).drawn ? played(model) : nullptr;
     keep(0, player, model, mine);
     // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
@@ -1997,16 +1978,14 @@ void keep_body_behind_loading_screen(EntityHandle ped, uint32_t model)
 {
     static uint64_t checked_at = 0;
     const uint64_t now = GetTickCount64();
-    Played* p = played(model);
+    const Played* p = played(model);
     if (now - checked_at < 500 || !p || p->leaving || !g_options.play_as_body || !look_of(model).drawn ||
         look_of(model).aliases_changed || p->controls.empty())
         return;
     checked_at = now;
     const GameCallMark mark("styles", "play as: body behind the loading screen");
-    if (controls_set_back(ped, *p)) {
-        take_leads_stage(ped, model, *p, stage_of_ped(ped, *p));
+    if (controls_set_back(ped, *p))
         write_body_quietly(ped, *p);
-    }
 }
 
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)

@@ -323,7 +323,7 @@ before that build.
   A person Play as was used for before counts as another mod's look too when `dress_after_look_swap` saw the head come
   while the game ran (`is_look_of_another_mod`). At a load nothing tells the two apart: such a look is then taken for a
   leftover until the other mod puts it on again.
-- Skin of a character without its shape (issue 1136, 2027-01-01, not tried in the game yet): the colour of torso, arms
+- Skin of a character without its shape (issue 1136, 2027-01-01): the colour of torso, arms
   and legs is in the torso and leg kits, the shape of `fr1` and `mr1` people only in the body controls. So with
   `play_as_body=0` those two kits are drawn while the lead keeps its own controls and height (`draws_their_body`). On
   the big and XXL bodies the mesh itself is the shape: there the kits stay off and only the face changes.
@@ -338,8 +338,11 @@ before that build.
   have one value from 0.2 to 1 in `083E8443`, `2267FEEB`, `33C4E1EA`, `F8CA1901` and seven more, fit ones in
   `0978BF99`, `525A6395`, `B65F7951`, `EFC858C0`, thin ones in `5A7029E5`, `9FFEC641`, `E79422CF`. So with
   `play_as_fitness=1` a character gets the lead's values as they are; with 0 (default) it keeps its own. Big and XXL
-  meshes are heavy where the controls stand at 0 and have few of them: left as they are. Not tried in the game yet: whether the other stages move more controls (a line of the
-  model probe with another kit of the category tells), and how big and XXL bodies look with it. VISE's own menu (MIT,
+  meshes are heavy where the controls stand at 0 and have few of them: left as they are. The lead's own values come only
+  from what the game's looks set (the setter's hook, by body, watched behind the loading screen too), never from the
+  ped: a second after a load it has the lead's and some of the character's values at once, and that mixture was kept as
+  the lead's own; at a character switch the other lead's values were (dev.4491, 2027-01-01). Not known: whether the
+  other stages move more controls (a line of the model probe with another kit of the category tells). VISE's own menu (MIT,
   1.2.2) shows and sets a lead's muscle and weight ranks (0 to 100, tiers at 40, 60, 80, 90 and 100) in the story
   scripts' physique record; its text says the body follows after a save and a load. That is the quick way to another
   stage in a test. Given up on 2027-01-01: writing the
