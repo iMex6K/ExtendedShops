@@ -21,6 +21,7 @@
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
 #include "game/text.hpp"
+#include "ui/message_kinds.hpp"
 #include "ui/overlay_toast.hpp"
 
 #include <windows.h>
@@ -213,7 +214,9 @@ void take_run_lines(DWORD code)
         const auto pieces = std::count_if(added.begin(), added.end(), [](const std::string& line) {
             return line.find(".strands") == std::string::npos; // hair shapes are no clothes
         });
-        if (pieces)
+        if (!message_kind_shown(MessageKind::Fitting))
+            overlay_busy_clear(kProgressKey); // switched off while the run was going
+        else if (pieces)
             overlay_show(tr("Clothes fitted for {name}", {{"name", g_run.name}}),
                          pieces == 1 ? tr("1 piece") : tr("{count} pieces", {{"count", std::to_string(pieces)}}), 6.0f,
                          kProgressKey, OverlayTone::Done);
@@ -478,7 +481,8 @@ bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const
     g_run.kits = std::move(fits);
     g_run.name = name;
     copies_log("fitting " + std::to_string(wanted.size()) + " garment models to the " + body_word(body) + " body");
-    overlay_busy(kProgressKey, tr("Fitting clothes for {name}", {{"name", name}}), tr("You can keep playing"));
+    if (message_kind_shown(MessageKind::Fitting))
+        overlay_busy(kProgressKey, tr("Fitting clothes for {name}", {{"name", name}}), tr("You can keep playing"));
     return true;
 }
 

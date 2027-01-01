@@ -680,7 +680,8 @@ void say_mod_is_loaded(const extshops::RuleSettings& s, double dt)
         static const bool marked = SetEnvironmentVariableW(L"EXTENDEDSHOPS_GREETED", L"1") != 0; // a hot reload knows
         (void)marked;
     }
-    const bool wanted = s.enabled && s.start_message && !first_start;
+    const bool wanted =
+        s.enabled && extshops::message_kind_shown(extshops::MessageKind::Start) && s.start_message && !first_start;
     if (!wanted)
         extshops::overlay_hold(false); // no start message: nothing waits for it
     else
@@ -690,7 +691,8 @@ void say_mod_is_loaded(const extshops::RuleSettings& s, double dt)
 // Once per game session: every NPC style is loaded. Not before the start message has had its time.
 void say_all_npc_styles_loaded(const extshops::RuleSettings& s, bool npc_styles, double dt)
 {
-    if (s.enabled && s.ready_message && npc_styles && s.npc_outfits && s.preload_npc_outfits) {
+    if (s.enabled && s.ready_message && extshops::message_kind_shown(extshops::MessageKind::Start) && npc_styles &&
+        s.npc_outfits && s.preload_npc_outfits) {
         static bool done = GetEnvironmentVariableW(L"EXTENDEDSHOPS_READY_SHOWN", nullptr, 0) != 0;
         static double since = 0.0, in_game = 0.0;
         since += dt;
@@ -1245,6 +1247,8 @@ void configure_notices(const extshops::RuleSettings& s)
         WritePrivateProfileStringW(L"ExtendedShops", L"notifications", L"2", g_ini.c_str());
     const int level = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str()));
     extshops::notify_configure(s.enabled ? level : 0, g_start_title, &log_ui);
+    g_notify_level = std::clamp(level, 0, 2);
+    configure_message_kinds(s);
     // Inside shop menus the game shows no message cards: the mod's own small window instead (overlay_toast.cpp).
     // shop_notices: 1 own window (default), 0 the game's hint box. notice_corner: 0 top right, 1 top left,
     // 2 bottom right, 3 bottom left.
@@ -1262,8 +1266,6 @@ void configure_own_menu()
 {
     g_setup_done = GetPrivateProfileIntW(L"ExtendedShops", L"setup_done", 0, g_ini.c_str()) == 1;
     g_vise_pages = GetPrivateProfileIntW(L"Developer", L"vise_menu_pages", 0, g_ini.c_str()) != 0;
-    g_notify_level =
-        std::clamp(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str())), 0, 2);
     g_notice_corner =
         std::clamp(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())), 0, 3);
     g_check_updates = GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0;

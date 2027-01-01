@@ -1032,6 +1032,30 @@ msgid "Problems and actions"
 msgstr "Problèmes et actions"
 
 #: src/plugin/plugin_menu.cpp
+msgid "Message at game start"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "\"Version ... loaded\" a few seconds after the game has loaded."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages about fitting"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Progress and end of fitting styles and clothes in the background. Errors are always shown."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages of Play as"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Who you play as now, and new characters you met. Errors are always shown."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
 msgid "Top right"
 msgstr "En haut à droite"
 

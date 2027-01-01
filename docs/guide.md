@@ -1050,8 +1050,10 @@ means off. Changes to the file apply from the next game start.
 | `shop_grid` | 3 | The tiles of barbers, tattoo studios, nail salons and clothing stores: `3` a grid of 3 x 3 that scrolls down, `0` one row like in the game; the wardrobe and every other shop always use one row. Requires a game restart (Shops > Shop tiles) |
 | `game_tabs_first` | 0 | 1: the mod's tabs come after all of the game's tabs. 0: they start in second place. Requires a game restart (Shops > Game's tabs first) |
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
-| `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens) |
+| `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens; Settings > Message at game start) |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
+| `fitting_messages` | 1 | Messages about NPC styles and clothes being fitted in the background. Errors are always shown (Settings > Messages about fitting) |
+| `play_as_messages` | 1 | Messages about who you play as now and new characters you met. Errors are always shown (Settings > Messages of Play as) |
 | `debug_log` | 0 | 1: every part of the mod writes its own log, for a bug report. 0: only the start, warnings, errors, updates and the install check (Help > Debug logs) |
 | `developer` | 0 | For development: extra log lines and a menu action that writes data for the generators in `tools/` |
 | `groups` | all | Kinds of styles the mod adds to the shops: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
@@ -1068,7 +1070,7 @@ means off. Changes to the file apply from the next game start.
 | `colour_back_key` | 0 | A key of your own for the color or variant before, numbered as `colour_key`. 0: only the color key together with Shift, which always works |
 | `colour_back_pad` | r3 | The controller button you hold while pressing the color key to go back: `r3` or `l3` |
 | `menu_pad` | right | The controller button that opens the mod menu while `[Random] pad_hold` (R3) is held: `right`, `left`, `up`, `y`, `x` or `none` |
-| `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions. The message that fitted styles are off is always shown in a window with an OK button |
+| `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions. The message at game start and those about fitting and Play as only show with 2. Answers to something you choose in the mod menu always show. The message that fitted styles are off is always shown in a window with an OK button |
 | `shop_notices` | 1 | Messages show in the mod's own small window; `0`: the game's hint box |
 | `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
 | `menu_sound_volume` | 20 | The mod menu plays the game's own menu sounds (open, close, move, tabs, pick, back); `0` switches them off. If the game's sounds are not available, the mod plays its own sounds at this volume (0 to 100) |

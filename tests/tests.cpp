@@ -36,6 +36,7 @@
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
+#include "ui/message_kinds.hpp"
 #include "ui/pad_state.hpp"
 #include "../tools/installer/vise_place.hpp"
 #include "ui/colour_control.hpp"
@@ -6995,6 +6996,24 @@ static void a_piercing_in_a_clothing_store_opens_no_other_garment()
     CHECK(std::find(read.begin(), read.end(), new_style) != read.end());
 }
 
+void messages_that_only_inform_follow_their_switch()
+{
+    message_kinds_configure({.level = 2, .start = false, .fitting = true, .play_as = true});
+    CHECK(!message_kind_shown(MessageKind::Start));
+    CHECK(message_kind_shown(MessageKind::Fitting));
+    CHECK(message_kind_shown(MessageKind::PlayAs));
+    message_kinds_configure({.level = 2, .start = true, .fitting = false, .play_as = false});
+    CHECK(message_kind_shown(MessageKind::Start));
+    CHECK(!message_kind_shown(MessageKind::Fitting));
+    CHECK(!message_kind_shown(MessageKind::PlayAs));
+    for (const int level : {0, 1}) { // "Off" and "Problems only" show none of them, whatever the switches say
+        message_kinds_configure({.level = level, .start = true, .fitting = true, .play_as = true});
+        CHECK(!message_kind_shown(MessageKind::Start));
+        CHECK(!message_kind_shown(MessageKind::Fitting));
+        CHECK(!message_kind_shown(MessageKind::PlayAs));
+    }
+}
+
 int main()
 {
     a_hook_on_one_long_instruction_stops_no_thread();
@@ -7226,6 +7245,7 @@ int main()
     every_character_walks_in_its_own_way();
     a_piercing_in_a_clothing_store_opens_no_other_garment();
     only_a_characters_walk_gives_way_to_another();
+    messages_that_only_inform_follow_their_switch();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

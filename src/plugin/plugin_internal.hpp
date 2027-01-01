@@ -39,6 +39,7 @@
 #include "shop/mod_actions.hpp"
 #include "shop/native_aliases.hpp"
 #include "plugin/start_message.hpp"
+#include "ui/message_kinds.hpp"
 #include "plugin/auto_update.hpp"
 #include "plugin/update_check.hpp"
 #include "plugin/install_check.hpp"
@@ -193,6 +194,7 @@ void write_translation_files();
 
 void configure_tile_numbers(const extshops::RuleSettings& s);
 void apply_settings(const extshops::RuleSettings& s);
+void configure_message_kinds(const extshops::RuleSettings& s);
 template <bool extshops::RuleSettings::*Field>
 void VISE_CALL on_toggle(void* user, int32_t on)
 {

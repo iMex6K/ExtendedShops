@@ -1077,8 +1077,10 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `shop_grid` | 3 | Die Kacheln von Friseuren, Tattoostudios, Nagelstudios und Kleidungsläden: `3` ein Raster aus 3 x 3, das nach unten scrollt, `0` eine Reihe wie im Spiel; der Kleiderschrank und alle anderen Läden zeigen immer eine Reihe. Braucht einen Neustart des Spiels (Shops > Shop tiles) |
 | `game_tabs_first` | 0 | 1: Die Tabs des Mods stehen hinter allen Tabs des Spiels. 0: Sie beginnen an zweiter Stelle. Braucht einen Neustart des Spiels (Shops > Game's tabs first) |
 | `random_beard` | 0 | Der Zufalls-Look gibt Jason auch einen zufälligen Bart mit zufälliger Farbe |
-| `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung) |
+| `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung; Settings > Message at game start) |
 | `ready_message` | 1 | Mit `preload_npc_outfits=1`: eine zweite Meldung, sobald alle NPC-Styles geladen sind |
+| `fitting_messages` | 1 | Meldungen über NPC-Styles und Kleidung, die im Hintergrund angepasst werden. Fehler erscheinen immer (Settings > Messages about fitting) |
+| `play_as_messages` | 1 | Meldungen darüber, wen du jetzt spielst, und über neu getroffene Charaktere. Fehler erscheinen immer (Settings > Messages of Play as) |
 | `debug_log` | 0 | 1: Jeder Teil des Mods schreibt sein eigenes Log, für einen Fehlerbericht. 0: nur der Start, Warnungen, Fehler, Updates und die Installationsprüfung (Help > Debug logs) |
 | `developer` | 0 | Für die Entwicklung: zusätzliche Log-Zeilen und eine Menü-Aktion, die Daten für die Generatoren in `tools/` schreibt |
 | `groups` | alle | Arten von Styles, die der Mod in die Shops bringt: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
@@ -1095,7 +1097,7 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `colour_back_key` | 0 | Eine eigene Taste für die vorige Farbe oder Variante, Nummern wie bei `colour_key`. 0: nur die Farbtaste zusammen mit Umschalt, das immer geht |
 | `colour_back_pad` | r3 | Der Controller-Knopf, den du beim Drücken der Farbtaste hältst, um zurückzublättern: `r3` oder `l3` |
 | `menu_pad` | right | Der Controller-Knopf, der das Menü des Mods öffnet, während `[Random] pad_hold` (R3) gehalten wird: `right`, `left`, `up`, `y`, `x` oder `none` |
-| `notifications` | 2 | Wie viele Meldungen der Mod zeigt: 0 keine, 1 nur Probleme, 2 Probleme und Aktionen. Die Meldung, dass angepasste Styles aus sind, erscheint immer in einem Fenster mit OK-Knopf |
+| `notifications` | 2 | Wie viele Meldungen der Mod zeigt: 0 keine, 1 nur Probleme, 2 Probleme und Aktionen. Die Meldung beim Spielstart und die über das Anpassen und Play as erscheinen nur bei 2. Antworten auf etwas, das du im Menü des Mods auswählst, erscheinen immer. Die Meldung, dass angepasste Styles aus sind, erscheint immer in einem Fenster mit OK-Knopf |
 | `shop_notices` | 1 | Meldungen erscheinen im eigenen kleinen Fenster des Mods; `0`: in der Hinweisbox des Spiels |
 | `notice_corner` | 0 | Ecke dieses Fensters: 0 oben rechts, 1 oben links, 2 unten rechts, 3 unten links |
 | `menu_sound_volume` | 20 | Das Menü des Mods spielt die Menü-Töne des Spiels (öffnen, schließen, bewegen, Tabs, auswählen, zurück); `0` schaltet sie aus. Sind die Töne des Spiels nicht verfügbar, spielt der Mod eigene Töne in dieser Lautstärke (0 bis 100) |
