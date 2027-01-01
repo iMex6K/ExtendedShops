@@ -5498,15 +5498,17 @@ void a_played_body_follows_the_leads_stage()
     const int body = 0, next = 0;
     kept.note_stage(&body, kStage, 0.9f); // nobody's body
     kept.keep(0, &body, heavy);
-    CHECK(kept.stage_at(0).empty());
+    CHECK(kept.stage_at(0, &body).empty());
     kept.note_stage(&body, kStage, 0.8f);
     kept.note_stage(&body, kStage, 0.9f);
     kept.note_stage(&body, kOther, 0.4f);
-    CHECK(kept.stage_at(0).size() == 1 && kept.stage_at(0)[0].value == 0.9f);
+    CHECK(kept.stage_at(0, &body).size() == 1 && kept.stage_at(0, &body)[0].value == 0.9f);
     kept.keep(0, &body, now); // the same body at another shape
-    CHECK(kept.stage_at(0).size() == 1);
+    CHECK(kept.stage_at(0, &body).size() == 1);
+    // a character switch: the next lead is asked for while the one before is still kept there
+    CHECK(kept.stage_at(0, &next).empty() && kept.stage_at(0, nullptr).empty());
     kept.keep(0, &next, heavy);
-    CHECK(kept.stage_at(0).empty());
+    CHECK(kept.stage_at(0, &next).empty());
 }
 
 struct SetterCall {

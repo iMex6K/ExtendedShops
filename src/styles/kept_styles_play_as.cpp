@@ -1938,7 +1938,7 @@ void follow_leads_stage(const vise::Host& host, size_t place, EntityHandle ped, 
     if (is_new_ped_of(model, ped))
         take_leads_stage(ped, model, *p, stage_of_ped(ped, *p));
     // a look sets them one after the other: they count once a tick finds them as the one before did
-    const std::vector<BodyControl> stage = leads_stage_at(place);
+    const std::vector<BodyControl> stage = leads_stage_at(place, ped_body_of_controls(ped));
     const std::vector<BodyControl> before = std::exchange(last_set[place], stage);
     if (before.size() == stage.size() && same_stage(before, stage))
         take_leads_stage(ped, model, *p, stage);

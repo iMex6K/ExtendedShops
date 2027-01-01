@@ -92,11 +92,14 @@ public:
             it->value = value;
     }
 
-    // What the game set of the stage since this body is kept, empty: nothing yet
-    std::vector<BodyControl> stage_at(size_t place)
+    // What the game set of the stage since this body is kept at `place`, empty: nothing yet, or another body is still
+    // kept there. At a character switch the place holds the lead before until the next one is named: its stage went
+    // into the other lead's own (2027-01-01).
+    std::vector<BodyControl> stage_at(size_t place, const void* body)
     {
         const std::lock_guard lock(mutex_);
-        return kept_[place].stage;
+        const Kept& k = kept_[place];
+        return body && k.body.load(std::memory_order_acquire) == body ? k.stage : std::vector<BodyControl>{};
     }
 
 private:

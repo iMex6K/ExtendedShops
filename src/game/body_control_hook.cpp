@@ -151,7 +151,7 @@ void keep_body_controls_of(size_t place, const void* body, const std::vector<Bod
     g_kept.keep(place, body, controls);
 }
 
-std::vector<BodyControl> leads_stage_at(size_t place) { return g_kept.stage_at(place); }
+std::vector<BodyControl> leads_stage_at(size_t place, const void* body) { return g_kept.stage_at(place, body); }
 
 void body_controls_expect_look(uint32_t ms)
 {
