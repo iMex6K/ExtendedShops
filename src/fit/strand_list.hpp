@@ -55,6 +55,22 @@ inline std::vector<uint8_t> list_with_more(const uint8_t* list, size_t size, con
     return longer;
 }
 
+// Takes the first group out of a list, in place: in the game's garments it names cloth parts, the second one what hair
+// and cloth collide with (of 1218 known lists no hair shape stands in the first, 2027-01-01). No such list: left empty.
+inline void leave_first_group_out(uint8_t* list, size_t size)
+{
+    uint32_t header = 0;
+    if (size < sizeof header)
+        return;
+    std::memcpy(&header, list, sizeof header);
+    const size_t first = header & 7, second = header >> 3;
+    const bool whole = first + second <= (size - sizeof header) / sizeof(uint64_t);
+    if (whole)
+        std::memmove(list + sizeof header, list + sizeof header + first * sizeof(uint64_t), second * sizeof(uint64_t));
+    header = whole ? header & ~7u : 0;
+    std::memcpy(list, &header, sizeof header);
+}
+
 // A line of convert_priority.txt: "<model> <kit>", with the model's strand parts " parts <hash> <hash> ..." where known
 inline std::string priority_line(uint64_t model, uint32_t kit, const std::vector<uint64_t>& strands)
 {
