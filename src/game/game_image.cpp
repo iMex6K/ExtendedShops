@@ -128,7 +128,8 @@ bool write_game_memory(void* at, const void* src, size_t n)
 {
     if (!at || !src || !n)
         return false;
-    if (readable_remembered(at, n, true)) {
+    const auto to = reinterpret_cast<uintptr_t>(at);
+    if (pages_resident(to, to + n, true) || readable_remembered(at, n, true)) {
         std::memcpy(at, src, n);
         return true;
     }
