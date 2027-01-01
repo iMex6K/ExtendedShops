@@ -454,6 +454,8 @@ police, gang members and people from missions, close to 2,000 kinds of people.
 - **Not in the list:** children, animals and shop mannequins
 - **What changes:** face, skin, brows and lashes. If **Body shape and height** is on (default), the body changes as
   well, your clothes are fitted to it, and you stand, walk and run the way the character does
+- **Fitness and weight:** if Jason or Lucia gets fitter, heavier or slimmer, the body of the character you play as
+  changes with them. This works with **Body shape and height** on and off
 - **Hugs, beds and mirrors:** these scenes are made for the height of Jason and Lucia. While one plays you have their
   usual height, so hands and faces meet, and afterwards the height changes back while you walk. **Usual height in scenes**
   switches this off

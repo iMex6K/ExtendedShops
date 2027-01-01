@@ -5380,6 +5380,44 @@ void a_played_body_keeps_its_controls()
     CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.75f);
 }
 
+// A lead that plays as somebody gets fitter or heavier: the character's body follows by as much as the lead's own moves
+// (issue 1136), and the game's own values are kept for the way back.
+void a_played_body_follows_the_leads_stage()
+{
+    using Controls = std::vector<BodyControl>;
+    constexpr uint32_t kStage = 0x083E8443u, kStage2 = 0xAB82DA7Bu, kOther = 0x09AFD383u, kNotLucias = 0xC0FD5915u;
+    const Controls theirs{{kStage, 0.5f}, {kStage2, 0.95f}, {kOther, -1.0f}, {kNotLucias, 0.3f}};
+    const auto value = [](const Controls& in, uint32_t hash) { return control_in(in, hash)->value; };
+    const auto is_near = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    Controls jason{{kStage, 0.75f}, {kStage2, 0.57f}, {kOther, 0.0f}, {kNotLucias, 0.86f}};
+    Controls now = body_at_stage(theirs, jason, 2);
+    CHECK(same_stage(now, theirs));                               // at the ordinary stage: the character as it is
+    CHECK(!take_stage(jason, {{kStage, 0.0f}, {kStage2, 0.0f}})); // a table just built
+    CHECK(!take_stage(jason, {{kStage, 0.75f}, {kStage2, 0.57f}}) && !take_stage(jason, {}));
+    CHECK(take_stage(jason, {{kStage, 0.9f}, {kStage2, 0.75f}, {kOther, 0.4f}}));
+    CHECK(value(jason, kStage) == 0.9f && value(jason, kOther) == 0.0f); // nothing but the stage
+    now = body_at_stage(theirs, jason, 2);
+    CHECK(is_near(value(now, kStage), 0.65f) && value(now, kStage2) == 1.0f && value(now, kOther) == -1.0f);
+    const Controls lucia{{kStage, 0.25f}, {kNotLucias, 0.9f}};
+    now = body_at_stage(theirs, lucia, 1);
+    CHECK(is_near(value(now, kStage), 0.75f) && value(now, kStage2) == 0.95f && value(now, kNotLucias) == 0.3f);
+    CHECK(without_stage(jason).size() == 1 && stage_of(jason).size() == 3);
+
+    KeptBodyControls kept;
+    const int body = 0, next = 0;
+    kept.note_stage(&body, kStage, 0.9f); // nobody's body
+    kept.keep(0, &body, theirs);
+    CHECK(kept.stage_at(0).empty());
+    kept.note_stage(&body, kStage, 0.8f);
+    kept.note_stage(&body, kStage, 0.9f);
+    kept.note_stage(&body, kOther, 0.4f);
+    CHECK(kept.stage_at(0).size() == 1 && kept.stage_at(0)[0].value == 0.9f);
+    kept.keep(0, &body, now); // the same body at another shape
+    CHECK(kept.stage_at(0).size() == 1);
+    kept.keep(0, &next, theirs);
+    CHECK(kept.stage_at(0).empty());
+}
+
 struct SetterCall {
     void* body;
     uint64_t hash;
@@ -7014,6 +7052,7 @@ int main()
     a_barber_sells_the_hair_that_suits_it();
     matching_hair_needs_an_own_range();
     a_played_body_keeps_its_controls();
+    a_played_body_follows_the_leads_stage();
     a_character_leaves_the_games_own_controls_alone();
     the_body_control_hook_changes_only_the_value();
     the_item_lookup_hook_leaves_the_first_bytes();
