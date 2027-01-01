@@ -69,6 +69,7 @@
 #include "generated/hair_duplicates.hpp"
 #include "generated/item_names.hpp"
 #include "shop/item_names.hpp"
+#include "shop/key_line.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/shop_menu_kind.hpp"
 #include "shop/shop_tabs.hpp"
@@ -6316,6 +6317,25 @@ void a_kit_taken_out_of_a_look_takes_its_copies_along()
     CHECK(extshops::call_for_own_kits(&c, 1, own, 2, extshops::OwnKitCall::Every, take_out) == 0 && c.result[0] == 0);
 }
 
+// In the wardrobe and a changing room nothing can be recoloured: the line "Color 2/24" stood there without its key
+// (2027-01-01)
+void a_garments_colour_line_is_empty_in_the_wardrobe()
+{
+    const std::string head = "Color 2/24", keys = "  -  V";
+    std::string words = head;
+    const extshops::KeyLine line{head.size(), true, head[0]};
+    words.resize(head.size() + keys.size());
+    const char* const held = words.data(); // the game holds it
+    extshops::write_key_line(words, line, keys, true);
+    CHECK(std::string(held) == head + keys);
+    extshops::write_key_line(words, line, keys, false);
+    CHECK(std::string(held).empty());
+    extshops::write_key_line(words, line, keys, true); // a rack after it
+    CHECK(std::string(held) == head + keys && words.data() == held);
+    extshops::write_key_line(words, line, keys + "much longer", true); // no room: the line without a key
+    CHECK(std::string(held) == head);
+}
+
 // The item wheel did not know worn armour: it read AA9DECEF under the name of its fitted copy F14C057A (issue 1149)
 void scripts_read_worn_kits_under_the_games_names()
 {
@@ -7019,6 +7039,7 @@ int main()
     bought_styles_go_on_behind_the_loading_screen();
     looks_of_an_earlier_load_do_not_count_for_the_next_one();
     a_kit_taken_out_of_a_look_takes_its_copies_along();
+    a_garments_colour_line_is_empty_in_the_wardrobe();
     scripts_read_worn_kits_under_the_games_names();
     own_kits_of_clothes_leave_the_appearance();
     a_copy_of_the_appearance_names_the_games_kits();

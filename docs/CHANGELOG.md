@@ -63,6 +63,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     pieces that are already lost do not come back.</i></sub>
     </details>
   - Fixed a store's changing room offering colors you had not bought, which then could not be worn
+  - Removed the line "Color 2/24" under NPC clothing there and at home, where the color cannot be changed
 - **Item wheel**
   - <details><summary>Fixed body armor that could not be taken off and had no "ON" or "OFF"</summary>
     <sub><i>It happened when your clothes were fitted to another body: in Play as, or when another mod changed the body of
