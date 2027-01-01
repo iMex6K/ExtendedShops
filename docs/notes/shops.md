@@ -209,7 +209,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   `D1F7F979`) in the background to sort what is owned (shared.cs func_85F63A, timer 2000 ms, func_85F83A). So a
   `GET_ITEM_SET_ENTRIES` for a wardrobe type does not mean that the wardrobe opens: up to 1.2.2-dev.4278 it turned a
   store opened again into one row and stopped the colour keys. A shop that asked keeps the menu until it closes; the
-  script removes the focus key `CC31EF4A` then (func_0FF3C8).
+  script removes the focus key `CC31EF4A` then (func_0FF3C8). A store reads its racks' lists without a menu too, as the
+  player walks in and after a purchase: its menu has to open within 1 s of the last ask (racks: 47 and 62 ms), else the
+  changing room opened 7.9 s later passed for a rack (issue 1131, 2027-01-01; the limit was 10 s).
 - The panel beside the preview, counted from its name label: colour line +0x10 or +0x24, price +0x34 (before a discount
   +0x38, 0 when the same), price shown +0x30, status text +0x68 / shown +0x50, tick +0x58 / shown +0x60 (shared.cs
   func_2D1DD2, func_2D238A, func_2D2883, func_2D21BE). A grid tile, from its name label: `90E38586` at -4, `4CE02008` at

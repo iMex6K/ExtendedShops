@@ -40,6 +40,9 @@ void shop_tabs_asked(ShopMenuKind kind);
 // The same for a list of tiles. False: the wardrobe's lists, read in the background while a shop's menu is open. About
 // 2 s after a purchase the game walks them (shared.cs func_85F83A).
 bool shop_list_asked(ShopMenuKind kind);
+// Whether a shop that asked for its lists holds its menu against the wardrobe's asks: while one of its tiles has the
+// focus, or while its menu can still be opening.
+bool shop_keeps_menu(bool tile_focused, uint64_t ms_since_shop_asked);
 // Whether a list of this type, once taken (above), says that the lead is no longer in a tattoo studio.
 bool ends_studio_visit(uint32_t type);
 
