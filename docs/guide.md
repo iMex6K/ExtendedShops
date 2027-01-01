@@ -200,9 +200,8 @@ than that release. The update check and the setup only offer releases, never tes
 
 1. **Recommended first:** in game, open the mod's menu, go to **Styles** and use **Remove all styles of the mod** for
    Jason and for Lucia. This also takes off NPC clothing and replaces it with clothes of the game that you own. If a
-   piece cannot be replaced, the mod shows a message. If you use **Play as**, select Jason and Lucia there again, so
-   that both get their own weight back. Then save the game. Without the mod, the game cannot show NPC styles and
-   clothes that are still in a save.
+   piece cannot be replaced, the mod shows a message. Then save the game. Without the mod, the game cannot show NPC
+   styles and clothes that are still in a save.
 2. Close the game and run **Uninstall ExtendedShops** (in Windows under *Installed apps*, or
    `plugins\ExtendedShops\Uninstall ExtendedShops.exe`). It backs up your saves first. Your settings and fitted
    styles are kept unless you choose to delete them. If you installed the mod by hand, delete
@@ -458,11 +457,8 @@ police, gang members and people from missions, close to 2,000 kinds of people.
 - **Not in the list:** children, animals and shop mannequins
 - **What changes:** face, skin, brows and lashes. If **Body shape and height** is on (default), the body changes as
   well, your clothes are fitted to it, and you stand, walk and run the way the character does
-- **Fitness and weight:** a character starts with their own body, whether heavy or slim. Jason or Lucia gets the
-  matching weight in the game, so a heavy character can lose weight and a slim one can gain some, the same way as
-  usual. Strength and stamina stay those of Jason or Lucia, and training shows on the character's body too. Their own
-  weight is kept in each save. It comes back when you play as yourself again or switch **Body shape and height** off.
-  Weight gained or lost as the character does not count for Jason or Lucia
+- **Fitness and weight:** a character starts with their own body, whether heavy or slim. If Jason or Lucia gets fitter,
+  heavier or slimmer after that, the character's body changes by as much. This works with **Body shape and height** on and off
 - **Hugs, beds and mirrors:** these scenes are made for the height of Jason and Lucia. While one plays you have their
   usual height, so hands and faces meet, and afterwards the height changes back while you walk. **Usual height in scenes**
   switches this off

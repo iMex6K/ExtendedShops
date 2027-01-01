@@ -71,8 +71,6 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W32` | the place that holds how high a played character stands was not found: it stands at the lead's own height, with bent knees or on tiptoe | the ped had no physics yet, or another version of the game | `src/styles/kept_styles_play_as.cpp` |
 | `STYL-W33` | the walk of a played character could not be set: it stands and walks as the lead | another version of the game | `src/styles/kept_styles_play_as.cpp` |
 | `STYL-W34` | the game puts an NPC garment (a mask) on the lead standing by, but its kit is not loaded: it stays off, the next time it is there | the outfit of an NPC that wears it was not held (issue 1084) | `src/styles/kept_styles_picked_garments.cpp` |
-| `STYL-W35` | the game's record of a lead's weight was not found: a played character starts with its body, but the lead's own weight stays (and, on the way back, the one of the character) | another version of the game, or the records of two saves in memory: gone after a game restart | `src/styles/kept_styles_play_as.cpp` |
-| `STYL-W36` | a lead's weight in the game could not be changed yet: tried again every half second | VISE refused the save's data, or the record moved at that moment | `src/styles/kept_styles_play_as.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `RAND-W03` | no underwear of the lead is loaded: nothing was taken off | another game version | `src/styles/kept_styles_underwear.cpp` |
