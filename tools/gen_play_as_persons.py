@@ -33,6 +33,9 @@ from psin_reader import Doc, ResourceDoc  # noqa: E402
 
 KITS, OUTFITS, DEFINITION_LISTS = 0xF795E8BA, 0xA9D57751, 0x100
 HEAD, TORSO, LEGS = 0x378AD10C, 0x3817131D, 0x44925BFD
+# The torso of a skeleton with bare teeth and bone hands. Single outfits of a gang have it among ordinary people, where
+# it looks like a fault: nobody can pick those (decided 2027-01-01). A model that is nothing else keeps it.
+SKELETON_TORSO = 0x0E7BA402
 PER_LINE = 24
 
 
@@ -76,6 +79,13 @@ class KitFile:
             kit = base
         return 0
 
+    def is_based_on(self, kit, wanted):
+        for _ in range(4):
+            if kit == wanted:
+                return True
+            kit = self.kits.get(kit, (0, 0))[0]
+        return False
+
     def kits_of(self, outfit, inside=()):
         for element in self.outfits[outfit]:
             if element in self.outfits and element not in inside:
@@ -86,17 +96,21 @@ class KitFile:
 
 def people_of(kit_file, outfits):
     """For each outfit the number of its face and the number of the body that face has in it, both from 1 on; (0, 0)
-    for an outfit without a head."""
-    faces, people = {}, []
+    for an outfit without a head, and for a skeleton among ordinary people (the others keep their numbers)."""
+    faces, people, skeletons = {}, [], set()
     for outfit in outfits:
         kits = [(kit_file.category(k), k) for k in kit_file.kits_of(outfit)]
         head = tuple(sorted({k for c, k in kits if c == HEAD}))
         body = tuple(sorted({k for c, k in kits if c in (TORSO, LEGS)}))
+        if any(kit_file.is_based_on(k, SKELETON_TORSO) for c, k in kits if c == TORSO):
+            skeletons.add(len(people))
         if not head:
             people.append((0, 0))
             continue
         bodies = faces.setdefault(head, (len(faces) + 1, {}))[1]
         people.append((faces[head][0], bodies.setdefault(body, len(bodies) + 1)))
+    if len(skeletons) < len(people):
+        people = [(0, 0) if i in skeletons else p for i, p in enumerate(people)]
     return people
 
 
