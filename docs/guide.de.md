@@ -469,9 +469,12 @@ Polizei, Gangmitglieder und Leute aus Missionen, knapp 2.000 Arten von Personen.
   `s_f_x_pg_stripclubdancers_00`; Leertaste und Unterstrich (die Minus-Taste) gehen auch. Der Modell-Hash geht
   ebenso, zum Beispiel `0x56B067BC55B53E42`. So findest du auch die Story-Figuren. Oder wähle in der Zeile
   **Anzeigen (Show)** eine Gruppe, zum Beispiel **Gangs**, und dann einen Buchstaben. Das geht auch am Controller
-- **Jedes Mal jemand anderes:** Die meisten Zeilen stehen für mehrere Personen mit verschiedenen Gesichtern, zum
-  Beispiel das Personal eines Ladens. Du wirst eine davon.
-  Wähle dieselbe Zeile noch einmal, um eine andere zu werden. Der Spielstand merkt sich genau diese Person
+- **Die genaue Person wählen:** Die meisten Zeilen stehen für mehrere Personen mit verschiedenen Gesichtern und Körpern,
+  zum Beispiel die Tänzerinnen im Stripclub. Wähle eine solche Zeile aus, um die Liste dieser Personen zu öffnen.
+  **Zufällige Person (Random person)** ganz oben wählt eine davon aus, und wenn du die Zeile noch einmal auswählst, eine
+  andere. Darunter hat jede Person eine Nummer, die immer gleich bleibt. Gibt es ein Gesicht mit mehreren Körpern,
+  unterscheidet sie eine zweite Nummer, zum Beispiel **Person 12-2**. Die Vorschau gibt es auch hier, und Zurück führt
+  zur Liste der Figuren. Der Spielstand merkt sich genau diese Person
 - **Nicht in der Liste:** Kinder, Tiere und Schaufensterpuppen
 - **Was sich ändert:** Gesicht, Haut, Brauen und Wimpern. Ist **Body shape and height** an (Standard), ändert sich
   auch der Körper, deine Kleidung wird an ihn angepasst, und du stehst, gehst und rennst wie die Figur

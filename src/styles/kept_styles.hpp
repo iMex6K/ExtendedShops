@@ -447,6 +447,8 @@ bool random_look_on();
 std::string play_as_name(uint32_t model);
 bool play_as_on_way_back(uint32_t model);   // asked to play as itself, still dressed as the character
 uint64_t play_as_character(uint32_t model); // the character's 64-bit model hash, 0 when it plays as itself
+int play_as_outfit(
+    uint32_t model); // of a crowd model: the outfit that tells the person (play_as_crowd.hpp), -1 unknown
 // The lead of `model` gets its own face and body back at the next dressing; false when it plays as itself.
 bool play_as_stop(uint32_t model);
 // Another mod gives the leads their look itself (Modmee, Protagonist Swap): playing as a character through this mod
@@ -471,8 +473,9 @@ std::string play_as_person_name(uint64_t model);
 
 // Script thread (kept_styles_play_as_pick.cpp). The PLAY AS page picked `character`: once the game runs and no
 // dressing or shop is busy, a ped of it is made that nobody sees, its look is read and the lead plays as it from the
-// next dressing on. A pick while one runs takes its place. A crowd model picked again is another person of it.
-void play_as_pick(uint64_t character, const std::string& name);
+// next dressing on. A pick while one runs takes its place. Of a crowd model `outfit` tells the person, -1: a random one,
+// another one when picked again.
+void play_as_pick(uint64_t character, const std::string& name, int outfit = -1);
 // Every tick while the page is open: its row under the cursor and those around it (rows_to_prepare), empty else. The lead
 // shows the first one as soon as it is ready, those after it are made ready ahead.
 void play_as_look_at(std::vector<struct PlayAsRow> rows);

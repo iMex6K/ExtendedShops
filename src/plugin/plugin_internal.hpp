@@ -133,6 +133,7 @@ extshops::GuiPage style_tools_page();
 bool style_tools_page_do(const extshops::GuiInput& in);
 // The PLAY AS page (plugin_play_as_page.cpp): the characters to play as and what changes
 extshops::GuiPage play_as_page();
+extshops::GuiPage play_as_people_page(); // one kind of people of the crowd, opened by its row
 bool play_as_page_do(const extshops::GuiInput& in);
 void play_as_page_tick(); // the loading ring while a look changes in the menu
 // Closes the mod window for a tool that is used in the game (random look panel, Sort styles, Find copies): opened

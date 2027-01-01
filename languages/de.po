@@ -2052,6 +2052,10 @@ msgid "Favourite shop"
 msgstr "Lieblingsshop"
 
 #: src/plugin/plugin_play_as_page.cpp
+msgid "Person"
+msgstr "Person"
+
+#: src/plugin/plugin_play_as_page.cpp
 msgid "People in the street"
 msgstr "Leute auf der Straße"
 
@@ -2076,24 +2080,60 @@ msgid "Play as"
 msgstr "Spielen als"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "You play as this person now. Select again to become someone else of this kind. ({model})"
-msgstr "Du spielst gerade als diese Person. Wähle noch einmal, um jemand anderes dieser Art zu werden. ({model})"
+msgid "There are {count} different people of this kind. Opens the list to choose one of them or a random one. ({model})"
+msgstr "Es gibt {count} verschiedene Personen dieser Art. Öffnet die Liste, in der du eine davon oder eine zufällige auswählst. ({model})"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "Changes face and skin, and the body and height if Body shape is on. Everyone of this kind has another face, you become one of them. Clothes, hair, bought styles, weapons, money and save of {lead} do not change. ({model})"
-msgstr "Ändert Gesicht und Haut und, wenn „Körperform“ an ist, auch Körper und Größe. Jede Person dieser Art hat ein anderes Gesicht, du wirst eine davon. Kleidung, Haare, gekaufte Styles, Waffen, Geld und Spielstand von {lead} bleiben gleich. ({model})"
+msgid "You play as {lead} now."
+msgstr "Du spielst jetzt als {lead}."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. Clothes, hair, bought styles, weapons, money and save of {lead} do not change. ({model})"
+msgstr "Ändert Gesicht und Haut und, wenn „Körperform“ an ist, auch Körper und Größe. Kleidung, Haare, gekaufte Styles, Waffen, Geld und Spielstand von {lead} bleiben gleich. ({model})"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "getting ready ..."
 msgstr "wird vorbereitet ..."
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "More people"
-msgstr "Weitere Personen"
+msgid "you play as one of them"
+msgstr "du spielst eine davon"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "{group} · {count}"
 msgstr "{group} · {count}"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Random person"
+msgstr "Zufällige Person"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "You play as one of these people, chosen at random. Select it again to play as someone else of them."
+msgstr "Du spielst als eine dieser Personen, zufällig ausgewählt. Wähle die Zeile noch einmal, um als eine andere zu spielen."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Person {number}"
+msgstr "Person {number}"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. This face exists with several bodies: the number after the dash counts them. Clothes, hair and styles of {lead} do not change."
+msgstr "Ändert Gesicht und Haut und, wenn „Körperform“ an ist, auch Körper und Größe. Dieses Gesicht gibt es mit mehreren Körpern: Die Zahl nach dem Strich zählt sie. Kleidung, Haare und Styles von {lead} bleiben gleich."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. Clothes, hair and styles of {lead} do not change."
+msgstr "Ändert Gesicht und Haut und, wenn „Körperform“ an ist, auch Körper und Größe. Kleidung, Haare und Styles von {lead} bleiben gleich."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as is off"
+msgstr "„Spielen als“ ist aus"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as is disabled while {mod} is loaded, because both mods change your character's face and body. To use Play as, remove {mod} from the game."
+msgstr "„Spielen als“ ist deaktiviert, solange {mod} geladen ist, weil beide Mods Gesicht und Körper deiner Figur ändern. Um „Spielen als“ zu nutzen, entferne {mod} aus dem Spiel."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "More people"
+msgstr "Weitere Personen"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "{count} more"
@@ -2130,10 +2170,6 @@ msgstr "Ändere die Suche oder lösche sie mit der Rücktaste oder links / recht
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Your character"
 msgstr "Deine Figur"
-
-#: src/plugin/plugin_play_as_page.cpp
-msgid "You play as {lead} now."
-msgstr "Du spielst jetzt als {lead}."
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Changes back to {lead}'s own face and body."
@@ -2264,16 +2300,16 @@ msgid "Play as is only available for Jason and Lucia."
 msgstr "„Spielen als“ ist nur für Jason und Lucia verfügbar."
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "Play as is off"
-msgstr "„Spielen als“ ist aus"
-
-#: src/plugin/plugin_play_as_page.cpp
-msgid "Play as is disabled while {mod} is loaded, because both mods change your character's face and body. To use Play as, remove {mod} from the game."
-msgstr "„Spielen als“ ist deaktiviert, solange {mod} geladen ist, weil beide Mods Gesicht und Körper deiner Figur ändern. Um „Spielen als“ zu nutzen, entferne {mod} aus dem Spiel."
-
-#: src/plugin/plugin_play_as_page.cpp
 msgid "Select plays as this person."
 msgstr "Auswählen spielt als diese Person."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your character shows each person right away. Select plays as the person shown."
+msgstr "Deine Figur zeigt jede Person sofort. Mit Auswählen spielst du als die gezeigte Person."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Go back and choose a kind of people from the list."
+msgstr "Geh zurück und wähle eine Art von Personen aus der Liste."
 
 #: src/plugin/plugin_random_settings.cpp
 #: src/styles/kept_styles_random_panel.cpp
@@ -9029,6 +9065,9 @@ msgstr "Troyer"
 #: src/generated/item_names.hpp
 msgid "Zipped Hoodie"
 msgstr "Kapuzenjacke"
+
+#~ msgid "Choose a person"
+#~ msgstr "Person auswählen"
 
 #~ msgid "Studio"
 #~ msgstr "Studio"

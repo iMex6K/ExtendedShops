@@ -35,6 +35,7 @@ constexpr uint64_t kRequestModel = 0x9DB903CF05D701C5ull;           // STREAMING
 constexpr uint64_t kHasModelLoaded = 0x622A2E49ED7C4747ull;         // STREAMING::HAS_MODEL_LOADED(u64) -> b
 constexpr uint64_t kModelNoLongerNeeded = 0xD742B065B5269106ull;    // STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED(u64)
 constexpr uint64_t kCreatePedOutfitVariant = 0x84FAC91ED5FE7B56ull; // PED::_CREATE_PED_OUTFIT_VARIANT, 14 cells
+constexpr uint64_t kCreatePedOutfit = 0xC3A8018F37C83A00ull;        // PED::_CREATE_PED_OUTFIT, 13 cells
 constexpr uint64_t kDoesEntityExist = 0xD1F0E9882BD42914ull;        // ENTITY::DOES_ENTITY_EXIST(e) -> b
 constexpr uint64_t kSetMissionEntity = 0xF7D1A79123E63D77ull;       // ENTITY::SET_ENTITY_AS_MISSION_ENTITY(e, b, b)
 constexpr uint64_t kDeleteEntity = 0x42E65B68B32C7387ull;           // ENTITY::DELETE_ENTITY(16-byte aligned handle*)
@@ -271,7 +272,9 @@ float heading_of(const vise::Host& host, EntityHandle ped)
     return invoke_marked(host, "dev", kGetEntityHeading, c) == VISE_OK ? c.return_f32() : 0.0f;
 }
 
-// Asks the game for the ped; true when it took the request
+// Asks the game for the ped; true when it took the request. With an outfit it goes the way the game's scripts go that
+// asked for one (MISC::_REQUEST_OUTFIT_FROM_MODEL): the variant call picks one itself by the tag it is given and refuses
+// every ped that comes with an outfit (2027-01-01, dev.4482).
 bool submit(const vise::Host& host, uintptr_t base, TestPed& p, uint64_t model, vise::Vec3 at, float heading,
             std::string& why)
 {
@@ -281,6 +284,7 @@ bool submit(const vise::Host& host, uintptr_t base, TestPed& p, uint64_t model, 
         why = program ? "no ped task token" : "no script program on this thread";
         return false;
     }
+    const bool in_outfit = p.outfit.lo || p.outfit.hi;
     vise::NativeCall c;
     c.push_u64(model);
     c.push_vec3(at);
@@ -288,14 +292,15 @@ bool submit(const vise::Host& host, uintptr_t base, TestPed& p, uint64_t model, 
     c.push_u64(1);
     c.push_u64(0);
     c.push_u64(1);
-    c.push_u64(0);
-    c.push_u64(0);
-    c.push_u64(static_cast<uint32_t>(-15793149));
+    c.push_u64(p.outfit.lo); // the 12-byte outfit request
+    c.push_u64(p.outfit.hi);
+    if (!in_outfit)
+        c.push_u64(static_cast<uint32_t>(-15793149));
     c.push_u64(1);
     c.push_u64(0);
     c.push_u64(0);
     c.push_u64(token);
-    if (invoke_marked(host, "dev", kCreatePedOutfitVariant, c) != VISE_OK) {
+    if (invoke_marked(host, "dev", in_outfit ? kCreatePedOutfit : kCreatePedOutfitVariant, c) != VISE_OK) {
         why = "the create call failed";
         return false;
     }

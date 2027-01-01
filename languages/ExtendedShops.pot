@@ -2032,6 +2032,10 @@ msgid "Favourite shop"
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
+msgid "Person"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
 msgid "People in the street"
 msgstr ""
 
@@ -2056,11 +2060,15 @@ msgid "Play as"
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "You play as this person now. Select again to become someone else of this kind. ({model})"
+msgid "There are {count} different people of this kind. Opens the list to choose one of them or a random one. ({model})"
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "Changes face and skin, and the body and height if Body shape is on. Everyone of this kind has another face, you become one of them. Clothes, hair, bought styles, weapons, money and save of {lead} do not change. ({model})"
+msgid "You play as {lead} now."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. Clothes, hair, bought styles, weapons, money and save of {lead} do not change. ({model})"
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
@@ -2068,11 +2076,43 @@ msgid "getting ready ..."
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "More people"
+msgid "you play as one of them"
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "{group} · {count}"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Random person"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "You play as one of these people, chosen at random. Select it again to play as someone else of them."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Person {number}"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. This face exists with several bodies: the number after the dash counts them. Clothes, hair and styles of {lead} do not change."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. Clothes, hair and styles of {lead} do not change."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as is off"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as is disabled while {mod} is loaded, because both mods change your character's face and body. To use Play as, remove {mod} from the game."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "More people"
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
@@ -2109,10 +2149,6 @@ msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Your character"
-msgstr ""
-
-#: src/plugin/plugin_play_as_page.cpp
-msgid "You play as {lead} now."
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
@@ -2244,15 +2280,15 @@ msgid "Play as is only available for Jason and Lucia."
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "Play as is off"
-msgstr ""
-
-#: src/plugin/plugin_play_as_page.cpp
-msgid "Play as is disabled while {mod} is loaded, because both mods change your character's face and body. To use Play as, remove {mod} from the game."
-msgstr ""
-
-#: src/plugin/plugin_play_as_page.cpp
 msgid "Select plays as this person."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your character shows each person right away. Select plays as the person shown."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Go back and choose a kind of people from the list."
 msgstr ""
 
 #: src/plugin/plugin_random_settings.cpp

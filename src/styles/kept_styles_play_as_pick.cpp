@@ -13,6 +13,7 @@
 // run for the one picked alone. A ped lives as long as its person can be shown: its kits are in the kit store with it.
 #include "styles/kept_styles_internal.hpp"
 #include "game/language.hpp"
+#include "styles/npc_outfits.hpp"
 #include "styles/play_as_crowd.hpp"
 #include "styles/play_as_rows.hpp"
 
@@ -20,6 +21,7 @@
 #include "game/game_call_mark.hpp"
 
 #include <memory>
+#include <random>
 
 namespace extshops {
 
@@ -37,8 +39,10 @@ constexpr const char* kNoticeKey = "play_as";
 
 // A person of a row: its ped, and what was read from it
 struct Person {
-    uint64_t character = 0;
+    PlayAsWho who; // as the row says it: a random one stays kAnyPerson
     std::string name;
+    int outfit = kAnyPerson; // of a crowd model: the outfit its ped is made in, which tells the person
+    bool outfit_asked = false;
     SpawnedPed ped;
     Played look, last; // read; the reading before
     bool has_last = false, ready = false, failed = false;
@@ -54,7 +58,7 @@ std::vector<PlayAsRow> g_rows;         // what the page wants ready now, the row
 bool g_rows_of_check = false;          // developer: the body scan says whom to show, not the page
 
 struct Pick {
-    uint64_t character = 0; // 0: none
+    PlayAsWho who; // character 0: none
     std::string name;
     uint64_t since = 0;
 };
@@ -73,19 +77,26 @@ void give_up(const char* why, const char* for_player = tr_later("Try again in a 
     g_pick = {};
 }
 
-Person* person_of(uint64_t character)
+Person* person_of(const PlayAsWho& who)
 {
     for (const auto& p : g_people)
-        if (p->character == character)
+        if (p->who == who)
             return p.get();
     return nullptr;
 }
 
-bool is_wanted(uint64_t character)
+bool is_wanted(const PlayAsWho& who)
 {
-    return character &&
-           (g_pick.character == character || (g_shows && g_shown.character == character) ||
-            std::any_of(g_rows.begin(), g_rows.end(), [&](const PlayAsRow& r) { return r.character == character; }));
+    return who.character &&
+           (g_pick.who == who || (g_shows && g_shown.who == who) ||
+            std::any_of(g_rows.begin(), g_rows.end(), [&](const PlayAsRow& r) { return r.who() == who; }));
+}
+
+// Whether the lead plays as them already. A random one of a model is anyone of it.
+bool is_played(uint32_t model, const PlayAsWho& who)
+{
+    return play_as_character(model) == who.character &&
+           (who.outfit == kAnyPerson || is_same_crowd_person(who.character, who.outfit, play_as_outfit(model)));
 }
 
 // Peds nobody looks at any more go; not while the game still makes them, and not while a look that draws them loads.
@@ -94,17 +105,18 @@ void let_people_go(const vise::Host& host, uint32_t model)
     const bool look_loads = g_state != Dress::Idle || play_as_change_waits(model);
     std::erase_if(g_people, [&](const std::unique_ptr<Person>& p) {
         const bool again = p->failed && GetTickCount64() - p->asked_at > kTryFailedAgainMs;
-        if (p->ped.busy() || (GetTickCount64() < p->stays_until && !p->failed) || (is_wanted(p->character) && !again) ||
+        if (p->ped.busy() || (GetTickCount64() < p->stays_until && !p->failed) || (is_wanted(p->who) && !again) ||
             (look_loads && p->ready))
             return false;
         remove_spawned_ped(host, p->ped.ped);
+        npc_outfit_give_back(p->ped.outfit);
         return true;
     });
 }
 
-void want_person(uint64_t character, const std::string& name)
+void want_person(uint32_t model, const PlayAsWho& who, const std::string& name)
 {
-    if (!character || person_of(character))
+    if (!who.character || person_of(who))
         return;
     size_t under_way = 0;
     for (const auto& p : g_people)
@@ -112,10 +124,44 @@ void want_person(uint64_t character, const std::string& name)
     if (under_way >= kMostAtOnce)
         return;
     auto p = std::make_unique<Person>();
-    p->character = p->ped.model = character;
-    p->name = name;
+    p->who = who;
+    p->ped.model = who.character;
+    p->outfit = who.outfit;
+    if (p->outfit == kAnyPerson) { // never the one the lead plays as already
+        static std::mt19937 rng(static_cast<uint32_t>(GetTickCount64()));
+        const bool plays_as_one = play_as_character(model) == who.character;
+        p->outfit = random_crowd_outfit(who.character, plays_as_one ? play_as_outfit(model) : kAnyPerson, rng());
+    }
+    p->name = p->outfit == kAnyPerson ? name : crowd_person_name(who.character, p->outfit);
     p->asked_at = GetTickCount64();
     g_people.push_back(std::move(p));
+}
+
+// The outfit the ped is made in is loaded first. A list of another length than the table's (another game version) names
+// other people: then only a random one can be made, by the game's own choice.
+bool is_outfit_there(Person& p, uint64_t now)
+{
+    if (p.outfit == kAnyPerson || p.failed)
+        return !p.failed;
+    if (p.outfit_asked && outfit_request_loaded(p.ped.outfit))
+        return true;
+    if (!p.outfit_asked) {
+        const OutfitAsk answer = npc_outfit_ask(p.who.character, static_cast<uint32_t>(p.outfit),
+                                                crowd_outfit_count(p.who.character), p.ped.outfit);
+        p.outfit_asked = answer == OutfitAsk::Taken;
+        if (answer == OutfitAsk::OtherGameVersion) {
+            log("play as: the game lists other outfits for %016llX than the mod's table",
+                static_cast<unsigned long long>(p.who.character));
+            p.failed = p.who.outfit != kAnyPerson;
+            p.outfit = kAnyPerson;
+            return false;
+        }
+    }
+    if (now - p.asked_at > kReadGiveUpMs) {
+        p.failed = true;
+        log("play as: outfit %d of %s did not load", p.outfit + 1, p.name.c_str());
+    }
+    return false;
 }
 
 // The two readings of a ped are one look: the same kits, the same controls, hardly one of them moved.
@@ -131,11 +177,15 @@ void read_person(Person& p, uint32_t model, uint64_t now)
         return;
     p.read_at = now;
     Played look;
-    const bool read = play_as_read(model, p.ped.ped, p.character, p.name, look);
+    const bool read = play_as_read(model, p.ped.ped, p.who.character, p.name, look);
     const uint64_t there = now - p.there_at;
     if (read && play_as_kits_are_there(look) && !look.body.empty() &&
         ((p.has_last && same_look(look, p.last)) || there >= kReadAnywayMs)) {
         p.look = look;
+        if (p.outfit != kAnyPerson) {
+            p.look.outfit = static_cast<uint32_t>(p.outfit);
+            p.look.outfit_known = true;
+        }
         p.ready = true;
         p.ready_at = now;
         log("play as: %s is ready %llu ms after it was asked for (its ped there after %llu ms, %zu controls%s)",
@@ -150,7 +200,7 @@ void read_person(Person& p, uint32_t model, uint64_t now)
         return;
     p.failed = true;
     log("play as: the look of %s (%016llX) could not be read", p.name.c_str(),
-        static_cast<unsigned long long>(p.character));
+        static_cast<unsigned long long>(p.who.character));
 }
 
 // Developer: whether the early reading holds what the one after the old 4 s wait does
@@ -160,7 +210,7 @@ void compare_with_late_reading(Person& p, uint32_t model, uint64_t now)
         return;
     p.checked = true;
     Played late;
-    if (!play_as_read(model, p.ped.ped, p.character, p.name, late))
+    if (!play_as_read(model, p.ped.ped, p.who.character, p.name, late))
         return;
     log("dev: play as: %s read %llu ms after its ped was there against %llu ms: %s kits, %d controls differ, height "
         "%+.4f",
@@ -177,6 +227,8 @@ void bring_people_on(const vise::Host& host, EntityHandle player, uint32_t model
         if (p.failed)
             continue;
         if (!p.ped.ended()) {
+            if (!p.ped.busy() && !is_outfit_there(p, now))
+                continue;
             if (!spawn_ped_step(host, player, p.ped, i, g_people.size(), true, &log_spawn))
                 continue;
             p.there_at = now;
@@ -189,12 +241,12 @@ void bring_people_on(const vise::Host& host, EntityHandle player, uint32_t model
 }
 
 // Whom the lead is to show now: the one picked, else the row under the cursor. False: whom it plays as.
-bool wanted_now(uint32_t model, uint64_t& character)
+bool wanted_now(uint32_t model, PlayAsWho& who)
 {
-    if (g_pick.character)
-        character = g_pick.character;
-    else if (!g_rows.empty() && g_rows.front().character != play_as_character(model))
-        character = g_rows.front().character;
+    if (g_pick.who.character)
+        who = g_pick.who;
+    else if (!g_rows.empty() && !is_played(model, g_rows.front().who()))
+        who = g_rows.front().who();
     else
         return false;
     return true;
@@ -210,42 +262,42 @@ void put_back(uint32_t model)
 
 void show_wanted(EntityHandle player, uint32_t model)
 {
-    uint64_t character = 0;
-    if (!wanted_now(model, character)) {
+    PlayAsWho who;
+    if (!wanted_now(model, who)) {
         put_back(model);
         return;
     }
-    if (g_shows && g_shown.character == character)
+    if (g_shows && g_shown.who == who)
         return;
-    if (!character) {
+    if (!who.character) {
         if (play_as_try_on_self(model)) {
             g_shown = {};
             g_shows = true;
         }
         return;
     }
-    const Person* const p = person_of(character); // until it is ready the lead stays as it is
+    const Person* const p = person_of(who); // until it is ready the lead stays as it is
     if (p && p->ready && !p->failed && play_as_try_on(player, model, p->look)) {
-        g_shown = {character, p->name, GetTickCount64()};
+        g_shown = {who, p->name, GetTickCount64()};
         g_shows = true;
     }
 }
 
 void keep_pick(uint32_t model, uint64_t now)
 {
-    if (!g_pick.character)
+    if (!g_pick.who.character)
         return;
-    if (g_shows && g_shown.character == g_pick.character) {
+    if (g_shows && g_shown.who == g_pick.who) {
         const bool kept = play_as_keep_shown(model);
         log("play as: pick of %s %s after %llu ms", g_pick.name.c_str(), kept ? "done" : "not kept",
             static_cast<unsigned long long>(now - g_pick.since));
-        if (Person* const p = person_of(g_pick.character))
+        if (Person* const p = person_of(g_pick.who))
             p->stays_until = now + kStaysAfterPickMs;
         g_shows = false;
         g_pick = {};
         return;
     }
-    const Person* const p = person_of(g_pick.character);
+    const Person* const p = person_of(g_pick.who);
     if (p && p->failed && p->asked_at) // 0: used up, a new one is made
         give_up("no look of the character could be read");
     else if (now - g_pick.since > kPickGiveUpMs)
@@ -254,7 +306,7 @@ void keep_pick(uint32_t model, uint64_t now)
 
 } // namespace
 
-void play_as_pick(uint64_t character, const std::string& name)
+void play_as_pick(uint64_t character, const std::string& name, int outfit)
 {
     if (!character)
         return;
@@ -266,13 +318,14 @@ void play_as_pick(uint64_t character, const std::string& name)
         return;
     }
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
-    log("play as: %s picked in the menu%s", name.c_str(), g_pick.character ? " (in place of the pick before)" : "");
-    g_pick = {character, name.empty() ? "another character" : name, GetTickCount64()};
-    // a crowd model picked again is another person of it: the one read before is used up
-    if (play_as_character(model) == character && !g_shows)
-        if (Person* const p = person_of(character); p && p->ready)
+    log("play as: %s picked in the menu%s", name.c_str(), g_pick.who.character ? " (in place of the pick before)" : "");
+    const PlayAsWho who{character, outfit};
+    g_pick = {who, name.empty() ? "another character" : name, GetTickCount64()};
+    // a random one of a crowd model picked again is another person of it: the one read before is used up
+    if (outfit == kAnyPerson && play_as_character(model) == character && !g_shows)
+        if (Person* const p = person_of(who); p && p->ready)
             p->failed = true, p->asked_at = 0;
-    if (g_shows && g_shown.character == character)
+    if (g_shows && g_shown.who == who)
         keep_pick(model, g_pick.since); // it is on the lead already: played from this moment on
 }
 
@@ -286,7 +339,7 @@ std::string play_as_person_name(uint64_t model)
     return {};
 }
 
-uint64_t play_as_picking() { return g_pick.character; }
+uint64_t play_as_picking() { return g_pick.who.character; }
 
 void play_as_look_at(std::vector<PlayAsRow> rows)
 {
@@ -302,10 +355,11 @@ void play_as_check_looks_at(std::vector<PlayAsRow> rows, bool goes_on)
 
 ShownPerson play_as_shown_person(uint64_t character)
 {
-    const Person* const p = person_of(character);
+    const PlayAsWho who{character}; // the check's rows name a model, not one person of it
+    const Person* const p = person_of(who);
     if (!p)
         return {};
-    return {p->ped.ped, &p->look, p->failed, p->ready && !p->failed && g_shows && g_shown.character == character};
+    return {p->ped.ped, &p->look, p->failed, p->ready && !p->failed && g_shows && g_shown.who == who};
 }
 
 void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading)
@@ -316,7 +370,7 @@ void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t mod
             remove_spawned_ped(host, ped);
         g_left_peds.clear();
     }
-    if (g_people.empty() && !g_pick.character && g_rows.empty() && !g_shows)
+    if (g_people.empty() && !g_pick.who.character && g_rows.empty() && !g_shows)
         return;
     if (loading || !player.valid() || !is_lead_model(model) || (g_lead_model && model != g_lead_model)) {
         // a load or a character switch came in between: nobody is shown any more, a pick starts again after it
@@ -327,7 +381,7 @@ void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t mod
                 p->failed = true, p->asked_at = 0;
         if (loading || !player.valid())
             return;
-        if (!is_lead_model(model) && g_pick.character)
+        if (!is_lead_model(model) && g_pick.who.character)
             give_up("the player is no lead");
     }
     g_lead_model = is_lead_model(model) ? model : 0;
@@ -336,11 +390,10 @@ void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t mod
     let_people_go(host, model);
     if (!g_lead_model)
         return;
-    if (g_pick.character)
-        want_person(g_pick.character, g_pick.name);
+    want_person(model, g_pick.who, g_pick.name);
     for (const PlayAsRow& r : g_rows)
-        if (r.character != play_as_character(model))
-            want_person(r.character, r.name);
+        if (!is_played(model, r.who()))
+            want_person(model, r.who(), r.name);
     bring_people_on(host, player, model, now);
     if (!shop_menu_open())
         show_wanted(player, model);
@@ -351,7 +404,7 @@ void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t mod
 // shown goes with this copy: the lead's own side is handed on in kept_styles_play_as.cpp.
 void play_as_pick_hand_over(std::vector<uint64_t>& out)
 {
-    out = {g_pick.character};
+    out = {g_pick.who.character};
     for (const auto& p : g_people)
         if (p->ped.ped.valid()) {
             out.push_back(p->ped.ped.lo);
@@ -359,6 +412,8 @@ void play_as_pick_hand_over(std::vector<uint64_t>& out)
         }
     if (out.size() == 1 && !out[0])
         out.clear();
+    else if (g_pick.who.outfit != kAnyPerson) // last, where a copy that knows no single people does not look
+        out.push_back(static_cast<uint64_t>(g_pick.who.outfit));
 }
 
 size_t play_as_pick_take_over(const std::vector<uint64_t>& in)
@@ -367,7 +422,10 @@ size_t play_as_pick_take_over(const std::vector<uint64_t>& in)
         g_left_peds.push_back(EntityHandle{in[i], in[i + 1]});
     if (in.empty() || !in[0])
         return in.empty() ? 0 : 1;
-    play_as_pick(in[0], play_as_person_name(in[0]));
+    if (in.size() % 2)
+        play_as_pick(in[0], play_as_person_name(in[0]));
+    else
+        play_as_pick(in[0], crowd_person_name(in[0], static_cast<int>(in.back())), static_cast<int>(in.back()));
     return 1;
 }
 

@@ -14,6 +14,8 @@
 // a style belongs in the shop lists comes from the mod's own table (npc_kit_categories.hpp). No NPC is created.
 #pragma once
 
+#include "game/game_calls.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -64,6 +66,12 @@ void npc_outfit_hold_model(uint64_t model, const std::vector<uint32_t>& kits, ui
 void npc_outfits_hold_only(const std::vector<uint64_t>& models);
 // The outfit that brought these kits after they were missing; none while that is not known.
 std::optional<uint32_t> npc_outfit_that_brought(uint64_t model, const std::vector<uint32_t>& kits);
+
+// Outfit `outfit` of a model for a hidden ped made in it (the PLAY AS page): asked for and held until given back.
+// `outfits` is how many the caller knows of: with another number its table is of another game version. Script thread.
+enum class OutfitAsk { Taken, NotYet, OtherGameVersion };
+OutfitAsk npc_outfit_ask(uint64_t model, uint32_t outfit, size_t outfits, OutfitRequest& taken);
+void npc_outfit_give_back(const OutfitRequest& taken);
 
 // An NPC garment on a clothing store's rack is previewed (or bought: `for_session`): the outfit of an NPC model that
 // wears it is asked for. At most two such outfits are held; one is given back once its garment was not previewed

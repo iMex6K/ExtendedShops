@@ -35,6 +35,7 @@ struct SpawnedPed {
     uint32_t strong = 0;
     vise::Vec3 at{};
     EntityHandle ped{};
+    OutfitRequest outfit{}; // the outfit it is made in, loaded by the caller (npc_outfit_ask); zero: a random one
     bool ended() const { return step == Step::Done || step == Step::Failed; }
     bool busy() const { return strong != 0; } // a task of the game runs: neither freed nor started anew
 };
