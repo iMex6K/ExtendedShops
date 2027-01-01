@@ -36,6 +36,9 @@ HEAD, TORSO, LEGS = 0x378AD10C, 0x3817131D, 0x44925BFD
 # The torso of a skeleton with bare teeth and bone hands. Single outfits of a gang have it among ordinary people: nobody
 # can pick those (decided 2027-01-01). A model that is nothing else is not in the crowd (NOT_HUMAN, gen_play_as_crowd.py).
 SKELETON_TORSO = 0x0E7BA402
+# The torso of one man of a gang: no wrists, the hands hang in the air in pieces (seen in the game 2027-01-01).
+BROKEN_TORSO = 0x47CAFAAD
+LEFT_OUT_TORSOS = (SKELETON_TORSO, BROKEN_TORSO)
 PER_LINE = 24
 
 
@@ -96,21 +99,21 @@ class KitFile:
 
 def people_of(kit_file, outfits):
     """For each outfit the number of its face and the number of the body that face has in it, both from 1 on; (0, 0)
-    for an outfit without a head, and for a skeleton (the others keep their numbers)."""
-    faces, people, skeletons = {}, [], set()
+    for an outfit without a head, and for a body nobody can pick (the others keep their numbers)."""
+    faces, people, left_out = {}, [], set()
     for outfit in outfits:
         kits = [(kit_file.category(k), k) for k in kit_file.kits_of(outfit)]
         head = tuple(sorted({k for c, k in kits if c == HEAD}))
         body = tuple(sorted({k for c, k in kits if c in (TORSO, LEGS)}))
-        if any(kit_file.is_based_on(k, SKELETON_TORSO) for c, k in kits if c == TORSO):
-            skeletons.add(len(people))
+        if any(kit_file.is_based_on(k, t) for c, k in kits if c == TORSO for t in LEFT_OUT_TORSOS):
+            left_out.add(len(people))
         if not head:
             people.append((0, 0))
             continue
         bodies = faces.setdefault(head, (len(faces) + 1, {}))[1]
         people.append((faces[head][0], bodies.setdefault(body, len(bodies) + 1)))
-    assert len(skeletons) < len(people), "a model of nothing but skeletons is in the crowd"
-    return [(0, 0) if i in skeletons else p for i, p in enumerate(people)]
+    assert len(left_out) < len(people), "a model with nobody to pick is in the crowd"
+    return [(0, 0) if i in left_out else p for i, p in enumerate(people)]
 
 
 def main():
