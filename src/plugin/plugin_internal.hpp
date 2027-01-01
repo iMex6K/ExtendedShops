@@ -160,8 +160,13 @@ void write_keys_off(); // [Random] keys_off from g_random.keys_off
 void menu_message(const std::string& line, const std::string& key = {});
 // The end of a file, at most max_bytes, cut at a line start (plugin_menu.cpp)
 std::string file_tail(const std::wstring& path, size_t max_bytes);
-// Packs the report text and the logs into reports\*.zip, opens the issue page and the folder (plugin_report.cpp)
-void pack_problem_report(const std::string& report_text, const SYSTEMTIME& now);
+enum class ReportFor {
+    NewIssue, // the issue form opens in the browser
+    ZipOnly,  // for a report sent before
+};
+// Packs the report text and the logs into reports\*.zip, opens the folder and for a new issue its form
+// (plugin_report.cpp)
+void pack_problem_report(const std::string& report_text, const SYSTEMTIME& now, ReportFor use);
 extern std::atomic<int> g_menu_echo;
 void VISE_CALL on_underwear(void*, int32_t on);
 void VISE_CALL on_loop_speed(void*);

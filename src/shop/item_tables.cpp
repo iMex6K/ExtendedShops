@@ -951,11 +951,46 @@ std::vector<VirtualPair> with_npc_garments(std::vector<VirtualPair> pairs, uintp
     return out;
 }
 
+// Whether a table is there and not the one this copy left in use: a new one, or the game or another mod built it anew.
+bool is_table_to_do(uintptr_t image_base, size_t k)
+{
+    const DbTable& t = kDbTables[k];
+    TableState& st = g_tables[k];
+    if (st.verified == 0)
+        st.verified =
+            std::memcmp(reinterpret_cast<const void*>(image_base + t.check_rva), t.check, sizeof t.check) == 0 ? 1 : -1;
+    if (st.verified < 0)
+        return false;
+    const auto* db = *reinterpret_cast<uint8_t* const*>(image_base + t.global_rva);
+    if (!db || !readable_now(db, t.count_off + 2))
+        return false;
+    // Once per session only: inserting entries later, while the game runs, shifts entries that game code may
+    // be holding on to (froze the game once). Only a table the game rebuilt itself is done again.
+    const uint8_t* now = *reinterpret_cast<uint8_t* const*>(db + t.ptr_off);
+    return !(db == st.db && (now == st.array || st.failed));
+}
+
+bool is_any_table_to_do(uintptr_t image_base)
+{
+    bool any = false;
+    for (size_t k = 0; k < std::size(kDbTables); ++k)
+        any = is_table_to_do(image_base, k) || any;
+    return any;
+}
+
+bool all_tables_are_done()
+{
+    return std::none_of(std::begin(g_tables), std::end(g_tables),
+                        [](const TableState& st) { return st.verified > 0 && !st.db; });
+}
+
 // The caller holds g_extend_mutex.
 bool extend_tables_locked(uintptr_t image_base)
 {
     start_watch_note("the item tables are being extended (a saved game is loaded)", true);
-    bool all_done = true;
+    // The tick asks every second: the list of 33,000 pairs is made only for a table that needs it (issue 1139)
+    if (!is_any_table_to_do(image_base))
+        return all_tables_are_done();
     size_t garments_cut = 0;
     const std::vector<VirtualPair> pairs = with_npc_garments(known_virtual_pairs(), image_base, garments_cut);
     if (pairs.empty())
@@ -968,20 +1003,10 @@ bool extend_tables_locked(uintptr_t image_base)
     for (size_t k = 0; k < std::size(kDbTables); ++k) {
         const DbTable& t = kDbTables[k];
         TableState& st = g_tables[k];
-        if (st.verified == 0)
-            st.verified =
-                std::memcmp(reinterpret_cast<const void*>(image_base + t.check_rva), t.check, sizeof t.check) == 0 ? 1
-                                                                                                                   : -1;
-        if (st.verified < 0)
+        if (!is_table_to_do(image_base, k))
             continue;
         auto* db = *reinterpret_cast<uint8_t**>(image_base + t.global_rva);
-        if (!db || !readable(db, t.count_off + 2))
-            continue;
-        // Once per session only: inserting entries later, while the game runs, shifts entries that game code may
-        // be holding on to (froze the game once). Only a table the game rebuilt itself is done again.
         const uint8_t* now = *reinterpret_cast<uint8_t* const*>(db + t.ptr_off);
-        if (db == st.db && (now == st.array || st.failed))
-            continue;
         if (takes_over_grown_array(k, db, now, pairs))
             continue;
         const uint16_t before = *reinterpret_cast<const uint16_t*>(db + t.count_off);
@@ -1043,10 +1068,7 @@ bool extend_tables_locked(uintptr_t image_base)
             g_log(line);
         }
     }
-    for (const TableState& st : g_tables)
-        if (st.verified > 0 && !st.db)
-            all_done = false;
-    return all_done;
+    return all_tables_are_done();
 }
 
 bool extend_tables(uintptr_t image_base)

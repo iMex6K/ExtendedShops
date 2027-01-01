@@ -818,6 +818,21 @@ void find_copies_of_opened_rack()
     }
 }
 
+void log_menu_opening(uint32_t focused)
+{
+    const MenuOpening m = take_menu_opening();
+    const std::vector<TabItem>* rack = rack_list_asked_last();
+    const bool on_rack =
+        rack && std::any_of(rack->begin(), rack->end(), [&](const TabItem& t) { return t.item == focused; });
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "a menu opens on %08X, taken for a %s: shop lists asked %lld ms ago, wardrobe lists %lld ms ago (%u "
+                  "times), tile %s the last rack",
+                  focused, m.wardrobe ? "wardrobe" : "shop", static_cast<long long>(m.shop_asked_ms),
+                  static_cast<long long>(m.wardrobe_asked_ms), m.wardrobe_asks, on_rack ? "is on" : "is not on");
+    log_text_line(LogArea::Shop, line);
+}
+
 // The script takes its focus key away when a menu closes (shared.cs func_0FF3C8). Not told by how long ago the last
 // preview was: after 8 s of looking at one tile its fields were forgotten and the next colours kept the old counter.
 // The fields belong to the menu: once it closed they can be anything else, and a colour step that found an old one with
@@ -828,6 +843,8 @@ void note_menu_closed(uint32_t focused)
     static uint32_t last = 0;
     const bool closed = last && !focused;
     shop_menu_focus(focused != 0, closed);
+    if (!last && focused)
+        log_menu_opening(focused);
     if (closed) {
         std::lock_guard<SafeMutex> g(g_label_fields_mutex);
         g_label_fields.clear();

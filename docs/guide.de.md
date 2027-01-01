@@ -207,8 +207,9 @@ gilt als älter als dieses Release. Update-Prüfung und Setup bieten nur Release
 
 1. **Zuerst empfohlen:** im Spiel das Menü des Mods öffnen, auf **Styles** gehen und für Jason und für Lucia **Remove
    all styles of the mod** benutzen. Das zieht auch NPC-Kleidung aus und ersetzt sie durch Kleidung des Spiels, die du
-   besitzt. Kann ein Teil nicht ersetzt werden, erscheint eine Meldung. Danach das Spiel speichern. NPC-Styles und
-   NPC-Kleidung, die noch in einem Spielstand stehen, kann das Spiel ohne den Mod nicht zeigen.
+   besitzt. Kann ein Teil nicht ersetzt werden, erscheint eine Meldung. Wenn du **Play as** benutzt, wähle dort
+   Jason und Lucia wieder selbst aus, damit beide ihr eigenes Gewicht zurückbekommen. Danach das Spiel speichern.
+   NPC-Styles und NPC-Kleidung, die noch in einem Spielstand stehen, kann das Spiel ohne den Mod nicht zeigen.
 2. Spiel schließen und **Uninstall ExtendedShops** starten (in Windows unter *Installierte Apps* oder
    `plugins\ExtendedShops\Uninstall ExtendedShops.exe`). Es sichert zuerst deine Spielstände. Deine Einstellungen
    und angepassten Styles bleiben erhalten, wenn du nichts anderes wählst. Nach einer Installation von Hand:
@@ -478,6 +479,11 @@ Polizei, Gangmitglieder und Leute aus Missionen, knapp 2.000 Arten von Personen.
 - **Nicht in der Liste:** Kinder, Tiere und Schaufensterpuppen
 - **Was sich ändert:** Gesicht, Haut, Brauen und Wimpern. Ist **Body shape and height** an (Standard), ändert sich
   auch der Körper, deine Kleidung wird an ihn angepasst, und du stehst, gehst und rennst wie die Figur
+- **Fitness und Gewicht:** Eine Figur beginnt mit ihrem eigenen Körper, egal ob kräftig oder schlank. Jason oder Lucia
+  bekommt im Spiel das passende Gewicht. So kann eine kräftige Figur abnehmen und eine schlanke zunehmen, so wie sonst
+  auch. Kraft und Ausdauer bleiben die von Jason oder Lucia, und Training ist auch am Körper der Figur zu sehen. Das
+  eigene Gewicht wird in jedem Spielstand gemerkt. Es kommt zurück, wenn du wieder du selbst bist oder **Body shape and
+  height** ausschaltest. Was du als Figur zu- oder abnimmst, zählt nicht für Jason oder Lucia
 - **Umarmungen, Betten und Spiegel:** Diese Szenen sind für die Größe von Jason und Lucia gemacht. Während eine läuft,
   hast du ihre übliche Größe, damit Hände und Gesichter zusammenpassen. Danach ändert sich die Größe beim Gehen zurück.
   **Usual height in scenes** schaltet das ab
@@ -986,7 +992,7 @@ für einen Screenshot aus.
 | **Controls** | Die Kombinationen, die dieses Menü und den Zufalls-Look öffnen oder einen falschen Style im Shop melden: Zeile auswählen und die neuen Tasten drücken. Schalter für die Tasten in den Shops und, hinter einer Zeile, für die im Panel des Zufalls-Looks. **Next color or variant** und **Previous color or variant** nehmen je eine eigene Taste, einen Buchstaben oder F1 bis F12; **Previous on the controller** nimmt R3 oder L3 |
 | **Fit NPC styles** | Links: der Schalter Fit NPC styles und "When to fit" (On demand oder All in advance). Rechts: der Fortschritt, alle neu anpassen (bei All in advance) und die angepassten Dateien löschen |
 | **Styles** | Links: alle Styles des Mods oder eine Art abnehmen, ohne Shop, und NPC-Kleidung ausziehen, alles oder eine Art. Rechts: NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)), den Zufalls-Look starten |
-| **Help** | **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), **Repair invisible character**, die Anleitung, die Website; Version, Probleme dieser Sitzung, die Installationsprüfung, was gerade läuft; die neuesten Log-Zeilen, die Log-Dateien, Logs leeren; Mod-Info, Panel mit getragenen Styles, **Open the mod folder** |
+| **Help** | **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), **Save the report zip only** (nur die Zip), **Repair invisible character**, die Anleitung, die Website; Version, Probleme dieser Sitzung, die Installationsprüfung, was gerade läuft; die neuesten Log-Zeilen, die Log-Dateien, Logs leeren; Mod-Info, Panel mit getragenen Styles, **Open the mod folder** |
 
 Ein Knopf mit abgeschnittenen Ecken führt sofort eine Aktion aus. Eine Zeile mit Pfeil › öffnet eine weitere Seite
 oder Liste. Ein Schalter schaltet eine Einstellung ein oder aus; ist er halb an, ist nur ein Teil der Einstellungen
@@ -1061,7 +1067,7 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `preload_npc_outfits` | 0 | `1` lädt alle NPC-Outfits (rund 500) direkt nach dem Spielstart statt bei Bedarf. Nicht empfohlen |
 | `npc_tiles_always` | 1 | Die Shop-Menüs listen jeden NPC-Style von Anfang an, auch solange sein NPC-Outfit noch nicht geladen ist; das Outfit wird geladen, wenn die Kachel gezeigt wird |
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
-| `play_as_body` | 1 | Spielt eine Hauptfigur als andere Figur, übernimmt sie auch deren Körperform und Größe, und die Kleidung wird an diesen Körper angepasst; 0: nur Gesicht und Haut |
+| `play_as_body` | 1 | Spielt eine Hauptfigur als andere Figur, übernimmt sie auch deren Körperform und Größe, und die Kleidung wird an diesen Körper angepasst; 0: nur Gesicht und Haut. Von Figuren mit sehr großem Körper kommt dann nur das Gesicht, weil ihre Haut zur Körperform gehört |
 | `play_as_scene_height` | 1 | Während das Spiel eine Szene zeigt, die für Jasons oder Lucias Größe gemacht ist (Umarmung, Bett, Spiegel), hat eine Hauptfigur, die als andere Figur spielt, ihre eigene Größe, damit Hände und Gesichter zusammenpassen; danach ändert sie sich beim Gehen zurück. 0: immer die Größe der Figur |
 | `play_as_met_only` | 0 (1 mit Immersive) | Eine Hauptfigur kann nur als Figuren spielen, die du in diesem Spielstand schon getroffen hast; die Liste wächst mit der Geschichte, und eine Meldung nennt jede neue spielbare Figur (**You met a new playable character**). 0: jede Figur |
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
@@ -1704,6 +1710,9 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
    einen Screenshot hinzu. Sende das Formular ab.
 
 Du brauchst ein GitHub-Konto. Der Mod verschickt den Bericht nicht selbst.
+
+Um Logs zu einem schon gesendeten Bericht nachzureichen, drücke stattdessen **Save the report zip only**. Der Mod
+speichert dieselbe Zip und öffnet ihren Ordner, aber nicht GitHub. Zieh die Zip in einen Kommentar unter deinem Bericht.
 
 <details>
 <summary><b>Was in der Zip ist</b></summary>

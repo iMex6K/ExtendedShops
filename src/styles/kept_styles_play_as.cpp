@@ -18,8 +18,10 @@
 // A character is learnt from its ped (play_as_keep): the PLAY AS page's pick (kept_styles_play_as_pick.cpp) or the
 // developer probe ("look_as_keep.request") hands one over.
 #include "styles/kept_styles_internal.hpp"
+#include "styles/present_body.hpp"
 #include "styles/redress_turns.hpp"
 #include "game/language.hpp"
+#include "game/lead_physique.hpp"
 
 #include "fit/convert.hpp"
 #include "fit/copies.hpp"
@@ -39,6 +41,7 @@
 #include "shop/other_lead_garments.hpp"
 #include "shop/rack_colours.hpp"
 #include "styles/hair_variants.hpp"
+#include "styles/kept_weight.hpp"
 #include "styles/npc_outfits.hpp"
 #include "styles/play_as_crowd.hpp"
 #include "styles/play_as_picks.hpp"
@@ -124,6 +127,14 @@ void note_moved_controls(uint32_t model, const std::vector<BodyControl>& control
         if (std::find(moved.begin(), moved.end(), c.hash) == moved.end())
             moved.push_back(c.hash);
 }
+// Whether the lead's body has a character's shape: then its own stage (game/body_stage.hpp) is owed back with the rest.
+// Without it the game looks after the stage alone, and the one of the pick would undo what the lead ate since.
+bool g_has_their_shape[2];
+bool& has_their_shape(uint32_t model) { return g_has_their_shape[is_lucia_model(model) ? 0 : 1]; }
+KeptWeights g_weights; // the weight each lead has as itself, in the loaded save, while it has a character's
+PhysiqueFinder g_physique;
+bool g_weights_changed = false; // the next save does not hold them yet
+const char* lead_name(uint32_t model) { return is_lucia_model(model) ? "Lucia" : "Jason"; }
 uint32_t g_dress_now = 0;           // the lead of this model is dressed at once (dress_at_once), 0: nobody
 uint64_t g_dress_now_at = 0;        // ... not before
 bool g_shown_dressed_again = false; // ... whoever is shown in the list got the look with the copies that came later
@@ -207,6 +218,8 @@ void add_entry(std::string& text, uint32_t model, const Played& p)
     add_pairs_line(text, model, p.pairs);
     add_controls_line(text, "controls", model, p.controls);
     add_controls_line(text, "own_controls", model, p.own_controls);
+    if (!p.stage_at_pick.empty())
+        add_controls_line(text, "stage", model, p.stage_at_pick);
 }
 
 // The file: "format 2", then every character each lead played as (a "lead" line and the lines of its model after
@@ -317,9 +330,14 @@ void read()
             leave_out_controls_the_game_moves(entry->controls); // files up to 1.2.2-dev.4284 hold them
         } else if (!std::strcmp(word, "own_controls"))
             entry->own_controls = controls_in(rest);
+        else if (!std::strcmp(word, "stage"))
+            entry->stage_at_pick = stage_of(controls_in(rest));
     }
     std::fclose(f);
     std::erase_if(g_known, [](const auto& known) { return known.second.face.empty(); });
+    for (auto& [key, p] : g_known)
+        if (p.stage_at_pick.empty()) // up to 1.3.5 the own controls stayed those of the pick
+            p.stage_at_pick = stage_of(p.own_controls);
     if (!format_2)
         g_older_picks = active;
 }
@@ -384,11 +402,11 @@ std::string wearer_name(uint32_t model)
     return p ? p->name : is_lucia_model(model) ? "Lucia" : "Jason";
 }
 
-// The character's kits the lead wears: the face always, the body with play_as_body.
+// The character's kits the lead wears: the face always, the body as draws_their_body says.
 std::vector<uint32_t> kits_of(const Played& p)
 {
     std::vector<uint32_t> kits = p.face;
-    if (g_options.play_as_body)
+    if (draws_their_body(g_options.play_as_body, p.fit_body))
         kits.insert(kits.end(), p.body.begin(), p.body.end());
     return kits;
 }
@@ -511,7 +529,26 @@ float height_now(EntityHandle ped, const Played& p)
 std::vector<BodyControl> own_controls_back(uint32_t model, const Played& p)
 {
     note_moved_controls(model, p.controls);
-    return controls_over_others(p.own_controls, moved_controls(model), p.own_controls);
+    std::vector<BodyControl> back = controls_over_others(p.own_controls, moved_controls(model), p.own_controls);
+    if (const auto kept = g_weights.find(model); kept != g_weights.end())
+        take_stage(back, kept->second.own_look); // not the one of the character's weight
+    return std::exchange(has_their_shape(model), false) ? back : without_stage(back);
+}
+
+// The lead has the character's weight in the game, but the game has not put its look on yet (styles/kept_weight.hpp).
+bool weight_look_awaited(uint32_t model)
+{
+    const auto kept = g_weights.find(model);
+    return kept != g_weights.end() && kept->second.look_awaited && !kept->second.given_back;
+}
+
+// The character's shape with what the lead gained or lost since the pick.
+std::vector<BodyControl> shape_now(const Played& p)
+{
+    for (const auto& [model, one] : g_played)
+        if (&one == &p && weight_look_awaited(model))
+            return p.controls;
+    return body_at_stage(p.controls, p.own_controls, p.stage_at_pick);
 }
 
 void ask_for_dressing(const char* why, bool after_a_load = false)
@@ -542,7 +579,7 @@ void dress_at_once(uint32_t model)
 }
 
 // A body of another build than the leads' (big, XXL): 5 and 6 are the leads' own, moved by the controls alone.
-bool is_other_body(int fit_body) { return fit_body && fit_body != 5 && fit_body != 6; }
+bool is_other_body(int fit_body) { return fit_body && !is_leads_own_mesh(fit_body); }
 
 // The lead's own body, which copies keeps the lead's state by: 1 Lucia, 2 Jason.
 int lead_rig_of(uint32_t model) { return is_lucia_model(model) ? 1 : 2; }
@@ -587,9 +624,9 @@ void settle_look(EntityHandle ped, uint32_t model)
         return;
     }
     if (!g_options.play_as_body) {
-        // the setting was turned off: the body kits went with this dressing, shape and height follow
+        // the setting is off: the lead keeps its own shape and height, whatever the body kits are
         if (!p.own_controls.empty())
-            set_ped_body_controls(ped, p.own_controls);
+            set_ped_body_controls(ped, own_controls_back(model, p));
         if (p.has_size)
             write_size(ped, p.own_size, p);
         walk_as_itself(ped, model);
@@ -602,7 +639,7 @@ void settle_look(EntityHandle ped, uint32_t model)
     const int written =
         p.controls.empty()
             ? 0
-            : set_ped_body_controls(ped, controls_over_others(p.controls, moved_controls(model), p.own_controls));
+            : set_ped_body_controls(ped, controls_over_others(shape_now(p), moved_controls(model), p.own_controls));
     log("play as: %d of %zu body controls of %s written to the lead", written, p.controls.size(), p.name.c_str());
     if (p.has_size)
         write_size(ped, height_now(ped, p), p);
@@ -645,7 +682,7 @@ void find_pairs(Played& p)
 std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool also_body)
 {
     std::vector<std::pair<uint32_t, uint32_t>> pairs = p.pairs;
-    if (!also_body && !g_options.play_as_body)
+    if (!also_body && !draws_their_body(g_options.play_as_body, p.fit_body))
         std::erase_if(pairs, [&](const auto& pair) { return has(p.body, pair.second); });
     return pairs;
 }
@@ -695,6 +732,30 @@ PlayAsPicks current_picks()
     return picks;
 }
 
+// Each lead's body stage when it became whom it plays as, in this save: another save can have picked the same one later.
+StagesAtPick current_stages_at_pick()
+{
+    StagesAtPick stages;
+    for (uint32_t model : {kLuciaModel, kJasonModel})
+        if (const Played* p = chosen(model))
+            stages[model] = p->stage_at_pick;
+    return stages;
+}
+
+void take_stages_at_pick(const StagesAtPick& stages)
+{
+    for (const auto& [model, stage] : stages)
+        if (const auto it = g_played.find(model); it != g_played.end() && !it->second.leaving && !stage.empty())
+            it->second.stage_at_pick = stage;
+}
+
+// What the blob of the save holds: the picks, the stages they count from and the weights to give back
+std::string text_for_save()
+{
+    return play_as_picks_text(current_picks()) + stages_at_pick_text(current_stages_at_pick()) +
+           kept_weights_text(g_weights);
+}
+
 // Whether a pick can go into the loaded save now. False with the reason for the player.
 bool save_takes_picks(SaveData& data, const char*& why_not)
 {
@@ -710,7 +771,7 @@ bool save_takes_picks(SaveData& data, const char*& why_not)
 // The picks of this session go into the loaded save's blob, which the game writes into the next save made.
 void keep_picks_in_save(const SaveData& data)
 {
-    const std::string text = play_as_picks_text(current_picks());
+    const std::string text = text_for_save();
     if (!data.load_seen) {
         g_unseen_picks = current_picks();
         save();
@@ -773,6 +834,8 @@ void follow_save(bool loading)
     g_save_followed = true;
     g_save_generation = data.generation;
     play_as_put_back(g_try_on.model);
+    g_weights.clear(); // of the save before
+    g_physique.forget();
     if (data.state == SaveDataState::NotRead) {
         log("play as: VISE could not read the mod's data of the loaded save: the leads stay as they are");
         return;
@@ -803,6 +866,9 @@ void follow_save(bool loading)
             leads.push_back(model);
     for (uint32_t model : leads)
         take_pick(model, picks.count(model) ? picks[model] : PlayAsPick{}, loading);
+    take_stages_at_pick(stages_at_pick_from(data.payload));
+    if (data.load_seen)
+        g_weights = kept_weights_from(data.payload);
     if (absent && !data.load_seen && !picks.empty())
         save_data_write(kSavedPlayAs, data.generation, play_as_picks_text(picks)); // the next save holds them
     if (older) {
@@ -1199,6 +1265,11 @@ void add_leads_side(EntityHandle lead, uint32_t model, const std::vector<uint32_
         ped_body_controls(lead, p.own_controls);
         read_size(lead, p.own_size);
     }
+    if (std::vector<BodyControl> now; !has_their_shape(model) && ped_body_controls(lead, now))
+        take_stage(p.own_controls, stage_of(now)); // its own stage is on the ped, whomever it shows
+    // whoever it is already keeps what the lead gained or lost since, anybody else starts as they are
+    p.stage_at_pick =
+        before && !before->leaving && before->pick() == p.pick() ? before->stage_at_pick : stage_of(p.own_controls);
     const std::vector<uint32_t>& face = p.face;
     const std::vector<uint32_t>& body = p.body;
     const auto takes_place_of = [&](uint32_t k) {
@@ -1470,7 +1541,7 @@ BodyReading play_as_learnt_body(uint32_t model)
 {
     BodyReading body;
     if (const Played* p = played(model)) {
-        body.controls = p->controls;
+        body.controls = shape_now(*p);
         body.height = 1.0f + p->size;
         body.has_height = p->has_size;
     }
@@ -1506,7 +1577,7 @@ std::string learnt_kits_not_drawn(EntityHandle lead, uint32_t model)
 std::vector<BodyControl> play_as_learnt_controls(uint32_t model)
 {
     const Played* p = played(model);
-    return p ? p->controls : std::vector<BodyControl>{};
+    return p ? shape_now(*p) : std::vector<BodyControl>{};
 }
 
 PlayAsHeights play_as_heights(uint32_t model)
@@ -1660,7 +1731,7 @@ size_t write_height_quietly(EntityHandle ped, const Played& p)
 
 int write_body_quietly(EntityHandle ped, const Played& p)
 {
-    const int written = set_ped_body_controls(ped, p.controls);
+    const int written = set_ped_body_controls(ped, shape_now(p));
     if (written > 0)
         write_height_quietly(ped, p);
     return written;
@@ -1713,7 +1784,7 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     if (!is_lead_copy || entity_model(host, shop) != model)
         return;
     const GameCallMark mark("styles", "play as: shop ped's body");
-    const int written = set_ped_body_controls(shop, p->controls);
+    const int written = set_ped_body_controls(shop, shape_now(*p));
     if (written <= 0)
         return; // its control table is not made yet: the next tick looks again
     if (!serves_other)
@@ -1740,13 +1811,11 @@ int controls_set_back(EntityHandle ped, const Played& p)
     std::vector<BodyControl> now;
     if (!ped.valid() || !ped_body_controls(ped, now))
         return 0;
-    int back = 0;
-    for (const BodyControl& c : now) {
-        const auto it = std::find_if(p.controls.begin(), p.controls.end(),
-                                     [&](const BodyControl& theirs) { return theirs.hash == c.hash; });
-        back += it != p.controls.end() && std::fabs(it->value - c.value) > 0.01f;
-    }
-    return back;
+    const std::vector<BodyControl> shape = shape_now(p);
+    return int(std::count_if(now.begin(), now.end(), [&](const BodyControl& c) {
+        const BodyControl* theirs = control_in(shape, c.hash);
+        return theirs && std::fabs(theirs->value - c.value) > 0.01f;
+    }));
 }
 
 void keep_body_after_look(uint32_t model)
@@ -1803,7 +1872,7 @@ void keep_companion_body_after_look()
     if (!back)
         return;
     ++restores;
-    set_ped_body_controls(g_companion, p->controls);
+    set_ped_body_controls(g_companion, shape_now(*p));
     log("play as: %d body controls of %s written to the lead standing by", back, p->name.c_str());
 }
 
@@ -1867,28 +1936,322 @@ void correct_companion_stance(const vise::Host& host)
     write_size(g_companion, p->size, *p);
 }
 
+// The lead's stage of fitness and weight as its ped has it, empty: the ped has the character's shape, not its own.
+std::vector<BodyControl> stage_of_ped(EntityHandle ped, const Played& p)
+{
+    std::vector<BodyControl> now;
+    if (!ped_body_controls(ped, now))
+        return {};
+    now = stage_of(now);
+    const bool written_by_mod = same_stage(now, shape_now(p)) || same_stage(now, p.controls);
+    return written_by_mod ? std::vector<BodyControl>{} : now;
+}
+
+// A ped seen for the first time (a load, a character switch): the game made it with the lead's own stage, and the hook
+// was not there to see it set.
+bool is_new_ped_of(uint32_t model, EntityHandle ped)
+{
+    static EntityHandle last[2];
+    return !(std::exchange(last[is_lucia_model(model) ? 0 : 1], ped) == ped);
+}
+
+// At a character switch the ped can be the next lead's already while `model` is still the one before.
+bool is_ped_of_lead(const vise::Host& host, size_t place, EntityHandle ped, uint32_t model)
+{
+    static std::pair<EntityHandle, uint32_t> known[KeptBodyControls::kPlaces];
+    if (known[place].first == ped && known[place].second == model)
+        return true;
+    if (entity_model(host, ped) != model)
+        return false;
+    known[place] = {ped, model};
+    return true;
+}
+
+// The first look since the lead got the character's weight is the one the character's own body belongs to. True: it came.
+bool take_awaited_look(uint32_t model, Played& p, const std::vector<BodyControl>& stage)
+{
+    std::vector<BodyControl> reference = p.stage_at_pick;
+    if (!take_stage(reference, stage)) // not the one of the weight before
+        return false;
+    take_stage(p.own_controls, stage);
+    p.stage_at_pick = reference;
+    if (trying_on(model) && g_try_on.before)
+        g_try_on.before->stage_at_pick = reference;
+    g_weights[model].look_awaited = false;
+    return true;
+}
+
+void take_leads_stage(EntityHandle ped, uint32_t model, Played& p, const std::vector<BodyControl>& stage)
+{
+    if (p.own_controls.empty() || stage.empty())
+        return;
+    const bool awaited = weight_look_awaited(model);
+    if (awaited ? !take_awaited_look(model, p, stage) : !take_stage(p.own_controls, stage))
+        return;
+    if (trying_on(model) && g_try_on.before)
+        take_stage(g_try_on.before->own_controls, stage);
+    if (const auto kept = g_weights.find(model); kept != g_weights.end())
+        kept->second.worn_look = stage_of(p.own_controls);
+    log(awaited ? "play as: %s has the look of the new weight: the body of %s counts from here"
+                : "play as: %s's stage of fitness and weight changed: %s follows",
+        lead_name(model), p.name.c_str());
+    g_weights_changed = true;
+    if (has_their_shape(model))
+        set_ped_body_controls(ped, stage_of(shape_now(p)));
+    remember(model, p);
+}
+
+// The lead got fitter, heavier or slimmer while it plays as somebody (issue 1136): their body follows, and the way back
+// leads to the lead's own body of today.
+void follow_leads_stage(const vise::Host& host, size_t place, EntityHandle ped, uint32_t model)
+{
+    static std::vector<BodyControl> last_set[KeptBodyControls::kPlaces];
+    Played* p = ped.valid() ? played(model) : nullptr;
+    if (!p || p->leaving || !g_options.play_as_body || !look_of(model).drawn ||
+        !is_ped_of_lead(host, place, ped, model))
+        return;
+    if (is_new_ped_of(model, ped))
+        take_leads_stage(ped, model, *p, stage_of_ped(ped, *p));
+    // a look sets them one after the other: they count once a tick finds them as the one before did
+    const std::vector<BodyControl> stage = leads_stage_at(place);
+    const std::vector<BodyControl> before = std::exchange(last_set[place], stage);
+    if (before.size() == stage.size() && same_stage(before, stage))
+        take_leads_stage(ped, model, *p, stage);
+}
+
+// The lead is itself again with its own weight, but every look still brings the stage of the character's until the game
+// gives it another one: its own stays on meanwhile. Empty: nothing to keep.
+std::vector<BodyControl> own_look_to_keep(size_t place, uint32_t model)
+{
+    static std::vector<BodyControl> last_set[KeptBodyControls::kPlaces];
+    const auto kept = g_weights.find(model);
+    if (kept == g_weights.end())
+        return {};
+    const std::vector<BodyControl> set = leads_stage_at(place);
+    const std::vector<BodyControl> before = std::exchange(last_set[place], set);
+    const bool whole = set.size() >= kept->second.own_look.size() && set.size() == before.size() && !set.empty();
+    if (kept->second.given_back && whole && same_stage(set, before) && !same_stage(set, kept->second.worn_look)) {
+        log("play as: %s has the look of the own weight again", lead_name(model));
+        g_weights.erase(kept);
+        g_weights_changed = true;
+        return {};
+    }
+    return kept->second.own_look;
+}
+
 // Whose body keeps which character's controls while a look goes on it: the setter's hook writes them in place of the
 // lead's (game/body_control_hook.cpp). keep_body_after_look stays for what does not go through the setter.
-void name_kept_bodies(uint32_t model, bool loading)
+void name_kept_bodies(const vise::Host& host, uint32_t model, bool loading)
 {
     const EntityHandle player = current_player_ped(), shop = shown_shop_ped();
-    const auto keep = [&](size_t place, EntityHandle ped, const Played* p) {
+    const auto keep = [&](size_t place, EntityHandle ped, uint32_t lead, const Played* p) {
         const bool drawn = !loading && ped.valid() && p && !p->leaving && g_options.play_as_body;
-        static const std::vector<BodyControl> kNone;
-        keep_body_controls_of(place, drawn ? ped_body_of_controls(ped) : nullptr, drawn ? p->controls : kNone);
+        if (drawn && place != 1)
+            has_their_shape(lead) = true;
+        const std::vector<BodyControl> kept = drawn ? shape_now(*p)
+                                              : !loading && place != 1 && ped.valid() && lead
+                                                  ? own_look_to_keep(place, lead)
+                                                  : std::vector<BodyControl>{};
+        keep_body_controls_of(place, kept.empty() ? nullptr : ped_body_of_controls(ped), kept);
     };
+    if (!loading) {
+        follow_leads_stage(host, 0, player, model);
+        if (g_companion_model && !(g_companion == player))
+            follow_leads_stage(host, 2, g_companion, g_companion_model);
+    }
     const Played* mine = look_of(model).drawn ? played(model) : nullptr;
-    keep(0, player, mine);
+    keep(0, player, model, mine);
     // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
     const uint32_t served = shop == served_leads_ped() ? served_leads_model() : 0;
-    keep(1, shop, shop == g_shop_ped_with_body && !(shop == player) ? (served ? played(served) : mine) : nullptr);
+    keep(1, shop, served ? served : model,
+         shop == g_shop_ped_with_body && !(shop == player) ? (served ? played(served) : mine) : nullptr);
     const Played* theirs = g_companion_model ? played(g_companion_model) : nullptr;
-    keep(2, g_companion,
+    keep(2, g_companion, g_companion == player ? 0 : g_companion_model,
          theirs && !theirs->pairs.empty() && look_of(g_companion_model).drawn && !(g_companion == player) ? theirs
                                                                                                           : nullptr);
 }
 
+PhysiqueOf physique_of(uint32_t model) { return is_lucia_model(model) ? PhysiqueOf::Lucia : PhysiqueOf::Jason; }
+
+// The game's weight attribute of a lead (14, named by VISE), which goes with the weight in its record. -1: not known.
+constexpr int32_t kWeightAttribute = 14;
+
+int32_t character_number(const vise::Host& host, uint32_t model)
+{
+    static const uint64_t native = native_of(host, "PLAYER::_GET_PLAYER_ID_FROM_PLAYER_CHARACTER_HASH");
+    vise::NativeCall c;
+    c.push_u32(is_lucia_model(model) ? 0xD058819Fu : 0x072B3FF4u);
+    return native && invoke_marked(host, "styles", native, c) == VISE_OK ? c.return_i32() : -1;
+}
+
+int32_t read_weight_rank(const vise::Host& host, uint32_t model)
+{
+    static const uint64_t native = native_of(host, "PLAYER::_GET_CHARACTER_STAT_VALUE");
+    const int32_t who = character_number(host, model);
+    vise::NativeCall c;
+    c.push_i32(who);
+    c.push_i32(kWeightAttribute);
+    const int32_t rank =
+        who >= 0 && native && invoke_marked(host, "styles", native, c) == VISE_OK ? c.return_i32() : -1;
+    return rank <= 100 ? rank : -1;
+}
+
+void write_weight_rank(const vise::Host& host, uint32_t model, int32_t rank)
+{
+    static const uint64_t of_character = native_of(host, "PLAYER::_SET_CHARACTER_STAT_VALUE");
+    static const uint64_t of_ped = native_of(host, "ATTRIBUTE::SET_ATTRIBUTE_BASE_RANK");
+    const int32_t who = character_number(host, model);
+    if (who < 0 || rank < 0 || !of_character)
+        return;
+    vise::NativeCall c;
+    c.push_i32(who);
+    c.push_i32(kWeightAttribute);
+    c.push_i32(rank);
+    invoke_marked(host, "styles", of_character, c);
+    const EntityHandle ped = current_player_ped();
+    if (!of_ped || !ped.valid() || entity_model(host, ped) != model)
+        return;
+    vise::NativeCall p;
+    p.push_handle({ped.lo, ped.hi});
+    p.push_i32(kWeightAttribute);
+    p.push_i32(rank);
+    invoke_marked(host, "styles", of_ped, p);
+}
+
+// The lead gets another weight in the game. The save's blob goes first: a weight changed without it could not be given
+// back. False: nothing was changed.
+bool change_weight(const vise::Host& host, const SaveData& data, uint32_t model, const KeptWeight& kept, int weight,
+                   int points, float change, int rank)
+{
+    const KeptWeights before = g_weights;
+    g_weights[model] = kept;
+    if (save_data_write(kSavedPlayAs, data.generation, text_for_save())) {
+        if (g_physique.write_weight(physique_of(model), weight, points, change)) {
+            write_weight_rank(host, model, rank);
+            return true;
+        }
+        g_weights = before;
+        save_data_write(kSavedPlayAs, data.generation, text_for_save());
+    }
+    g_weights = before;
+    return false;
+}
+
+// Since the pick the lead has the weight of the character's body: a heavy one can lose some, a slim one gain.
+bool give_characters_weight(const vise::Host& host, const SaveData& data, uint32_t model, Played& p,
+                            const LeadPhysique& now)
+{
+    KeptWeight kept;
+    if (const auto before = g_weights.find(model); before != g_weights.end()) {
+        kept = before->second;
+        if (kept.given_back && !kept.worn_look.empty())
+            take_stage(p.own_controls, kept.worn_look); // what the looks still bring
+    } else
+        kept.own_look = kept.worn_look = stage_of(p.own_controls);
+    if (kept.given_back || !g_weights.count(model)) {
+        kept.weight = now.weight;
+        kept.points = now.weight_points;
+        kept.change = now.weight_change;
+        kept.rank = read_weight_rank(host, model);
+        kept.given_back = false;
+    }
+    const int weight = weight_of_body(p.fit_body);
+    kept.character = p.pick();
+    kept.look_awaited = kept.look_awaited || now.weight != weight;
+    p.stage_at_pick = stage_of(p.own_controls);
+    const bool same = now.weight == weight;
+    if (!change_weight(host, data, model, kept, weight, same ? now.weight_points : 0, same ? now.weight_change : 0.0f,
+                       weight_rank(weight)))
+        return false;
+    log("play as: %s has the weight %d of %s in the game now (own weight %d, points %d, rank %d, strength %d)",
+        lead_name(model), weight, p.name.c_str(), kept.weight, kept.points, kept.rank, now.strength);
+    remember(model, p);
+    return true;
+}
+
+bool give_own_weight_back(const vise::Host& host, const SaveData& data, uint32_t model)
+{
+    KeptWeight kept = g_weights[model];
+    kept.given_back = true;
+    kept.look_awaited = false;
+    if (!change_weight(host, data, model, kept, kept.weight, kept.points, kept.change, kept.rank))
+        return false;
+    log("play as: %s has the own weight %d back in the game (points %d, rank %d)", lead_name(model), kept.weight,
+        kept.points, kept.rank);
+    if (same_stage(kept.own_look, kept.worn_look)) { // the look never changed: nothing to keep on
+        g_weights.erase(model);
+        g_weights_changed = true;
+    }
+    return true;
+}
+
+// Whether the lead's weight in the game is not the one it should have: the character's with its body on, else its own.
+bool is_weight_owed(uint32_t model)
+{
+    const Played* const p = g_options.play_as_body ? chosen(model) : nullptr;
+    const auto kept = g_weights.find(model);
+    const bool has_theirs = kept != g_weights.end() && !kept->second.given_back;
+    return p ? !has_theirs || kept->second.character != p->pick() : has_theirs;
+}
+
+// The records are searched for only while one is needed, a little per tick, and anew with growing pauses.
+bool find_physique(uint32_t model)
+{
+    constexpr size_t kBytesPerTick = 0x40000;
+    constexpr uint64_t kFirstPauseMs = 2000, kLongestPauseMs = 60000;
+    static uint64_t next = 0, pause = kFirstPauseMs;
+    static bool told = false;
+    if (g_physique.read(physique_of(model))) {
+        pause = kFirstPauseMs;
+        return true;
+    }
+    if (GetTickCount64() < next)
+        return false;
+    const uintptr_t image = find_game_image();
+    if (!image || !g_physique.search(physique_ranges(image), physique_table_type(image), kBytesPerTick))
+        return false;
+    next = GetTickCount64() + pause;
+    pause = std::min(pause * 2, kLongestPauseMs);
+    if (!g_physique.read(physique_of(model)) && pause == kLongestPauseMs && !std::exchange(told, true))
+        warn(LogArea::Styles, "STYL-W35", "play as: the game's record of %s's weight was not found", lead_name(model));
+    return false;
+}
+
 } // namespace
+
+void play_as_weight_tick(const vise::Host& host, bool loading)
+{
+    static uint64_t checked_at = 0;
+    if (loading || !g_save_followed) {
+        g_physique.forget(); // the objects of the save before stay in memory for a while
+        return;
+    }
+    for (uint32_t model : {kLuciaModel, kJasonModel}) {
+        if (trying_on(model) || !is_weight_owed(model) || !find_physique(model) || GetTickCount64() - checked_at < 500)
+            continue;
+        checked_at = GetTickCount64();
+        const SaveData data = save_data_read(kSavedPlayAs);
+        // without a load seen nobody knows which save this is, and whether it holds a weight to give back already
+        if (!data.load_seen || data.generation != g_save_generation ||
+            (data.state != SaveDataState::Present && data.state != SaveDataState::Absent))
+            continue;
+        Played* const p = g_options.play_as_body && chosen(model) ? played(model) : nullptr;
+        const std::optional<LeadPhysique> now = g_physique.read(physique_of(model));
+        static bool refused = false; // tried again until it works, told once
+        const bool done =
+            now && (p ? give_characters_weight(host, data, model, *p, *now) : give_own_weight_back(host, data, model));
+        if (!done && !std::exchange(refused, true))
+            warn(LogArea::Styles, "STYL-W36", "play as: the weight of %s in the game could not be changed yet",
+                 lead_name(model));
+        refused = !done;
+    }
+    static uint64_t written_at = 0;
+    if (!g_weights_changed || GetTickCount64() - written_at < 500)
+        return;
+    written_at = GetTickCount64();
+    if (const SaveData data = save_data_read(kSavedPlayAs); data.load_seen && data.generation == g_save_generation)
+        g_weights_changed = !save_data_write(kSavedPlayAs, data.generation, text_for_save());
+}
 
 // Behind the loading screen the look just drawn, or a later one of the game's, leaves the lead's own shape: it is the
 // character's before the picture opens. Height and stance places follow at the spawn (write_height_at_spawn).
@@ -1896,14 +2259,16 @@ void keep_body_behind_loading_screen(EntityHandle ped, uint32_t model)
 {
     static uint64_t checked_at = 0;
     const uint64_t now = GetTickCount64();
-    const Played* p = played(model);
+    Played* p = played(model);
     if (now - checked_at < 500 || !p || p->leaving || !g_options.play_as_body || !look_of(model).drawn ||
         look_of(model).aliases_changed || p->controls.empty())
         return;
     checked_at = now;
     const GameCallMark mark("styles", "play as: body behind the loading screen");
-    if (controls_set_back(ped, *p))
+    if (controls_set_back(ped, *p)) {
+        take_leads_stage(ped, model, *p, stage_of_ped(ped, *p));
         write_body_quietly(ped, *p);
+    }
 }
 
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
@@ -1918,7 +2283,7 @@ void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
         settle_companion();
         correct_companion_stance(host);
     }
-    name_kept_bodies(model, loading);
+    name_kept_bodies(host, model, loading);
     body_control_hook_tick();
 }
 

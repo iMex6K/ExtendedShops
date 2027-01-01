@@ -859,6 +859,11 @@ extshops::GuiPage help_page()
            "browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, "
            "write what happened and submit. You need a GitHub account. First turn on Debug logs further down on "
            "this page and make the problem happen again: without it the logs hold little.")));
+    help.rows.push_back(action_row(
+        "report_zip", tr("Save the report zip only"),
+        tr("Packs the same zip and opens its folder, without opening GitHub. Use this to add the logs to a report you "
+           "have already sent, or to pass them on some other way. Nothing is sent by the mod. First turn on Debug logs "
+           "further down on this page and make the problem happen again.")));
     help.rows.push_back(action_row("repair_body", tr("Repair invisible character"),
                                    tr("Use this if Jason's or Lucia's head or body is missing. It restores the missing "
                                       "parts of the current character and loads the look again. The other character is "
@@ -1040,7 +1045,7 @@ std::string file_tail(const std::wstring& path, size_t max_bytes)
 
 namespace {
 
-void write_problem_report()
+void write_problem_report(ReportFor use)
 {
     const extshops::RuleSettings& s = g_rules.settings();
     wchar_t exe[MAX_PATH] = {};
@@ -1076,7 +1081,7 @@ void write_problem_report()
          file_tail(extshops::mod_file(extshops::ModPlace::Reports, L"ExtendedShops_worn_styles.txt"), 32 * 1024) + "\n";
     r += "== vise.log (end) ==\n" + file_tail(exe_dir + L"vise.log", 24 * 1024) + "\n";
     r += "== logs\\summary.txt ==\n" + file_tail(extshops::log_folder() + L"summary.txt", 16 * 1024) + "\n";
-    pack_problem_report(r, now);
+    pack_problem_report(r, now, use);
 }
 
 void finish_setup()
@@ -1249,7 +1254,9 @@ void gui_do(const extshops::GuiInput& in)
         extshops::update_check_now(kVersion, &log_update);
         menu_message(tr("Checking for updates ..."), "update-now");
     } else if (id == "report") {
-        write_problem_report();
+        write_problem_report(ReportFor::NewIssue);
+    } else if (id == "report_zip") {
+        write_problem_report(ReportFor::ZipOnly);
     } else if (id == "open_guide" || id == "open_website") {
         ShellExecuteW(nullptr, L"open",
                       id == "open_guide" ? L"https://github.com/iMex6K/ExtendedShops/wiki"

@@ -21,6 +21,14 @@ namespace extshops {
 // A control this far from the lead's own value is moved by somebody: one slider can be one control
 constexpr float kMovedControl = 0.1f;
 
+// The bodies of copies_fit_body_of_kit that are the leads' own mesh, moved by the body controls alone
+constexpr bool is_leads_own_mesh(int fit_body) { return fit_body == 5 || fit_body == 6; }
+
+// Whether a lead that plays as somebody draws their torso and legs. Without `play_as_body` only where the mesh is the
+// lead's own: those kits bring the skin, the shape stays the lead's (issue 1136: a face of one skin colour on a body of
+// another). Any other mesh would bring its shape.
+constexpr bool draws_their_body(bool play_as_body, int fit_body) { return play_as_body || is_leads_own_mesh(fit_body); }
+
 inline int moved_shape_controls(const std::vector<BodyControl>& controls, int lead_rig)
 {
     int moved = 0;

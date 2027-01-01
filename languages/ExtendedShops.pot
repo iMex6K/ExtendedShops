@@ -1884,6 +1884,14 @@ msgid "Packs a report and the logs into a zip, without your user name, and opens
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
+msgid "Save the report zip only"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Packs the same zip and opens its folder, without opening GitHub. Use this to add the logs to a report you have already sent, or to pass them on some other way. Nothing is sent by the mod. First turn on Debug logs further down on this page and make the problem happen again."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
 msgid "Repair invisible character"
 msgstr ""
 
@@ -2220,7 +2228,7 @@ msgid "Body shape and height"
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change."
+msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change. Very large bodies then keep the skin of your own."
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
@@ -2324,6 +2332,10 @@ msgstr ""
 
 #: src/plugin/plugin_report.cpp
 msgid "The report could not be written to plugins\\ExtendedShops\\reports"
+msgstr ""
+
+#: src/plugin/plugin_report.cpp
+msgid "Report zip saved and its folder opened. Nothing was sent: drag the marked zip to where you want to send it, or paste it with Ctrl+V"
 msgstr ""
 
 #: src/plugin/plugin_report.cpp

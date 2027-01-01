@@ -605,6 +605,8 @@ void contact_test_tick(const vise::Host& host, EntityHandle player, uint32_t mod
 void walk_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
 // the shop's own preview ped of the lead's model gets the played character's body controls and height
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading);
+// The weight of both leads in the game follows whom they play as in the loaded save (styles/kept_weight.hpp).
+void play_as_weight_tick(const vise::Host& host, bool loading);
 void met_characters_tick(EntityHandle player,
                          bool loading); // kept_styles_met.cpp: the list of characters and who is met
 // kept_styles_play_as_pick.cpp: the pick of the PLAY AS page, one step per tick; its hidden ped across a hot reload.

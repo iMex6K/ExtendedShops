@@ -323,6 +323,30 @@ before that build.
   A person Play as was used for before counts as another mod's look too when `dress_after_look_swap` saw the head come
   while the game ran (`is_look_of_another_mod`). At a load nothing tells the two apart: such a look is then taken for a
   leftover until the other mod puts it on again.
+- Skin of a character without its shape (issue 1136, 2027-01-01, not tried in the game yet): the colour of torso, arms
+  and legs is in the torso and leg kits, the shape of `fr1` and `mr1` people only in the body controls. So with
+  `play_as_body=0` those two kits are drawn while the lead keeps its own controls and height (`draws_their_body`). On
+  the big and XXL bodies the mesh itself is the shape: there the kits stay off and only the face changes.
+- Fitness and weight of the leads (issue 1136, read from the game's files and the probe's readings of 2026-12-26). The
+  stage is a kit without a model of category `1E047664`, in every look of a lead. Its properties: `FA177698` male or
+  female, `FB2426FC` the stage, `36313CC7` one of its own per kit (probably the shape). Nine stages for Jason, ten for
+  Lucia (`88B37D85` only she has, probably the bodybuilder). Seen worn: `07A6CB53` (`3D95302F` Jason, `9D40F390` Lucia),
+  `16E84506` (`154286CD` Jason, `E3213548` Lucia), `AD22B2C5` (`8595C4C1` Jason). Between stages 23 body controls change
+  (`game/body_stage.hpp`), the same 23 each look sets back to the lead's own value, from `+0x1184325`. A lead that plays
+  as somebody wears its stage kit on, but the mod kept the character's fixed values over it. Now a character starts as
+  it is, heavy or slim, and its values move by as much as the lead's stage did since the pick (`stage_at_pick`, in the
+  save and in `play_as.txt`). Not tried in the game yet: whether the other stages move more controls (a line of the
+  model probe with another kit of the category tells), and how big and XXL bodies look with it.
+- The weight behind it: the story scripts keep a record of each lead (`game/lead_physique.hpp`: body 0 to 16 = 4 *
+  strength + weight, weight 0 to 3, points, strength 0 to 3, Lucia's special 4), held in the save; attribute 14 (weight)
+  is 40, 60, 80 or 100 with it. Layout from Kerosene and VISE (both MIT). VISE's menu says the body follows a changed
+  strength after a save and a load. While a lead plays as somebody with the body on, the record gets the weight of that
+  body (XXL 3, big 2, the leads' own mesh 1), and the lead's own is kept in the save's blob (`styles/kept_weight.hpp`)
+  and written back after. The first stage the game puts on with the new weight is what the character's own body counts
+  from; weight lost before that stage was ever shown does not show. Until the game puts the own stage on again the hook
+  keeps it on the lead. Not tried in the game: the record of the weight, which stage kit belongs to which body (the
+  kits' property `9C0E774C` "weight", 0 to 9 in `kit_settings`, may be the order), when the game changes it without a
+  load.
 - Body piercings sit right on Lucia's, Jason's and the big female body as they are (under 1 mm off, measured on the
   models). On the big male body they lay 2 to 4 cm inside; moved vertex by vertex they came out a third to a half too
   big. esconvert 1312 (body fit 10) moves each navel or nipple as one piece, turned with the skin (`shift_pieces`). They

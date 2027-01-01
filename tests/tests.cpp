@@ -100,6 +100,8 @@
 #include "ui/wine_window.hpp"
 #include "styles/play_as_crowd.hpp"
 #include "styles/play_as_picks.hpp"
+#include "styles/kept_weight.hpp"
+#include "game/lead_physique.hpp"
 #include "styles/play_as_text.hpp"
 #include "styles/play_as_rows.hpp"
 #include "game/game_image.hpp"
@@ -138,6 +140,7 @@
 #include "styles/outfit_record.hpp"
 #include "shop/appearance_copy.hpp"
 #include "shop/own_kit_calls.hpp"
+#include "shop/complete_lists.hpp"
 #include "shop/slot_list_reading.hpp"
 #include "styles/load_settle.hpp"
 #include "styles/look_over_ped.hpp"
@@ -1541,6 +1544,11 @@ void clothes_are_fitted_to_the_body_a_lead_has()
         const bool at_once = body.note(now);
         return !at_once && body.note(now);
     };
+    // issue 1136: with the body setting off a character still brings its skin, but no mesh of another shape
+    for (const int own_mesh : {5, 6})
+        CHECK(draws_their_body(false, own_mesh) && draws_their_body(true, own_mesh));
+    for (const int other_mesh : {0, 3, 4, 7, 8})
+        CHECK(!draws_their_body(false, other_mesh) && draws_their_body(true, other_mesh));
     PresentBody lucia(1);
     CHECK(!settled(lucia, {5, kOwnHead, false})); // herself: her clothes stay as the game has them
     CHECK(lucia.body() == 0 && lucia.marker() == 0);
@@ -4099,6 +4107,13 @@ void play_as_picks_round_trip()
     CHECK(text.find("lead 3F959856 95FDE9269319160E\n") != std::string::npos); // as every build wrote it
     CHECK(text.find("lead 0B19B5D5 56B067BC55B53E42 person 1234ABCD\n") != std::string::npos);
     CHECK(extshops::play_as_picks_from(text) == picks);
+    // the lead's body stage at the pick stands beside it in the save, neither disturbs the other
+    const std::string both =
+        text + extshops::stages_at_pick_text({{0x3F959856u, {{0x083E8443u, 0.25f}, {0x0978BF99u, 0.24f}}}, {7u, {}}});
+    CHECK(extshops::play_as_picks_from(both) == picks);
+    const extshops::StagesAtPick stages = extshops::stages_at_pick_from(both);
+    CHECK(stages.size() == 1 && stages.at(0x3F959856u).size() == 2 && stages.at(0x3F959856u)[0].value == 0.25f);
+    CHECK(extshops::stages_at_pick_from(text).empty());
     CHECK(extshops::play_as_picks_text({}).empty());
     CHECK(extshops::play_as_picks_from("").empty());
     const extshops::PlayAsPicks odd = extshops::play_as_picks_from(
@@ -5093,6 +5108,30 @@ void wardrobe_groups_get_a_shelf_for_the_npc_garments()
     CHECK(rack.list.count == garments + 1 && rack.child_count == 0);
 }
 
+// A rack that lacked nothing is passed over until anything in it changes (issue 1139)
+void an_unchanged_item_list_is_passed_over()
+{
+    using namespace extshops;
+    std::vector<TabItem> items{{1, {}}, {2, {}}, {3, {}}};
+    ItemList rack{items.data(), 3, 3}, same_items{items.data(), 3, 3};
+    const uint64_t sign = sign_of_list(rack);
+    CompleteLists lists;
+    lists.note_complete(sign);
+    CHECK(!lists.was_complete(sign)); // known from the next round on
+    lists.end_round();
+    CHECK(lists.was_complete(sign_of_list(rack)));
+    CHECK(!lists.was_complete(sign_of_list(same_items))); // another list
+    items[1].item = 9;                                    // changed where it lies
+    CHECK(!lists.was_complete(sign_of_list(rack)));
+    items[1].item = 2;
+    CHECK(lists.was_complete(sign_of_list(rack)));
+    rack.count = 2; // the game loaded its catalog anew, without the garments
+    CHECK(!lists.was_complete(sign_of_list(rack)));
+    lists.end_round(); // not seen in this round: forgotten
+    rack.count = 3;
+    CHECK(!lists.was_complete(sign_of_list(rack)));
+}
+
 void memory_given_back_is_noticed_at_once()
 {
     auto* p = static_cast<char*>(VirtualAlloc(nullptr, 0x4000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
@@ -5379,6 +5418,125 @@ void a_played_body_keeps_its_controls()
     CHECK(kept.value_for(&other, 0x083E8443u, 0.75f) == 0.75f);
     kept.keep(1, nullptr, {});
     CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.75f);
+}
+
+// A lead that plays as somebody gets fitter or heavier: the character's body follows by as much as the lead's own moves
+// (issue 1136), and the game's own values are kept for the way back.
+void a_played_body_follows_the_leads_stage()
+{
+    using Controls = std::vector<BodyControl>;
+    constexpr uint32_t kStage = 0x083E8443u, kStage2 = 0xAB82DA7Bu, kOther = 0x09AFD383u, kNotLucias = 0xC0FD5915u;
+    const Controls heavy{{kStage, 0.5f}, {kStage2, 0.95f}, {kOther, -1.0f}, {kNotLucias, 0.3f}};
+    const auto value = [](const Controls& in, uint32_t hash) { return control_in(in, hash)->value; };
+    const auto is_near = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+    Controls lead{{kStage, 0.8f}, {kStage2, 0.67f}, {kOther, 0.0f}};
+    const Controls at_pick = stage_of(lead);
+    CHECK(at_pick.size() == 2 && without_stage(lead).size() == 1);
+    Controls now = body_at_stage(heavy, lead, at_pick);
+    CHECK(same_stage(now, heavy)); // whatever stage the lead was at: whoever is heavy starts heavy
+    CHECK(!take_stage(lead, {{kStage, 0.0f}, {kStage2, 0.0f}})); // a table just built
+    CHECK(!take_stage(lead, {{kStage, 0.8f}, {kStage2, 0.67f}}) && !take_stage(lead, {}));
+    CHECK(take_stage(lead, {{kStage, 0.9f}, {kStage2, 0.75f}, {kOther, 0.4f}}));
+    CHECK(value(lead, kStage) == 0.9f && value(lead, kOther) == 0.0f); // nothing but the stage
+    now = body_at_stage(heavy, lead, at_pick);
+    CHECK(is_near(value(now, kStage), 0.6f) && value(now, kStage2) == 1.0f); // heavier, never past the end
+    CHECK(value(now, kOther) == -1.0f && value(now, kNotLucias) == 0.3f);
+    CHECK(take_stage(lead, {{kStage, 0.5f}}));
+    CHECK(is_near(value(body_at_stage(heavy, lead, at_pick), kStage), 0.2f)); // slimmer than it was met
+    CHECK(same_stage(body_at_stage(heavy, lead, {}), heavy));
+
+    KeptBodyControls kept;
+    const int body = 0, next = 0;
+    kept.note_stage(&body, kStage, 0.9f); // nobody's body
+    kept.keep(0, &body, heavy);
+    CHECK(kept.stage_at(0).empty());
+    kept.note_stage(&body, kStage, 0.8f);
+    kept.note_stage(&body, kStage, 0.9f);
+    kept.note_stage(&body, kOther, 0.4f);
+    CHECK(kept.stage_at(0).size() == 1 && kept.stage_at(0)[0].value == 0.9f);
+    kept.keep(0, &body, now); // the same body at another shape
+    CHECK(kept.stage_at(0).size() == 1);
+    kept.keep(0, &next, heavy);
+    CHECK(kept.stage_at(0).empty());
+}
+
+void a_kept_weight_is_read_as_written()
+{
+    const PlayAsPicks picks{{0x3F959856u, {0x56B067BC55B53E42ull, 0x1234ABCDu}}};
+    KeptWeight lucia{1,    12, -0.25f, 60, {{0x083E8443u, 0.25f}}, picks.at(0x3F959856u), true, {{0x083E8443u, 0.5f}},
+                     false};
+    KeptWeight jason{3, 0, 0.0f, -1, {}, {}, false, {}, true};
+    const std::string text =
+        play_as_picks_text(picks) + kept_weights_text({{0x3F959856u, lucia}, {0x0B19B5D5u, jason}});
+    CHECK(play_as_picks_from(text) == picks); // an older build finds its picks beside them
+    const KeptWeights read = kept_weights_from(text);
+    CHECK(read.size() == 2);
+    const KeptWeight& l = read.at(0x3F959856u);
+    CHECK(l.weight == 1 && l.points == 12 && l.change == -0.25f && l.rank == 60 && l.character == lucia.character);
+    CHECK(l.look_awaited && !l.given_back && l.own_look.size() == 1 && l.own_look[0].value == 0.25f);
+    CHECK(l.worn_look.size() == 1 && l.worn_look[0].value == 0.5f);
+    CHECK(read.at(0x0B19B5D5u).given_back && read.at(0x0B19B5D5u).rank == -1 && read.at(0x0B19B5D5u).weight == 3);
+    CHECK(kept_weights_from("weight 3F959856 7 0 0 0 0 0 0 0\nown_look 3F959856 083E8443=0.5\n").empty());
+    CHECK(weight_of_body(7) == 3 && weight_of_body(4) == 2 && weight_of_body(5) == 1 && weight_of_body(0) == 1);
+}
+
+// Two leads in a table of the script memory, laid out as the game's build 1.0.2.1 has them
+void a_leads_weight_is_found_and_changed()
+{
+    alignas(8) static uint8_t memory[0x6000];
+    const auto base = reinterpret_cast<uintptr_t>(memory);
+    const uintptr_t type = base + 0x5F00;
+    const auto put = [&](size_t at, auto value) { std::memcpy(memory + at, &value, sizeof value); };
+    const auto put_table = [&](size_t at) {
+        put(at, uint64_t(type | 0xA500000000000000ull)); // with the memory cleaner's bits
+        put(at + 8, 2u);
+        put(at + 12, 4u);
+        put(at + 16, uint64_t(24));
+    };
+    const auto put_lead = [&](size_t table, uint32_t slot, uint32_t index, size_t owner, size_t record, int weight) {
+        const uint32_t character = index ? 0xD058819Fu : 0x072B3FF4u;
+        put(table + 40 + slot * 24 + 8, character);
+        put(table + 40 + slot * 24 + 16, uint64_t(base + owner));
+        put(owner + 12, character);
+        put(owner + 16, index);
+        put(owner + 20, index ? 0xB3634B85u : 0x25350E5Cu);
+        put(owner + 0x50, uint64_t(base + record));
+        LeadPhysique r;
+        r.character = character;
+        r.strength = 2;
+        r.weight = weight;
+        r.weight_points = 7;
+        r.body = body_type(2, weight);
+        r.rest[3] = 99;
+        put(record + 8, r);
+    };
+    put_table(0x1100);
+    put_lead(0x1100, 1, 0, 0x2400, 0x2800, 0);
+    put_lead(0x1100, 3, 1, 0x2500, 0x2900, 1);
+    const std::vector<PhysiqueFinder::Range> ranges{{base, base + 0x2000}, {base + 0x2000, base + 0x5000}};
+    PhysiqueFinder finder;
+    CHECK(!finder.read(PhysiqueOf::Jason) && !finder.write_weight(PhysiqueOf::Jason, 1, 0, 0.0f));
+    CHECK(!finder.search(ranges, type, 0x1000)); // a little at a time
+    CHECK(finder.search(ranges, type, 0x10000));
+    CHECK(finder.read(PhysiqueOf::Jason)->weight == 0 && finder.read(PhysiqueOf::Lucia)->weight == 1);
+    CHECK(finder.write_weight(PhysiqueOf::Lucia, 3, 0, 0.5f) && !finder.write_weight(PhysiqueOf::Lucia, 4, 0, 0.0f));
+    const LeadPhysique lucia = *finder.read(PhysiqueOf::Lucia);
+    CHECK(lucia.weight == 3 && lucia.body == 11 && lucia.weight_points == 0 && lucia.weight_change == 0.5f);
+    CHECK(lucia.strength == 2 && lucia.rest[3] == 99); // nothing else is touched
+    CHECK(finder.read(PhysiqueOf::Jason)->weight_points == 7);
+    CHECK(body_type(4, 0) == 16 && weight_rank(0) == 40 && weight_rank(3) == 100);
+
+    put(0x2800 + 8 + 8, 9); // a weight no lead has: the place is something else by now
+    CHECK(!finder.read(PhysiqueOf::Jason) && !finder.write_weight(PhysiqueOf::Jason, 1, 0, 0.0f));
+    put(0x2800 + 8 + 8, 0);
+    // another record of Jason, of the save before: nobody knows which of them counts
+    put_table(0x3000);
+    put_lead(0x3000, 0, 0, 0x3400, 0x3800, 2);
+    while (!finder.search(ranges, type, 0x10000)) {
+    }
+    CHECK(!finder.read(PhysiqueOf::Jason) && finder.read(PhysiqueOf::Lucia));
+    finder.forget();
+    CHECK(!finder.read(PhysiqueOf::Lucia));
 }
 
 struct SetterCall {
@@ -6079,6 +6237,13 @@ void only_the_mods_shops_get_the_grid()
     // the wardrobe, then a store
     CHECK(shop_list_asked(ShopMenuKind::Wardrobe) && menu_is_wardrobe() && !menu_takes_grid());
     CHECK(shop_list_asked(ShopMenuKind::Mod) && !menu_is_wardrobe() && menu_takes_grid());
+
+    // the log's line: the wardrobe's asks count until a menu opens, the ones turned away too
+    take_menu_opening();
+    CHECK(!shop_list_asked(ShopMenuKind::Wardrobe));
+    const MenuOpening opening = take_menu_opening();
+    CHECK(!opening.wardrobe && opening.wardrobe_asks == 1 && opening.shop_asked_ms >= 0);
+    CHECK(opening.wardrobe_asked_ms >= 0 && take_menu_opening().wardrobe_asks == 0);
 
     // a hot reload, from this version and from one that handed over two answers
     shop_menu_kind_take_over({1, 0, 0, 0});
@@ -6849,6 +7014,7 @@ int main()
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();
     session_holds_give_way_to_new_garments();
+    an_unchanged_item_list_is_passed_over();
     texts_come_in_the_language_in_use();
     the_games_language_is_known_by_its_hash();
     a_text_the_player_changed_in_the_ini_stays();
@@ -7008,6 +7174,9 @@ int main()
     a_barber_sells_the_hair_that_suits_it();
     matching_hair_needs_an_own_range();
     a_played_body_keeps_its_controls();
+    a_played_body_follows_the_leads_stage();
+    a_kept_weight_is_read_as_written();
+    a_leads_weight_is_found_and_changed();
     a_character_leaves_the_games_own_controls_alone();
     the_body_control_hook_changes_only_the_value();
     the_item_lookup_hook_leaves_the_first_bytes();

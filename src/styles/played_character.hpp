@@ -27,7 +27,8 @@ struct Played {
     // the lead's kit and the character's kit drawn in its place; found once, when both are in the kit store
     std::vector<std::pair<uint32_t, uint32_t>> pairs;
     std::vector<BodyControl> controls, own_controls;
-    float size = 0.0f, own_size = 0.0f; // height factors minus one, as the ped holds them
+    std::vector<BodyControl> stage_at_pick; // of the lead (game/body_stage.hpp): the character's body counts from there
+    float size = 0.0f, own_size = 0.0f;     // height factors minus one, as the ped holds them
     bool has_size = false;
     int fit_body = 0;     // the body the clothes are fitted to (copies_fit_body_of_kit), 0: none known
     bool leaving = false; // the next dressing puts the lead's own kits back, then the entry goes

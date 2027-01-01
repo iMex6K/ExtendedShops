@@ -28,12 +28,30 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   <sub><i>For example 57 different dancers of the strip club. Select the row to open the list. "Random person" at the top
   still picks one by chance.</i></sub>
   </details>
+- <details><summary>Fitness and weight now also change the body of the character you play as</summary>
+  <sub><i>A character starts with their own body, heavy or slim. Jason or Lucia gets the matching weight in the game,
+  so a heavy character can lose weight and a slim one can gain some. Their own weight is kept in each save and comes
+  back when you play as yourself again or switch the body off.</i></sub>
+  </details>
+
+### Mod Menu
+
+- <details><summary>Added "Save the report zip only" on the page Help</summary>
+  <sub><i>Packs the same zip as "Report a problem on GitHub" and opens its folder, without opening GitHub: for logs you
+  add to a report you have already sent.</i></sub>
+  </details>
 
 ### Bug Fixes
 
 - **Play as**
   - Fixed two women being offered to Jason instead of Lucia (Cal Sister, Sam Billysgang)
   - Removed the two monsters Beuz 2 and Kyle Monster from the list, no clothes fit them
+  - Fixed a short hitch every two seconds while playing as another character
+  - <details><summary>Fixed the skin of the body not matching the face with "Body shape and height" off</summary>
+    <sub><i>Only the head changed. Characters with a very large body still bring only their face then.</i></sub>
+    </details>
+- **Performance**
+  - Fixed small regular hitches every second and every ten seconds
 - **Clothing Stores**
   - Fixed Jason or Lucia standing there without briefs or bra when trying on NPC stockings or overalls
   - Fixed some NPC jumpsuits not showing while NPC overalls were worn

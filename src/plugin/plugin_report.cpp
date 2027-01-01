@@ -244,7 +244,7 @@ std::wstring write_zip(const PackedReport& pack, const SYSTEMTIME& now)
 
 } // namespace
 
-void pack_problem_report(const std::string& report_text, const SYSTEMTIME& now)
+void pack_problem_report(const std::string& report_text, const SYSTEMTIME& now, ReportFor use)
 {
     const PackedReport pack = collect_report_files(report_text);
     const std::wstring path = write_zip(pack, now);
@@ -254,9 +254,16 @@ void pack_problem_report(const std::string& report_text, const SYSTEMTIME& now)
     }
     const std::string zip_file = extshops::narrow(path.substr(path.find_last_of(L'\\') + 1));
     log_line("menu window: problem report packed (" + std::to_string(pack.entries.size()) + " files, " +
-             std::to_string(pack.raw_bytes / 1024) + " KB of text) into " + zip_file + ", issue form opened");
+             std::to_string(pack.raw_bytes / 1024) + " KB of text) into " + zip_file +
+             (use == ReportFor::NewIssue ? ", issue form opened" : ""));
     put_file_on_clipboard(path);
     ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"/select,\"" + path + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
+    if (use == ReportFor::ZipOnly) {
+        menu_message(tr("Report zip saved and its folder opened. Nothing was sent: drag the marked zip to where you "
+                        "want to send it, or paste it with Ctrl+V"),
+                     "report");
+        return;
+    }
     ShellExecuteW(nullptr, L"open", extshops::wide(issue_form_address()).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     menu_message(tr("Report zip saved and GitHub opened in your browser. Nothing was sent: drag the marked zip into "
                     "the issue (or paste it with Ctrl+V), describe what happened and submit"),
