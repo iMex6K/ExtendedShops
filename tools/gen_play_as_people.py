@@ -25,7 +25,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_play_as_crowd import FEMALE_TORSO, LEADS, MALE_TORSOS, MONSTERS  # noqa: E402
+from gen_play_as_crowd import FEMALE_TORSO, LEADS, MALE_TORSOS, NOT_HUMAN  # noqa: E402
 
 repo = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # Women whose styles and clothes say nothing about their body or the wrong thing: the first two seen in the game
@@ -84,7 +84,7 @@ outfit_votes = {}
 
 
 def vote(votes, name, rig):
-    if name in LEADS | MONSTERS or rig not in (1, 2):
+    if name in LEADS | NOT_HUMAN or rig not in (1, 2):
         return
     v = votes.setdefault(name, [0, 0])
     v[rig - 1] += 1
@@ -99,7 +99,7 @@ for name, first, count, body_only in re.findall(
 ):
     if body_only == "true":
         continue
-    if name not in LEADS | MONSTERS:
+    if name not in LEADS | NOT_HUMAN:
         outfit_votes.setdefault(name, [0, 0])
     for kit in model_kits[int(first) : int(first) + int(count)]:
         vote(outfit_votes, name, rig_of_kit.get(kit, 0))

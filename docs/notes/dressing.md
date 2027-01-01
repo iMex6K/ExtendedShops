@@ -671,14 +671,18 @@ before that build.
 
 ## The crowd as Play-as characters (2026-12-27, from the game files; tried in the game 2026-12-28)
 
-- `tools/gen_play_as_crowd.py` lists the 1961 named human models that are not story characters of the other list, from
+- `tools/gen_play_as_crowd.py` lists the 1960 named human models that are not story characters of the other list, from
   the kits of every character model. Women carry the torso kit `FA713808`, men `2DFAD671` or `0E7BA402`.
 - Bodies of their own (553 people scanned and real peds put beside the lead, 2026-12-31): the people of `ag_beu_*` and
   `ag_beuz_m_00` have heads 1.23 to 1.34 times as large in the game too (body control `9C978205`, 0.25 for them, about 0 for
   others). `ag_beuz_m_01` and `cs_kyle_monster` (torso model `6A7A1966CDAA912E`, height 1.30 and 1.68) are monsters no
-  clothes of the lead fit; the lists leave them out. Torso kit `0E7BA402` (model `872FD03C63FD3121`): `css_ufoara_m_01`, a skeleton, and single
-  outfits of `ag_beu_m_00` and `ag_beuz_m_00`. `cs_papa_audacity` has no torso kit, `cs_kent_paul` and `cs_merman` no
-  legs: there the lead's own is drawn.
+  clothes of the lead fit. Torso kit `0E7BA402` (model `872FD03C63FD3121`) is a skeleton: all of `css_ufoara_m_01` and
+  single outfits of `ag_beu_m_00` and `ag_beuz_m_00`. `cs_mister_mangrove` has skin of bark. The lists leave them all out.
+  `cs_papa_audacity` has no torso kit, `cs_kent_paul` and `cs_merman` no legs: there the lead's own is drawn.
+- How to find such bodies in the files: the third map of a torso part (+32 in the 184 bytes) is one of two for all people
+  of the game, but for these, kit `47CAFAAD` (no wrists, hands in pieces; one outfit each of `ag_beu_m_00`, `ag_beuz_m_00`, left out,
+  and of `cs_donnie`, whose usual outfit is whole) and the
+  lead's double `ag_tss_player02_f_00`.
 - Children: all eight child models carry the kit `24CD4D3F`; child heads hang on `F934E9F8`, babies on `2FC91CEB`. The
   generator leaves out whoever has one of them, or a head on a base that no known adult has. Models without a name are
   left out as well.
@@ -696,7 +700,7 @@ before that build.
 
 - An outfit of a model fixes head, eyes, torso, legs and height. So a person is the first outfit with its head and its
   torso and legs: the club dancers have 101 outfits, 28 faces, 57 people. All 169 crowd people of a player's
-  `play_as.txt` were found in an outfit of their model. 1556 of the 1961 models have more than one person, the median is
+  `play_as.txt` were found in an outfit of their model. 1555 of the 1960 models have more than one person, the median is
   10, the most 88.
 - `kitped_definitions.zmt`, block of type 0x100: 24 bytes per model (`joaat` of its name, outfit count +8, reference
   +0x10) to 32-byte entries (outfit hash +0, the one the engine's model info lists; record key +4; height factor +0x1C).

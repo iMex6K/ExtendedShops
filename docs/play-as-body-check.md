@@ -45,6 +45,7 @@ of the PLAY AS rows: nobody is picked, no save and no file of the mod hears of i
 - `all` (or nothing): everyone; `from 300`: from that number on; 64-bit model hashes: only these
 - `zero`: also with the body controls only the lead has set to 0, the bones measured again
 - `pictures`: everyone stays on for a moment, `dev\play_as_scan_now.txt` names who it is (for a script that takes pictures)
+- `slow`: the same with 4 s for each person, until feet and clothes have come to rest
 
 `dev\play_as_scan.txt` gets one line per person: the kits of face and body with the models they draw, body and height,
 the controls that are off or left from the lead, and the bones that are off against the very ped the look was read from.
