@@ -79,6 +79,9 @@ bool copies_kit_draws_character(uint32_t kit);
 // The same without asking the game (the mod API, from other mods' threads): only own kits this copy of the mod made;
 // one a copy before a hot reload made is known once the lead is dressed again.
 uint32_t copies_made_kit_original(uint32_t kit);
+// The name scripts know a worn own kit by: the game's kit, 0 for no own kit and for the face and body of a character a lead
+// plays as. Its garments have one, unlike in copies_kit_draws_character: the item wheel takes them off and on by it. Any thread.
+uint32_t copies_name_for_scripts(uint32_t kit);
 // A game kit -> the own kits of the mod that stand for it in looks (one per body). Any thread.
 int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits]);
 // The hairstyle in its own tied-back state, a kit of the mod's own (fit/tied_state.hpp); 0 when it has none or is not in

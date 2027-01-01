@@ -700,16 +700,15 @@ int call_again_for_own_kits(size_t site, NativeCallContext* c, size_t arg, OwnKi
     return call_for_own_kits(c, arg, own, count, how, [site](NativeCallContext* call) { g_orig[site](call); });
 }
 
-// The list of worn kits a script was given names the game's. The kits of playing as a character keep their own names: the
-// game's would draw the lead's own face and body.
+// The list of worn kits a script was given names the game's. The face and body of a character played as keep
+// their own names: the game's would draw the lead's own.
 void give_script_the_games_names(const NativeCallContext* c)
 {
     auto* const list = reinterpret_cast<uint8_t*>(c->result[0]);
     if (c->result[0] < 0x10000 || !readable_now(list, kWornEntriesAt))
         return;
     if (const size_t bytes = worn_entries_size(list); bytes && readable_now(list + kWornEntriesAt, bytes, true))
-        name_worn_kits_as_the_game(
-            list, [](uint32_t kit) { return copies_kit_draws_character(kit) ? 0u : copies_made_kit_original(kit); });
+        name_worn_kits_as_the_game(list, copies_name_for_scripts);
 }
 
 // _GET_ITEMSLOT_KIT_FOR_PED(ped, kit) -> the way the kit is worn in, 0 for one that is not on: asked for a game kit worn
