@@ -117,6 +117,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             s.enabled ? g_tattoo_hair_lucia : 0,
             s.enabled && s.cross_character && s.missing_tabs,
             s.play_as_body,
+            s.play_as_fitness,
             s.developer && g_play_as_beside_modmee,
             s.play_as_met_only,
             s.play_as_scene_height,

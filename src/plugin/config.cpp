@@ -132,6 +132,9 @@ constexpr Switch kSwitches[] = {
     {L"play_as_body", nullptr, &RuleSettings::play_as_body,
      "1: a lead that plays as another character takes its body shape and height too, and the clothes are fitted to\n"
      ";    that body. 0: only its face and skin (of a very large body only the face)."},
+    {L"play_as_fitness", nullptr, &RuleSettings::play_as_fitness,
+     "Experimental, with play_as_body. 1: the character's body is as fit and as heavy as the lead is right now and\n"
+     ";    changes with it. 0: it stays as the character has it, whatever the lead trains or eats."},
     {L"play_as_met_only", nullptr, &RuleSettings::play_as_met_only,
      "1 (preset Immersive): a lead can only play as characters it has already met in this save (the game's own\n"
      ";    list of known names); the list grows as the story goes on. 0: every character."},

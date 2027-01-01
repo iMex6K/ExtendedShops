@@ -476,6 +476,20 @@ void add_what_changes_rows(extshops::GuiPage& page, const std::string& own)
     body.recommended = tr("On");
     body.changed = !s.play_as_body;
     page.rows.push_back(std::move(body));
+    extshops::GuiRow fitness;
+    fitness.kind = extshops::GuiKind::Toggle;
+    fitness.id = "play_as_fitness";
+    fitness.label = tr("Your fitness and weight (experimental)");
+    fitness.help =
+        tr("On: the character is always exactly as fit and as heavy as {name} is right now, and training and "
+           "food change the body. Off: the character keeps their own body, and training and food do not "
+           "change it. Very large bodies always stay as they are. Only matters while Body shape and height "
+           "is on.",
+           {{"name", own}});
+    fitness.on = s.play_as_fitness;
+    fitness.recommended = tr("Off");
+    fitness.changed = s.play_as_fitness;
+    page.rows.push_back(std::move(fitness));
     extshops::GuiRow scenes;
     scenes.kind = extshops::GuiKind::Toggle;
     scenes.id = "play_as_scene_height";
@@ -608,6 +622,12 @@ bool play_as_page_do(const extshops::GuiInput& in)
     if (id == "play_as_body") {
         auto s = g_rules.settings();
         s.play_as_body = in.dir == 0 ? !s.play_as_body : in.dir > 0;
+        apply_settings(s);
+        return true;
+    }
+    if (id == "play_as_fitness") {
+        auto s = g_rules.settings();
+        s.play_as_fitness = in.dir == 0 ? !s.play_as_fitness : in.dir > 0;
         apply_settings(s);
         return true;
     }

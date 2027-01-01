@@ -67,6 +67,7 @@ struct RuleSettings {
     bool remove_all_tiles = true;     // the studios' remove entries hold a second tile for every tattoo / piercing
     bool book_npc_styles = true;      // a bought NPC style goes into the inventory (item_tables.cpp)
     bool play_as_body = true;         // playing as another character takes its body shape and height too
+    bool play_as_fitness = false;     // experimental: that body is as fit and as heavy as the lead is now
     bool play_as_met_only = false;    // only characters already met can be played (preset Immersive)
     bool play_as_scene_height = true; // in scenes with a bed, a mirror or the other lead: the lead's own height
     bool redress_after_load = true;   // put bought NPC styles back on after loading a save (kept_styles.cpp)

@@ -478,8 +478,11 @@ Polizei, Gangmitglieder und Leute aus Missionen, knapp 2.000 Arten von Personen.
 - **Nicht in der Liste:** Kinder, Tiere und Schaufensterpuppen
 - **Was sich ändert:** Gesicht, Haut, Brauen und Wimpern. Ist **Body shape and height** an (Standard), ändert sich
   auch der Körper, deine Kleidung wird an ihn angepasst, und du stehst, gehst und rennst wie die Figur
-- **Fitness und Gewicht:** Eine Figur beginnt mit ihrem eigenen Körper, egal ob kräftig oder schlank. Wird Jason oder
-  Lucia danach fitter, schwerer oder schlanker, ändert sich der Körper der Figur im selben Maß. Das gilt mit und ohne **Körperform und Größe**.
+- **Fitness und Gewicht:** Eine Figur behält ihren eigenen Körper, egal was Jason oder Lucia trainiert oder isst. Der
+  Schalter **Your fitness and weight (experimental)** ändert das: Die Figur ist dann immer genau so fit und so schwer,
+  wie Jason oder Lucia gerade ist. Eine dicke Figur wird schlank, wenn Lucia schlank ist, und nicht noch dicker, wenn
+  Lucia genauso dick ist. Figuren mit sehr großem Körper bleiben, wie sie sind. Der Schalter wirkt nur zusammen mit
+  **Body shape and height**. Spielst du wieder als du selbst, hast du den Körper, den Jason oder Lucia dann hat
 - **Umarmungen, Betten und Spiegel:** Diese Szenen sind für die Größe von Jason und Lucia gemacht. Während eine läuft,
   hast du ihre übliche Größe, damit Hände und Gesichter zusammenpassen. Danach ändert sich die Größe beim Gehen zurück.
   **Usual height in scenes** schaltet das ab
@@ -1064,6 +1067,7 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `npc_tiles_always` | 1 | Die Shop-Menüs listen jeden NPC-Style von Anfang an, auch solange sein NPC-Outfit noch nicht geladen ist; das Outfit wird geladen, wenn die Kachel gezeigt wird |
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
 | `play_as_body` | 1 | Spielt eine Hauptfigur als andere Figur, übernimmt sie auch deren Körperform und Größe, und die Kleidung wird an diesen Körper angepasst; 0: nur Gesicht und Haut. Von Figuren mit sehr großem Körper kommt dann nur das Gesicht, weil ihre Haut zur Körperform gehört |
+| `play_as_fitness` | 0 | Experimentell, wirkt nur mit `play_as_body`. Die Figur, als die du spielst, ist immer so fit und so schwer, wie Jason oder Lucia gerade ist; 0: die Figur behält ihren eigenen Körper |
 | `play_as_scene_height` | 1 | Während das Spiel eine Szene zeigt, die für Jasons oder Lucias Größe gemacht ist (Umarmung, Bett, Spiegel), hat eine Hauptfigur, die als andere Figur spielt, ihre eigene Größe, damit Hände und Gesichter zusammenpassen; danach ändert sie sich beim Gehen zurück. 0: immer die Größe der Figur |
 | `play_as_met_only` | 0 (1 mit Immersive) | Eine Hauptfigur kann nur als Figuren spielen, die du in diesem Spielstand schon getroffen hast; die Liste wächst mit der Geschichte, und eine Meldung nennt jede neue spielbare Figur (**You met a new playable character**). 0: jede Figur |
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |

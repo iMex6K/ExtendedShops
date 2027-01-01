@@ -446,6 +446,7 @@ void reset_shop_settings()
     extshops::set_range(s, {}, true);
     set_recommended_racks(s);
     s.tile_numbers = s.play_as_body = s.play_as_scene_height = true;
+    s.play_as_fitness = false;
     set_games_tabs_first_choice(false);
     s.hair_own_body = s.barber_matching_hair = false;
     set_grid_choice(1);

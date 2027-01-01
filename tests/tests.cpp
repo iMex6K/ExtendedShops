@@ -4134,13 +4134,8 @@ void play_as_picks_round_trip()
     CHECK(text.find("lead 3F959856 95FDE9269319160E\n") != std::string::npos); // as every build wrote it
     CHECK(text.find("lead 0B19B5D5 56B067BC55B53E42 person 1234ABCD\n") != std::string::npos);
     CHECK(extshops::play_as_picks_from(text) == picks);
-    // the lead's body stage at the pick stands beside it in the save, neither disturbs the other
-    const std::string both =
-        text + extshops::stages_at_pick_text({{0x3F959856u, {{0x083E8443u, 0.25f}, {0x0978BF99u, 0.24f}}}, {7u, {}}});
-    CHECK(extshops::play_as_picks_from(both) == picks);
-    const extshops::StagesAtPick stages = extshops::stages_at_pick_from(both);
-    CHECK(stages.size() == 1 && stages.at(0x3F959856u).size() == 2 && stages.at(0x3F959856u)[0].value == 0.25f);
-    CHECK(extshops::stages_at_pick_from(text).empty());
+    // a line of another build (1.3.6-dev.4482 to 4485 wrote this one) disturbs nothing
+    CHECK(extshops::play_as_picks_from(text + "stage 3F959856 083E8443=0.25\n") == picks);
     CHECK(extshops::play_as_picks_text({}).empty());
     CHECK(extshops::play_as_picks_from("").empty());
     const extshops::PlayAsPicks odd = extshops::play_as_picks_from(
@@ -5453,30 +5448,26 @@ void a_played_body_keeps_its_controls()
     CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.75f);
 }
 
-// A lead that plays as somebody gets fitter or heavier: the character's body follows by as much as the lead's own moves
-// (issue 1136), and the game's own values are kept for the way back.
+// With the setting on a character is as fit and as heavy as the lead is now, wherever it started (issue 1136), and the
+// game's own values are kept for the way back.
 void a_played_body_follows_the_leads_stage()
 {
     using Controls = std::vector<BodyControl>;
     constexpr uint32_t kStage = 0x083E8443u, kStage2 = 0xAB82DA7Bu, kOther = 0x09AFD383u, kNotLucias = 0xC0FD5915u;
-    const Controls heavy{{kStage, 0.5f}, {kStage2, 0.95f}, {kOther, -1.0f}, {kNotLucias, 0.3f}};
+    const Controls heavy{{kStage, 1.0f}, {kStage2, 0.95f}, {kOther, -1.0f}, {kNotLucias, 0.3f}};
     const auto value = [](const Controls& in, uint32_t hash) { return control_in(in, hash)->value; };
-    const auto is_near = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
-    Controls lead{{kStage, 0.8f}, {kStage2, 0.67f}, {kOther, 0.0f}};
-    const Controls at_pick = stage_of(lead);
-    CHECK(at_pick.size() == 2 && without_stage(lead).size() == 1);
-    Controls now = body_at_stage(heavy, lead, at_pick);
-    CHECK(same_stage(now, heavy)); // whatever stage the lead was at: whoever is heavy starts heavy
-    CHECK(!take_stage(lead, {{kStage, 0.0f}, {kStage2, 0.0f}})); // a table just built
-    CHECK(!take_stage(lead, {{kStage, 0.8f}, {kStage2, 0.67f}}) && !take_stage(lead, {}));
-    CHECK(take_stage(lead, {{kStage, 0.9f}, {kStage2, 0.75f}, {kOther, 0.4f}}));
-    CHECK(value(lead, kStage) == 0.9f && value(lead, kOther) == 0.0f); // nothing but the stage
-    now = body_at_stage(heavy, lead, at_pick);
-    CHECK(is_near(value(now, kStage), 0.6f) && value(now, kStage2) == 1.0f); // heavier, never past the end
+    Controls lead{{kStage, 0.1f}, {kStage2, 0.2f}, {kOther, 0.0f}};
+    CHECK(stage_of(lead).size() == 2 && without_stage(lead).size() == 1);
+    Controls now = body_at_stage(heavy, lead);
+    CHECK(value(now, kStage) == 0.1f && value(now, kStage2) == 0.2f); // a slim lead: the heavy one gets slim
     CHECK(value(now, kOther) == -1.0f && value(now, kNotLucias) == 0.3f);
-    CHECK(take_stage(lead, {{kStage, 0.5f}}));
-    CHECK(is_near(value(body_at_stage(heavy, lead, at_pick), kStage), 0.2f)); // slimmer than it was met
-    CHECK(same_stage(body_at_stage(heavy, lead, {}), heavy));
+    CHECK(!take_stage(lead, {{kStage, 0.0f}, {kStage2, 0.0f}})); // a table just built
+    CHECK(!take_stage(lead, {{kStage, 0.1f}, {kStage2, 0.2f}}) && !take_stage(lead, {}));
+    CHECK(take_stage(lead, {{kStage, 1.0f}, {kStage2, 0.95f}, {kOther, 0.4f}}));
+    CHECK(value(lead, kStage) == 1.0f && value(lead, kOther) == 0.0f); // nothing but the stage
+    now = body_at_stage(heavy, lead);
+    CHECK(same_stage(now, heavy)); // both heavy: no heavier than before
+    CHECK(same_stage(body_at_stage(heavy, {}), heavy));
 
     KeptBodyControls kept;
     const int body = 0, next = 0;

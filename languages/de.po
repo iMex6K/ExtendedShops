@@ -2252,6 +2252,14 @@ msgid "On: body shape and height also change, and your clothes are fitted to the
 msgstr "An: Auch Körperform und Größe ändern sich, und deine Kleidung wird an den neuen Körper angepasst. Aus: Nur Gesicht und Haut ändern sich. Bei sehr großen Körpern bleibt dann deine eigene Haut."
 
 #: src/plugin/plugin_play_as_page.cpp
+msgid "Your fitness and weight (experimental)"
+msgstr "Deine Fitness und dein Gewicht (experimentell)"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "On: the character is always exactly as fit and as heavy as {name} is right now, and training and food change the body. Off: the character keeps their own body, and training and food do not change it. Very large bodies always stay as they are. Only matters while Body shape and height is on."
+msgstr "An: Die Figur ist immer genau so fit und so schwer, wie {name} gerade ist, und Training und Essen ändern den Körper. Aus: Die Figur behält ihren eigenen Körper, und Training und Essen ändern ihn nicht. Sehr große Körper bleiben immer, wie sie sind. Wirkt nur, wenn „Körperform und Größe“ an ist."
+
+#: src/plugin/plugin_play_as_page.cpp
 msgid "Usual height in scenes"
 msgstr "Übliche Größe in Szenen"
 
