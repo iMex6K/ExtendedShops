@@ -27,6 +27,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - **Play as**
   - Fixed two women being offered to Jason instead of Lucia (Cal Sister, Sam Billysgang)
   - Removed the two monsters Beuz 2 and Kyle Monster from the list, no clothes fit them
+  - Fixed a short hitch every two seconds while playing as another character
 - **Clothing Stores**
   - Fixed Jason or Lucia standing there without briefs or bra when trying on NPC stockings or overalls
   - Fixed some NPC jumpsuits not showing while NPC overalls were worn
