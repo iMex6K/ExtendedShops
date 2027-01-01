@@ -678,7 +678,8 @@ before that build.
   single outfits of `ag_beu_m_00` and `ag_beuz_m_00`. `cs_mister_mangrove` has skin of bark. The lists leave them all out.
   `cs_papa_audacity` has no torso kit, `cs_kent_paul` and `cs_merman` no legs: there the lead's own is drawn.
 - How to find such bodies in the files: the third map of a torso part (+32 in the 184 bytes) is one of two for all people
-  of the game, but for these, kit `47CAFAAD` (one outfit each of `ag_beu_m_00`, `ag_beuz_m_00`, `cs_donnie`) and the
+  of the game, but for these, kit `47CAFAAD` (no wrists, hands in pieces; one outfit each of `ag_beu_m_00`, `ag_beuz_m_00`, left out,
+  and of `cs_donnie`, whose usual outfit is whole) and the
   lead's double `ag_tss_player02_f_00`.
 - Children: all eight child models carry the kit `24CD4D3F`; child heads hang on `F934E9F8`, babies on `2FC91CEB`. The
   generator leaves out whoever has one of them, or a head on a base that no known adult has. Models without a name are

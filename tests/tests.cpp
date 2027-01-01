@@ -4167,11 +4167,12 @@ void each_person_of_a_crowd_model_is_listed_once()
     const std::vector<extshops::CrowdPerson> dancers = extshops::crowd_people(kDancers);
     CHECK(dancers.size() == 57 && dancers.back().face == 28);
     CHECK(extshops::crowd_outfit_count(kDancers) == 101); // as the game's log said on 2026-12-28
-    // the skeleton in outfit 81 of a gang is nobody to pick, the outfit still counts (2027-01-01)
+    // the man without wrists (79) and the skeleton (81) of a gang are nobody to pick, the outfits still count (2027-01-01)
     constexpr uint64_t kGang = 0x840523A8D5E06B7Full;
     const std::vector<extshops::CrowdPerson> gang = extshops::crowd_people(kGang);
-    CHECK(extshops::crowd_outfit_count(kGang) == 82 && gang.back().face == 53);
-    CHECK(!extshops::is_same_crowd_person(kGang, 81, 81));
+    CHECK(extshops::crowd_outfit_count(kGang) == 82 && gang.back().face == 52);
+    for (const int outfit : {79, 81})
+        CHECK(!extshops::is_same_crowd_person(kGang, outfit, outfit));
     CHECK(extshops::crowd_people(1).empty() && extshops::crowd_outfit_count(1) == 0);
     CHECK(extshops::random_crowd_outfit(1, -1, 7) == -1);
     for (const extshops::CrowdModel& c : extshops::kPlayAsCrowd) {
