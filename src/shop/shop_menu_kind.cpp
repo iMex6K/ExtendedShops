@@ -26,6 +26,8 @@ std::atomic<bool> g_shop_menu_holds{false}; // a shop asked for its lists and it
 std::atomic<bool> g_tile_focused{false};
 std::atomic<bool> g_is_grid{false};
 std::atomic<uint64_t> g_shop_asked_ms{0};
+std::atomic<uint64_t> g_wardrobe_asked_ms{0};
+std::atomic<uint32_t> g_wardrobe_asks{0}; // since the last menu opened
 
 // Scripts can read another shop's lists while the player stands in one of the mod's shops: that takes nothing from the
 // menu on screen. Before a tile has the focus it counts, a shop only driven past must not hold the next one's menu.
@@ -67,6 +69,8 @@ bool shop_list_asked(ShopMenuKind kind)
         g_is_wardrobe.store(false, std::memory_order_relaxed);
         g_takes_grid.store(true, std::memory_order_relaxed);
     } else if (kind == ShopMenuKind::Wardrobe) {
+        g_wardrobe_asked_ms.store(GetTickCount64(), std::memory_order_relaxed);
+        g_wardrobe_asks.fetch_add(1, std::memory_order_relaxed);
         if (g_shop_menu_holds.load(std::memory_order_relaxed))
             return false;
         g_is_wardrobe.store(true, std::memory_order_relaxed);
@@ -81,6 +85,17 @@ void shop_menu_focus(bool focused, bool closed)
     g_tile_focused.store(focused, std::memory_order_relaxed);
     if (closed || (!focused && GetTickCount64() - g_shop_asked_ms.load(std::memory_order_relaxed) > kMenuOpensWithinMs))
         g_shop_menu_holds.store(false, std::memory_order_relaxed);
+}
+
+MenuOpening take_menu_opening()
+{
+    const uint64_t now = GetTickCount64();
+    const auto ms_since = [now](const std::atomic<uint64_t>& asked) -> int64_t {
+        const uint64_t at = asked.load(std::memory_order_relaxed);
+        return at ? static_cast<int64_t>(now - at) : -1;
+    };
+    return {menu_is_wardrobe(), ms_since(g_shop_asked_ms), ms_since(g_wardrobe_asked_ms),
+            g_wardrobe_asks.exchange(0, std::memory_order_relaxed)};
 }
 
 bool menu_is_wardrobe() { return g_is_wardrobe.load(std::memory_order_relaxed); }

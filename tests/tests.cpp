@@ -6074,6 +6074,13 @@ void only_the_mods_shops_get_the_grid()
     CHECK(shop_list_asked(ShopMenuKind::Wardrobe) && menu_is_wardrobe() && !menu_takes_grid());
     CHECK(shop_list_asked(ShopMenuKind::Mod) && !menu_is_wardrobe() && menu_takes_grid());
 
+    // the log's line: the wardrobe's asks count until a menu opens, the ones turned away too
+    take_menu_opening();
+    CHECK(!shop_list_asked(ShopMenuKind::Wardrobe));
+    const MenuOpening opening = take_menu_opening();
+    CHECK(!opening.wardrobe && opening.wardrobe_asks == 1 && opening.shop_asked_ms >= 0);
+    CHECK(opening.wardrobe_asked_ms >= 0 && take_menu_opening().wardrobe_asks == 0);
+
     // a hot reload, from this version and from one that handed over two answers
     shop_menu_kind_take_over({1, 0, 0, 0});
     CHECK(!menu_takes_grid() && !shop_menu_is_grid());
