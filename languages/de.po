@@ -1904,6 +1904,14 @@ msgid "Packs a report and the logs into a zip, without your user name, and opens
 msgstr "Packt einen Bericht und die Logs ohne deinen Benutzernamen in ein Zip und öffnet das Formular im Browser und den Ordner mit dem Zip. Die Mod sendet nichts: Zieh das Zip ins Formular, schreib, was passiert ist, und schick es ab. Du brauchst ein GitHub-Konto. Schalte vorher weiter unten auf dieser Seite die Debug-Logs ein und stell das Problem noch einmal nach: Ohne sie steht in den Logs wenig."
 
 #: src/plugin/plugin_menu.cpp
+msgid "Save the report zip only"
+msgstr "Nur das Bericht-Zip speichern"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Packs the same zip and opens its folder, without opening GitHub. Use this to add the logs to a report you have already sent, or to pass them on some other way. Nothing is sent by the mod. First turn on Debug logs further down on this page and make the problem happen again."
+msgstr "Packt dasselbe Zip und öffnet seinen Ordner, ohne GitHub zu öffnen. Damit reichst du Logs zu einem schon gesendeten Bericht nach oder gibst sie anders weiter. Die Mod sendet nichts. Schalte vorher weiter unten auf dieser Seite die Debug-Logs ein und stell das Problem noch einmal nach."
+
+#: src/plugin/plugin_menu.cpp
 msgid "Repair invisible character"
 msgstr "Unsichtbare Figur reparieren"
 
@@ -2309,6 +2317,10 @@ msgstr "Random Look: aus (dein Look kommt zurück)"
 #: src/plugin/plugin_report.cpp
 msgid "The report could not be written to plugins\\ExtendedShops\\reports"
 msgstr "Der Bericht konnte nicht nach plugins\\ExtendedShops\\reports geschrieben werden"
+
+#: src/plugin/plugin_report.cpp
+msgid "Report zip saved and its folder opened. Nothing was sent: drag the marked zip to where you want to send it, or paste it with Ctrl+V"
+msgstr "Bericht-Zip gespeichert und Ordner geöffnet. Es wurde nichts gesendet: Zieh das markierte Zip dorthin, wo du es senden willst, oder füg es mit Strg+V ein"
 
 #: src/plugin/plugin_report.cpp
 msgid "Report zip saved and GitHub opened in your browser. Nothing was sent: drag the marked zip into the issue (or paste it with Ctrl+V), describe what happened and submit"

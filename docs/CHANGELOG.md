@@ -22,6 +22,13 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   either. You keep pieces you already bought.</i></sub>
   </details>
 
+### Mod Menu
+
+- <details><summary>Added "Save the report zip only" on the page Help</summary>
+  <sub><i>Packs the same zip as "Report a problem on GitHub" and opens its folder, without opening GitHub: for logs you
+  add to a report you have already sent.</i></sub>
+  </details>
+
 ### Bug Fixes
 
 - **Play as**
