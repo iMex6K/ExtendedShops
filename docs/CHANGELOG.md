@@ -48,6 +48,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Removed the two monsters Beuz 2 and Kyle Monster from the list, no clothes fit them
   - Removed the skeletons among the people of the Beu gang
   - Fixed a short hitch every two seconds while playing as another character
+  - Fixed the wrong face staying on after running through the list quickly
   - <details><summary>Fixed the skin of the body not matching the face with "Body shape and height" off</summary>
     <sub><i>Only the head changed. Characters with a very large body still bring only their face then.</i></sub>
     </details>

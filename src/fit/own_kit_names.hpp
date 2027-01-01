@@ -47,4 +47,17 @@ uint32_t kit_of_own_name(uint32_t name, int rig, IsIt is_it)
     return 0;
 }
 
+// The game builds no new look where one of the same names is still alive, and a lead's looks name the lead's own kits
+// whoever they draw: run through quickly, the rows of Play as showed the person of two looks before (2027-01-01). So
+// the head of each look asked for a character has a name of its own, for that look alone: the build gets the plain own
+// name back (detour_fill_kit_object), the ped and the save never hold it. A look that was let go lives on for less
+// than a second, far less than it takes to come round.
+constexpr uint32_t kLookTurns = 15;
+
+// `head`: the head of a lead; `turn` from 1 to kLookTurns
+uint32_t own_head_name_of_turn(uint32_t head, int rig, uint32_t turn);
+
+// The own name such a name stands for, any other name as it is. Any thread, cheap.
+uint32_t name_without_turn(uint32_t name);
+
 } // namespace extshops
