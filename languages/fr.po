@@ -2052,8 +2052,8 @@ msgid "Favourite shop"
 msgstr "Boutique favorite"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "Choose a person"
-msgstr "Choisir une personne"
+msgid "Person"
+msgstr "Personne"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "People in the street"
@@ -9075,6 +9075,9 @@ msgstr ""
 #: src/generated/item_names.hpp
 msgid "Zipped Hoodie"
 msgstr ""
+
+#~ msgid "Choose a person"
+#~ msgstr "Choisir une personne"
 
 #~ msgid "Studio"
 #~ msgstr "Studio"

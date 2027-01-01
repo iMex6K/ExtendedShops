@@ -704,8 +704,9 @@ before that build.
   torso `3817131D`, legs `44925BFD`.
 - `tools/gen_play_as_persons.py` writes the table (`src/generated/play_as_persons.hpp`). Run it after
   `tools/gen_play_as_crowd.py`, whose models it covers. The number of a person in the menu is its place in this table.
-- `PED::_CREATE_PED_OUTFIT_VARIANT`: cells 7 and 8 are the outfit request of 12 bytes, all zero = the game picks one.
-  Read from the function next to it (`_CREATE_PED_OUTFIT`), not tried in the game yet.
+- `PED::_CREATE_PED_OUTFIT` makes a ped in a given outfit: cells 7 and 8 are its request of 12 bytes. The game's scripts
+  do so after `MISC::_REQUEST_OUTFIT_FROM_MODEL`. `PED::_CREATE_PED_OUTFIT_VARIANT` has one cell more, a tag, and picks
+  the outfit itself: with a request in those cells it refuses every ped (seen 2027-01-01, dev.4482).
 
 ## Clothing racks: who draws what (2026-12-22, 1.2.2-dev.4239 to dev.4251)
 

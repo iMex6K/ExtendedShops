@@ -25,7 +25,7 @@ namespace {
 
 constexpr const char* kPersonPrefix = "play_as_person_";
 constexpr const char* kCrowdPrefix = "play_as_crowd_"; // and the index in kPlayAsCrowd
-constexpr const char* kPeoplePage = tr_later("Choose a person");
+constexpr const char* kPeoplePage = tr_later("Person");
 constexpr const char* kRandomPrefix = "play_as_random_"; // the index in kPlayAsCrowd
 constexpr const char* kOnePrefix = "play_as_one_";       // the index in kPlayAsCrowd, "_" and the outfit
 
