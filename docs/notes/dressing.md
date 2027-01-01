@@ -330,13 +330,16 @@ before that build.
 - Fitness and weight of the leads (issue 1136, read from the game's files and the probe's readings of 2026-12-26). The
   stage is a kit without a model of category `1E047664`, in every look of a lead. Its properties: `FA177698` male or
   female, `FB2426FC` the stage, `36313CC7` one of its own per kit (probably the shape). Nine stages for Jason, ten for
-  Lucia (`88B37D85` only she has, probably the bodybuilder). Both leads' `07A6CB53` is taken for the ordinary one:
-  `3D95302F` Jason, `9D40F390` Lucia; also seen: `16E84506` (`154286CD` Jason, `E3213548` Lucia), `AD22B2C5`
-  (`8595C4C1` Jason). Between stages 23 body controls change (`game/body_stage.hpp`), the same 23 each look sets back to
-  the lead's own value, from `+0x1184325`. A lead that plays as somebody wears its stage kit on, but the mod kept the
-  character's fixed values over it. Now the character's value is moved by as much as the stage moves the lead's. Not
-  tried in the game yet: whether the other stages move more controls (a line of the model probe with another kit of the
-  category tells), and how big and XXL bodies look with it.
+  Lucia (`88B37D85` only she has, probably the bodybuilder). Seen worn: `07A6CB53` (`3D95302F` Jason, `9D40F390` Lucia),
+  `16E84506` (`154286CD` Jason, `E3213548` Lucia), `AD22B2C5` (`8595C4C1` Jason). Between stages 23 body controls change
+  (`game/body_stage.hpp`), the same 23 each look sets back to the lead's own value, from `+0x1184325`. A lead that plays
+  as somebody wears its stage kit on, but the mod kept the character's fixed values over it. Now a character starts as
+  it is, heavy or slim, and its values move by as much as the lead's stage did since the pick (`stage_at_pick`, in the
+  save and in `play_as.txt`). Not tried in the game yet: whether the other stages move more controls (a line of the
+  model probe with another kit of the category tells), and how big and XXL bodies look with it. VISE's own menu (MIT,
+  1.2.2) shows and sets a lead's muscle and weight ranks (0 to 100, tiers at 40, 60, 80, 90 and 100) in the story
+  scripts' physique record; its text says the body follows after a save and a load. That is the quick way to another
+  stage in a test.
 - Body piercings sit right on Lucia's, Jason's and the big female body as they are (under 1 mm off, measured on the
   models). On the big male body they lay 2 to 4 cm inside; moved vertex by vertex they came out a third to a half too
   big. esconvert 1312 (body fit 10) moves each navel or nipple as one piece, turned with the skin (`shift_pieces`). They
