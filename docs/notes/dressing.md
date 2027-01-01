@@ -647,7 +647,8 @@ before that build.
   among them), the second what hair and cloth collide with, and some fur and fringe (2027-01-01). Bucket hat `0913B88F`
   (`hatbucket_fr1_005`) has one and five. The model data of a fitted garment had the whole list emptied for the cloth's
   sake, so braids `EA65FC96` came through the crown of the fitted hat (issue 1149, game, dev.4487). Only the first group
-  goes now (`leave_first_group_out`).
+  goes now (`leave_first_group_out`). Fur jacket `2B763314` on a big body had lost its fur the same way (it names collar,
+  arms and body in the second group) and has it again, with small bare spots left (game, dev.4490, cause not looked for).
 - `fb1_lowerbody` is waist and hips, no arms: strands of `E5B081A3` and `59A05B59` sank into Raina's shoulders (game,
   dev.4424). Measured offline, each body's skin in its bind pose above the breast against the capsules on the bones of
   `ambient_femalebody`: `fr1` with its own shapes has 12 % of the skin more than 20 mm outside them, `fb1` with

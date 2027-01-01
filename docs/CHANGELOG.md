@@ -69,6 +69,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
 - **Hats**
   - Fixed hair coming through hats that were fitted to another body
+- **Fur jackets**
+  - Fixed missing fur on jackets that were fitted to another body
 - **Random look**
   - <details><summary>Fixed "Underwear" showing normal clothes</summary>
     <sub><i>Clothes tried on in a store were taken for underwear. Jason and Lucia now have ready-made sets, and all their
