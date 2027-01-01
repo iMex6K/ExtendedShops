@@ -3304,6 +3304,30 @@ void a_models_strand_parts_are_read_from_the_games_list()
     CHECK(extshops::list_with_more(nonsense.data(), nonsense.size(), {7}).empty());
 }
 
+// Braids came through the crown of bucket hat 0913B88F fitted to another body: its list of one cloth part and five shapes
+// hair collides with was emptied as a whole (issue 1149)
+void a_fitted_hat_keeps_what_holds_the_hair_down()
+{
+    std::vector<uint8_t> list(0x110, 0xAA);
+    const uint32_t header = 1 | 5 << 3;
+    const uint64_t parts[] = {0x4BC6C25E0A097951u, 0x1111111111111111u, 0x54FE320A790937C6u,
+                              0x9E0DADA20AE0CE01u, 0xC6947A2B15219EC6u, 0x71D53C0CD5250AA7u};
+    std::memcpy(list.data(), &header, sizeof header);
+    std::memcpy(list.data() + sizeof header, parts, sizeof parts);
+    extshops::leave_first_group_out(list.data(), list.size());
+    CHECK((list[0] & 7) == 0);
+    CHECK(extshops::named_strands(list.data(), list.size()) ==
+          std::vector<uint64_t>(std::begin(parts) + 1, std::end(parts)));
+
+    const uint32_t cloth_only = 2; // a T-shirt
+    std::memcpy(list.data(), &cloth_only, sizeof cloth_only);
+    extshops::leave_first_group_out(list.data(), list.size());
+    CHECK(extshops::named_strands(list.data(), list.size()).empty());
+    std::vector<uint8_t> nonsense(0x110, 0xFF);
+    extshops::leave_first_group_out(nonsense.data(), nonsense.size());
+    CHECK(nonsense[0] == 0 && nonsense[3] == 0);
+}
+
 void copies_leave_one_style_of_each_look()
 {
     CHECK(extshops::original_of_copy(0x0250F4DBu) == 0xFE4C15FCu); // NPC Beard Color 9 = the game's Dark Blonde Ombre
@@ -7115,6 +7139,7 @@ int main()
     the_kits_of_a_worn_makeup_are_not_booked_from_a_look();
     a_loop_of_asks_is_not_a_fast_player();
     a_models_strand_parts_are_read_from_the_games_list();
+    a_fitted_hat_keeps_what_holds_the_hair_down();
     copies_leave_one_style_of_each_look();
     zip_holds_its_files();
     deleting_the_fitted_files_keeps_the_measured_faces();

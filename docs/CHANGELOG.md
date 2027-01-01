@@ -67,6 +67,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     <sub><i>It happened when your clothes were fitted to another body: in Play as, or when another mod changed the body of
     Jason or Lucia. Hats were also called "Unsaved Headwear" then.</i></sub>
     </details>
+- **Hats**
+  - Fixed hair coming through hats that were fitted to another body
 - **Random look**
   - <details><summary>Fixed "Underwear" showing normal clothes</summary>
     <sub><i>Clothes tried on in a store were taken for underwear. Jason and Lucia now have ready-made sets, and all their
