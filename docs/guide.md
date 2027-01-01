@@ -1031,7 +1031,7 @@ means off. Changes to the file apply from the next game start.
 | `preload_npc_outfits` | 0 | `1` loads every NPC outfit (about 500) right after the game start instead of when needed. Not recommended |
 | `npc_tiles_always` | 1 | The shop menus list every NPC style from the start, also while its NPC outfit is not loaded yet; the outfit is loaded when the tile is shown |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
-| `play_as_body` | 1 | If you play as another character, you get their body shape and height too, and the clothes are fitted to that body; 0: only their face and skin |
+| `play_as_body` | 1 | If you play as another character, you get their body shape and height too, and the clothes are fitted to that body; 0: only their face and skin. From characters with a very large body you then get only the face, because their skin belongs to their body shape |
 | `play_as_scene_height` | 1 | While the game plays a scene made for Jason's or Lucia's height (a hug, a bed, a mirror), you have their usual height while you play as another character, so hands and faces meet; afterwards it changes back while you walk. 0: the character's height all the time |
 | `play_as_met_only` | 0 (1 with Immersive) | You can only play as characters you have already met in this save; the list grows with the story, and a message names each new one (**You met a new playable character**). 0: all characters are available |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |

@@ -1542,6 +1542,11 @@ void clothes_are_fitted_to_the_body_a_lead_has()
         const bool at_once = body.note(now);
         return !at_once && body.note(now);
     };
+    // issue 1136: with the body setting off a character still brings its skin, but no mesh of another shape
+    for (const int own_mesh : {5, 6})
+        CHECK(draws_their_body(false, own_mesh) && draws_their_body(true, own_mesh));
+    for (const int other_mesh : {0, 3, 4, 7, 8})
+        CHECK(!draws_their_body(false, other_mesh) && draws_their_body(true, other_mesh));
     PresentBody lucia(1);
     CHECK(!settled(lucia, {5, kOwnHead, false})); // herself: her clothes stay as the game has them
     CHECK(lucia.body() == 0 && lucia.marker() == 0);
