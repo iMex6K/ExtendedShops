@@ -1675,6 +1675,35 @@ void no_two_own_kits_share_a_name()
     CHECK(std::adjacent_find(names.begin(), names.end()) == names.end());
 }
 
+// Running through the rows of Play as quickly showed the person of two looks before: every look named the same kits, and
+// the game took the one still alive (2027-01-01). The head's name of a turn is no other kit's, and leads back to the head.
+void each_look_of_a_character_has_its_own_head_name()
+{
+    using namespace extshops;
+    std::vector<uint32_t> taken, names;
+    for (const uint32_t kit : known_kits())
+        for (int rig = 1; rig < copies_parts::kRigs; ++rig)
+            taken.push_back(own_kit_hash(kit, rig));
+    std::sort(taken.begin(), taken.end());
+    int bad = 0;
+    for (const uint32_t head : {kLuciaOwnHead, kJasonOwnHead})
+        for (int rig = 1; rig < copies_parts::kRigs; ++rig) {
+            const uint32_t plain = own_kit_hash(head, rig);
+            bad += name_without_turn(plain) != plain;
+            for (uint32_t turn = 1; turn <= kLookTurns; ++turn) {
+                const uint32_t name = own_head_name_of_turn(head, rig, turn);
+                names.push_back(name);
+                bad += is_known_kit(name) || std::binary_search(taken.begin(), taken.end(), name) ||
+                       name_without_turn(name) != plain;
+            }
+        }
+    for (const uint32_t kit : known_kits())
+        bad += name_without_turn(kit) != kit;
+    CHECK(bad == 0);
+    std::sort(names.begin(), names.end());
+    CHECK(std::adjacent_find(names.begin(), names.end()) == names.end());
+}
+
 // Jason as Abel: the looks before the converter was done used up the turns of the minute, and the look with the new copies
 // got none (2026-12-28)
 void a_look_with_new_copies_gets_its_turn()
@@ -6977,6 +7006,7 @@ int main()
     a_ready_copy_gets_its_look_at_once();
     an_npc_kit_is_never_read_as_an_own_kit();
     no_two_own_kits_share_a_name();
+    each_look_of_a_character_has_its_own_head_name();
     a_look_with_new_copies_gets_its_turn();
     a_copy_that_never_comes_asks_for_no_look();
     a_garment_waits_in_line_with_all_its_rigs();

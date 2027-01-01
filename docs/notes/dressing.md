@@ -504,6 +504,11 @@ before that build.
   a body copy get their other name in the look (`copies_ask_clothes_anew`: the game's kit instead of the big body's
   own one, or the other way round), with the tag of the way they are worn. Beside another mod's face the
   nails keep the game's name: that mod counts them ([items and kits](items-and-kits.md)).
+- The whole look is kept so: where a look of the same kit names is still alive, the game puts that one on and asks for no
+  kit object at all. Running through the rows of Play as (a look every 0.3 s, all naming the lead's own kits) 45 of 62
+  looks were not built and showed the person of two looks before (the worn head's address was that look's, 45 of 45);
+  with 0.87 s or more in between every look was built (2027-01-01). So each look asked for a character names the
+  head by a name of its own (`own_head_name_of_turn`); the build gives the plain own name back to the look's lists.
 - After a hot reload the body copies are listed, but not registered for some seconds. A garment asked for in that
   time gets a placeholder record with its own name (it stays on, drawn as the game has it); a placeholder is never
   answered from the cache, own hashes of a big-body look are asked as their game kits, and once the copies are

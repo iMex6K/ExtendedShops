@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "fit/own_kit_names.hpp"
 
+#include "game/played_body.hpp"
 #include "generated/appearance_items.hpp"
 #include "generated/npc_garments.hpp"
 #include "generated/npc_kit_categories.hpp"
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <bitset>
 #include <iterator>
+#include <utility>
 #include <vector>
 
 namespace extshops {
@@ -76,6 +78,36 @@ bool is_shared_name(uint32_t name)
 
 uint32_t apart_from_other_pairs(uint32_t name, int rig) { return name ^ kSharedNameBits * static_cast<uint32_t>(rig); }
 
+constexpr uint32_t kTurnBits = 0x3A8F05C5u;
+
+// The names of the turns, each with the own name it stands for
+class TurnNames {
+public:
+    TurnNames()
+    {
+        for (const uint32_t head : {kLuciaOwnHead, kJasonOwnHead})
+            for (int rig = 1; rig < copies_parts::kRigs; ++rig)
+                for (uint32_t turn = 1; turn <= kLookTurns; ++turn) {
+                    const uint32_t name = own_head_name_of_turn(head, rig, turn);
+                    names_.emplace_back(name, own_kit_hash(head, rig));
+                    seen_.set(name % kBits);
+                }
+        std::sort(names_.begin(), names_.end());
+    }
+    uint32_t plain(uint32_t name) const
+    {
+        if (!seen_[name % kBits])
+            return name;
+        const auto at = std::lower_bound(names_.begin(), names_.end(), std::pair{name, 0u});
+        return at != names_.end() && at->first == name ? at->second : name;
+    }
+
+private:
+    static constexpr size_t kBits = size_t(1) << 16;
+    std::vector<std::pair<uint32_t, uint32_t>> names_;
+    std::bitset<kBits> seen_;
+};
+
 } // namespace
 
 bool is_known_kit(uint32_t kit) { return tables().holds(kit); }
@@ -88,6 +120,17 @@ uint32_t own_kit_hash(uint32_t kit, int rig)
     if (is_known_kit(name))
         name ^= kMovedBits;
     return is_shared_name(name) ? apart_from_other_pairs(name, rig) : name;
+}
+
+uint32_t own_head_name_of_turn(uint32_t head, int rig, uint32_t turn)
+{
+    return own_kit_hash(head, rig) ^ kTurnBits * turn;
+}
+
+uint32_t name_without_turn(uint32_t name)
+{
+    static const TurnNames* const names = new TurnNames; // kept to the end, as the tables above
+    return names->plain(name);
 }
 
 std::array<uint32_t, 4> kits_of_own_name(uint32_t name, int rig)
