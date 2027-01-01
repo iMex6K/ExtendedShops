@@ -31,7 +31,7 @@ constexpr const wchar_t* kAllGroups = L"Hair,FacialHair,Brows,Makeup,Nails,Tatto
 struct Switch {
     const wchar_t* key;
     const wchar_t* old_key; // in AllStyles.ini, nullptr if it had none
-    bool RuleSettings::*field;
+    bool RuleSettings::* field;
     const char* comment;
 };
 constexpr Switch kSwitches[] = {

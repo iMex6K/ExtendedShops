@@ -282,8 +282,8 @@ void draw_title(Canvas& c, const State& s, const PageLayout& l, const GuiPage* p
     const int u = l.u;
     HFONT kf = c.text_font(14, FW_MEDIUM);
     const std::wstring kicker =
-        s.setup                              ? wide(tr("SETUP \xC2\xB7 STEP {number} OF {all}",
-                                                       {{"number", std::to_string(s.page + 1)}, {"all", std::to_string(s.pages.size())}}))
+        s.setup ? wide(tr("SETUP \xC2\xB7 STEP {number} OF {all}",
+                          {{"number", std::to_string(s.page + 1)}, {"all", std::to_string(s.pages.size())}}))
         : page && !page->opened_from.empty() ? L"EXTENDEDSHOPS \x00B7 " + upper(tr_wide(page->opened_from))
                                              : L"EXTENDEDSHOPS";
     c.text(kf, kTeal, l.title_x, l.title_y, kicker);

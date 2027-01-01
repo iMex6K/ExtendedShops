@@ -327,8 +327,8 @@ bool wears_outfit_of_the_game(uint32_t model);
 // A scene - the shower, the bed - takes garments off without changing the outfit: true while the lead is missing what
 // the record wears and nothing the player did took it off. The rebuild waits for the scene to be over (2027-01-01).
 bool scene_strip_on(uint32_t model);
-extern uint64_t g_early_scene_ms; // when the shower's anim scene started, 0: not now
-extern bool g_early_done;         // the early undress of this scene has started
+extern uint64_t g_early_scene_ms;       // when the shower's anim scene started, 0: not now
+extern bool g_early_done;               // the early undress of this scene has started
 void worn_look_swapped(uint32_t model); // another mod made the lead another character while the game ran
 void worn_look_load_begins();           // every look round of a loading screen
 // The dressing after a load: `garments` (what the inventory marks worn) becomes what the lead wore in that save.

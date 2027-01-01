@@ -419,7 +419,7 @@ bool wears_outfit_of_the_game(uint32_t model)
 // were never on, so there is no beat to catch, and a ped not readable gives no beat and keeps the last state.
 bool note_scene_undressing(EntityHandle ped, uint32_t model)
 {
-    static bool record_on[2] = { false, false };
+    static bool record_on[2] = {false, false};
     bool& was_on = record_on[is_lucia_model(model) ? 1 : 0];
     std::vector<uint32_t> on, parts;
     if (!ped.valid() || !ped_worn_kits(ped, on, parts))
@@ -629,8 +629,7 @@ void strip_styles_of_the_scene(EntityHandle ped, uint32_t model)
         return;
     std::vector<uint32_t> targets;
     for (const uint32_t kit : on) {
-        if ((is_npc_garment(kit) || is_game_garment(kit)) &&
-            std::find(held.begin(), held.end(), kit) == held.end())
+        if ((is_npc_garment(kit) || is_game_garment(kit)) && std::find(held.begin(), held.end(), kit) == held.end())
             targets.push_back(kit);
     }
     log("scene strip: the scene is on (outfit %08X): style%s go off in one re-dress", outfit,
@@ -642,8 +641,7 @@ void strip_styles_of_the_scene(EntityHandle ped, uint32_t model)
     f.since_ms = GetTickCount64();
     // One re-dress for every kit: the ped's own look without them goes on as soon as it is loaded.
     if (!make_look_without(ped, f.kits, f.over)) {
-        log("scene strip: the look without could not be made: style%s comes off directly",
-            keys_text(f.kits).c_str());
+        log("scene strip: the look without could not be made: style%s comes off directly", keys_text(f.kits).c_str());
         take_kits_off_directly(ped, f.kits);
         f.since_ms = GetTickCount64();
         f.verify_ms = GetTickCount64() + kSceneReadBackMs;
@@ -973,8 +971,7 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
     follow_scripts_dressing(model);
     // The shower's anim scene starts well before the game's undress beat; undress her then, on a little
     // clock of its own that the scene machinery cannot drop, re-enter or delay (2027-01-01).
-    if (is_lead_model(model) && g_early_scene_ms && !g_early_done
-        && GetTickCount64() - g_early_scene_ms < 4000) {
+    if (is_lead_model(model) && g_early_scene_ms && !g_early_done && GetTickCount64() - g_early_scene_ms < 4000) {
         std::vector<uint32_t> on, parts, targets;
         if (ped_worn_kits(ped, on, parts))
             for (const uint32_t kit : on)

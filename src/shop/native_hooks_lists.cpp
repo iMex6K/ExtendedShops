@@ -1299,28 +1299,59 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
     // 0.32.117 (2026-12-12 14:37, Head & Neck): cameras 1-5 look the same, 7/8, 14-16 and 17-22 too. The items
     // that showed a camera already shown by an earlier one are left out (more once the log names them).
     static const std::unordered_set<uint32_t> kSameCamera = {
-        0xC92FF404u, 0x1A6C4856u, 0x81A63180u, 0x2BED3F5Au, // = 1CFB2342 (face)
-        0xB18CFC9Au, 0x07D29494u,                           // = 803DEA88 (head, side)
-        0xAC0E3A97u, 0xB7795155u, 0x331E200Du,              // = 9BB799EA
-        0x444BC268u, 0xF2FB1FC8u,                           // = 9BB799EA (16:20: head 11-13 same)
-        0x5E9126DFu,                                        // = 4C22F5F4 (16:20: head 3, 4 same)
+        0xC92FF404u,
+        0x1A6C4856u,
+        0x81A63180u,
+        0x2BED3F5Au, // = 1CFB2342 (face)
+        0xB18CFC9Au,
+        0x07D29494u, // = 803DEA88 (head, side)
+        0xAC0E3A97u,
+        0xB7795155u,
+        0x331E200Du, // = 9BB799EA
+        0x444BC268u,
+        0xF2FB1FC8u, // = 9BB799EA (16:20: head 11-13 same)
+        0x5E9126DFu, // = 4C22F5F4 (16:20: head 3, 4 same)
         // 16:21 torso (studio 3C360116 list 45557246..): 2/3, 10/11, 15/16 same
-        0x2C5831D5u, 0x9B42FC5Fu, 0xAE661BC6u,
+        0x2C5831D5u,
+        0x9B42FC5Fu,
+        0xAE661BC6u,
         // 16:23 back (list 213E2D8D..): 2/3, 6/7, 9/10/11, 14/15/16 same
-        0x48631FE8u, 0x6D7538A3u, 0x35FD3442u, 0x443CD0C1u, 0x1A63FCE2u, 0x56583771u,
+        0x48631FE8u,
+        0x6D7538A3u,
+        0x35FD3442u,
+        0x443CD0C1u,
+        0x1A63FCE2u,
+        0x56583771u,
         // 16:27 right arm (list 8EE7147F..): 6/7, 14/15 same
-        0xE428623Eu, 0x137F69C0u,
+        0xE428623Eu,
+        0x137F69C0u,
         // 16:27 legs (leg group list 5E207E49..): 10/11/12, 27/28 same
-        0x012EB1E9u, 0x7D5EAA53u, 0xF71E3EA2u,
+        0x012EB1E9u,
+        0x7D5EAA53u,
+        0xF71E3EA2u,
         0x9BB799EAu, // = 4C22F5F4 (16:46: head 3/10 same)
         // 16:49 torso groups (0.32.142 list): 2/5/9/14/16, 1/6, 4/7/12/15, 3/11, 10/13
-        0xA8397FADu, 0x6D38D6EBu, 0x2DE69034u, 0x66CCE573u, 0x57581772u, 0xD5D5EF33u, 0xDF069D18u, 0x229A0EF7u,
-        0xECE9ACBBu, 0x9C22F740u,
+        0xA8397FADu,
+        0x6D38D6EBu,
+        0x2DE69034u,
+        0x66CCE573u,
+        0x57581772u,
+        0xD5D5EF33u,
+        0xDF069D18u,
+        0x229A0EF7u,
+        0xECE9ACBBu,
+        0x9C22F740u,
         0x516A5860u, // = F6D91D40 (12-26, torso 5/6 of the six left)
         // 16:51 back groups: 2/4/6/9, 5/8/10
-        0xCC1648A1u, 0xECAD5F25u, 0xDCDDCFEEu, 0x5D2EADACu, 0xC324FEBAu,
+        0xCC1648A1u,
+        0xECAD5F25u,
+        0xDCDDCFEEu,
+        0x5D2EADACu,
+        0xC324FEBAu,
         // 16:45 left arm (list 41236719..): 5/12/17, 7/14 same
-        0x04DB3EFDu, 0xB5B742A6u, 0x3D0F4686u,
+        0x04DB3EFDu,
+        0xB5B742A6u,
+        0x3D0F4686u,
         0x8B1E5C97u, // 16:29 back legs: camera 22 broken (11/12, 27/28 = the pairs above)
     };
     if (row == kHeadNeckRow) {

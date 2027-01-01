@@ -187,7 +187,7 @@ void write_translation_files();
 
 void configure_tile_numbers(const extshops::RuleSettings& s);
 void apply_settings(const extshops::RuleSettings& s);
-template <bool extshops::RuleSettings::*Field>
+template <bool extshops::RuleSettings::* Field>
 void VISE_CALL on_toggle(void* user, int32_t on)
 {
     auto s = g_rules.settings();

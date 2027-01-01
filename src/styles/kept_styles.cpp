@@ -976,8 +976,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 seen_anim = ps.anim_scene;
                 seen_scr = ps.scripted_scene;
                 seen_greet = ps.greeting;
-                log("scene signal probe: anim=%d scripted=%d greeting=%d",
-                    int(ps.anim_scene), int(ps.scripted_scene), ps.greeting);
+                log("scene signal probe: anim=%d scripted=%d greeting=%d", int(ps.anim_scene), int(ps.scripted_scene),
+                    ps.greeting);
             }
         }
     }

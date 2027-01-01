@@ -457,8 +457,8 @@ void before_other_mod_look(const uint64_t* args, int count, const char* by)
             kp += word;
         }
         log_info(LogArea::Styles,
-                 "a look is force-applied to the player: collection " + collw + " holds:" +
-                     (ch.empty() ? "-" : ch) + "; kept:" + (kp.empty() ? "-" : kp),
+                 "a look is force-applied to the player: collection " + collw + " holds:" + (ch.empty() ? "-" : ch) +
+                     "; kept:" + (kp.empty() ? "-" : kp),
                  {{"by", by}});
     }
     kept_styles_parts::note_items_over_garments(model, chosen, by);

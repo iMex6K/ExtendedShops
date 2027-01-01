@@ -50,7 +50,7 @@ const ShopText kShops[extshops::kRangeShopCount] = {
 // The on / off settings of this page: what the shops add at all, and the clothing racks' looks
 struct ShopSwitch {
     const char* id;
-    bool RuleSettings::*field;
+    bool RuleSettings::* field;
     const char* label;
     const char* help;
     bool rec; // the recommended value
