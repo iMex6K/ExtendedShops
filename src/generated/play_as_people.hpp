@@ -213,7 +213,6 @@ inline constexpr PlayAsCandidate kPlayAsCandidates[] = {
     {0x35F3FE5B0A4C6DFEull, "cs_mischa", false},
     {0xED6158D43A843656ull, "cs_missy", true},
     {0x6F48CD2E12226A50ull, "cs_mister", false},
-    {0x46A101CE3B499DECull, "cs_mister_mangrove", false},
     {0xC83E8B4E786EE553ull, "cs_mo_f_organizer", true},
     {0x3E7B2BD347F8EBC5ull, "cs_mommy", true},
     {0x79E5A5477516F1E9ull, "cs_monalisa", true},

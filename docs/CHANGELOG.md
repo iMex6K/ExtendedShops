@@ -45,8 +45,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 - **Play as**
   - Fixed two women being offered to Jason instead of Lucia (Cal Sister, Sam Billysgang)
-  - Removed the two monsters Beuz 2 and Kyle Monster from the list, no clothes fit them
-  - Removed the skeletons among the people of the Beu gang
+  - Only ordinary humans are offered now: removed the monsters Beuz 2 and Kyle Monster, all skeletons (Ufoara 1, one
+    person each in Beu and Beuz) and Mister Mangrove
   - Fixed a short hitch every two seconds while playing as another character
   - Fixed the wrong face staying on after running through the list quickly
   - <details><summary>Fixed the skin of the body not matching the face with "Body shape and height" off</summary>

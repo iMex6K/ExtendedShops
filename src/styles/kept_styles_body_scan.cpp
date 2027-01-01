@@ -36,12 +36,13 @@ namespace {
 enum class Step { Idle, Waiting, Settling, WithoutLeft, Held };
 
 constexpr uint64_t kGiveUpMs = 15000;
-constexpr uint64_t kSettledMs = 250;  // the look is on this long: the game built the control table by then
-constexpr uint64_t kControlsMs = 100; // a control written moves its bones by then
-constexpr uint64_t kPictureMs = 350;  // the person stays that long for a picture from outside
-constexpr size_t kAhead = 3;          // rows made ready ahead
-constexpr float kBoneOff = 0.002f;    // metres
-constexpr float kBoneSizeOff = 0.01f; // of its size
+constexpr uint64_t kSettledMs = 250;      // the look is on this long: the game built the control table by then
+constexpr uint64_t kControlsMs = 100;     // a control written moves its bones by then
+constexpr uint64_t kPictureMs = 350;      // the person stays that long for a picture from outside
+constexpr uint64_t kSlowPictureMs = 4000; // "slow": feet and clothes have come to rest
+constexpr size_t kAhead = 3;              // rows made ready ahead
+constexpr float kBoneOff = 0.002f;        // metres
+constexpr float kBoneSizeOff = 0.01f;     // of its size
 constexpr size_t kMostBonesTold = 14;
 
 struct Someone {
@@ -56,7 +57,8 @@ struct Scan {
     uint32_t model = 0;
     uint64_t since = 0;
     uint64_t asked = 0; // when the lead was to show this person
-    bool try_without_left = false, pictures = false;
+    bool try_without_left = false;
+    uint64_t picture_ms = 0;
     std::vector<BodyControl> left;
     std::string line;
 };
@@ -80,7 +82,7 @@ void write_to(const wchar_t* file, const std::string& line, const wchar_t* mode)
 }
 
 // The request: "all" (or nothing), "from <n>", 64-bit model hashes; "zero" also tries the lead without the controls only
-// it has, "pictures" holds everyone a moment longer.
+// it has, "pictures" holds everyone a moment longer, "slow" 4 s.
 bool take_request(uint32_t model)
 {
     const std::wstring path = mod_folder() + L"play_as_scan.request";
@@ -99,7 +101,9 @@ bool take_request(uint32_t model)
         else if (w == "zero")
             s.try_without_left = true;
         else if (w == "pictures")
-            s.pictures = true;
+            s.picture_ms = kPictureMs;
+        else if (w == "slow")
+            s.picture_ms = kSlowPictureMs;
         else if (w != "all")
             only.push_back(std::strtoull(word, nullptr, 16));
     }
@@ -282,7 +286,7 @@ void play_as_body_scan_tick(EntityHandle player, uint32_t model, bool loading)
         next_step(Step::Held, now);
         break;
     case Step::Held:
-        if (s.pictures && now - s.since < kPictureMs)
+        if (now - s.since < s.picture_ms)
             return;
         if (!s.try_without_left || s.left.empty()) {
             go_on(now);
