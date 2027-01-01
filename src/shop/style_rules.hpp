@@ -82,6 +82,7 @@ struct RuleSettings {
     bool ready_message = true;              // a second message once every NPC style is loaded
     bool fitting_messages = true;           // progress and end of fitting in the background
     bool play_as_messages = true;           // "Playing as ...", a new character met
+    bool game_messages = false;             // messages as the game's cards, not in the mod's own window
     bool missing_tabs = true;               // tabs only the other character's shop has (needs cross_character)
     bool partner_tab = true;                // the other character's styles in a tab of their own ("Jason", "Lucia")
     bool remove_entry = true;               // the shops' menu entries that take the mod's styles off again

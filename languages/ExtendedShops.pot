@@ -1640,6 +1640,14 @@ msgid "Off: no messages. Problems only: messages about errors. Problems and acti
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
+msgid "Message look"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "GTA VI: messages use the game's own notifications. Choose it if messages cause stutter or turn off G-SYNC while you use frame generation. Messages in shops and in this menu keep the look of ExtendedShops."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
 msgid "Message corner"
 msgstr ""
 

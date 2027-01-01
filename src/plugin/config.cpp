@@ -174,6 +174,10 @@ constexpr Switch kSwitches[] = {
      "1: messages about NPC styles and clothes being fitted in the background (progress and end). Errors always show."},
     {L"play_as_messages", nullptr, &RuleSettings::play_as_messages,
      "1: messages about who you play as now and about new characters you met. Errors always show."},
+    {L"game_messages", nullptr, &RuleSettings::game_messages,
+     "1: messages are the game's own message cards. 0: the mod's own small window, which can switch G-SYNC off while\n"
+     ";    frame generation is on. In shops and in the mod's menu always the window; the message at game start is\n"
+     ";    always a card."},
     {L"missing_tabs", nullptr, &RuleSettings::missing_tabs,
      "1: with cross_character on, a shop also gets the menu tabs only the other character's shop has (Lucia's\n"
      ";    barber: Facial Hair Style, Facial Hair Color, Shaves; Jason's: Makeup; some piercing and tattoo tabs)."},

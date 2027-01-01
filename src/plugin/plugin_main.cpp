@@ -685,7 +685,7 @@ void say_mod_is_loaded(const extshops::RuleSettings& s, double dt)
     if (!wanted)
         extshops::overlay_hold(false); // no start message: nothing waits for it
     else
-        extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_ui);
+        extshops::start_message_tick(vise::Host(g_host), dt, g_start_title, g_start_text, &log_ui);
 }
 
 // Once per game session: every NPC style is loaded. Not before the start message has had its time.
@@ -826,8 +826,9 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::install_check_tick();
     refresh_convert_page_sizes();
     extshops::tick_step("messages");
-    extshops::notify_tick(vise::Host(g_host), dt,
-                          extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
+    const bool in_shop = extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000;
+    extshops::message_cards_tick(vise::Host(g_host), in_shop);
+    extshops::notify_tick(vise::Host(g_host), dt, in_shop);
     extshops::tick_step("tattoo camera");
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
@@ -1248,7 +1249,7 @@ void configure_notices(const extshops::RuleSettings& s)
     const int level = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str()));
     extshops::notify_configure(s.enabled ? level : 0, g_start_title, &log_ui);
     g_notify_level = std::clamp(level, 0, 2);
-    configure_message_kinds(s);
+    configure_messages(s);
     // Inside shop menus the game shows no message cards: the mod's own small window instead (overlay_toast.cpp).
     // shop_notices: 1 own window (default), 0 the game's hint box. notice_corner: 0 top right, 1 top left,
     // 2 bottom right, 3 bottom left.

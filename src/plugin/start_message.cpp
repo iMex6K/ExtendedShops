@@ -10,6 +10,7 @@
 #include "game/game_image.hpp"
 #include "ui/hud_card.hpp"
 #include "shop/mod_picture.hpp"
+#include "ui/message_cards.hpp"
 #include "ui/overlay_toast.hpp"
 
 #include "ui/input_device.hpp"
@@ -156,7 +157,7 @@ bool show_small(const vise::Host& host, const std::string& title, const std::str
     *how = "";
     const OverlayTone tone = problem ? OverlayTone::Problem : OverlayTone::Info;
     if (overlay_show(title, body, seconds, {}, tone)) {
-        *how = "own window";
+        *how = "the mod's message (window or card)";
         return true;
     }
     if (!in_shop && mod_picture_held() && image_base &&
@@ -165,7 +166,7 @@ bool show_small(const vise::Host& host, const std::string& title, const std::str
         return true;
     }
     if (overlay_show(title, body, seconds, {}, tone)) {
-        *how = "own window";
+        *how = "the mod's message (window or card)";
         return true;
     }
     uint64_t objective = 0;
@@ -182,8 +183,8 @@ bool show_small(const vise::Host& host, const std::string& title, const std::str
     return false;
 }
 
-void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title,
-                        const std::string& body, void (*log)(const std::string&))
+void start_message_tick(const vise::Host& host, double dt, const std::string& title, const std::string& body,
+                        void (*log)(const std::string&))
 {
     static bool done = GetEnvironmentVariableW(kShownMark, nullptr, 0) != 0;
     static double quiet = 0.0, since_check = 0.0;
@@ -197,40 +198,22 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
     since_check = 0.0;
     if (quiet < kQuietSeconds)
         return;
-    if (overlay_show_first(title, body, kShownSeconds)) {
-        done = true;
-        SetEnvironmentVariableW(kShownMark, L"1");
-        if (log)
-            log("start message shown in the mod's own window");
+    // The game's own card first (2027-01-01, issue 1106): the mod's window lies over the game, which costs frame
+    // generation its frame pacing and switched G-SYNC off at every game start. The logo it needs may still be loading.
+    const bool card = show_logo_card(title, body, kShownSeconds, log);
+    if (!card && ++tries < kMostTries) {
+        quiet = kQuietSeconds - 2.0; // once more in two seconds
         return;
     }
-    if (mod_picture_held() && image_base) {
-        const uint32_t id =
-            show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), kShownSeconds, log);
-        if (id) {
-            done = true;
-            overlay_hold(false);
-            SetEnvironmentVariableW(kShownMark, L"1");
-            if (log)
-                log("start message shown as a card with the logo (message id " + std::to_string(id) + ")");
-            if (log)
-                log("logo: texture users " + std::to_string(mod_picture_texture_users()) + " when the card was posted");
-            return;
-        }
-    }
-    // Without the logo card the mod's own small window (never the hint box: the maintainer wants small messages).
-    const bool shown = overlay_show_first(title, body, kShownSeconds);
-    if (!shown && ++tries < kMostTries) {
-        quiet = kQuietSeconds - 3.0; // once more in three seconds
-        return;
-    }
+    const bool shown = card || overlay_show_first(title, body, kShownSeconds);
     done = true;
     overlay_hold(false);
     if (shown)
         SetEnvironmentVariableW(kShownMark, L"1");
     if (log)
-        log(shown ? "start message shown in the mod's own window"
-                  : "start message: not shown (no card, no own window)");
+        log(card    ? "start message shown as the game's message card"
+            : shown ? "start message shown in the mod's own window, the game took no card"
+                    : "start message: not shown (no card, no own window)");
 }
 
 } // namespace extshops

@@ -43,6 +43,11 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - <details><summary>Added switches for the message at game start and the messages about fitting and Play as</summary>
   <sub><i>On the page Settings, under Messages. Errors and updates are still shown.</i></sub>
   </details>
+- <details><summary>Added "Message look": messages as notifications of the game</summary>
+  <sub><i>For frame generation, where a window over the game can cause stutter and turn off G-SYNC. Messages in shops and
+  in the mod menu still use the mod's own window.</i></sub>
+  </details>
+- The message at game start is now a notification of the game
 
 ### Bug Fixes
 

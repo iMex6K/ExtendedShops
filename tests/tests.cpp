@@ -36,6 +36,7 @@
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
+#include "ui/card_queue.hpp"
 #include "ui/message_kinds.hpp"
 #include "ui/pad_state.hpp"
 #include "../tools/installer/vise_place.hpp"
@@ -7014,6 +7015,49 @@ void messages_that_only_inform_follow_their_switch()
     }
 }
 
+void message_cards_come_one_by_one()
+{
+    CardQueue q;
+    q.add({.key = "a", .title = "first", .line = "", .seconds = 5.0f});
+    q.add({.key = "b", .title = "old", .line = "", .seconds = 5.0f});
+    q.add({.key = "b", .title = "new", .line = "", .seconds = 5.0f});
+    const auto first = q.next(1000);
+    CHECK(first && first->title == "first");
+    q.shown(*first, 1000);
+    CHECK(!q.next(5999)); // the one before is still up
+    auto second = q.next(6000);
+    CHECK(second && second->title == "new"); // the newer one took the place of the one with its key
+    CHECK(q.empty());
+    CHECK(q.put_back(*second, 6000)); // not taken by the game: once more, but not at once and not for ever
+    CHECK(!q.next(6001));
+    int tries = 1;
+    for (uint64_t now = 8000; tries < 20; now += 2000, ++tries)
+        if (const auto again = q.next(now); !again || !q.put_back(*again, now))
+            break;
+    CHECK(tries == 4);
+    CHECK(q.empty());
+    CHECK(card_line("one\x01two") == "one two");
+}
+
+void a_run_in_the_background_gets_one_card()
+{
+    CardQueue q;
+    const CardMessage run{.key = "fit", .title = "run", .line = ""};
+    CHECK(q.add_lasting(run, 1000));
+    CHECK(!q.add_lasting(run, 1100)); // its progress comes every second
+    CHECK(!q.next(1400));
+    q.clear("fit"); // over within a moment: no card
+    CHECK(!q.next(2000));
+    CHECK(q.add_lasting(run, 3000));
+    CHECK(q.next(3500).has_value());
+    CHECK(!q.add_lasting(run, 4000));
+    CHECK(q.empty());
+    q.add({.key = "fit", .title = "done", .line = ""});
+    const auto done = q.next(5000);
+    CHECK(done && done->title == "done");
+    CHECK(q.add_lasting(run, 6000)); // the next run
+}
+
 int main()
 {
     a_hook_on_one_long_instruction_stops_no_thread();
@@ -7246,6 +7290,8 @@ int main()
     a_piercing_in_a_clothing_store_opens_no_other_garment();
     only_a_characters_walk_gives_way_to_another();
     messages_that_only_inform_follow_their_switch();
+    message_cards_come_one_by_one();
+    a_run_in_the_background_gets_one_card();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

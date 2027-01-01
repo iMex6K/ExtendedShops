@@ -26,12 +26,13 @@ namespace es_plugin {
 
 // ---- settings changed from the menu --------------------------------------------------------------------------------
 
-void configure_message_kinds(const extshops::RuleSettings& s)
+void configure_messages(const extshops::RuleSettings& s)
 {
     extshops::message_kinds_configure({.level = g_notify_level,
                                        .start = s.start_message,
                                        .fitting = s.fitting_messages,
                                        .play_as = s.play_as_messages});
+    extshops::message_cards_configure(s.game_messages);
 }
 
 void apply_settings(const extshops::RuleSettings& s)
@@ -42,7 +43,7 @@ void apply_settings(const extshops::RuleSettings& s)
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
     extshops::set_npc_style_prices(s.prices, s.price_range);
-    configure_message_kinds(s);
+    configure_messages(s);
     configure_tile_numbers(s);
     apply_random_options(s);
 }
@@ -694,6 +695,9 @@ const MessageSwitch* message_switch_of(const std::string& id)
     return nullptr;
 }
 
+// Names, not to be translated
+std::string message_look_name(bool game) { return game ? "GTA VI" : "ExtendedShops"; }
+
 // The message rows (the old Messages tab, dev.152 on the Settings page): the small window and its buttons
 void add_message_rows(extshops::GuiPage& page)
 {
@@ -705,6 +709,11 @@ void add_message_rows(extshops::GuiPage& page)
     if (g_notify_level == 2) // with less these messages are off anyway
         for (const MessageSwitch& m : kMessageSwitches)
             page.rows.push_back(toggle_row(m.id, tr(m.label), tr(m.help), g_rules.settings().*m.field, true));
+    page.rows.push_back(choice_row(
+        "game_messages", tr("Message look"),
+        tr("GTA VI: messages use the game's own notifications. Choose it if messages cause stutter or turn off G-SYNC "
+           "while you use frame generation. Messages in shops and in this menu keep the look of ExtendedShops."),
+        message_look_name(g_rules.settings().game_messages), message_look_name(false)));
     page.rows.push_back(choice_row("corner", tr("Message corner"),
                                    tr("Where the small messages show up on the screen."),
                                    tr(kCornerNames[std::clamp(g_notice_corner, 0, 3)]), tr("Top right")));
@@ -1042,6 +1051,7 @@ void reset_to_recommended()
     set_menu_sound_level(2);
     auto s = g_rules.settings();
     s.debug_log = false;
+    s.game_messages = false;
     for (const MessageSwitch& m : kMessageSwitches)
         s.*m.field = true;
     apply_settings(s);
@@ -1224,11 +1234,15 @@ void gui_do(const extshops::GuiInput& in)
     } else if (id == "notify") {
         g_notify_level = std::clamp(g_notify_level + (dir < 0 ? -1 : 1), 0, 2);
         extshops::notify_configure(g_rules.settings().enabled ? g_notify_level : 0, g_start_title, &log_ui);
-        configure_message_kinds(g_rules.settings());
+        configure_messages(g_rules.settings());
         ini_write(L"ExtendedShops", L"notifications", std::to_wstring(g_notify_level));
     } else if (const MessageSwitch* m = message_switch_of(id)) {
         auto s = g_rules.settings();
         s.*m->field = flip(s.*m->field);
+        apply_settings(s);
+    } else if (id == "game_messages") {
+        auto s = g_rules.settings();
+        s.game_messages = !s.game_messages;
         apply_settings(s);
     } else if (id == "corner") {
         g_notice_corner = (g_notice_corner + (dir < 0 ? 3 : 1)) % 4;

@@ -1080,6 +1080,7 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung; Settings > Message at game start) |
 | `ready_message` | 1 | Mit `preload_npc_outfits=1`: eine zweite Meldung, sobald alle NPC-Styles geladen sind |
 | `fitting_messages` | 1 | Meldungen über NPC-Styles und Kleidung, die im Hintergrund angepasst werden. Fehler erscheinen immer (Settings > Messages about fitting) |
+| `game_messages` | 0 | 1: Meldungen sind die eigenen Benachrichtigungen des Spiels statt des kleinen Fensters des Mods. Sinnvoll, wenn Meldungen mit Frame Generation ruckeln oder G-SYNC ausschalten. In Shops und im Menü des Mods nehmen Meldungen immer das Fenster, die Meldung beim Spielstart ist immer eine Benachrichtigung des Spiels (Settings > Message look) |
 | `play_as_messages` | 1 | Meldungen darüber, wen du jetzt spielst, und über neu getroffene Charaktere. Fehler erscheinen immer (Settings > Messages of Play as) |
 | `debug_log` | 0 | 1: Jeder Teil des Mods schreibt sein eigenes Log, für einen Fehlerbericht. 0: nur der Start, Warnungen, Fehler, Updates und die Installationsprüfung (Help > Debug logs) |
 | `developer` | 0 | Für die Entwicklung: zusätzliche Log-Zeilen und eine Menü-Aktion, die Daten für die Generatoren in `tools/` schreibt |

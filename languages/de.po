@@ -1660,6 +1660,16 @@ msgid "Off: no messages. Problems only: messages about errors. Problems and acti
 msgstr "Aus: keine Meldungen. Nur Probleme: Meldungen über Fehler. Probleme und Aktionen: auch Meldungen darüber, was die Mod getan hat, zum Beispiel wenn du einen Style kaufst."
 
 #: src/plugin/plugin_menu.cpp
+#, fuzzy
+#| msgid "Messages"
+msgid "Message look"
+msgstr "Meldungen"
+
+#: src/plugin/plugin_menu.cpp
+msgid "GTA VI: messages use the game's own notifications. Choose it if messages cause stutter or turn off G-SYNC while you use frame generation. Messages in shops and in this menu keep the look of ExtendedShops."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
 msgid "Message corner"
 msgstr "Ecke der Meldungen"
 
