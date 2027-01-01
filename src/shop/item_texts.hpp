@@ -41,8 +41,8 @@ void item_texts_set_colour_keys(const std::string& keys);
 // The player's own key for the next colour ("K", "F5"; empty = none), named before the game's symbol. Any time, on the
 // script thread: the texts change in place.
 void item_texts_set_own_colour_key(const std::string& name);
-// Whether the colour lines name the keys: the racks step through a cut's colours, the wardrobe shows what is owned.
-void item_texts_show_colour_keys(bool show);
+// Whether garments have a colour line: the racks step through a cut's colours, in the wardrobe nothing can be changed.
+void item_texts_show_colour_lines(bool show);
 // One more text of the mod's own, any time after item_texts_configure (a label that is there already keeps its
 // text). For tab titles that depend on the game's shop tree.
 void item_texts_add(uint32_t label, const std::string& words);
