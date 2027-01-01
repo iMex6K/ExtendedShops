@@ -316,7 +316,8 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   `BF4F47CE`, without a copy, had one (07:38:42); a grill lost its mark 150 ms after the purchase, and Lucia's beard
   `34AF6B37` after a night's sleep. The booking reads the own kits of all items the lead owns under the game's names now
   (`plan_look_booking`), so the game marks them itself and nothing asks for marks afterwards. `STYL-W23` tells of a style
-  worn without its mark. Clothing has own kits only while a lead plays as a character of the big body.
+  worn without its mark. Clothing has own kits while a lead plays
+  as somebody of another body, and since 1.3.5 while another mod changes the lead's body.
   UNEQUIP in the tattoo studio clears the item's mark, takes the kit out of the tile's look with
   `_REMOVE_OUTFIT_COLLECTION_ITEM` and puts a look on the lead that `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC` makes from
   the tile's look and the studio's copy of the lead (shops.md). An own kit was in both: left in either, it went back on and
@@ -325,6 +326,14 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   (`shop/own_kit_calls.hpp`), and own kits of jewellery and clothes stay out of the lead's appearance, the other source
   of these looks (`shop/appearance_copy.hpp`): a copy for a neighbour tile, the stored outfit `3DB5F65A` for the lead's own
   look after UNEQUIP.
+  The item wheel (script `5B5EEFFE`) reads what is worn from `_GET_EQUIPPED_ITEM_KIT_DATA_FOR_PED(ped)`: a pointer to an
+  array object (count +0x08, entry size +0x10, entries from +0x28: kit, way of being worn, ...), asks each kit's tags and
+  then `_ITEMDATABASE_IS_KEY_VALID`. Under the own name `F14C057A` armour `AA9DECEF` was no item: no ON / OFF, no TAKE OFF,
+  and bucket hat `0913B88F` (`52C2511A`) was called "Unsaved Headwear" (issue 1149, seen with dev.4487 on Lucia as a dancer
+  of her own body type, 2027-01-01). Since 1.3.5 clothes are fitted to a body another mod gives the lead as well, so it
+  also came without Play as. The list names the game's kits now, and `_GET_ITEMSLOT_KIT_FOR_PED(ped, kit)` (the way a
+  kit is worn in) answers for them (`shop/worn_kit_names.hpp`). The armour protected all along (150 in both cases). At home
+  the game itself greys TAKE OFF out for armour.
   Hair has one place in the inventory: booking a look with another hairstyle takes the bought one out (count 0), and the
   next look with it puts it in again, by its name. Lying down does both within 70 ms: first the look stored with the
   bed's clothes, which holds the hairstyle worn when it was stored, then the look worn. A bought hairstyle drawn by an

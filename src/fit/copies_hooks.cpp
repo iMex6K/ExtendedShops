@@ -2905,6 +2905,12 @@ uint32_t copies_made_kit_original(uint32_t kit)
     return it != g_own_names.end() ? it->second : 0;
 }
 
+uint32_t copies_name_for_scripts(uint32_t kit)
+{
+    const uint32_t game = copies_made_kit_original(kit);
+    return game && !copies_parts::lead_alias_of(game) ? game : 0;
+}
+
 bool copies_is_own_kit_of(uint32_t kit, uint32_t game_kit)
 {
     for (int rig = 1; rig < kRigs; ++rig)
