@@ -100,6 +100,8 @@
 #include "ui/wine_window.hpp"
 #include "styles/play_as_crowd.hpp"
 #include "styles/play_as_picks.hpp"
+#include "styles/kept_weight.hpp"
+#include "game/lead_physique.hpp"
 #include "styles/play_as_text.hpp"
 #include "styles/play_as_rows.hpp"
 #include "game/game_image.hpp"
@@ -5427,6 +5429,85 @@ void a_played_body_follows_the_leads_stage()
     CHECK(kept.stage_at(0).empty());
 }
 
+void a_kept_weight_is_read_as_written()
+{
+    const PlayAsPicks picks{{0x3F959856u, {0x56B067BC55B53E42ull, 0x1234ABCDu}}};
+    KeptWeight lucia{1,    12, -0.25f, 60, {{0x083E8443u, 0.25f}}, picks.at(0x3F959856u), true, {{0x083E8443u, 0.5f}},
+                     false};
+    KeptWeight jason{3, 0, 0.0f, -1, {}, {}, false, {}, true};
+    const std::string text =
+        play_as_picks_text(picks) + kept_weights_text({{0x3F959856u, lucia}, {0x0B19B5D5u, jason}});
+    CHECK(play_as_picks_from(text) == picks); // an older build finds its picks beside them
+    const KeptWeights read = kept_weights_from(text);
+    CHECK(read.size() == 2);
+    const KeptWeight& l = read.at(0x3F959856u);
+    CHECK(l.weight == 1 && l.points == 12 && l.change == -0.25f && l.rank == 60 && l.character == lucia.character);
+    CHECK(l.look_awaited && !l.given_back && l.own_look.size() == 1 && l.own_look[0].value == 0.25f);
+    CHECK(l.worn_look.size() == 1 && l.worn_look[0].value == 0.5f);
+    CHECK(read.at(0x0B19B5D5u).given_back && read.at(0x0B19B5D5u).rank == -1 && read.at(0x0B19B5D5u).weight == 3);
+    CHECK(kept_weights_from("weight 3F959856 7 0 0 0 0 0 0 0\nown_look 3F959856 083E8443=0.5\n").empty());
+    CHECK(weight_of_body(7) == 3 && weight_of_body(4) == 2 && weight_of_body(5) == 1 && weight_of_body(0) == 1);
+}
+
+// Two leads in a table of the script memory, laid out as the game's build 1.0.2.1 has them
+void a_leads_weight_is_found_and_changed()
+{
+    alignas(8) static uint8_t memory[0x6000];
+    const auto base = reinterpret_cast<uintptr_t>(memory);
+    const uintptr_t type = base + 0x5F00;
+    const auto put = [&](size_t at, auto value) { std::memcpy(memory + at, &value, sizeof value); };
+    const auto put_table = [&](size_t at) {
+        put(at, uint64_t(type | 0xA500000000000000ull)); // with the memory cleaner's bits
+        put(at + 8, 2u);
+        put(at + 12, 4u);
+        put(at + 16, uint64_t(24));
+    };
+    const auto put_lead = [&](size_t table, uint32_t slot, uint32_t index, size_t owner, size_t record, int weight) {
+        const uint32_t character = index ? 0xD058819Fu : 0x072B3FF4u;
+        put(table + 40 + slot * 24 + 8, character);
+        put(table + 40 + slot * 24 + 16, uint64_t(base + owner));
+        put(owner + 12, character);
+        put(owner + 16, index);
+        put(owner + 20, index ? 0xB3634B85u : 0x25350E5Cu);
+        put(owner + 0x50, uint64_t(base + record));
+        LeadPhysique r;
+        r.character = character;
+        r.strength = 2;
+        r.weight = weight;
+        r.weight_points = 7;
+        r.body = body_type(2, weight);
+        r.rest[3] = 99;
+        put(record + 8, r);
+    };
+    put_table(0x1100);
+    put_lead(0x1100, 1, 0, 0x2400, 0x2800, 0);
+    put_lead(0x1100, 3, 1, 0x2500, 0x2900, 1);
+    const std::vector<PhysiqueFinder::Range> ranges{{base, base + 0x2000}, {base + 0x2000, base + 0x5000}};
+    PhysiqueFinder finder;
+    CHECK(!finder.read(PhysiqueOf::Jason) && !finder.write_weight(PhysiqueOf::Jason, 1, 0, 0.0f));
+    CHECK(!finder.search(ranges, type, 0x1000)); // a little at a time
+    CHECK(finder.search(ranges, type, 0x10000));
+    CHECK(finder.read(PhysiqueOf::Jason)->weight == 0 && finder.read(PhysiqueOf::Lucia)->weight == 1);
+    CHECK(finder.write_weight(PhysiqueOf::Lucia, 3, 0, 0.5f) && !finder.write_weight(PhysiqueOf::Lucia, 4, 0, 0.0f));
+    const LeadPhysique lucia = *finder.read(PhysiqueOf::Lucia);
+    CHECK(lucia.weight == 3 && lucia.body == 11 && lucia.weight_points == 0 && lucia.weight_change == 0.5f);
+    CHECK(lucia.strength == 2 && lucia.rest[3] == 99); // nothing else is touched
+    CHECK(finder.read(PhysiqueOf::Jason)->weight_points == 7);
+    CHECK(body_type(4, 0) == 16 && weight_rank(0) == 40 && weight_rank(3) == 100);
+
+    put(0x2800 + 8 + 8, 9); // a weight no lead has: the place is something else by now
+    CHECK(!finder.read(PhysiqueOf::Jason) && !finder.write_weight(PhysiqueOf::Jason, 1, 0, 0.0f));
+    put(0x2800 + 8 + 8, 0);
+    // another record of Jason, of the save before: nobody knows which of them counts
+    put_table(0x3000);
+    put_lead(0x3000, 0, 0, 0x3400, 0x3800, 2);
+    while (!finder.search(ranges, type, 0x10000)) {
+    }
+    CHECK(!finder.read(PhysiqueOf::Jason) && finder.read(PhysiqueOf::Lucia));
+    finder.forget();
+    CHECK(!finder.read(PhysiqueOf::Lucia));
+}
+
 struct SetterCall {
     void* body;
     uint64_t hash;
@@ -7062,6 +7143,8 @@ int main()
     matching_hair_needs_an_own_range();
     a_played_body_keeps_its_controls();
     a_played_body_follows_the_leads_stage();
+    a_kept_weight_is_read_as_written();
+    a_leads_weight_is_found_and_changed();
     a_character_leaves_the_games_own_controls_alone();
     the_body_control_hook_changes_only_the_value();
     the_item_lookup_hook_leaves_the_first_bytes();

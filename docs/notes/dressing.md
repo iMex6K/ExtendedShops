@@ -336,10 +336,17 @@ before that build.
   as somebody wears its stage kit on, but the mod kept the character's fixed values over it. Now a character starts as
   it is, heavy or slim, and its values move by as much as the lead's stage did since the pick (`stage_at_pick`, in the
   save and in `play_as.txt`). Not tried in the game yet: whether the other stages move more controls (a line of the
-  model probe with another kit of the category tells), and how big and XXL bodies look with it. VISE's own menu (MIT,
-  1.2.2) shows and sets a lead's muscle and weight ranks (0 to 100, tiers at 40, 60, 80, 90 and 100) in the story
-  scripts' physique record; its text says the body follows after a save and a load. That is the quick way to another
-  stage in a test.
+  model probe with another kit of the category tells), and how big and XXL bodies look with it.
+- The weight behind it: the story scripts keep a record of each lead (`game/lead_physique.hpp`: body 0 to 16 = 4 *
+  strength + weight, weight 0 to 3, points, strength 0 to 3, Lucia's special 4), held in the save; attribute 14 (weight)
+  is 40, 60, 80 or 100 with it. Layout from Kerosene and VISE (both MIT). VISE's menu says the body follows a changed
+  strength after a save and a load. While a lead plays as somebody with the body on, the record gets the weight of that
+  body (XXL 3, big 2, the leads' own mesh 1), and the lead's own is kept in the save's blob (`styles/kept_weight.hpp`)
+  and written back after. The first stage the game puts on with the new weight is what the character's own body counts
+  from; weight lost before that stage was ever shown does not show. Until the game puts the own stage on again the hook
+  keeps it on the lead. Not tried in the game: the record of the weight, which stage kit belongs to which body (the
+  kits' property `9C0E774C` "weight", 0 to 9 in `kit_settings`, may be the order), when the game changes it without a
+  load.
 - Body piercings sit right on Lucia's, Jason's and the big female body as they are (under 1 mm off, measured on the
   models). On the big male body they lay 2 to 4 cm inside; moved vertex by vertex they came out a third to a half too
   big. esconvert 1312 (body fit 10) moves each navel or nipple as one piece, turned with the skin (`shift_pieces`). They

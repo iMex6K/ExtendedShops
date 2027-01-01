@@ -25,9 +25,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Play as
 
 - <details><summary>Fitness and weight now also change the body of the character you play as</summary>
-  <sub><i>A character starts with their own body, heavy or slim, and gets fitter, heavier or slimmer from there together
-  with Jason or Lucia. When you change back, Jason and Lucia have the body they have by then, not the one from the
-  moment you chose the character.</i></sub>
+  <sub><i>A character starts with their own body, heavy or slim. Jason or Lucia gets the matching weight in the game,
+  so a heavy character can lose weight and a slim one can gain some. Their own weight is kept in each save and comes
+  back when you play as yourself again or switch the body off.</i></sub>
   </details>
 
 ### Mod Menu
