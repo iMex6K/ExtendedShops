@@ -9,6 +9,11 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Bug fixes
+
+- In the shower scene the kept NPC clothing now comes off: it is removed at the scene's undress beat, before the
+  reveal cutscene, and the mod takes it off again if the scene puts it back on mid-scene
+
 ## [1.3.5] - 2026-12-31
 
 ### Highlights
