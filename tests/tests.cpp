@@ -138,6 +138,7 @@
 #include "styles/outfit_record.hpp"
 #include "shop/appearance_copy.hpp"
 #include "shop/own_kit_calls.hpp"
+#include "shop/complete_lists.hpp"
 #include "shop/slot_list_reading.hpp"
 #include "styles/load_settle.hpp"
 #include "styles/look_over_ped.hpp"
@@ -5062,6 +5063,30 @@ void wardrobe_groups_get_a_shelf_for_the_npc_garments()
     CHECK(rack.list.count == garments + 1 && rack.child_count == 0);
 }
 
+// A rack that lacked nothing is passed over until anything in it changes (issue 1139)
+void an_unchanged_item_list_is_passed_over()
+{
+    using namespace extshops;
+    std::vector<TabItem> items{{1, {}}, {2, {}}, {3, {}}};
+    ItemList rack{items.data(), 3, 3}, same_items{items.data(), 3, 3};
+    const uint64_t sign = sign_of_list(rack);
+    CompleteLists lists;
+    lists.note_complete(sign);
+    CHECK(!lists.was_complete(sign)); // known from the next round on
+    lists.end_round();
+    CHECK(lists.was_complete(sign_of_list(rack)));
+    CHECK(!lists.was_complete(sign_of_list(same_items))); // another list
+    items[1].item = 9;                                    // changed where it lies
+    CHECK(!lists.was_complete(sign_of_list(rack)));
+    items[1].item = 2;
+    CHECK(lists.was_complete(sign_of_list(rack)));
+    rack.count = 2; // the game loaded its catalog anew, without the garments
+    CHECK(!lists.was_complete(sign_of_list(rack)));
+    lists.end_round(); // not seen in this round: forgotten
+    rack.count = 3;
+    CHECK(!lists.was_complete(sign_of_list(rack)));
+}
+
 void memory_given_back_is_noticed_at_once()
 {
     auto* p = static_cast<char*>(VirtualAlloc(nullptr, 0x4000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
@@ -6818,6 +6843,7 @@ int main()
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();
     session_holds_give_way_to_new_garments();
+    an_unchanged_item_list_is_passed_over();
     texts_come_in_the_language_in_use();
     the_games_language_is_known_by_its_hash();
     a_text_the_player_changed_in_the_ini_stays();
