@@ -78,7 +78,7 @@ public:
     // The game sets a control of the lead's body stage (game/body_stage.hpp): the value the lead itself would have.
     void note_stage(const void* body, uint32_t hash, float value)
     {
-        if (place_of(body) < 0 || !stage_control(hash))
+        if (place_of(body) < 0 || !is_stage_control(hash))
             return;
         const std::lock_guard lock(mutex_);
         const int place = place_of(body);

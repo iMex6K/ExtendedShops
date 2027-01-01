@@ -6,6 +6,8 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "styles/play_as_picks.hpp"
 
+#include "styles/play_as_text.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -64,6 +66,28 @@ PlayAsPicks play_as_picks_from(const std::string& text)
             picks[lead] = {character, person};
     }
     return picks;
+}
+
+std::string stages_at_pick_text(const StagesAtPick& stages)
+{
+    std::string text;
+    for (const auto& [lead, stage] : stages)
+        if (!stage.empty())
+            kept_styles_parts::add_controls_line(text, "stage", lead, stage);
+    return text;
+}
+
+StagesAtPick stages_at_pick_from(const std::string& text)
+{
+    StagesAtPick stages;
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);) {
+        unsigned lead = 0;
+        int at = 0;
+        if (std::sscanf(line.c_str(), "stage %x %n", &lead, &at) == 1 && lead && at)
+            stages[lead] = stage_of(kept_styles_parts::controls_in(line.c_str() + at));
+    }
+    return stages;
 }
 
 PlayAsPicks play_as_picks_of_load(bool load_seen, bool absent, const std::string& payload, const PlayAsPicks& unseen)

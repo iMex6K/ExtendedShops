@@ -4102,6 +4102,13 @@ void play_as_picks_round_trip()
     CHECK(text.find("lead 3F959856 95FDE9269319160E\n") != std::string::npos); // as every build wrote it
     CHECK(text.find("lead 0B19B5D5 56B067BC55B53E42 person 1234ABCD\n") != std::string::npos);
     CHECK(extshops::play_as_picks_from(text) == picks);
+    // the lead's body stage at the pick stands beside it in the save, neither disturbs the other
+    const std::string both =
+        text + extshops::stages_at_pick_text({{0x3F959856u, {{0x083E8443u, 0.25f}, {0x0978BF99u, 0.24f}}}, {7u, {}}});
+    CHECK(extshops::play_as_picks_from(both) == picks);
+    const extshops::StagesAtPick stages = extshops::stages_at_pick_from(both);
+    CHECK(stages.size() == 1 && stages.at(0x3F959856u).size() == 2 && stages.at(0x3F959856u)[0].value == 0.25f);
+    CHECK(extshops::stages_at_pick_from(text).empty());
     CHECK(extshops::play_as_picks_text({}).empty());
     CHECK(extshops::play_as_picks_from("").empty());
     const extshops::PlayAsPicks odd = extshops::play_as_picks_from(
@@ -5386,27 +5393,29 @@ void a_played_body_follows_the_leads_stage()
 {
     using Controls = std::vector<BodyControl>;
     constexpr uint32_t kStage = 0x083E8443u, kStage2 = 0xAB82DA7Bu, kOther = 0x09AFD383u, kNotLucias = 0xC0FD5915u;
-    const Controls theirs{{kStage, 0.5f}, {kStage2, 0.95f}, {kOther, -1.0f}, {kNotLucias, 0.3f}};
+    const Controls heavy{{kStage, 0.5f}, {kStage2, 0.95f}, {kOther, -1.0f}, {kNotLucias, 0.3f}};
     const auto value = [](const Controls& in, uint32_t hash) { return control_in(in, hash)->value; };
     const auto is_near = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
-    Controls jason{{kStage, 0.75f}, {kStage2, 0.57f}, {kOther, 0.0f}, {kNotLucias, 0.86f}};
-    Controls now = body_at_stage(theirs, jason, 2);
-    CHECK(same_stage(now, theirs));                               // at the ordinary stage: the character as it is
-    CHECK(!take_stage(jason, {{kStage, 0.0f}, {kStage2, 0.0f}})); // a table just built
-    CHECK(!take_stage(jason, {{kStage, 0.75f}, {kStage2, 0.57f}}) && !take_stage(jason, {}));
-    CHECK(take_stage(jason, {{kStage, 0.9f}, {kStage2, 0.75f}, {kOther, 0.4f}}));
-    CHECK(value(jason, kStage) == 0.9f && value(jason, kOther) == 0.0f); // nothing but the stage
-    now = body_at_stage(theirs, jason, 2);
-    CHECK(is_near(value(now, kStage), 0.65f) && value(now, kStage2) == 1.0f && value(now, kOther) == -1.0f);
-    const Controls lucia{{kStage, 0.25f}, {kNotLucias, 0.9f}};
-    now = body_at_stage(theirs, lucia, 1);
-    CHECK(is_near(value(now, kStage), 0.75f) && value(now, kStage2) == 0.95f && value(now, kNotLucias) == 0.3f);
-    CHECK(without_stage(jason).size() == 1 && stage_of(jason).size() == 3);
+    Controls lead{{kStage, 0.8f}, {kStage2, 0.67f}, {kOther, 0.0f}};
+    const Controls at_pick = stage_of(lead);
+    CHECK(at_pick.size() == 2 && without_stage(lead).size() == 1);
+    Controls now = body_at_stage(heavy, lead, at_pick);
+    CHECK(same_stage(now, heavy)); // whatever stage the lead was at: whoever is heavy starts heavy
+    CHECK(!take_stage(lead, {{kStage, 0.0f}, {kStage2, 0.0f}})); // a table just built
+    CHECK(!take_stage(lead, {{kStage, 0.8f}, {kStage2, 0.67f}}) && !take_stage(lead, {}));
+    CHECK(take_stage(lead, {{kStage, 0.9f}, {kStage2, 0.75f}, {kOther, 0.4f}}));
+    CHECK(value(lead, kStage) == 0.9f && value(lead, kOther) == 0.0f); // nothing but the stage
+    now = body_at_stage(heavy, lead, at_pick);
+    CHECK(is_near(value(now, kStage), 0.6f) && value(now, kStage2) == 1.0f); // heavier, never past the end
+    CHECK(value(now, kOther) == -1.0f && value(now, kNotLucias) == 0.3f);
+    CHECK(take_stage(lead, {{kStage, 0.5f}}));
+    CHECK(is_near(value(body_at_stage(heavy, lead, at_pick), kStage), 0.2f)); // slimmer than it was met
+    CHECK(same_stage(body_at_stage(heavy, lead, {}), heavy));
 
     KeptBodyControls kept;
     const int body = 0, next = 0;
     kept.note_stage(&body, kStage, 0.9f); // nobody's body
-    kept.keep(0, &body, theirs);
+    kept.keep(0, &body, heavy);
     CHECK(kept.stage_at(0).empty());
     kept.note_stage(&body, kStage, 0.8f);
     kept.note_stage(&body, kStage, 0.9f);
@@ -5414,7 +5423,7 @@ void a_played_body_follows_the_leads_stage()
     CHECK(kept.stage_at(0).size() == 1 && kept.stage_at(0)[0].value == 0.9f);
     kept.keep(0, &body, now); // the same body at another shape
     CHECK(kept.stage_at(0).size() == 1);
-    kept.keep(0, &next, theirs);
+    kept.keep(0, &next, heavy);
     CHECK(kept.stage_at(0).empty());
 }
 
