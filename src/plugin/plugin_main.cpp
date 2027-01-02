@@ -1286,6 +1286,8 @@ void configure_notices(const extshops::RuleSettings& s)
     if (GetPrivateProfileIntW(L"ExtendedShops", L"shop_notices", 1, g_ini.c_str()) != 0)
         extshops::overlay_start(
             static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
+    else
+        extshops::message_cards_replace_window();
 }
 
 // The mod's own menu window (mod_gui.cpp); its setup opens on the first start with the mod

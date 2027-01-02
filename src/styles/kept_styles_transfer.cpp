@@ -316,10 +316,10 @@ void apply_step()
 // Hair and beards come into the inventory only once they are worn, so what is missing is told after the dressing.
 void dress_step()
 {
-    constexpr uint64_t kAtLeastMs = 2000, kAtMostMs = 45000;
+    constexpr uint64_t kAtLeastMs = 2000, kAtMostMs = 60000;
     const uint64_t waited = GetTickCount64() - g_job.since;
-    if (waited < kAtLeastMs ||
-        (waited < kAtMostMs && (g_after_load || g_state != Dress::Idle || g_dressing.load() || !booking_done())))
+    if (waited < kAtLeastMs || (waited < kAtMostMs && (g_after_load || g_state != Dress::Idle || g_dressing.load() ||
+                                                       !booking_done() || !saved_outfits_settled())))
         return;
     size_t added = 0;
     std::vector<uint32_t> missing;
@@ -339,6 +339,9 @@ void dress_step()
         warn(LogArea::Styles, "STYL-W37", "import: the game did not take%s", keys_text(missing).c_str());
         line += " " + tr("{count} could not be added.", {{"count", std::to_string(missing.size())}});
     }
+    if (const size_t no_slot = saved_outfits_without_slot())
+        line += " " + tr("{count} saved outfits found no empty slot: delete outfits in the wardrobe and import again.",
+                         {{"count", std::to_string(no_slot)}});
     if (g_job.file.part(kSettingsPart))
         line += " " + tr("The settings apply after a restart of the game.");
     end_job(tr("Import finished"), line, OverlayTone::Done);

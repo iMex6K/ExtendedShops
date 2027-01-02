@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -60,6 +61,17 @@ OutfitEntries appearance_in_outfit(const OutfitEntries& everything, const Outfit
 
 // Whether the outfit is still the recorded one that waits for `waiting`: all else is there, nothing new.
 bool outfit_still_waits(const OutfitEntries& record, const OutfitEntries& waiting, const OutfitEntries& now);
+
+// What adding the outfits of another save asks about this one
+struct OutfitPlaces {
+    std::vector<uint32_t> slots; // that a character has, in the order the wardrobe lists them
+    std::function<std::optional<OutfitEntries>(uint32_t character, uint32_t slot)> holds; // nullopt: not readable
+    std::function<bool(uint32_t)> is_mods;
+};
+// Adds the outfits of `imported` to this save's `record`. Each goes into its own slot where that is empty or holds the
+// same outfit without its NPC pieces, else into the first empty one: no outfit of this save gives way. One this save
+// has already is not added again. Returns how many found no slot.
+size_t add_imported_outfits(SavedOutfits& record, const SavedOutfits& imported, const OutfitPlaces& places);
 
 // As text for the save. What does not fit into `most` bytes is left out, `left_out` tells how many outfits.
 std::string outfits_text(const SavedOutfits& outfits, size_t most, size_t* left_out = nullptr);

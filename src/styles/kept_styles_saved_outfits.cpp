@@ -52,7 +52,9 @@ uint64_t g_followed = kNoSave;        // VISE's count of loaded saves the record
 bool g_save_takes = false;            // VISE takes the mod's data for the next save
 bool g_first_look_due = false;        // the outfits were not read since the load
 bool g_give_back = false;             // at that look: the record is the loaded save's
-bool g_imported = false;              // at that look: ... or came out of a file, from another save
+bool g_imported = false;              // at that look: outfits out of a file came into it
+std::optional<SavedOutfits> g_import; // those outfits, until that look
+size_t g_import_no_slot = 0;          // how many of them found no empty slot
 bool g_taken_over = false;            // a copy of the mod before handed its state over
 uint64_t g_quiet_since = 0;           // no loading screen since
 uint64_t g_ask_until = 0;
@@ -196,6 +198,19 @@ void repair_saved_outfits()
     }
 }
 
+// Only now, with the outfits readable, is it known which slots are empty.
+void add_imported_to_record()
+{
+    if (!g_import)
+        return;
+    const SavedOutfits imported = std::move(*g_import);
+    g_import.reset();
+    const size_t before = g_record.size();
+    g_import_no_slot = add_imported_outfits(g_record, imported, {saved_outfit_slots(), &entries_of_slot, &is_mods});
+    log("import: %zu saved outfits in the file, %zu added, %zu found no empty slot", imported.size(),
+        g_record.size() - before, g_import_no_slot);
+}
+
 void first_look_after_load()
 {
     if (!g_first_look_due || !g_quiet_since || !current_player_ped().valid() ||
@@ -205,6 +220,7 @@ void first_look_after_load()
     take_listed_outfits(); // listed before anything went back
     repair_home_outfits();
     repair_saved_outfits();
+    add_imported_to_record();
     for (const uint32_t model : {kJasonModel, kLuciaModel})
         look_at_outfits_of(character_of_model(model), g_give_back);
     if (g_give_back) {
@@ -391,9 +407,13 @@ void take_record_of_save(const SaveData& data)
             for (const SavedOutfit& outfit : more)
                 set_outfit(saved, outfit);
     }
-    g_record = std::move(saved);
-    g_give_back = own;
     g_imported = own && data.imported;
+    g_give_back = own || data.imported;
+    g_import.reset();
+    if (!data.imported)
+        g_record = std::move(saved);
+    else if (own)
+        g_import = std::move(saved); // this save's own record stays
 }
 
 // VISE reads a name only at the loads after it was first asked for.
@@ -492,6 +512,10 @@ void saved_outfits_tick(bool loading)
     written_at = now;
     put_record_into_save();
 }
+
+bool saved_outfits_settled() { return !g_first_look_due && g_waiting.empty(); }
+
+size_t saved_outfits_without_slot() { return g_import_no_slot; }
 
 // First whether the outfits were still to be read after a load, then per waiting outfit: character, slot, how many
 // entries it had, how many it waits for, how many the game put in, the three lists.

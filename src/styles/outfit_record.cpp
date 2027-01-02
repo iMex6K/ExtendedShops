@@ -98,6 +98,55 @@ bool outfit_still_waits(const OutfitEntries& record, const OutfitEntries& waitin
            std::all_of(record.begin(), record.end(), [&](uint64_t e) { return holds(now, e) || holds(waiting, e); });
 }
 
+size_t add_imported_outfits(SavedOutfits& record, const SavedOutfits& imported, const OutfitPlaces& places)
+{
+    // What the record says counts: the slot itself may still wait for its kits
+    const auto content = [&](uint32_t character, uint32_t slot) {
+        const SavedOutfit* const known = outfit_in(record, character, slot);
+        return known ? std::optional(known->entries) : places.holds(character, slot);
+    };
+    const auto is_empty = [&](uint32_t character, uint32_t slot) {
+        const std::optional<OutfitEntries> now = content(character, slot);
+        return now && now->empty();
+    };
+    const auto is_here = [&](const SavedOutfit& o) {
+        return std::any_of(places.slots.begin(), places.slots.end(), [&](uint32_t slot) {
+            const std::optional<OutfitEntries> now = content(o.character, slot);
+            return now && all_in(*now, o.entries) && all_in(o.entries, *now);
+        });
+    };
+    const auto lacks_only_npc_pieces = [&](const SavedOutfit& o) {
+        if (outfit_in(record, o.character, o.slot))
+            return false;
+        const std::optional<OutfitEntries> now = places.holds(o.character, o.slot);
+        const OutfitEntries lost = now ? outfit_entries_lost(o.entries, *now, places.is_mods) : OutfitEntries{};
+        return !lost.empty() && std::all_of(lost.begin(), lost.end(),
+                                            [&](uint64_t e) { return places.is_mods(static_cast<uint32_t>(e)); });
+    };
+    SavedOutfits elsewhere;
+    for (const SavedOutfit& o : imported) {
+        if (is_here(o))
+            continue;
+        const bool has_slot = std::find(places.slots.begin(), places.slots.end(), o.slot) != places.slots.end();
+        if (has_slot && (is_empty(o.character, o.slot) || lacks_only_npc_pieces(o)))
+            set_outfit(record, o);
+        else
+            elsewhere.push_back(o);
+    }
+    size_t no_slot = 0;
+    for (SavedOutfit& o : elsewhere) {
+        const auto slot = std::find_if(places.slots.begin(), places.slots.end(),
+                                       [&](uint32_t s) { return is_empty(o.character, s); });
+        if (slot == places.slots.end()) {
+            ++no_slot;
+            continue;
+        }
+        o.slot = *slot;
+        set_outfit(record, o);
+    }
+    return no_slot;
+}
+
 std::string outfits_text(const SavedOutfits& outfits, size_t most, size_t* left_out)
 {
     return outfits_texts(outfits, most, 1, left_out).front();

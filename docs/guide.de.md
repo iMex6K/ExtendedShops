@@ -1762,7 +1762,10 @@ anderen PC oder in einen anderen Spielstand.
   deine eigene Sortierung
 - **Nicht in der Datei:** Geld, Missionen und alles andere, was zum Spiel selbst gehört
 - **Dein Spielstand behält, was er hat:** Der Import fügt Artikel nur hinzu. Gespeicherte Outfits im neuen Spielstand
-  bleiben, importierte kommen auf freie Plätze. Beide Figuren tragen danach, was in der Datei steht
+  bleiben, importierte kommen auf freie Plätze. Ist kein Platz mehr frei, nennt die Meldung am Ende, wie viele Outfits
+  fehlen. Beide Figuren tragen danach, was in der Datei steht
+- **Haar- und Bartfarbe:** Das Spiel speichert pro Figur je eine. In einem anderen Spielstand mit einer anderen Farbe
+  ersetzt die importierte sie. Bleibt sie nicht erhalten, kaufe die Farbe in einem Shop noch einmal
 - **Sicherung:** Vor jedem Import schreibt der Mod **Backup before import** in denselben Ordner. Die Datei enthält die
   bisherigen Daten und Einstellungen und lässt sich wie jede andere importieren. Solange du nicht gespeichert hast, machst
   du einen Import rückgängig, indem du deinen letzten Spielstand lädst

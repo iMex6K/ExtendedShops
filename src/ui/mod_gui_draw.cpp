@@ -288,8 +288,12 @@ void draw_title(Canvas& c, const State& s, const PageLayout& l, const GuiPage* p
                                              : L"EXTENDEDSHOPS";
     c.text(kf, kTeal, l.title_x, l.title_y, kicker);
     int y = l.title_y + c.measure(kf, kicker).cy + u * 6 / 10;
-    HFONT tf = c.label_font(96);
     const std::wstring title = upper(page ? tr_wide(page->name) : wide(s.title));
+    // A long name in smaller letters, cut only where those do not help
+    int size = 96;
+    while (size > 56 && c.measure(c.label_font(size), title).cx > l.clear_lo - l.title_x)
+        size -= 8;
+    HFONT tf = c.label_font(size);
     c.text(tf, kWhite, l.title_x, y, c.fitted(tf, title, l.clear_lo - l.title_x));
     y += c.measure(tf, title).cy + u;
     c.polygon({{double(l.title_x), double(y)},

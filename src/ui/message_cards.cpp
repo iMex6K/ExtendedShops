@@ -27,15 +27,17 @@ namespace {
 
 constexpr uint64_t kLookEveryMs = 250;
 
-std::atomic<bool> g_on{false}, g_in_shop{false};
+std::atomic<bool> g_on{false}, g_in_shop{false}, g_no_window{false};
 std::mutex g_mutex;
 CardQueue g_queue;
 
-bool cards_can_show() { return g_on && !g_in_shop && !gui_is_open() && game_draws_own_language(); }
+bool cards_can_show() { return (g_no_window || (g_on && !gui_is_open())) && !g_in_shop && game_draws_own_language(); }
 
 } // namespace
 
 void message_cards_configure(bool on) { g_on = on; }
+
+void message_cards_replace_window() { g_no_window = true; }
 
 bool message_card_takes(const std::string& title, const std::string& line, float seconds, const std::string& key,
                         bool problem)

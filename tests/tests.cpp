@@ -6238,6 +6238,37 @@ void saved_outfits_get_their_entries_back()
     CHECK(appearance_in_outfit({boots, jeans}, {jeans, boots}, 0x9A20772Du).empty());
     CHECK(appearance_in_outfit({boots, hair}, {boots}, 0x9A20772Du).empty()); // no whole look: not ours to judge
 
+    // Outfits out of another save's file (2027-01-02: of four only the one whose slot was empty came in)
+    {
+        constexpr uint32_t kOne = kSavedOutfitSlots[0], kTwo = kSavedOutfitSlots[1], kThree = kSavedOutfitSlots[2];
+        std::map<std::pair<uint32_t, uint32_t>, OutfitEntries> game{{{kLucia, kOne}, {game_top, game_jeans}}};
+        const OutfitPlaces places{{kOne, kTwo, kThree},
+                                  [&](uint32_t who, uint32_t slot) { return std::optional(game[{who, slot}]); },
+                                  is_mods};
+        const SavedOutfits file{{kLucia, kOne, whole}, {kLucia, kTwo, {jeans, boots}}, {kJason, kOne, whole}};
+        const auto added_to = [&](SavedOutfits save, const SavedOutfits& imported, size_t no_slot = 0) {
+            CHECK(add_imported_outfits(save, imported, places) == no_slot);
+            return save;
+        };
+        // the taken slot keeps its outfit, the one from the file goes behind the second one
+        const SavedOutfits all_in_save{{kLucia, kTwo, {jeans, boots}}, {kJason, kOne, whole}, {kLucia, kThree, whole}};
+        CHECK(added_to({}, file) == all_in_save);
+        CHECK(added_to(all_in_save, file) == all_in_save); // nothing twice
+        const SavedOutfits one_more{{kLucia, kOne, {shirt}}};
+        CHECK(added_to(all_in_save, one_more, 1) == all_in_save); // all slots taken
+        // a save copied without the mod's data: the outfit lacks its NPC pieces and gets them where it is
+        game[{kLucia, kOne}] = {boots};
+        const SavedOutfits at_one{{kLucia, kOne, whole}};
+        CHECK(added_to({}, at_one) == at_one);
+        // the record of this save counts for a slot whose kits are not there yet
+        game.clear();
+        const SavedOutfits beside{{kLucia, kOne, {shirt}}, {kLucia, kTwo, whole}};
+        CHECK(added_to(one_more, at_one) == beside);
+        // a slot of the mod "More Saved Outfits", which this runner does not have
+        const SavedOutfits added_slot{{kJason, kAddedOutfitSlots[0], whole}}, own_slot{{kJason, kOne, whole}};
+        CHECK(added_to({}, added_slot) == own_slot);
+    }
+
     SavedOutfits outfits, read;
     set_outfit(outfits, {kJason, kSlot, whole});
     set_outfit(outfits, {kLucia, kSlot, {jeans}});

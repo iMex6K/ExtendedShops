@@ -2800,7 +2800,7 @@ msgid "2. In the new runner: import a file"
 msgstr ""
 
 #: src/plugin/plugin_transfer_page.cpp
-msgid "Load the save first, then choose the file. What you own in this save stays. Both characters then wear what the file says. Save the game by hand afterwards: until then nothing in the save is permanent. The settings of the mod are replaced at the next game start. A backup is made first and appears in this list."
+msgid "Load the save first, then choose the file. What you own in this save stays, but each character has only one hair colour and one beard colour. Both characters then wear what the file says. Save the game by hand afterwards: until then nothing in the save is permanent. The settings of the mod are replaced at the next game start. A backup is made first and appears in this list."
 msgstr ""
 
 #: src/plugin/plugin_transfer_page.cpp
@@ -4468,6 +4468,10 @@ msgstr ""
 
 #: src/styles/kept_styles_transfer.cpp
 msgid "{count} could not be added."
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "{count} saved outfits found no empty slot: delete outfits in the wardrobe and import again."
 msgstr ""
 
 #: src/styles/kept_styles_transfer.cpp

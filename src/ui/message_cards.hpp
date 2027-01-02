@@ -17,6 +17,9 @@
 namespace extshops {
 
 void message_cards_configure(bool on);
+// At the start, where the player switched the mod's message window off (shop_notices=0): every message is a card, one
+// that comes while the mod's menu is open once that is closed. In a shop the callers use the game's hint box.
+void message_cards_replace_window();
 // Any thread. True when the message goes (or went already) to a card; false: the own window shows it.
 bool message_card_takes(const std::string& title, const std::string& line, float seconds, const std::string& key,
                         bool problem);

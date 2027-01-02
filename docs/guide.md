@@ -1702,7 +1702,10 @@ Takes what the mod added to a save, and the settings of the mod, to another runn
   clothing, who you play as, and the settings: preset, shops, keys, random look, messages and your own sorting
 - **Not in the file:** money, missions and everything else of the game itself
 - **Your save keeps what it has:** the import only adds items. Saved outfits in the new save stay, the imported ones use
-  empty slots. Both characters then wear what the file says
+  empty slots. If there is no empty slot left, the message at the end says how many outfits are missing. Both characters
+  then wear what the file says
+- **Hair and beard colour:** the game holds one of each per character. In another save with a different colour, the
+  imported one replaces it. If it doesn't stay, buy the colour again in a shop
 - **Backup:** before each import the mod writes **Backup before import** to the same folder. It contains the previous
   data and settings and can be imported like any other file. To undo an import before you save, load your last save
 - Only files written by ExtendedShops are accepted. Damaged files, and files from a newer version of the mod, are refused

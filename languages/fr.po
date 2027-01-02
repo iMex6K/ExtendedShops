@@ -2826,8 +2826,8 @@ msgid "2. In the new runner: import a file"
 msgstr "2. Dans le nouveau runner : importer un fichier"
 
 #: src/plugin/plugin_transfer_page.cpp
-msgid "Load the save first, then choose the file. What you own in this save stays. Both characters then wear what the file says. Save the game by hand afterwards: until then nothing in the save is permanent. The settings of the mod are replaced at the next game start. A backup is made first and appears in this list."
-msgstr "Chargez d'abord la sauvegarde, puis choisissez le fichier. Ce que vous possédez dans cette sauvegarde reste. Les deux personnages portent ensuite ce qu'indique le fichier. Sauvegardez ensuite la partie à la main : d'ici là, rien n'est définitif dans la sauvegarde. Les réglages du mod sont remplacés au prochain démarrage du jeu. Une copie de sécurité est créée avant et apparaît dans cette liste."
+msgid "Load the save first, then choose the file. What you own in this save stays, but each character has only one hair colour and one beard colour. Both characters then wear what the file says. Save the game by hand afterwards: until then nothing in the save is permanent. The settings of the mod are replaced at the next game start. A backup is made first and appears in this list."
+msgstr "Chargez d'abord la sauvegarde, puis choisissez le fichier. Ce que vous possédez dans cette sauvegarde reste, mais chaque personnage n'a qu'une couleur de cheveux et une couleur de barbe. Les deux personnages portent ensuite ce qu'indique le fichier. Sauvegardez ensuite la partie à la main : d'ici là, rien n'est définitif dans la sauvegarde. Les réglages du mod sont remplacés au prochain démarrage du jeu. Une copie de sécurité est créée avant et apparaît dans cette liste."
 
 #: src/plugin/plugin_transfer_page.cpp
 msgid "No files yet"
@@ -4501,6 +4501,10 @@ msgstr "{count} articles achetés ajoutés. Sauvegardez maintenant à la main, s
 #: src/styles/kept_styles_transfer.cpp
 msgid "{count} could not be added."
 msgstr "{count} n'ont pas pu être ajoutés."
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "{count} saved outfits found no empty slot: delete outfits in the wardrobe and import again."
+msgstr "{count} tenues enregistrées n'ont pas trouvé d'emplacement libre : supprimez des tenues dans la garde-robe et importez à nouveau."
 
 #: src/styles/kept_styles_transfer.cpp
 msgid "The settings apply after a restart of the game."

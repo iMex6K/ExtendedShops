@@ -2820,8 +2820,8 @@ msgid "2. In the new runner: import a file"
 msgstr "2. 在新运行环境中：导入文件"
 
 #: src/plugin/plugin_transfer_page.cpp
-msgid "Load the save first, then choose the file. What you own in this save stays. Both characters then wear what the file says. Save the game by hand afterwards: until then nothing in the save is permanent. The settings of the mod are replaced at the next game start. A backup is made first and appears in this list."
-msgstr "请先读取存档，再选择文件。此存档中已拥有的物品会保留，两位主角随后会换上文件中记录的穿着。完成后请手动保存游戏，在此之前存档中的更改都不是永久的。模组设置将在下次启动游戏时替换。导入前会先创建备份，并显示在此列表中。"
+msgid "Load the save first, then choose the file. What you own in this save stays, but each character has only one hair colour and one beard colour. Both characters then wear what the file says. Save the game by hand afterwards: until then nothing in the save is permanent. The settings of the mod are replaced at the next game start. A backup is made first and appears in this list."
+msgstr "请先读取存档，再选择文件。此存档中已拥有的物品会保留，但每位主角只能有一种发色和一种胡须颜色。两位主角随后会换上文件中记录的穿着。完成后请手动保存游戏，在此之前存档中的更改都不是永久的。模组设置将在下次启动游戏时替换。导入前会先创建备份，并显示在此列表中。"
 
 #: src/plugin/plugin_transfer_page.cpp
 msgid "No files yet"
@@ -4489,6 +4489,10 @@ msgstr "已添加 {count} 件已购物品。请立即手动保存游戏，否则
 #: src/styles/kept_styles_transfer.cpp
 msgid "{count} could not be added."
 msgstr "{count} 件无法添加。"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "{count} saved outfits found no empty slot: delete outfits in the wardrobe and import again."
+msgstr "{count} 套已保存的服装没有空位：请在衣柜中删除一些套装，然后重新导入。"
 
 #: src/styles/kept_styles_transfer.cpp
 msgid "The settings apply after a restart of the game."

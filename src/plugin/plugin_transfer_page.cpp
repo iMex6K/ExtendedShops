@@ -87,8 +87,10 @@ extshops::GuiPage transfer_page()
     for (const FoundFile& file : files)
         page.rows.push_back(action_row(
             kFileId + extshops::narrow(file.name), extshops::narrow(file.name.substr(0, file.name.size() - 4)),
-            tr("Load the save first, then choose the file. What you own in this save stays. Both characters then wear "
-               "what the file says. Save the game by hand afterwards: until then nothing in the save is permanent. The "
+            tr("Load the save first, then choose the file. What you own in this save stays, but each character has "
+               "only one "
+               "hair colour and one beard colour. Both characters then wear what the file says. Save the game by hand "
+               "afterwards: until then nothing in the save is permanent. The "
                "settings of the mod are replaced at the next game start. A backup is made first and appears in this "
                "list.")));
     if (files.empty())
