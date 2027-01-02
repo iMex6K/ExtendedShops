@@ -112,6 +112,7 @@ Restart needed: yes
     progress, Play as)
 - **Performance**
   - Fixed small regular hitches every second and every ten seconds
+  - Fixed short stutters when random look goes on or off, when styles are taken off in a shop and when a style is fitted
 - **Clothing Stores**
   - Fixed Jason or Lucia standing there without briefs or bra when trying on NPC stockings or overalls
   - Fixed some NPC jumpsuits not showing while NPC overalls were worn

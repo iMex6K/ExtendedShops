@@ -581,9 +581,10 @@ LookPools gather_look_pools(uint32_t inventory, bool can_own)
         if (p && random_style_usable(a.hash))
             p->npc.push_back(a.hash);
     }
-    if (can_own)
+    if (can_own) {
+        const HeldItems held = held_items_of(inventory);
         for (const AppearanceItem& a : kAppearanceItems) {
-            RandomPools* p = pools.of(a, true);
+            RandomPools* p = held.may_hold(a.hash) ? pools.of(a, true) : nullptr;
             if (p == &tattoos && !tattoo_zone_allowed(kit_category(a.hash)))
                 continue;
             if (p == &pools.brows && !brows_worth_rolling(a.hash))
@@ -591,6 +592,7 @@ LookPools gather_look_pools(uint32_t inventory, bool can_own)
             if (p && inventory_item_count(inventory, a.hash) > 0)
                 p->game.push_back(a.hash);
         }
+    }
     return pools;
 }
 
@@ -895,6 +897,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const bool can_own = inventory && inventory_calls_ready();
     if (g_random_on.load(std::memory_order_relaxed))
         take_look_backup(ped, model, inventory);
+    tick_step("random look: styles to roll from");
     // Beard and make-up go by the body played: after a switch from Lucia to Jason the kinds still held her make-up
     // (2026-12-23: made-up men although their make-up was off).
     sync_inc_from_tags();
@@ -1152,6 +1155,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         rolled_groups |= group_bit(StyleGroup::Makeup);
     if (rolled_groups & group_bit(StyleGroup::Makeup))
         set_makeup_fading_back(host, model);
+    tick_step("random look: old styles off");
     // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.
     // NPC styles an earlier roll gave that the inventory still wears (the game booked them when they were dressed).
     if (inventory && inventory_calls_ready())
@@ -1171,6 +1175,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                            picks);
     watch_for_what_comes_back(picks, rolled_groups, what, all);
 
+    tick_step("random look: new styles on");
     // Kept NPC styles a pick replaces come off the ped (dressing only puts kits on).
     std::vector<uint32_t> kept_before;
     {
