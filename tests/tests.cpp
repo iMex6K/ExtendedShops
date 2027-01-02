@@ -6580,7 +6580,7 @@ void game_beard_colours_are_told_from_npc_ones()
 void a_menus_copy_gets_the_look_before_random()
 {
     constexpr uint32_t kOwnHair = 1, kOwnLashes = 2, kRolledHair = 3, kRolledLipstick = 4, kWornInBoth = 5;
-    const extshops::LookChange change =
+    const extshops::StyleSwap change =
         extshops::back_to_look_before({kRolledHair, kWornInBoth, kRolledLipstick}, {kOwnHair, kOwnLashes, kWornInBoth});
     CHECK(change.out == std::vector<uint32_t>({kRolledHair, kRolledLipstick}));
     CHECK(change.in == std::vector<uint32_t>({kOwnHair, kOwnLashes}));
