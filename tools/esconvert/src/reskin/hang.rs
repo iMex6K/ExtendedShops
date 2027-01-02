@@ -18,10 +18,11 @@ use std::collections::{HashMap, HashSet};
 
 /// The file that names the cloth parts and collision shapes of every garment.
 pub const MOTION_MAP: &str = "characters_secondary_motion_asset_map";
-/// How far the particles around a vertex have to be simulated for it to hang on the cloth's bones alone. Below that it
-/// goes over to the body's skin: there they hardly leave the body, so the two lie together. Held to the body further down,
-/// beside cloth that rides up a leg in a jump, flared jeans broke into a hard step (game, 2027-01-02).
-const SIMULATED_WHOLLY: f64 = 0.5;
+/// How far from the simulated particles a garment hangs on the cloth's bones alone, and from where on it lies on the
+/// body's skin (metres). It goes over among the pinned particles, which lie still on the body: there the two are one.
+/// Where it went over among the simulated ones, cloth that fell in under the breast or rode up a leg left a hard step
+/// (a blazer on the XXL woman, flared jeans in a jump; game, 2027-01-02).
+const GOES_OVER: (f64, f64) = (0.06, 0.14);
 /// How many particles a vertex asks.
 const ASKED: usize = 5;
 
@@ -53,10 +54,10 @@ impl MotionMap {
     }
 }
 
-/// The cloth of a garment: where its particles lie, how far each is simulated, and the garment's bones they move.
+/// The cloth of a garment: where its particles lie, how far it hangs on each, and the garment's bones they move.
 pub struct Hang {
     points: Vec<V3>,
-    simulated: Vec<f64>,
+    hangs: Vec<f64>,
     bones: HashSet<u32>,
 }
 
@@ -65,35 +66,45 @@ impl Hang {
     pub fn of(parts: &[Vec<u8>], skeleton: &Skeleton) -> Option<Hang> {
         let mut hang = Hang {
             points: Vec::new(),
-            simulated: Vec::new(),
+            hangs: Vec::new(),
             bones: HashSet::new(),
         };
+        let mut simulated: Vec<V3> = Vec::new();
         for d in parts {
             let Some(part) = Particles::read(d) else {
                 continue;
             };
+            let moves = part.points.iter().zip(&part.simulated);
+            simulated.extend(moves.filter(|(_, x)| **x > 0.0).map(|(p, _)| *p));
             hang.points.extend(part.points);
-            hang.simulated.extend(part.simulated);
             hang.bones.extend(cloth_parts::moved_bones(d));
         }
         hang.bones.retain(|bone| !skeleton.contains(bone));
-        let hangs = !hang.bones.is_empty() && hang.simulated.iter().any(|x| *x > 0.0);
-        hangs.then_some(hang)
+        let near = |p: &V3| {
+            let away = simulated.iter().map(|q| distance(p, q));
+            let (from, to) = GOES_OVER;
+            ((to - away.fold(f64::MAX, f64::min)) / (to - from)).clamp(0.0, 1.0)
+        };
+        hang.hangs = hang.points.iter().map(near).collect();
+        (!hang.bones.is_empty() && !simulated.is_empty()).then_some(hang)
     }
 
-    /// What a vertex at `p` keeps of its `skin`: each bone the cloth moves with its weight, as far as it is simulated.
+    /// What a vertex at `p` keeps of its `skin`: each bone the cloth moves with its weight, as far as it hangs there.
     pub fn kept(&self, p: &V3, skin: &[(u32, f64)]) -> Vec<(u32, f64)> {
         let moved = skin.iter().filter(|(bone, _)| self.bones.contains(bone));
         let mut kept: Vec<(u32, f64)> = moved.copied().collect();
         if !kept.is_empty() {
             let near = nearest(&self.points, p);
-            let simulated: f64 = near.iter().map(|(i, _, w)| w * self.simulated[*i]).sum();
-            let share = (simulated / SIMULATED_WHOLLY).min(1.0);
+            let share: f64 = near.iter().map(|(i, _, w)| w * self.hangs[*i]).sum();
             kept.iter_mut().for_each(|(_, w)| *w *= share);
             kept.retain(|(_, w)| *w > 0.0);
         }
         kept
     }
+}
+
+fn distance(p: &V3, q: &V3) -> f64 {
+    (0..3).map(|a| (p[a] - q[a]).powi(2)).sum::<f64>().sqrt()
 }
 
 /// The points next to `p`: which, how far, and the weight of each (one in all), the nearer the more.
@@ -213,12 +224,12 @@ mod tests {
     }
 
     /// A cloth part of two particles one over the other, the lower one simulated, that moves the bones 0xA and 0xB.
-    fn part() -> Vec<u8> {
+    fn part(upper: f32) -> Vec<u8> {
         let mut d = vec![0u8; 0x400];
         put(&mut d, 0x20 + 0x138, &2u32.to_le_bytes());
         put(&mut d, 0x20 + 0x10, &[2, 0, 2, 0]);
         put(&mut d, 0x20 + 0x08, &pointer(0x300));
-        for (i, z) in [0.2f32, -0.2].iter().enumerate() {
+        for (i, z) in [upper, -0.2].iter().enumerate() {
             put(&mut d, 0x308 + 16 * i, &z.to_le_bytes());
         }
         put(&mut d, 0x20 + 0x230, &1u32.to_le_bytes());
@@ -239,16 +250,19 @@ mod tests {
     #[test]
     fn what_is_simulated_goes_on_hanging_on_the_bones_the_cloth_moves() {
         let pelvis = HashMap::from([(0xBu32, "SKEL_Pelvis".to_string())]);
-        let hang = Hang::of(&[part()], &Skeleton::of(&pelvis)).expect("the hem is simulated");
+        let hang = Hang::of(&[part(0.2)], &Skeleton::of(&pelvis)).expect("the hem is simulated");
         let skin = [(0xA, 0.5), (0xB, 0.25), (0xC, 0.25)];
         // the ped's bones and those nothing moves give way to the body's skin
-        assert_eq!(hang.kept(&[0.0, 0.0, -0.2], &skin), [(0xA, 0.5)]);
-        assert!(
-            hang.kept(&[0.0, 0.0, 0.2], &skin)
-                .iter()
-                .all(|(_, w)| *w < 0.01),
-            "pinned"
-        );
+        let kept = |hang: &Hang, z: f64| match hang.kept(&[0.0, 0.0, z], &skin)[..] {
+            [(0xA, w)] => w,
+            [] => 0.0,
+            _ => panic!("a bone the cloth does not move"),
+        };
+        assert!(kept(&hang, -0.2) > 0.499);
+        assert!(kept(&hang, 0.2) < 0.001, "pinned, far from what moves");
+        // no step where the pinned cloth begins: it lies on the body, and the garment goes over only further up
+        let beside = Hang::of(&[part(-0.15)], &Skeleton::of(&pelvis)).unwrap();
+        assert!(kept(&beside, -0.15) > 0.499);
         assert!(hang.kept(&[0.0, 0.0, -0.2], &skin[1..]).is_empty());
         assert!(Hang::of(&[vec![0; 0x400]], &Skeleton::of(&pelvis)).is_none());
     }

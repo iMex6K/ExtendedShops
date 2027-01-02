@@ -280,7 +280,7 @@ before that build.
   garment stays in place and only takes the body's skin. By the nearest point of the body alone that skin jumps where
   cloth spans a fold: under Bailey's breasts jackets broke into a ledge and their pockets stood off (game, 2026-12-26).
   esconvert 1306 (body fit 5) gives cloth that hangs free the skin of the body around it.
-- Cloth of fitted garments (2027-01-02, esconvert 1350, body fit 34): loose cloth hangs on garment bones (`GM_*`) that
+- Cloth of fitted garments (2027-01-02, esconvert 1351, body fit 35): loose cloth hangs on garment bones (`GM_*`) that
   only its cloth parts move (format: [Cloth parts](#cloth-parts-2027-01-02)). Until then every copy took the body's skin as
   a whole and lost those parts, so a fitted jacket was rigid. Copies now keep the weight on the bones the cloth moves
   wherever it is simulated (`reskin/hang.rs`); the rest of each vertex takes the body's skin. Such a copy lies in the
@@ -293,9 +293,12 @@ before that build.
     the body (`reskin/cloth_parts.rs`): 0 to 3 points come out.
   - On a body of another mesh the particles also move as the nearest vertices of the garment do, and the springs grow with
     the way between their ends.
-  - Tried and taken back: keeping the cloth only where it lies 10 to 22 mm off the body. In a jump the simulated cloth rides
-    up a leg by centimetres, and flared jeans broke into a hard step under the knee, between what was held and what hung
-    (game, dev.4499), also with the change spread over 20 cm (dev.4500). On Lucia herself the whole leg gives way evenly.
+  - The garment goes over from the cloth's bones to the body's skin among the pinned particles, 6 to 14 cm from the next
+    simulated one (`GOES_OVER`): there the two lie together. Where it went over among the simulated ones it broke into a
+    hard step as soon as the cloth moved against the body: flared jeans under the knee in a jump (kept only where the cloth
+    lies 10 to 22 mm off the body, dev.4499 and 4500; from half simulated on, dev.4503, 1 of 7 jumps), a blazer under the
+    breast of the XXL woman (dev.4503, not in 4497).
+  - Tried without a gain: naming the shapes that keep hair off a big body in the garment's list too (dev.4504).
 - XXL bodies (`hand_fo1_000_nude_cull` `018F2EBA7C1F31C3`, `hand_mo1_000_nude_cull` `A8559B5958DBF836`; skeletons
   `ambient_femalexxl` / `ambient_malexxl`; 13 women and 14 men, none in the Play as list without the search): esconvert
   1317, body fit 11 (2026-12-28). `mo1` pairs with `mr1` vertex by vertex by the whole key. Of the `fo1` torso only 9 %
