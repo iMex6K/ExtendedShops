@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // The look before random mode: which style a kit is, the backup file, taking and restoring the backup.
 #include "styles/kept_styles_internal.hpp"
+#include "styles/random_look_copies.hpp"
 #include "game/language.hpp"
 
 #include "fit/own_kits.hpp"
@@ -870,6 +871,68 @@ void restore_verify_tick(EntityHandle ped)
     log_random("random look: put-back checked: %zu inventory styles and %zu kits were missing, put on again, %zu "
                "rolled ones came late, taken off:%s",
                inv_on, extra, late, line.substr(0, 120).c_str());
+}
+
+namespace {
+
+// The looks the game copied from the player while a random look was on, and when. Script thread.
+struct CopiedLook {
+    uint32_t look;
+    uint64_t at_ms;
+};
+std::vector<CopiedLook> g_copied_in_random;
+constexpr uint64_t kMenuOpensWithinMs = 2000; // 114 ms were seen from the wardrobe's copy to its menu (2027-01-02)
+
+std::vector<uint32_t> styles_of_look(uint32_t look)
+{
+    std::vector<uint32_t> kits;
+    for (const uint64_t entry : kept_styles_parts::entries_of_look(look, true))
+        kits.push_back(kept_styles_parts::kit_of_entry(entry));
+    std::vector<uint32_t> styles = worn_style_kits_of(kits, kRandomGroups);
+    for (const uint32_t kit : kits)
+        if (is_game_hairstyle(kit) && std::find(styles.begin(), styles.end(), kit) == styles.end())
+            styles.push_back(kit);
+    return styles;
+}
+
+} // namespace
+
+void note_lead_copied_in_random_look(EntityHandle ped, uint32_t look)
+{
+    if (!look || !g_random_on.load() || g_dressing.load(std::memory_order_relaxed) || !(ped == current_player_ped()))
+        return;
+    constexpr size_t kMostCopies = 8;
+    if (g_copied_in_random.size() >= kMostCopies)
+        g_copied_in_random.erase(g_copied_in_random.begin());
+    g_copied_in_random.push_back({look, GetTickCount64()});
+}
+
+// A menu copies the lead a moment before it opens, keeps that copy for the whole visit, makes its previews of it and
+// puts it on the lead at the end: the wardrobe gave the rolled make-up back as it closed.
+void give_menu_the_look_before_random()
+{
+    const std::vector<CopiedLook> copies = std::exchange(g_copied_in_random, {});
+    std::vector<uint32_t> before;
+    {
+        std::lock_guard<SafeMutex> g(g_backup_mutex);
+        if (!g_backup || g_backup->model != g_player_model.load())
+            return;
+        before = g_backup->ped_npc;
+    }
+    for (const CopiedLook& copy : copies) {
+        if (GetTickCount64() - copy.at_ms > kMenuOpensWithinMs)
+            continue;
+        const StyleSwap change = back_to_look_before(styles_of_look(copy.look), before);
+        const bool was = g_dressing.exchange(true);
+        for (const uint32_t kit : change.out)
+            remove_collection_item(copy.look, kit);
+        size_t in = 0;
+        for (const uint32_t kit : change.in)
+            in += insert_kit(copy.look, kit) ? 1 : 0;
+        g_dressing = was;
+        log_random("random look: the menu's copy %08X of the lead gets the look before: %zu styles out, %zu of %zu in",
+                   copy.look, change.out.size(), in, change.in.size());
+    }
 }
 
 } // namespace extshops

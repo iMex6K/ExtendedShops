@@ -1546,6 +1546,7 @@ void note_menu_names_its_list(const NativeCallContext* c)
         take_put_on_kits_out_of_appearance(ped, look);
         name_kits_for_another_mods_face(ped, look);
         lead_copied_into_look(ped, look);
+        note_lead_copied_in_random_look(ped, look);
         return;
     }
     if (I == g_fill_look && c->arg_count >= 2 && c->args && !is_own_code(caller))

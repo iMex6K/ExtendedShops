@@ -49,6 +49,7 @@
 #include "shop/hair_bodies.hpp"
 #include "shop/look_layers.hpp"
 #include "shop/look_sources.hpp"
+#include "styles/random_look_copies.hpp"
 #include "styles/focused_style_on.hpp"
 #include "styles/style_shop_visit.hpp"
 #include "styles/worn_answer.hpp"
@@ -6575,6 +6576,16 @@ void game_beard_colours_are_told_from_npc_ones()
               beside, look, extshops::facial_colours_replaced_by(kNpcColour, {kNpcColour, kItsMoustache})) == 1);
 }
 
+// The wardrobe copies the lead before its menu opens: rolled make-up stayed on after it (2027-01-02)
+void a_menus_copy_gets_the_look_before_random()
+{
+    constexpr uint32_t kOwnHair = 1, kOwnLashes = 2, kRolledHair = 3, kRolledLipstick = 4, kWornInBoth = 5;
+    const extshops::LookChange change =
+        extshops::back_to_look_before({kRolledHair, kWornInBoth, kRolledLipstick}, {kOwnHair, kOwnLashes, kWornInBoth});
+    CHECK(change.out == std::vector<uint32_t>({kRolledHair, kRolledLipstick}));
+    CHECK(change.in == std::vector<uint32_t>({kOwnHair, kOwnLashes}));
+}
+
 // Back from a Play as character the lead's bought brows are on both lists, to be put on anew. They counted as gone, and
 // the own brows went in over them (2027-01-02).
 void bought_brows_put_on_anew_stay_in_the_look()
@@ -7219,6 +7230,7 @@ int main()
     a_look_never_lacks_brows_or_lashes();
     bought_brows_put_on_anew_stay_in_the_look();
     game_beard_colours_are_told_from_npc_ones();
+    a_menus_copy_gets_the_look_before_random();
     a_shops_look_leaves_the_clothes_on();
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();

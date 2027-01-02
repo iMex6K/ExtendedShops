@@ -885,6 +885,7 @@ void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, ui
 std::vector<uint32_t> worn_style_kits_of(const std::vector<uint32_t>& kits, uint32_t groups);
 void clear_style_groups(EntityHandle ped, uint32_t model, uint32_t groups);
 bool restore_look(EntityHandle ped, uint32_t model);
+void give_menu_the_look_before_random(); // a menu opens: its copy of the lead, before the random look ends
 void random_look_end_at_loading();
 
 // The looks of this random session, to go back (R3 + left); a forced entry is put on again as it was.
