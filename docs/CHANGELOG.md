@@ -18,7 +18,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - The character you play as can now also become more muscular, heavier or slimmer through the gym and food, like Jason
   and Lucia (experimental, off by default)
 - Export and import: take your bought styles, clothing, outfits and settings to another runner
-- The mod is now also available in Simplified Chinese
+- The mod is now also available in Simplified Chinese and works on the runner CNF 2.0
 - Fixed short freezes of the game that came back every second and every ten seconds
 - Fixed clothing bugs: body armor that could not be taken off, hair sticking out through hats, showering with clothes
   on, and a wardrobe outfit changing back after sleeping
@@ -117,12 +117,17 @@ Restart needed: yes
     <sub><i>Its panel covered the tiles. Random look now ends when such a menu opens, and your look comes back. It cannot be
     started while the menu is open.</i></sub>
     </details>
+  - <details><summary>Fixed "Underwear" showing normal clothes</summary>
+    <sub><i>Clothes tried on in a store were taken for underwear. Jason and Lucia now have ready-made sets, and all their
+    clothes come off. Sets you saved yourself stay.</i></sub>
+    </details>
 - **Mod Menu**
   - Fixed some messages still showing with Messages set to "Off" or "Problems only" ("Version ... loaded", fitting
     progress, Play as)
 - **Performance**
   - Fixed small regular hitches every second and every ten seconds
-  - Fixed short stutters when random look goes on or off, when styles are taken off in a shop and when a style is fitted
+  - Fixed or shortened stutters when random look goes on or off, when styles are taken off in a shop and when a style
+    is fitted
 - **Clothing Stores**
   - Fixed Jason or Lucia standing there without briefs or bra when trying on NPC stockings or overalls
   - Fixed some NPC jumpsuits not showing while NPC overalls were worn
@@ -148,11 +153,6 @@ Restart needed: yes
   - Fixed hair coming through hats that were fitted to another body
 - **Fur jackets**
   - Fixed missing fur on jackets that were fitted to another body
-- **Random look**
-  - <details><summary>Fixed "Underwear" showing normal clothes</summary>
-    <sub><i>Clothes tried on in a store were taken for underwear. Jason and Lucia now have ready-made sets, and all their
-    clothes come off. Sets you saved yourself stay.</i></sub>
-    </details>
 - **Updates**
   - Fixed cut-off sentences in the highlights of the update window
   - Fixed the update window changing to the mod's menu and back when pressing up or down

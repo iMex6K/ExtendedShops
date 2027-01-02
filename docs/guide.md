@@ -62,10 +62,10 @@ short version. The
 
 | Runner | Tested | What to know |
 |---|---|---|
-| **Larp More Better** | Yes, 0.9.1 with VISE 1.1.0 and 1.2.2 | Version 0.9 loads mods from the folder with `larp.exe`, earlier versions from `bin`. Run the setup again after you update from an earlier version. The row in the pause menu needs VISE 1.1.0 or newer |
+| **Larp More Better** | Yes, 0.9.1 with VISE 1.1.0, 1.2.2 and 1.3.0 | Version 0.9 loads mods from the folder with `larp.exe`, earlier versions from `bin`. Run the setup again after you update from an earlier version. The row in the pause menu needs VISE 1.1.0 or newer |
 | **LarpCity** | Yes, v1.4-rc.1, last with ExtendedShops 1.3.0 | Mods are in the `bin` folder. The mod stands still while the pause menu is open, so its menu can open a moment later when you choose it there |
-| **Vodka Continued** | Yes, 1.1.2 with VISE 1.1.0 | It continues the discontinued Vodka. Mods are in the folder with `vodka-continued.exe` |
-| **CNF 2.0** (`cnf.exe`) | Only the start | Needs VISE 1.3.0 or newer, the setup installs it. AmericasLauncher calls it "Original CNF". Mods are in the `bin` folder. In the test a save loaded and the mod's menu opened. Shops, the wardrobe and Play as are untested |
+| **Vodka Continued** | Yes, 1.1.2 with VISE 1.1.0 and 1.3.0 | It continues the discontinued Vodka. Mods are in the folder with `vodka-continued.exe` |
+| **CNF 2.0** (`cnf.exe`) | Yes, the version of 2027-01-01 with VISE 1.3.0 | Needs VISE 1.3.0 or newer, the setup installs it. AmericasLauncher calls it "Original CNF". Mods are in the `bin` folder. The nail salon and controllers were not tested there |
 | **Vodka** | No longer, last 0.7.6 with ExtendedShops 1.3.2 | Discontinued, use Vodka Continued instead. Mods are beside `vodka.exe` |
 | **Anachronic** and others based on **Hustler** | No | They need VISE 1.0.0 or newer |
 | **Coroq**, **Kelvaroq** | No | VISE is a script hook in a folder of its own there. Unpack the VISE-Kelvaroq download and add its `vise_kelvaroq_hook.dll` on the runner's Mods tab, then pick that folder in the setup. The setup does not install or update VISE there |
@@ -941,7 +941,7 @@ The most important changes of each version. The [changelog](CHANGELOG.md) lists 
 - Play as: jackets, skirts and other loose clothes move with the body again instead of being stiff
 - Play as: other characters can also become more muscular, heavier or slimmer through the gym and food (experimental)
 - Export and import: take bought styles, clothing, outfits and settings to another runner
-- The mod is also available in Simplified Chinese
+- The mod is also available in Simplified Chinese and works on the runner CNF 2.0
 - Short freezes every second and every ten seconds fixed
 
 ### 1.3.5 (2026-12-31)
@@ -1733,6 +1733,8 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
 - **Some clothes do not fit big bodies.** Tight trousers can show through thigh-high boots, and fur jackets can have
   small bare spots. This also applies to a big body from another mod.
 - **Loose clothes are rigid on the very heaviest characters in Play as.** Jackets and skirts do not swing there.
+- **The tile of an NPC lipstick still shows the price after you buy it.** The lipstick is bought. The tile is right again
+  once you select another tile and come back.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.

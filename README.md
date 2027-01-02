@@ -18,7 +18,7 @@
   <a href="docs/TERMS.md"><img src="https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-8a5cff?style=for-the-badge" alt="License: PolyForm Strict 1.0.0, source available"></a>
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
-  <img src="https://img.shields.io/badge/tested%20on-Larp%20More%20Better%20%7C%20LarpCity%20%7C%20Vodka%20Continued-1f1f2e?style=for-the-badge" alt="Tested on Larp More Better, LarpCity and Vodka Continued">
+  <img src="https://img.shields.io/badge/tested%20on-Larp%20More%20Better%20%7C%20LarpCity%20%7C%20Vodka%20Continued%20%7C%20CNF%202.0-1f1f2e?style=for-the-badge" alt="Tested on Larp More Better, LarpCity, Vodka Continued and CNF 2.0">
   <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.9.8%2B-1f1f2e?style=for-the-badge" alt="VISE 0.9.8 or newer"></a>
 </p>
 
@@ -65,6 +65,7 @@ saved with your game. You can also play as one of over 200 story characters or a
 - **Export and import:** take your bought styles, clothing and outfits and all settings of the mod to another runner. You
   find it in the mod's menu on the page Settings
 - **Simplified Chinese:** the mod's menu, its messages and the names of its items are available in this language
+- **CNF 2.0:** the mod works on this runner. The setup finds it and installs the VISE it needs
 - **Fewer messages:** you can turn off the messages at game start, and those shown while the mod fits clothes or changes
   your character. Most others can appear as normal notifications of the game
 - **Short freezes fixed:** the game stopped for a moment every second and every ten seconds, and every two seconds while
@@ -111,7 +112,7 @@ The full list is in the [changelog](docs/CHANGELOG.md).
 | You need | |
 |---|---|
 | **Game** | GTA VI build 1.0.2.1. The mod does not work on other builds. Single player only |
-| **Runner** | A larp-based runner. Tested on Larp More Better 0.9.1, LarpCity v1.4-rc.1 and Vodka Continued 1.1.2, others are untested. [What to know about each runner](https://github.com/iMex6K/ExtendedShops/wiki/Installation#runners) |
+| **Runner** | A larp-based runner. Tested on Larp More Better 0.9.1, LarpCity v1.4-rc.1, Vodka Continued 1.1.2 and CNF 2.0, others are untested. [What to know about each runner](https://github.com/iMex6K/ExtendedShops/wiki/Installation#runners) |
 | **VISE** | 0.9.8 or newer (1.1.0 for the pause menu row on Larp More Better 0.9, 1.3.0 on CNF 2.0); the setup can install it |
 | **Other mod loaders** | Only VISE is tested. ViceHook (Kerosene) and others are used at your own risk and can cause bugs |
 
@@ -244,6 +245,8 @@ another mod gives your character.
 - **Some clothes do not fit big bodies.** Tight trousers can show through thigh-high boots, and fur jackets can have
   small bare spots. This also applies to a big body from another mod.
 - **Loose clothes are rigid on the very heaviest characters in Play as.** Jackets and skirts do not swing there.
+- **The tile of an NPC lipstick still shows the price after you buy it.** The lipstick is bought. The tile is right again
+  once you select another tile and come back.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
