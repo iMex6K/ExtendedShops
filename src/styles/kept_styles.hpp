@@ -297,6 +297,7 @@ void before_look_kits_fetched(uint32_t collection);                             
 void play_as_note_look_put_on(); // a look goes on a ped: it sets some of a played character's body controls back
 void lead_copied_into_look(EntityHandle ped, uint32_t look); // the game copied the ped's hair and styles into it
 void note_lead_copied_in_random_look(EntityHandle ped, uint32_t look); // the same, for the menu it may be made for
+void give_menu_the_look_before_random(const std::vector<uint32_t>& sources); // before a look is filled from them
 // Whether the studio adds the own hair or beard to its copy of the lead while the hair is tied back
 bool is_hair_kept_out_of_lead_copy(uint32_t look, uint32_t kit);
 void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look

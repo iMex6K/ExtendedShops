@@ -1549,8 +1549,11 @@ void note_menu_names_its_list(const NativeCallContext* c)
         note_lead_copied_in_random_look(ped, look);
         return;
     }
-    if (I == g_fill_look && c->arg_count >= 2 && c->args && !is_own_code(caller))
-        before_tile_look_filled(looks_in_list(c->args[1]));
+    if (I == g_fill_look && c->arg_count >= 2 && c->args && !is_own_code(caller)) {
+        const std::vector<uint32_t> sources = looks_in_list(c->args[1]);
+        give_menu_the_look_before_random(sources);
+        before_tile_look_filled(sources);
+    }
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
         before_look_kits_fetched(low(c->args[0]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) != kKitRefTag &&

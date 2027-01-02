@@ -6,7 +6,6 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // Random mode's controls: the pad thread, the keyboard, the side panel's rows and their value changes.
 #include "styles/kept_styles_internal.hpp"
-#include "styles/hair_variants.hpp"
 #include "game/language.hpp"
 #include "shop/rack_colours.hpp"
 #include "shop/open_shop_menu.hpp"
@@ -1246,9 +1245,7 @@ void random_pad_tick(const vise::Host& host)
                         rack_kit_asked_for() ? kept_styles_parts::rack_leads_ped() : EntityHandle{});
     if (g_random_on.load() && shop_menu_on_screen()) {
         log_random("random look: a shop's menu opened, the look before it comes back");
-        give_menu_the_look_before_random();
         kept_styles_random_mode(false);
-        menu_rehop(true); // the tile shown first is made of the copy as it was
         notify(Notice::Action, "random-ended-by-shop", tr("Random look off: your look is back"));
     }
     random_panel_tick();

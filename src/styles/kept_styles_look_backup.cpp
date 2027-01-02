@@ -875,13 +875,8 @@ void restore_verify_tick(EntityHandle ped)
 
 namespace {
 
-// The looks the game copied from the player while a random look was on, and when. Script thread.
-struct CopiedLook {
-    uint32_t look;
-    uint64_t at_ms;
-};
-std::vector<CopiedLook> g_copied_in_random;
-constexpr uint64_t kMenuOpensWithinMs = 2000; // 114 ms were seen from the wardrobe's copy to its menu (2027-01-02)
+// The looks the game copied from the player while a random look was on. Script thread.
+std::vector<uint32_t> g_copied_in_random;
 
 std::vector<uint32_t> styles_of_look(uint32_t look)
 {
@@ -902,16 +897,19 @@ void note_lead_copied_in_random_look(EntityHandle ped, uint32_t look)
     if (!look || !g_random_on.load() || g_dressing.load(std::memory_order_relaxed) || !(ped == current_player_ped()))
         return;
     constexpr size_t kMostCopies = 8;
+    std::erase(g_copied_in_random, look);
     if (g_copied_in_random.size() >= kMostCopies)
         g_copied_in_random.erase(g_copied_in_random.begin());
-    g_copied_in_random.push_back({look, GetTickCount64()});
+    g_copied_in_random.push_back(look);
 }
 
-// A menu copies the lead a moment before it opens, keeps that copy for the whole visit, makes its previews of it and
-// puts it on the lead at the end: the wardrobe gave the rolled make-up back as it closed.
-void give_menu_the_look_before_random()
+// A shop or wardrobe copies the lead up to 4 s before its menu opens and ends the random look. It keeps that copy for the
+// whole visit, fills its previews from it and puts it on the lead at the end: the wardrobe gave the rolled make-up back
+// as it closed. Only a menu fills looks from such a copy, and the first one in the same moment.
+void give_menu_the_look_before_random(const std::vector<uint32_t>& sources)
 {
-    const std::vector<CopiedLook> copies = std::exchange(g_copied_in_random, {});
+    if (g_copied_in_random.empty() || !g_random_on.load())
+        return;
     std::vector<uint32_t> before;
     {
         std::lock_guard<SafeMutex> g(g_backup_mutex);
@@ -919,19 +917,19 @@ void give_menu_the_look_before_random()
             return;
         before = g_backup->ped_npc;
     }
-    for (const CopiedLook& copy : copies) {
-        if (GetTickCount64() - copy.at_ms > kMenuOpensWithinMs)
+    for (const uint32_t copy : sources) {
+        if (!std::erase(g_copied_in_random, copy))
             continue;
-        const StyleSwap change = back_to_look_before(styles_of_look(copy.look), before);
+        const StyleSwap change = back_to_look_before(styles_of_look(copy), before);
         const bool was = g_dressing.exchange(true);
         for (const uint32_t kit : change.out)
-            remove_collection_item(copy.look, kit);
+            remove_collection_item(copy, kit);
         size_t in = 0;
         for (const uint32_t kit : change.in)
-            in += insert_kit(copy.look, kit) ? 1 : 0;
+            in += insert_kit(copy, kit) ? 1 : 0;
         g_dressing = was;
         log_random("random look: the menu's copy %08X of the lead gets the look before: %zu styles out, %zu of %zu in",
-                   copy.look, change.out.size(), in, change.in.size());
+                   copy, change.out.size(), in, change.in.size());
     }
 }
 

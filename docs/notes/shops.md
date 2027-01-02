@@ -367,6 +367,12 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - In a tattoo studio the 4th argument is no list of the look's kits (2026-12-26, 11 calls read): the object is a small
   table, data pointer at +0x10, one entry in use (u16 at +0x18), its size at +0x1A, the entry's place at +0x34; the data
   begins with one bit per place. Neither the hair nor the tile's style stands in it.
+- Whether any shop's or wardrobe's menu is open: its script writes the shop's type into the player's blackboard (key
+  `2C47B34C`) as the menu opens and takes it away at the close (`shop/open_shop_menu.cpp`; seen 2027-01-02 on CNF 2.0 at a
+  rack, barber, tattoo studio and wardrobe, nothing in the street). `UIAPPS::_UIAPP_GET_HANDLE_BY_HASH(SHOP_MENU)` is no
+  sign: it has a handle all the time. The menu copies the lead before that: the wardrobe 0.1 s, barber and studio 1 to 4 s.
+  The first `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC` from the copy comes in the same millisecond; the copy a load makes of
+  the lead is never filled from.
 - How a tattoo studio makes a tile's look (2026-12-26 15:00, read from the natives): as a list opens it copies the lead
   into a look with `_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION` and keeps that copy while the visit lasts, also when the
   list is left and opened again. Each tile gets a look with its style (`_INSERT_OUTFIT_COLLECTION_ITEM`);
