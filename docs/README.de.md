@@ -4,7 +4,7 @@
   <img src="images/readme/banner.jpg?v=14" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
 
-<h3 align="center">Die Styles und Kleidung der NPCs von GTA VI, in den Shops des Spiels.<br>Oder spiel als über 200 Story-Figuren und fast jeder andere im Spiel. Kein Trainer-Menü.</h3>
+<h3 align="center">Kaufe die Styles und Kleidung der NPCs von GTA VI in den Shops des Spiels<br>oder spiele als eine von über 200 Story-Figuren und fast jeder andere im Spiel.</h3>
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="images/readme/download.de.png" alt="Herunterladen" width="358"></a>
@@ -55,45 +55,43 @@ Story-Figuren oder als fast jeder andere im Spiel spielen.
 | **Kleidungsgeschäfte** | Über 27.300 Teile, die nur NPCs tragen ([welcher Ständer, welcher Laden](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)), dazu die flachen Schuhe und Baseball-Trikots der anderen Figur |
 | **Alle Shops** | Styles aus Magazinen, Kapiteln, Editionen und Packs sind freigeschaltet. Die Styles der anderen Figur stehen in einem eigenen Tab |
 
-**Neu in Version 1.3.5**
+**Neu in Version 1.3.6**
 
-<p align="center">
-  <img src="images/readme/news-1.3.5.jpg?v=1" alt="Neu in ExtendedShops 1.3.5" width="100%">
-</p>
-
-- **Mehr Leute für Play as:** Leute von der Straße, Ladenpersonal, Polizei und Gangmitglieder, knapp 2.000 Arten von
-  Personen. Bisher gab es nur die Figuren der Story
-- **Play as zeigt eine Vorschau**, während du durch die Liste gehst, und du gehst und rennst wie die Figur
-- **Umarmungen, Küsse und andere Szenen passen**, wenn du als größere oder kleinere Figur spielst
-- **Bauchnabel- und Brustpiercings** im Tattoostudio, je 15 für Jason und Lucia
-- **Flache Schuhe und Baseball-Trikots** der anderen Figur, an den Körper angepasst
-- **Namen von NPC-Styles und NPC-Kleidung sind übersetzbar.** Deutsch ist vollständig, eigene Sprachen kannst du
-  ergänzen
-- **Knöpfe zum Ausziehen von NPC-Kleidung**, alles oder nur eine Art, auf der Menüseite Styles
-- **<kbd>V</kbd> gedrückt halten** (Controller: <kbd>View</kbd>), um schnell durch Farben und Frisuren-Varianten zu
-  gehen, mit <kbd>Umschalt</kbd> oder <kbd>R3</kbd> geht es zurück
-- **Friseure und Läden mit eigenem Sortiment:** Friseure können nur die NPC-Frisuren und -Bärte verkaufen, die zu ihren
-  eigenen Schnitten passen, und Läden nur die NPC-Kleidung, die zu ihrem Stil und ihrer Marke passt
-- **Kleidung, Haare und Bärte passen besser** an Figuren mit größerem Körper und an Gesichter aus anderen Mods
-- **[Mandy's ReLove](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Mandys-ReLove):** Mandy kann die Styles und
-  Kleidung tragen, die du kaufst, mit Einschränkungen. Eine Meldung sagt dir, wenn ein anderer Mod etwas Gekauftes
-  ersetzt hat
-- **Gespeicherte Outfits repariert:** Sie werden nicht mehr geleert, als nicht gespeichert angezeigt oder nach dem Laden
-  ersetzt
+- **Die genaue Person bei Play as wählen:** Steht eine Zeile für mehrere Personen, öffnet sich eine Liste mit ihnen, zum
+  Beispiel mit 57 Tänzerinnen aus dem Stripclub. Ganz oben in dieser Liste steht „Zufällige Person“
+- **Lockere Kleidung schwingt bei Play as wieder:** Jacken, Röcke und andere lockere Kleidung bewegen sich an der Figur,
+  als die du spielst. An den allerschwersten Figuren sind sie weiterhin starr
+- **Deine Fitness und dein Gewicht (experimentell, standardmäßig aus):** Die Figur, als die du spielst, ist genau so fit
+  und so schwer wie Jason oder Lucia
+- **Vereinfachtes Chinesisch** für Menü, Meldungen, Shop-Tabs und Artikelnamen
+- **Meldungen:** Die Meldung beim Spielstart ist eine Benachrichtigung des Spiels. Die Meldungen zu Spielstart, Anpassen
+  und Play as lassen sich abschalten, und die meisten anderen können ebenfalls als Benachrichtigungen des Spiels
+  erscheinen
+- **Regelmäßige Ruckler behoben**, jede Sekunde und alle zehn Sekunden, bei Play as auch alle zwei Sekunden
+- **Kleiderschrank und Umkleiden repariert:** Sie bieten keine Farben mehr an, die du nicht gekauft hast, und ein nach
+  dem Schlafen gewähltes Outfit bleibt an
+- **An einen anderen Körper angepasste Kleidung repariert:** Schutzwesten lassen sich im Item-Rad ausziehen, Haare
+  stechen nicht mehr durch Hüte, und Jason und Lucia ziehen sich zum Duschen aus
+- **Aus den Shops entfernt:** 460 Artikel mit dem Namen „Nudist“ und alle Harness-BHs. Gekaufte Teile behältst du
 
 **Neu seit Version 1.3**
 
 - **NPC-Kleidung** in den Kleidungsgeschäften, an den Ständern ihrer Art
-- **[Play as](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen#play-as):** Spiel als eine von über 200 Story-Figuren, mit ihrem Gesicht und Körper, aber deiner Kleidung,
-  deinen Styles, deinem Geld und deinem Spielstand
-- **Ein neues Menü** mit deiner Figur in der Mitte, einer Seite für das Sortiment jedes Shops und Tasten, die du ändern kannst
-- **Shop-Kacheln im 3-x-3-Raster** und Namen wie "Wavy Lob" statt "NPC Hairstyle 17"
-- **Brauen und Wimpern** aller NPCs und zweifarbige Grillz in 8 Farbkombinationen
-- **Menü auf Englisch, Deutsch, Französisch oder vereinfachtem Chinesisch**, eigene Sprachen kannst du ergänzen
+- **[Play as](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen#play-as):** über 200 Story-Figuren, Leute von der
+  Straße, Ladenpersonal, Polizei und Gangmitglieder, mit einer Vorschau in der Liste. Kleidung, Styles, Geld und
+  Spielstand bleiben gleich
 - **Styles und Kleidung werden an deine Figur angepasst**, wenn du sie trägst oder ansiehst, Kleidung auch an die
-  meisten Figuren, als die du spielst
-- **Rund 1.000 weitere NPC-Tattoos**, und das Tattoostudio bindet lange Haare zurück, damit du Gesicht, Hals und Ohren
-  siehst
+  Figuren, als die du spielst
+- **Bauchnabel- und Brustpiercings**, rund 1.000 weitere NPC-Tattoos und zweifarbige Grillz im Tattoostudio, Brauen und
+  Wimpern aller NPCs beim Friseur
+- **Flache Schuhe und Baseball-Trikots** der anderen Figur in den Kleidungsgeschäften
+- **Eigenes Sortiment für jeden Shop:** Friseure können nur die NPC-Frisuren und -Bärte verkaufen, die zu ihren eigenen
+  Schnitten passen, und Läden nur die NPC-Kleidung, die zu ihrem Stil und ihrer Marke passt
+- **Ein neues Menü** mit einer Seite für das Sortiment jedes Shops, Tasten, die du ändern kannst, und Knöpfen zum
+  Ausziehen von NPC-Kleidung
+- **Shop-Kacheln im 3-x-3-Raster** und Namen wie "Wavy Lob" statt "NPC Hairstyle 17"
+- **Menü auf Englisch, Deutsch, Französisch oder vereinfachtem Chinesisch** und Namen der NPC-Styles und NPC-Kleidung auf
+  Deutsch und vereinfachtem Chinesisch. Eigene Sprachen kannst du ergänzen
 
 Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).
 
@@ -133,8 +131,8 @@ Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).
 - **Von Hand:** den Inhalt des `bin`-Ordners aus der Zip in den Ordner mit der `vise.ini` kopieren. Bei Larp More
   Better 0.9 ist das der Ordner mit der `larp.exe`, bei den meisten anderen Runnern der `bin`-Ordner. [Dateiliste](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
 - **Aktualisieren:** Wenn ein neues Release verfügbar ist, zeigt der Mod beim Spielstart eine Meldung. **Start
-  update** lädt es herunter, prüft und installiert es. Du kannst auch das Setup noch einmal starten. Deine
-  Einstellungen bleiben erhalten. Neue Styles brauchen einen Neustart des Spiels.
+  update** lädt es herunter, prüft und installiert es. **Skip this version** blendet die Meldung bis
+  zum nächsten Release aus. Du kannst auch das Setup noch einmal starten. Deine Einstellungen bleiben erhalten.
 - **Deinstallieren:** Im Menü des Mods **Styles → Remove all styles of the mod** für Jason und für Lucia benutzen, dann
   speichern. Danach **Uninstall ExtendedShops** starten (in Windows unter *Installierte Apps*).
   [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#deinstallieren)
@@ -163,7 +161,8 @@ Die wichtigsten Tasten (änderbar auf der Menüseite **Controls**):
 |---|---|---|
 | Menü des Mods öffnen | <kbd>Strg</kbd> + <kbd>M</kbd> oder Pause-Menü | <kbd>R3</kbd> + Steuerkreuz rechts |
 | Zufalls-Look | <kbd>Strg</kbd> + <kbd>R</kbd> | <kbd>R3</kbd> + Steuerkreuz hoch |
-| Nächste Variante oder Farbe | <kbd>V</kbd> | <kbd>View</kbd> |
+| Nächste Variante oder Farbe einer Kachel (halten zum Durchlaufen) | <kbd>V</kbd> | <kbd>View</kbd> |
+| Vorherige Variante oder Farbe | <kbd>Umschalt</kbd> + <kbd>V</kbd> | <kbd>R3</kbd> + <kbd>View</kbd> |
 | Style im Shop melden | <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>C</kbd> | <kbd>R3</kbd> + Steuerkreuz runter |
 
 Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen).
@@ -223,8 +222,8 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
   [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap)
 - **Mandy's ReLove:** Mandy trägt die Frisuren, Brauen, Tattoos, Piercings und Kleidung, die du kaufst, aber der Mod kann
   manches davon, vor allem Make-up, mit seinem eigenen Look überschreiben. Getestet mit Version 1.5.1. [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Mandys-ReLove)
-- **Modmee Character Editor:** noch nicht vollständig unterstützt. Modmee kann gekaufte Styles entfernen, wenn es
-  seinen eigenen Look anlegt. Dafür ist ein Update von Modmee nötig.
+- **Modmee Character Editor:** nicht vollständig unterstützt. Modmee kann gekaufte Styles entfernen, wenn es seinen
+  eigenen Look anlegt. Das kann nur ein Update von Modmee ändern.
   [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee)
 - **Kerosene:** nutzt einen anderen Mod-Loader, du verwendest es also auf eigene Gefahr. Seine Regler unter Body Shape
   haben kaum oder keine Wirkung, solange du Play as nutzt. [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Kerosene)
@@ -238,23 +237,19 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 <img src="images/readme/section-known-issues.de.jpg?v=5" alt="Bekannte Probleme" width="100%">
 
 - **Einige Styles passen nicht richtig.** Haare können schweben oder in den Kopf ragen, und Grillz können an der
-  falschen Stelle sitzen. Bitte [melde](#fehler-gefunden) Styles, die nicht passen.
+  falschen Stelle sitzen. Bitte [melde](#fehler-gefunden) sie.
 - **Einige NPC-Kleidung wird falsch dargestellt.** Ein Teil kann eine Stelle des Körpers verdecken oder unsichtbar
   sein, und kleine Stellen eines Oberteils können durch eine Jacke stechen. Nicht alle der 27.300 Teile wurden im
   Spiel geprüft. In einer Umkleide oder am Kleiderschrank kannst du ein Teil ausziehen. Bitte
-  [melde](#fehler-gefunden) solche Teile und sammle mehrere davon, mit Namen, in einem Bericht.
-- **An großen Körpern können enge Hosen durch Overknee-Stiefel stechen.** Das gilt auch für einen großen Körper aus
-  einem anderen Mod.
-- **Eine ausgeblendete Jacke wird beim Kauf eines Hemds ausgezogen.** Blendest du deine Jacke im Laden aus und kaufst
-  dann ein Hemd, trägst du die Jacke danach nicht mehr. Das Spiel macht das bei seinen eigenen Hemden genauso. Blende
-  die Jacke vor dem Kauf wieder ein oder ziehe sie am Kleiderschrank wieder an.
+  [melde](#fehler-gefunden) mehrere solche Teile, mit Namen, in einem Bericht.
+- **Einige NPC-Tattoos zeigen nichts.** Nicht alle der fast 3.000 Tattoos wurden im Spiel geprüft. Bitte
+  [melde](#fehler-gefunden) Kacheln ohne Tattoo.
+- **Einige Kleidung passt nicht an große Körper.** Enge Hosen können durch Overknee-Stiefel stechen, und Felljacken
+  können kleine kahle Stellen haben. Das gilt auch für einen großen Körper aus einem anderen Mod.
+- **Lockere Kleidung ist bei Play as an den allerschwersten Figuren starr.** Jacken und Röcke schwingen dort nicht.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.
-- **Ohrpiercings gehen ab, solange eine Maske die Ohren bedeckt.** Das Spiel zeigt nie beides. NPC-Piercing-Sets und
-  Piercings am Ohrläppchen kommen zurück, wenn du die Maske abnimmst.
-- **Einige NPC-Tattoos zeigen nichts.** Nicht alle der 3.000 Tattoos wurden im Spiel geprüft. Bitte
-  [melde](#fehler-gefunden) Kacheln ohne Tattoo.
 
 <a name="geplant"></a>
 
