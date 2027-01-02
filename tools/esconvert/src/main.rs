@@ -198,7 +198,7 @@ fn is_footwear(model: &str) -> bool {
 
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1347;
+const CONVERTER_BUILD: u32 = 1348;
 // 1.2.2-dev.2091 (fit styles on demand, nobody waits at the start): a full run stops while the player is in a
 // shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
 // on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
@@ -1713,6 +1713,26 @@ fn fitted_hair_shapes(
     )])
 }
 
+/// Writes a garment's cloth part fitted to another body, number `i` of the garment's copy, and gives its line.
+fn cloth_part_copy(
+    part: u64,
+    d: &[u8],
+    garment: &str,
+    i: usize,
+    body: &str,
+    out: &Path,
+) -> Result<String> {
+    let copy = format!("{garment}_cloth{i}");
+    let dir = out.join("copies").join(body);
+    std::fs::create_dir_all(&dir)?;
+    let head = rsc8v(d.len(), 0, 0x6A);
+    write_whole(&dir.join(format!("{copy}.strands")), &head, d)?;
+    Ok(format!(
+        "copyb {part:016X} {:016X} {body} copies\\{body}\\{copy}.strands",
+        name64(&copy)
+    ))
+}
+
 /// A line of reskin.txt: which zones of the body a garment is made for lie under each zone of `body`.
 fn zones_line(body: &str, map: &[(u8, u8, u32)]) -> String {
     let map: Vec<String> = map.iter().map(|(t, f, n)| format!("{t}:{f}:{n}")).collect();
@@ -2713,9 +2733,7 @@ fn run() -> Result<()> {
                 }
             }
         }
-        let motion_map = bodies
-            .values()
-            .any(|(_, by)| matches!(by, reskin::Target::Same(_)))
+        let motion_map = (!bodies.is_empty())
             .then(|| reskin::hang::MotionMap::read(&read(reskin::hang::MOTION_MAP)?.0))
             .and_then(|map| {
                 map.map_err(|e| eprintln!("garments are fitted without their cloth ({e:#})"))
@@ -2847,27 +2865,29 @@ fn run() -> Result<()> {
                                 press_through(&mut d, virt, model, s, shape)?
                             );
                         }
-                        // On the lead's own body type the simulation finds the garment where it was made: what hangs free
-                        // goes on hanging (reskin/hang.rs)
-                        if let (
-                            reskin::Target::Same(own),
-                            Some(reskin::Kind::Cloth),
-                            Some(map),
-                            "",
-                        ) = (by, kind, &motion_map, s)
-                        {
-                            hang = reskin::hang::hang_of(
+                        // What hangs free goes on hanging (reskin/hang.rs): on the lead's own body type with the game's
+                        // cloth parts, on another mesh with copies of them that were moved there
+                        if let (Some(reskin::Kind::Cloth), Some(map), "") = (kind, &motion_map, s) {
+                            let cloth = reskin::hang::fitted_cloth(
                                 map,
                                 name64(model),
-                                &d,
-                                virt,
-                                own,
+                                (&d, virt),
+                                by,
+                                bones,
                                 &read_hash,
-                            )
-                            .unwrap_or_else(|e| {
-                                eprintln!("{model}: fitted without its cloth ({e:#})");
-                                None
-                            });
+                            );
+                            match cloth {
+                                Ok(Some(cloth)) => {
+                                    for (i, (part, file)) in cloth.parts.iter().enumerate() {
+                                        made.push(cloth_part_copy(
+                                            *part, file, &copy, i, tag, &out,
+                                        )?);
+                                    }
+                                    hang = Some(cloth.hang);
+                                }
+                                Ok(None) => {}
+                                Err(e) => eprintln!("{model}: fitted without its cloth ({e:#})"),
+                            }
                         }
                         let rep = if let Some(kind) = kind {
                             let rep =

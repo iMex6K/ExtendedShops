@@ -20,6 +20,7 @@ use anyhow::{ensure, Context, Result};
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+pub mod cloth_parts;
 pub mod drape;
 pub mod hang;
 mod necks;

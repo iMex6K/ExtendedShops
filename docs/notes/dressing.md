@@ -292,7 +292,10 @@ before that build.
   cloth: up to 42 of 1425 points of the torso do. Game, dev.4499: denim jacket, blazer and a tube skirt swing on Bailey
   Moore and no skin shows. In a jump the simulated cloth rides up a leg by centimetres: flared jeans broke into a hard step
   under the knee, where the body's skin went over to the cloth within a few centimetres. It now takes 20 (`GOES_OVER`).
-  The big bodies still lose the cloth parts: there these would have to move with the garment.
+  Big bodies (esconvert 1348, body fit 32): the garment moves there, so it gets copies of its cloth parts
+  (`<copy>_cloth<n>.strands`, named in its list instead of the game's). Every particle moves as the nearest vertices of the
+  garment do, its springs grow with the way between their ends, and it is pulled to the bones those vertices take from the
+  big body (`reskin/cloth_parts.rs`). How far the cloth lies off the body is measured on the big one.
 - XXL bodies (`hand_fo1_000_nude_cull` `018F2EBA7C1F31C3`, `hand_mo1_000_nude_cull` `A8559B5958DBF836`; skeletons
   `ambient_femalexxl` / `ambient_malexxl`; 13 women and 14 men, none in the Play as list without the search): esconvert
   1317, body fit 11 (2026-12-28). `mo1` pairs with `mr1` vertex by vertex by the whole key. Of the `fo1` torso only 9 %
@@ -710,7 +713,11 @@ Read from 706 files of the game, not from its code; 1 file lacks the painted cha
   0x20 on: +0x138 number of particles, +0x08 the particles (x, y, z in the space the garment is made in, then a mass);
   +0x20 (u16) number of springs, +0x18 the springs of 16 bytes (two u16 particles, rest length = the distance of the two
   as made, a stiffness); three arrays of skins (number +0x188, +0x1C0, +0x1F8, pointer behind it), 40 bytes a particle:
-  eight bone hashes, eight weights. The first two hang on garment bones, the third on the ped's: where the particle is
+  eight bone hashes, eight weights (255 in all). Behind each skin (+0x20 from it) a table numbers its bones: number of
+  groups, number of bones, pointer, number of bones again with 1 in the upper half; a group is 16 bytes (low seven bits of
+  the bone's hash, 0x80 for an empty place) and 16 times bone and number, its place the other bits of the hash, a full
+  group passes on to the next. +0x260 count, +0x268 floats in rows of a multiple of 8: x, y, z, turn (x, y, z, w), mass, one
+  by mass. The first two hang on garment bones, the third on the ped's: where the particle is
   pulled to. Painted channels: number +0x230, pointer +0x238, 24 bytes each (name hash, 0, count twice, pointer to a byte
   per particle). `E4DF46D5` says how far a particle is simulated: 0 at shoulders and chest, 255 from the waist down.
 - The particles lie 12 to 13 mm from the garment's nearest vertex (95 %: 22 mm).

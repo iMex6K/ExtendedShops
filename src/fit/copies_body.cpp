@@ -54,14 +54,14 @@ const char* body_name(int body) { return body > 0 && body < kRigs ? kBodyTags[bo
 
 // The first line of body_copies.txt. Raised when esconvert fits clothes to a body in another way: the copies made
 // before are thrown away and made anew at the next event.
-constexpr const char* kBodyFitHeader = "esconvert body fit 31";
+constexpr const char* kBodyFitHeader = "esconvert body fit 32";
 
 std::atomic<bool> g_fit_ended{false};
 
-void delete_models_in(const std::wstring& dir)
+void delete_files(const std::wstring& dir, const wchar_t* names)
 {
     WIN32_FIND_DATAW found{};
-    const HANDLE search = FindFirstFileW((dir + L"*.zdd").c_str(), &found);
+    const HANDLE search = FindFirstFileW((dir + names).c_str(), &found);
     if (search == INVALID_HANDLE_VALUE)
         return;
     do
@@ -75,8 +75,9 @@ void drop_old_fit()
 {
     for (int rig = 1; rig < kRigs; ++rig) {
         const std::wstring dir = wide(body_dir() + "copies\\" + kBodyTags[rig] + "\\");
-        delete_models_in(dir);
-        delete_models_in(dir + L"cloth\\");
+        delete_files(dir, L"*.zdd");
+        delete_files(dir, L"*_cloth*.strands"); // the cloth parts of the garments in the folder "cloth"
+        delete_files(dir + L"cloth\\", L"*.zdd");
     }
     if (FILE* f = _wfopen(wide(body_dir() + "body_copies.txt").c_str(), L"w")) {
         fprintf(f, "%s\n", kBodyFitHeader);
