@@ -1705,7 +1705,7 @@ Takes what the mod added to a save, and the settings of the mod, to another runn
   empty slots. If there is no empty slot left, the message at the end says how many outfits are missing. Both characters
   then wear what the file says
 - **Hair and beard colour:** the game holds one of each per character. In another save with a different colour, the
-  imported one replaces it. If it doesn't stay, buy the colour again in a shop
+  imported one replaces it. The backup can't bring the old colour back, loading your last save can
 - **Backup:** before each import the mod writes **Backup before import** to the same folder. It contains the previous
   data and settings and can be imported like any other file. To undo an import before you save, load your last save
 - Only files written by ExtendedShops are accepted. Damaged files, and files from a newer version of the mod, are refused

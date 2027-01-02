@@ -1765,7 +1765,7 @@ anderen PC oder in einen anderen Spielstand.
   bleiben, importierte kommen auf freie Plätze. Ist kein Platz mehr frei, nennt die Meldung am Ende, wie viele Outfits
   fehlen. Beide Figuren tragen danach, was in der Datei steht
 - **Haar- und Bartfarbe:** Das Spiel speichert pro Figur je eine. In einem anderen Spielstand mit einer anderen Farbe
-  ersetzt die importierte sie. Bleibt sie nicht erhalten, kaufe die Farbe in einem Shop noch einmal
+  ersetzt die importierte sie. Die Sicherung bringt die alte Farbe nicht zurück, dein letzter Spielstand schon
 - **Sicherung:** Vor jedem Import schreibt der Mod **Backup before import** in denselben Ordner. Die Datei enthält die
   bisherigen Daten und Einstellungen und lässt sich wie jede andere importieren. Solange du nicht gespeichert hast, machst
   du einen Import rückgängig, indem du deinen letzten Spielstand lädst
