@@ -17,6 +17,10 @@ const SIMULATED: u32 = 0xE4DF_46D5;
 const HANGS: (f64, f64) = (0.010, 0.022);
 /// A vertex without a particle this near belongs to no simulated cloth: none of its skin is kept from the second on.
 const REACH: (f64, f64) = (0.040, 0.070);
+/// The way along the cloth on which it goes over from the body's skin to hanging free (metres). In a run or a jump
+/// simulated cloth rides up a leg by centimetres: where that began within one particle's width, the lower half of flared
+/// jeans stood off the upper one in a hard step (game, 2027-01-02).
+const GOES_OVER: f64 = 0.20;
 /// How many particles a vertex asks.
 const ASKED: usize = 5;
 
@@ -97,6 +101,27 @@ fn ramp(x: f64, (from, to): (f64, f64)) -> f64 {
     ((x - from) / (to - from)).clamp(0.0, 1.0)
 }
 
+/// What each particle keeps of its simulation (`simulated`): as much as it lies off the body (`free`), and the less the
+/// nearer one is that the simulation moves and the body holds.
+fn go_over(points: &[V3], simulated: &[f64], free: &[f64]) -> Vec<f64> {
+    let held: Vec<f64> = simulated
+        .iter()
+        .zip(free)
+        .map(|(x, free)| x * (1.0 - free))
+        .collect();
+    let most_at = |p: &V3| {
+        let near = points.iter().zip(&held).filter(|(_, held)| **held > 0.0);
+        near.map(|(q, held)| {
+            let far = (0..3).map(|a| (p[a] - q[a]).powi(2)).sum::<f64>().sqrt();
+            1.0 - held + far / GOES_OVER
+        })
+        .fold(1.0, f64::min)
+    };
+    (0..points.len())
+        .map(|i| simulated[i] * free[i].min(most_at(&points[i])))
+        .collect()
+}
+
 /// The cloth of a garment: how much of its own skin it keeps at each particle.
 pub struct Hang {
     points: Vec<V3>,
@@ -124,13 +149,17 @@ impl Hang {
                 heights[i].1 += w;
             }
         }
-        for (keeps, (height, sum)) in hang.keeps.iter_mut().zip(heights) {
-            *keeps *= if sum > 0.0 {
-                ramp(height / sum, HANGS)
-            } else {
-                0.0
-            };
-        }
+        let free: Vec<f64> = heights
+            .iter()
+            .map(|(height, sum)| {
+                if *sum > 0.0 {
+                    ramp(height / sum, HANGS)
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        hang.keeps = go_over(&hang.points, &hang.keeps, &free);
         hang.keeps.iter().any(|x| *x > 0.0).then_some(hang)
     }
 
@@ -234,6 +263,18 @@ mod tests {
         put(&mut d, 0x350, &pointer(0x380));
         put(&mut d, 0x380, &[0, 255]);
         d
+    }
+
+    /// The knee of flared jeans is held, the hem 30 cm below hangs: no step between them.
+    #[test]
+    fn cloth_goes_over_from_the_body_to_hanging_bit_by_bit() {
+        let points: Vec<V3> = (0..7).map(|i| [0.0, 0.0, -0.05 * i as f64]).collect();
+        let free = [0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
+        let keeps = go_over(&points, &[1.0; 7], &free);
+        assert!(keeps.windows(2).all(|x| x[1] - x[0] < 0.26), "{keeps:?}");
+        assert!(keeps[0] == 0.0 && keeps[4] > 0.99 && keeps[6] == 1.0);
+        // what the simulation pins itself holds nothing back
+        assert_eq!(go_over(&points, &free, &free)[1], 1.0);
     }
 
     /// A wall at x = 0 that faces +x.

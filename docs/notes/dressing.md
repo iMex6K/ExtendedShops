@@ -280,7 +280,7 @@ before that build.
   garment stays in place and only takes the body's skin. By the nearest point of the body alone that skin jumps where
   cloth spans a fold: under Bailey's breasts jackets broke into a ledge and their pockets stood off (game, 2026-12-26).
   esconvert 1306 (body fit 5) gives cloth that hangs free the skin of the body around it.
-- Cloth of fitted garments (2027-01-02, esconvert 1346, body fit 30; computed, not yet seen in the game): the free parts of
+- Cloth of fitted garments (2027-01-02, esconvert 1347, body fit 31): the free parts of
   a garment hang on garment bones (`GM_*`) that only its cloth parts move (format: [Cloth parts](#cloth-parts-2027-01-02)).
   Until then every copy took the body's skin as a whole and lost those parts, so a fitted jacket was rigid. Copies for
   `fr1` and `mr1` now keep the garment's skin where the cloth is simulated and lies 10 to 22 mm or more off the body
@@ -289,7 +289,9 @@ before that build.
   character's shape: on recorded bones of Lucia and of Lucia as Bailey Moore the springs are as long as on the lead
   (median 1.03 of their rest length, 1.24 to 1.29 at most, 1.19 on herself), and simulation and skin part by 2 to 13 mm
   (median), 9 to 22 mm (95 %). Blazer and denim jacket in those poses: no skin comes out. Garment wholly on its
-  cloth: up to 42 of 1425 points of the torso do. Wind and movement are not in that.
+  cloth: up to 42 of 1425 points of the torso do. Game, dev.4499: denim jacket, blazer and a tube skirt swing on Bailey
+  Moore and no skin shows. In a jump the simulated cloth rides up a leg by centimetres: flared jeans broke into a hard step
+  under the knee, where the body's skin went over to the cloth within a few centimetres. It now takes 20 (`GOES_OVER`).
   The big bodies still lose the cloth parts: there these would have to move with the garment.
 - XXL bodies (`hand_fo1_000_nude_cull` `018F2EBA7C1F31C3`, `hand_mo1_000_nude_cull` `A8559B5958DBF836`; skeletons
   `ambient_femalexxl` / `ambient_malexxl`; 13 women and 14 men, none in the Play as list without the search): esconvert
