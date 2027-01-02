@@ -37,12 +37,15 @@ version, the README, the guide, the wiki, the mod's page, the pictures, issues a
   notice shows only the short text. Related entries go under one heading as one entry, duplicates are merged: a player
   skims the notes; details belong in the guide. A fix of a bug that only a test build ever had is not listed. Each
   section opens with
-  `### Highlights`, three to six short lines of what matters most; keep it current with each entry. No emojis.
+  `### Highlights`, three to six short lines of what matters most; keep it current with each entry.
+  They are for players who do not know the mod or its bugs (2027-01-02): say what a feature does and what the player
+  saw of a bug, no terms of the mod without an explanation. No emojis.
   Under the Highlights stands `Restart needed: yes` or `no`: whether the update can be swapped in by hot reload
   (no: only code that hot reload hands over; yes: new shop tabs or menu entries, game data, the converter, anything
   read once per game). The mod's auto-update reads that line (`plugin/release_info.cpp`); when unsure, say yes.
   At a release the section becomes `## [X.Y.Z] - YYYY-MM-DD` and gets its compare link at the bottom of the file;
-  the release notes are that section.
+  the release notes are that section. The chapter "Versions" of the guide (both languages) gets its date and, if there
+  is one, the release banner (`docs/images/versions/<version>.jpg`, 1600 x 900): at most five short lines a version.
 - A release is made only when the maintainer says so, from `main` after `dev` was promoted: a PR into `main` sets `kVersion` to the release number (`1.1.0-dev.N` ->
   `1.1.0`, or a higher MINOR/MAJOR the maintainer picks) and turns `[Unreleased]` into its section, then `release.yml` (manual, a
   draft by default), the maintainer publishes it, `virustotal.yml` adds the scan results to the notes on the tag. The

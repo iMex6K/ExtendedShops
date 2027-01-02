@@ -9,6 +9,21 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Highlights
+
+- "Play as" (play with the face and body of another character): you can pick one exact person, for example one of the 57
+  strip club dancers, instead of getting a random one
+- Jackets, skirts and other loose clothes move with your body again when you play as another character. Before, they
+  were stiff
+- The character you play as can now also become more muscular, heavier or slimmer through the gym and food, like Jason
+  and Lucia (experimental, off by default)
+- The mod is now also available in Simplified Chinese
+- Fixed short freezes of the game that came back every second and every ten seconds
+- Fixed clothing bugs: body armor that could not be taken off, hair sticking out through hats, showering with clothes
+  on, and a wardrobe outfit changing back after sleeping
+
+Restart needed: yes
+
 ### Languages
 
 - Added Simplified Chinese (简体中文) for the menus, messages, shop tabs and item names
@@ -34,7 +49,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   </details>
 - <details><summary>Added a list to choose the exact person where a row stands for several people</summary>
   <sub><i>For example 57 different dancers of the strip club. Select the row to open the list. "Random person" at the top
-  still picks one by chance.</i></sub>
+  still picks one at random.</i></sub>
   </details>
 - <details><summary>Added the experimental switch "Your fitness and weight" (off by default)</summary>
   <sub><i>On: the character you play as is always exactly as fit and as heavy as Jason or Lucia is right now. A heavy
