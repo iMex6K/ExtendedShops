@@ -37,7 +37,9 @@ version, the README, the guide, the wiki, the mod's page, the pictures, issues a
   notice shows only the short text. Related entries go under one heading as one entry, duplicates are merged: a player
   skims the notes; details belong in the guide. A fix of a bug that only a test build ever had is not listed. Each
   section opens with
-  `### Highlights`, three to six short lines of what matters most; keep it current with each entry. No emojis.
+  `### Highlights`, three to six short lines of what matters most; keep it current with each entry.
+  They are for players who do not know the mod or its bugs (2027-01-02): say what a feature does and what the player
+  saw of a bug, no terms of the mod without an explanation. No emojis.
   Under the Highlights stands `Restart needed: yes` or `no`: whether the update can be swapped in by hot reload
   (no: only code that hot reload hands over; yes: new shop tabs or menu entries, game data, the converter, anything
   read once per game). The mod's auto-update reads that line (`plugin/release_info.cpp`); when unsure, say yes.

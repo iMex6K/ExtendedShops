@@ -963,11 +963,11 @@ Die wichtigsten Neuerungen jeder Version. Alle Änderungen stehen im [Changelog]
 
 ### 1.3.6
 
-- Play as: genaue Person wählen, wo eine Zeile für mehrere Leute steht
-- Play as: Jacken, Röcke und andere lockere Kleidung schwingen wieder
-- Play as: experimenteller Schalter für eine Figur, die so fit und so schwer ist wie Jason oder Lucia
-- Vereinfachtes Chinesisch
-- Regelmäßige Ruckler behoben
+- Play as: eine bestimmte Person wählen, zum Beispiel eine der 57 Tänzerinnen aus dem Stripclub, statt einer zufälligen
+- Play as: Jacken, Röcke und andere lockere Kleidung bewegen sich wieder mit dem Körper und sind nicht mehr starr
+- Play as: Option für eine Figur, die so muskulös und so schwer ist wie dein Jason oder deine Lucia (experimentell)
+- Den Mod gibt es auch auf vereinfachtem Chinesisch
+- Kurze Hänger jede Sekunde und alle zehn Sekunden behoben
 
 ### 1.3.5 (31.12.2026)
 

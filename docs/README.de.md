@@ -57,22 +57,24 @@ Story-Figuren oder als fast jeder andere im Spiel spielen.
 
 **Neu in Version 1.3.6**
 
-- **Die genaue Person bei Play as wählen:** Steht eine Zeile für mehrere Personen, öffnet sich eine Liste mit ihnen, zum
-  Beispiel mit 57 Tänzerinnen aus dem Stripclub. Ganz oben in dieser Liste steht „Zufällige Person“
-- **Lockere Kleidung schwingt bei Play as wieder:** Jacken, Röcke und andere lockere Kleidung bewegen sich an der Figur,
-  als die du spielst. An den allerschwersten Figuren sind sie weiterhin starr
-- **Deine Fitness und dein Gewicht (experimentell, standardmäßig aus):** Die Figur, als die du spielst, ist genau so fit
-  und so schwer wie Jason oder Lucia
-- **Vereinfachtes Chinesisch** für Menü, Meldungen, Shop-Tabs und Artikelnamen
-- **Meldungen:** Die Meldung beim Spielstart ist eine Benachrichtigung des Spiels. Die Meldungen zu Spielstart, Anpassen
-  und Play as lassen sich abschalten, und die meisten anderen können ebenfalls als Benachrichtigungen des Spiels
-  erscheinen
-- **Regelmäßige Ruckler behoben**, jede Sekunde und alle zehn Sekunden, bei Play as auch alle zwei Sekunden
-- **Kleiderschrank und Umkleiden repariert:** Sie bieten keine Farben mehr an, die du nicht gekauft hast, und ein nach
-  dem Schlafen gewähltes Outfit bleibt an
-- **An einen anderen Körper angepasste Kleidung repariert:** Schutzwesten lassen sich im Item-Rad ausziehen, Haare
-  stechen nicht mehr durch Hüte, und Jason und Lucia ziehen sich zum Duschen aus
-- **Aus den Shops entfernt:** 460 Artikel mit dem Namen „Nudist“ und alle Harness-BHs. Gekaufte Teile behältst du
+- **Als eine bestimmte Person spielen:** Mit „Play as“ spielst du mit Gesicht und Körper einer anderen Figur. Manche
+  Einträge stehen für viele Personen, zum Beispiel für die 57 Tänzerinnen aus dem Stripclub. Bisher bekamst du eine
+  zufällige, jetzt wählst du sie aus einer Liste
+- **Lockere Kleidung bewegt sich wieder:** Jacken, Röcke und andere lockere Kleidung waren starr, wenn du als andere Figur
+  gespielt hast. Jetzt bewegen sie sich mit dem Körper. Nur an den allerschwersten Figuren sind sie weiterhin starr
+- **Fitness und Gewicht wie Jason oder Lucia:** Eine neue Option macht die Figur, als die du spielst, genau so muskulös
+  und so schwer wie deinen Jason oder deine Lucia. Sie ist experimentell und standardmäßig aus
+- **Vereinfachtes Chinesisch:** Das Menü des Mods, seine Meldungen und die Namen seiner Artikel gibt es jetzt in dieser
+  Sprache
+- **Weniger Meldungen:** Du kannst die Meldungen beim Spielstart abschalten und auch die, die erscheinen, während der Mod
+  Kleidung anpasst oder deine Figur wechselt. Die meisten anderen können als normale Benachrichtigungen des Spiels kommen
+- **Kurze Hänger behoben:** Das Spiel stockte jede Sekunde und alle zehn Sekunden kurz, und alle zwei Sekunden, wenn du
+  als andere Figur gespielt hast
+- **Kleiderschrank und Umkleiden repariert:** Sie boten Farben an, die du nicht gekauft hattest, und ein nach dem Schlafen
+  gewähltes Outfit wechselte zurück zur vorherigen Kleidung
+- **Kleidungsfehler behoben, wenn du als andere Figur spielst:** Schutzwesten ließen sich nicht ausziehen, Haare ragten
+  durch Hüte, und deine Figur duschte angezogen
+- **Aus den Shops entfernt:** 460 Artikel mit dem Namen „Nudist“ und alle Harness-BHs. Was du gekauft hast, behältst du
 
 **Neu seit Version 1.3**
 
