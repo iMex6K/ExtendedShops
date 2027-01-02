@@ -894,7 +894,13 @@ std::vector<uint32_t> styles_of_look(uint32_t look)
 
 void note_lead_copied_in_random_look(EntityHandle ped, uint32_t look)
 {
-    if (!look || !g_random_on.load() || g_dressing.load(std::memory_order_relaxed) || !(ped == current_player_ped()))
+    if (!look || !g_random_on.load() || g_dressing.load(std::memory_order_relaxed))
+        return;
+    const bool of_player = ped == current_player_ped();
+    if (g_options.developer)
+        log_random("dev: random look: the game copies %s into look %08X", of_player ? "the player" : "another ped",
+                   look);
+    if (!of_player)
         return;
     constexpr size_t kMostCopies = 8;
     std::erase(g_copied_in_random, look);
@@ -908,7 +914,12 @@ void note_lead_copied_in_random_look(EntityHandle ped, uint32_t look)
 // as it closed. Only a menu fills looks from such a copy, and the first one in the same moment.
 void give_menu_the_look_before_random(const std::vector<uint32_t>& sources)
 {
-    if (g_copied_in_random.empty() || !g_random_on.load())
+    if (!g_random_on.load())
+        return;
+    if (g_options.developer && !g_dressing.load(std::memory_order_relaxed))
+        log_random("dev: random look: the game fills a look from %s, %zu copies of the player known",
+                   kept_styles_parts::keys_text(sources).c_str(), g_copied_in_random.size());
+    if (g_copied_in_random.empty())
         return;
     std::vector<uint32_t> before;
     {
