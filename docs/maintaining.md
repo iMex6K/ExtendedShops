@@ -65,7 +65,12 @@ version, the README, the guide, the wiki, the mod's page, the pictures, issues a
 - `tools/esconvert`: raise `RULES_M` / `RULES_H` / `RULES_A` when a change affects every unit of that kind, add a
   `FIXES` line when it affects some, raise `kBodyFitHeader` (`src/fit/copies_body.cpp`) when clothes are fitted to
   another body in another way (the copies are then made anew), and raise `CONVERTER_BUILD` whenever the converter changes, or players keep
-  their old converted files (the comment above `RULES_M` in `src/main.rs`).
+  their old converted files (the comment above `RULES_M` in `src/lib.rs`).
+- `esconvert.exe` in the release is one program: the converter (`tools/esconvert` as a static library) and its window
+  (`installer.cpp` with `ES_CONVERTER_APP`), linked by `tools/installer/build.sh`. With arguments it converts, without
+  any it opens the window. The Setup's code stays out of it (`kIsConverterApp` branches off in `on_click`, `wnd_proc`
+  and `wWinMain`): no network, registry or file copying there, virus scanners look at it. `cargo build` makes the
+  converter alone, for work on it.
 - `tools/installer`: the payload is the release folder (`build.yml` / `release.yml` "Assemble release folder"); a new
   file shipped beside the .asi is added there and to the uninstaller's fixed list for builds copied in by hand
   (installed files are removed from `installed.txt`). `runners.ini` (runners, save folders) is read from `main` at

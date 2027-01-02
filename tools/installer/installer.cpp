@@ -94,9 +94,11 @@ const wchar_t* const kRepoUrl = L"https://github.com/iMex6K/ExtendedShops";
 // the Setup (virus scanners count an .exe carried inside an .exe as a dropper).
 const wchar_t* const kUninstallerRel = L"plugins\\ExtendedShops\\Uninstall ExtendedShops.exe";
 bool g_is_uninstaller = false;  // set first thing in wWinMain
-// "ExtendedShops Converter.exe" in the mod's converter folder: only the page that fits the styles (no mod files inside)
+// esconvert.exe in the mod's converter folder, one program for both (2027-01-02): started with arguments it is the
+// converter (tools/esconvert, linked in), without any it opens the page that fits the styles (no mod files inside)
 #ifdef ES_CONVERTER_APP
 constexpr bool kIsConverterApp = true;
+extern "C" int esconvert_run();  // tools/esconvert/src/lib.rs: one run as the command line says, returns the exit code
 #else
 constexpr bool kIsConverterApp = false;
 #endif
@@ -543,6 +545,7 @@ struct RunnerList {
 // `marker` is text the file must hold, so a captive portal page never ends up as list lines.
 std::string fetch_online_list(const wchar_t* path, const char* marker) {
     std::string out;
+    if (kIsConverterApp) return out;  // it never goes online
     HINTERNET s = WinHttpOpen(L"ExtendedShops-Installer", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
                               WINHTTP_NO_PROXY_BYPASS, 0);
     if (!s)
@@ -1893,7 +1896,7 @@ void drop_files_moved_in_this_version(const std::wstring& runner_dir, Report rep
         bool still_shipped = false;
         for (const auto& f : g_payload) still_shipped = still_shipped || lower(f.rel) == lower(rel);
         if (still_shipped) continue;
-        if (DeleteFileW(join(runner_dir, rel).c_str())) report(InstallStep{true, L"Old place of " + rel + L" cleared"});
+        if (DeleteFileW(join(runner_dir, rel).c_str())) report(InstallStep{true, L"Old file removed: " + rel});
     }
 }
 
@@ -2410,6 +2413,7 @@ bool uninstall_from(const Runner& r, const UninstallChoice& choice, const Runner
         std::vector<std::wstring> files = {L"plugins\\ExtendedShops\\logo.png", L"plugins\\ExtendedShops\\symbol.png",
                                            L"plugins\\ExtendedShops\\converter\\convert_models.txt",
                                            L"plugins\\ExtendedShops\\converter\\esconvert.exe",
+                                           L"plugins\\ExtendedShops\\converter\\ExtendedShops Converter.exe",  // up to 1.3.5
                                            L"plugins\\ExtendedShops\\convert_models.txt", L"plugins\\ExtendedShops\\esconvert.exe"};
         for (const auto& f : g_payload) files.push_back(f.rel);
         std::string listed = read_file(join(r.dir, L"plugins\\ExtendedShops\\installed.txt"), 1 << 16);
@@ -3722,7 +3726,7 @@ void draw_bar(Graphics& gc, float W, float H) {
     };
     bool need = false;
     for (int i : g.install_targets) need |= !g.uninstall && needs_vise(g.runners[i]);
-    if (g.page == PAGE_FIT) {
+    if (kIsConverterApp || g.page == PAGE_FIT) {
         draw_fit_bar(gc, rx, y, bh);
         return;
     }
@@ -4186,8 +4190,8 @@ void place_saves_edit() {
 
 // ---------------------------------------------------------------------------------------------------------
 // Fitting styles without the game (1.2.2: on weak PCs the fitting should run before playing, not inside the
-// game where it eats the game's frames). The Setup offers it after the install; "ExtendedShops Converter.exe" in
-// the mod's converter folder (and esconvert.exe started by hand) opens the same page later. One esconvert at a time:
+// game where it eats the game's frames). The Setup offers it after the install; esconvert.exe in the mod's
+// converter folder opens the same page later when it is started by hand. One esconvert at a time:
 // a run of the game holds kEsconvertMutex, and when the game starts during a run here it sets kHandOverEvent, this
 // run ends and the game goes on where it stopped (esconvert's journal and convert_running.txt).
 // ---------------------------------------------------------------------------------------------------------
@@ -4864,7 +4868,7 @@ void paint(HDC hdc, const RECT& rc) {
                 gc.FillRectangle(&dim, 0, 0, W, H);
             }
             g.hots.clear();
-            switch (g.page) {
+            switch (kIsConverterApp ? PAGE_FIT : g.page) {
             case PAGE_WELCOME: draw_welcome(gc, (float)W, (float)H); break;
             case PAGE_FOLDER: draw_folder(gc, (float)W, (float)H); break;
             case PAGE_OVERVIEW: draw_overview(gc, (float)W, (float)H); break;
@@ -4875,9 +4879,11 @@ void paint(HDC hdc, const RECT& rc) {
             }
             draw_sidebar(gc, (float)H);
             draw_bar(gc, (float)W, (float)H);
-            draw_showcase(gc, (float)W, (float)H);
-            if (saves_popup_open()) draw_saves_popup(gc, (float)W, (float)H);
-            if (update_popup_open()) draw_update_popup(gc, (float)W, (float)H);
+            if (!kIsConverterApp) {
+                draw_showcase(gc, (float)W, (float)H);
+                if (saves_popup_open()) draw_saves_popup(gc, (float)W, (float)H);
+                if (update_popup_open()) draw_update_popup(gc, (float)W, (float)H);
+            }
             gc.Flush(FlushIntentionSync);
             if (g.intro && g_ui.make(W, H)) {
                 BitBlt(g_ui.dc, 0, 0, W, H, g_back.dc, 0, 0, SRCCOPY);
@@ -5742,7 +5748,26 @@ void on_update_key(WPARAM key) {
 
 void open_url(const wchar_t* url) { ShellExecuteW(g.hwnd, L"open", url, nullptr, nullptr, SW_SHOWNORMAL); }
 
+void open_issue_page() {
+    open_url((std::wstring(kRepoUrl) + L"/issues/new?template=bug_report.yml&version=" + kVersion).c_str());
+}
+
+// The converter window has one page. Its clicks, messages and drawing branch off before the Setup's, so the compiler
+// leaves the Setup's code (downloads, registry, other processes) out of esconvert.exe, where a virus scanner would
+// only wonder about it.
+void on_converter_click(int id) {
+    if (id == HOT_CANCEL) PostMessageW(g.hwnd, WM_CLOSE, 0, 0);
+    else if (id == HOT_REPO) open_url(kRepoUrl);
+    else if (id == HOT_ISSUE) open_issue_page();
+    else on_fit_click(id);
+    redraw();
+}
+
 void on_click(int id) {
+    if (kIsConverterApp) {
+        on_converter_click(id);
+        return;
+    }
     if (id == HOT_UPDATE_GO || id == HOT_UPDATE_CANCEL || id == HOT_UPDATE_NOTES) {
         on_update_click(id);
         redraw();
@@ -5843,7 +5868,7 @@ void on_click(int id) {
     case HOT_FOLDER_DETAILS: g.folder_details = !g.folder_details; break;
     case HOT_VISE: open_url(kViseUrl); break;
     case HOT_REPO: open_url(kRepoUrl); break;
-    case HOT_ISSUE: open_url((std::wstring(kRepoUrl) + L"/issues/new?template=bug_report.yml&version=" + kVersion).c_str()); break;
+    case HOT_ISSUE: open_issue_page(); break;
     case HOT_OWN_RUNNERS: open_own_runner_list(g.hwnd); break;
     case HOT_BACKUPS: {
         std::wstring dir = backup_root();
@@ -5862,6 +5887,7 @@ void on_click(int id) {
 }
 
 LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (kIsConverterApp && msg >= WM_APP && msg < 0xC000) return 0;  // the Setup's own messages
     switch (msg) {
     case WM_PAINT: {
         PAINTSTRUCT ps;
@@ -5877,7 +5903,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == kFadeTimer) {
             if (!g.show_fade.from && !g.shot_fade.from) KillTimer(hwnd, kFadeTimer);
             redraw();
-        } else if (wp == kUpdateWaitTimer) {
+        } else if (!kIsConverterApp && wp == kUpdateWaitTimer) {
             on_update_wait_over();
             redraw();
         } else if (wp == kIntroTimer) {
@@ -5972,7 +5998,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             skip_intro();
             return 0;
         }
-        if (update_popup_open()) {
+        if (!kIsConverterApp && update_popup_open()) {
             on_update_key(wp);
             redraw();
             return 0;
@@ -6283,7 +6309,7 @@ int run_cli(int argc, wchar_t** argv) {
 // One Setup or uninstaller window at a time: two would write the same files and back up the same saves at once.
 // A second start brings the open window to the front instead. The mutex is held until this process ends; a
 // Setup started by the self-update (--updated-from) waits for the old one to close first.
-// The converter window is a program of its own: it neither waits for a Setup nor stops one (esconvert's own mutex
+// The converter window (esconvert.exe started by hand) neither waits for a Setup nor stops one (esconvert's own mutex
 // keeps two fittings apart), only a second converter window.
 const wchar_t* window_class() { return kIsConverterApp ? L"ExtendedShopsConverter" : L"ExtendedShopsInstaller"; }
 
@@ -6305,13 +6331,20 @@ bool another_setup_is_open(bool after_update) {
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    bool cli = argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
+#ifdef ES_CONVERTER_APP
+    if (argc >= 2 && std::wstring(argv[1]) != L"--folder") {
+        // A program with a window gets no console: typed into one, its lines go there
+        if (!GetStdHandle(STD_OUTPUT_HANDLE)) AttachConsole(ATTACH_PARENT_PROCESS);
+        return esconvert_run();
+    }
+#endif
+    bool cli = !kIsConverterApp && argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
                              std::wstring(argv[1]) == L"--uninstall" || std::wstring(argv[1]) == L"--update-after");
     std::wstring own_name = lower(self_path().substr(self_path().find_last_of(L'\\') + 1));
-    g_is_uninstaller = own_name.find(L"uninstall") != std::wstring::npos;
+    g_is_uninstaller = !kIsConverterApp && own_name.find(L"uninstall") != std::wstring::npos;
     g.intro = !plain_window();
-    remove_old_uninstaller_copies();
-    if (g_is_uninstaller) {
+    if (!kIsConverterApp) remove_old_uninstaller_copies();
+    if (!kIsConverterApp && g_is_uninstaller) {
         for (int i = 1; i < argc; ++i) {
             std::wstring a = argv[i];
             if (a == L"--folder" && i + 1 < argc) g.preselect = argv[++i];

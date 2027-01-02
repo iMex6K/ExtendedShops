@@ -120,7 +120,6 @@ the Runner folders page, add the runner or a folder to search, save, and press *
    bin\plugins\ExtendedShops\symbol.png          optional small symbol over the logo
    bin\plugins\ExtendedShops\converter\esconvert.exe       the converter that fits styles to your body
    bin\plugins\ExtendedShops\converter\convert_models.txt  the list of models it converts
-   bin\plugins\ExtendedShops\converter\ExtendedShops Converter.exe  fits the styles without the game running
    bin\scripts\ExtendedShops_pause_icon.luau     VISE script: the logo on the pause menu row
    bin\scripts\ExtendedShops\pause_icon.png      its picture
    ```
@@ -367,8 +366,8 @@ The menu page **Fit NPC styles** has one switch, **Fit NPC styles**, and one cho
 <summary><b>Fitting every style before you play</b></summary>
 
 On a slower PC, fitting every style takes a long time and lowers the frame rate. You can fit the styles while the game
-is closed: use **Fit NPC styles** on the last page of the setup. To open this page later, start `ExtendedShops
-Converter.exe` or `esconvert.exe` in `plugins\ExtendedShops\converter\`.
+is closed: use **Fit NPC styles** on the last page of the setup. To open this page later, start `esconvert.exe` in
+`plugins\ExtendedShops\converter\` with a double-click.
 
 - The page shows the progress and the time left. You can close it at any time. If you start the game before it has
   finished, fitting continues in the game.
@@ -1239,7 +1238,7 @@ the setup's files. All other files are in subfolders. To open the folder, use **
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
 | folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Help page), `first_start\` (the full logs of the first game start with this version), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | folder `data\` | Your own data: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `play_as.txt` (who you play as with Jason and with Lucia), `play_as_names.txt` (the names the game gives the characters you have seen, for "only characters you have met"), `category_fixes.txt` and `copy_check.txt` (your sorting from the Styles page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, used to restore it, also after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the incompatible mods the install check has already reported), `stats.txt` (the play stats on the menu's Start page). A `.bak` beside a file is its copy from the last start: the mod puts it back when a power cut left the file empty. To start over, delete the file itself; its copy goes with it |
-| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `ExtendedShops Converter.exe` (fits them without the game), `convert_models.txt` (the models it converts), `game_folder.txt` (the game folder, for the converter window), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that did not end normally) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
+| folder `converter\` | The converter that fits styles to your body: `esconvert.exe` (a double-click opens its window, which fits them without the game), `convert_models.txt` (the models it converts), `game_folder.txt` (the game folder, for the converter window), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that did not end normally) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
 | folder `languages\` | Your own translations (`es.po`) and `ExtendedShops.pot`, the file to translate from. Made by **Settings > Translate the mod yourself** |
 | folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop items, `hair_kit_models.txt`, `pictures\` with the style pictures, ...). If you delete the folder, the mod creates it again |
 | folder `reports\` | Files to read or to send in: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the Help page, `exports\ExtendedShops_sorting_<time>.txt` from the Styles page |
@@ -1931,7 +1930,7 @@ sudo apt install g++-mingw-w64-x86-64-posix   # Debian/Ubuntu
 ```
 
 The converter is a Rust program (`tools/esconvert`, `cargo build --release --target x86_64-pc-windows-gnu`), and
-`tools/installer/build.sh` builds the setup program and the uninstaller.
+`tools/installer/build.sh` builds `esconvert.exe` with its window, the setup program and the uninstaller.
 
 GitHub Actions builds every push and pull request and uploads a ready-to-copy `bin` folder (with logo and symbol) as
 an artifact.

@@ -92,7 +92,7 @@ const XXL: [(bool, bool, &str); 4] = [
     (false, true, "w"),
 ];
 
-/// The tags of tops over a breast piercing (main.rs, pressed_tag).
+/// The tags of tops over a breast piercing (lib.rs, pressed_tag).
 const PRESSED: [&str; 12] = [
     "pr1", "pr2", "pr3", "pr4", "pu1", "pu2", "pu3", "pu4", "po1", "po2", "po3", "po4",
 ];

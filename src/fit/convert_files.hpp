@@ -13,7 +13,7 @@
 
 namespace extshops {
 
-// esconvert holds it while it runs (tools/esconvert main.rs): one run at a time
+// esconvert holds it while it runs (tools/esconvert lib.rs): one run at a time
 inline constexpr const wchar_t* kEsconvertMutex = L"Local\\ExtendedShopsEsconvert";
 // esconvert: another esconvert holds that mutex
 inline constexpr int kExitAlreadyRunning = 3;
@@ -28,7 +28,7 @@ inline constexpr const char* kFitHeader = "esconvert fit 20";
 bool named_mutex_exists(const wchar_t* name);
 
 // Whether esconvert fits a listed model to a lead of the body it was made for too, when it is given a face: a piece that
-// sits on the face (the same names as in tools/esconvert main.rs). Lower-case model name.
+// sits on the face (the same names as in tools/esconvert lib.rs). Lower-case model name.
 bool is_face_piece_model(const std::string& name);
 
 // The game folder (holds packs.rpf), with the backslash

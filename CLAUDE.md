@@ -158,7 +158,7 @@ when the work touches one of them.
   the mod writes: its line in the guide, `docs/logging.md` or
   `docs/notes/log-codes.md`.
   README and guide in both languages change together; never edit the wiki.
-- Converter changes raise `CONVERTER_BUILD` (and `RULES_*` / `FIXES`) in `tools/esconvert/src/main.rs`.
+- Converter changes raise `CONVERTER_BUILD` (and `RULES_*` / `FIXES`) in `tools/esconvert/src/lib.rs`.
 - No code or data under GPL/LGPL/AGPL or a licence that forbids reuse; no names of people
   (also not in comments: the date and the reason are enough).
 

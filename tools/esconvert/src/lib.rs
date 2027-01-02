@@ -1835,20 +1835,6 @@ fn piece_of_other_lead(
     })
 }
 
-fn open_converter_window() -> Result<()> {
-    let here = std::env::current_exe()?;
-    let dir = here.parent().context("no folder")?;
-    let window = dir.join("ExtendedShops Converter.exe");
-    ensure!(
-        window.exists(),
-        "ExtendedShops Converter.exe is missing next to esconvert.exe: install ExtendedShops again"
-    );
-    std::process::Command::new(&window)
-        .current_dir(dir)
-        .spawn()?;
-    Ok(())
-}
-
 /// One run at a time (1.2.2): a second esconvert (a second game copy, a run the mod lost track of) ends at once with exit
 /// code 3 instead of writing the same files and journal as the first one.
 fn end_beside_another_run() {
@@ -1934,11 +1920,20 @@ fn open_archives(tops: &[PathBuf], exe: &Exe, tell: &dyn Fn(usize)) -> Vec<Archi
     arcs
 }
 
-fn main() {
+/// One run as the command line says. Returns the exit code.
+pub fn run_from_command_line() -> i32 {
     if let Err(e) = run() {
         eprintln!("esconvert: {e:#}");
-        std::process::exit(1);
+        return 1;
     }
+    0
+}
+
+/// The converter for the program around it (tools/installer/installer.cpp, built as esconvert.exe), which opens its
+/// window itself when it gets no arguments.
+#[no_mangle]
+pub extern "C" fn esconvert_run() -> i32 {
+    run_from_command_line()
 }
 
 fn run() -> Result<()> {
@@ -1948,11 +1943,6 @@ fn run() -> Result<()> {
         println!("{ORIGIN}");
         println!("converter build {CONVERTER_BUILD}");
         return Ok(());
-    }
-    // 1.2.2: started by hand (a double click, no arguments), esconvert opens the converter window next to it,
-    // which fits the styles without the game (tools/installer, the Setup's look)
-    if args.len() == 1 {
-        return open_converter_window();
     }
     if args.get(1).map(String::as_str) == Some("retarget") {
         // developer check: retarget <decoded zdd> <virt> <female zft> <virt> <male zft> <virt> <out> [m2f|f2m|f2f|m2m]

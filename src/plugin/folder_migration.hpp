@@ -22,7 +22,7 @@ namespace extshops {
 struct FolderMigrationReport {
     int moved = 0;                      // files and folders now in their place
     int set_aside = 0;                  // older copies put into <place>\before-1.1.0\ (the place had a newer one)
-    int dropped_program_files = 0;      // old copies of files the Setup ships, already in their new place
+    int dropped_program_files = 0;      // program files of an earlier version that a newer one stands in for
     bool converter_kept_at_top = false; // the converter's group could not move this session
     std::string converter_reason;       // why (empty when it moved or had nothing to move)
     std::vector<std::string> failed;    // "name (error N)": stayed at the top, used there

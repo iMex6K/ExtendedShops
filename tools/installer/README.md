@@ -52,9 +52,9 @@ each with a line about a feature (click for the next one, the mouse on it holds 
    `faces\<head>\`), after the runner's normal set; a finished set gets `set_done.txt`. A face whose lead's own face
    the game has not written yet can't be fitted.
 
-The same page is a program of its own, `ExtendedShops Converter.exe` (built from `installer.cpp` with
-`-DES_CONVERTER_APP`, no mod files inside), in the payload's `plugins\ExtendedShops\converter\` folder, so the
-fitting can be started later without the Setup; `esconvert.exe` started without arguments opens it too.
+`esconvert.exe` in the payload's `plugins\ExtendedShops\converter\` folder opens the same page when it is started without
+arguments, so the fitting can be started later without the Setup. It is one program: the converter (`tools/esconvert`) and
+this window (`installer.cpp` with `-DES_CONVERTER_APP`, no mod files and none of the Setup's code inside).
 
 ## Newer setup
 
