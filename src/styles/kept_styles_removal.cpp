@@ -11,7 +11,7 @@
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "shop/npc_garments.hpp"
-#include "shop/shop_menu_app.hpp"
+#include "shop/open_shop_menu.hpp"
 #include <algorithm>
 #include <iterator>
 #include <unordered_map>
@@ -92,7 +92,7 @@ bool shop_menu_open()
     return shop_menu_open_for_guard() && (shop_tile_focused() || ms_since_last_preview() < kShopQuietMs);
 }
 
-bool shop_menu_on_screen() { return is_shop_menu_app_open() || shop_menu_open(); }
+bool shop_menu_on_screen() { return open_shop_menu_type() != 0 || shop_menu_open(); }
 
 bool is_game_through_vise(const char* caller) { return caller && std::strcmp(caller, "vise_core.dll") == 0; }
 

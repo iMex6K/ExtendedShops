@@ -55,6 +55,7 @@ struct EntityHandle {
 
 // The item of the tile a shop menu's focus is on, read now (0 without one). Script thread.
 uint32_t focused_shop_tile(EntityHandle player);
+uint32_t ped_blackboard_hash(EntityHandle ped, uint32_t key); // what the scripts wrote there, 0: nothing
 
 // An outfit request (MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION): 12 bytes in two cells.
 struct OutfitRequest {

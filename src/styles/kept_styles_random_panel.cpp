@@ -8,7 +8,7 @@
 #include "styles/kept_styles_internal.hpp"
 #include "game/language.hpp"
 #include "shop/rack_colours.hpp"
-#include "shop/shop_menu_app.hpp"
+#include "shop/open_shop_menu.hpp"
 #include "ui/notify.hpp"
 
 #include "dev/dev_triggers.hpp"
@@ -1241,7 +1241,7 @@ void random_pad_tick(const vise::Host& host)
 {
     g_pad_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     pad_thread_start();
-    shop_menu_app_tick(host);
+    open_shop_menu_tick(current_player_ped());
     if (g_random_on.load() && shop_menu_on_screen()) {
         log_random("random look: a shop's menu opened, the look before it comes back");
         kept_styles_random_mode(false);
