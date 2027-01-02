@@ -6669,6 +6669,16 @@ DWORD WINAPI answer_for_slot(DWORD slot, PadState* state)
     return ERROR_SUCCESS;
 }
 
+// On an NPC tattoo the camera's buttons are hidden from the game. With a keyboard only, VISE's vise-mnk took that for an
+// open menu and read no key any more (2027-01-02).
+void buttons_are_hidden_only_from_a_real_pad()
+{
+    constexpr uint16_t kCameraAndTie = 0x0043, kWholePad = 0xF7FF;
+    CHECK(extshops::buttons_to_hide(kCameraAndTie, true, false) == kCameraAndTie);
+    CHECK(extshops::buttons_to_hide(kCameraAndTie, false, false) == 0);
+    CHECK(extshops::buttons_to_hide(kWholePad, false, true) == kWholePad); // the random look's panel
+}
+
 // Issue 1019: the menu heard only the pad in the first slot
 void a_controller_counts_in_every_slot()
 {
@@ -7379,6 +7389,7 @@ int main()
     thigh_boots_go_over_tight_and_under_wide_trousers();
     the_menu_window_belongs_to_the_game_on_wine();
     a_controller_counts_in_every_slot();
+    buttons_are_hidden_only_from_a_real_pad();
     a_skipped_version_is_not_asked_about_again();
     clothes_are_fitted_to_the_body_a_lead_has();
     a_moved_body_control_is_told_from_the_leads_own();

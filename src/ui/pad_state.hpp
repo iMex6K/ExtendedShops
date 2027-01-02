@@ -47,7 +47,16 @@ private:
 
 // The pads through VISE's proxy: what is really pressed, also while a mod hides buttons from the game. Without the
 // proxy's own function what Windows says. read_pads: false when there is none (or no XInput in the process).
+// A pad a plugin plays (VISE's vise-mnk for the keyboard) is not among them.
 bool can_read_pads();
 bool read_pads(PadState& out);
+
+// The buttons the mod hides from the game: a real controller's. Without one they are keys that vise-mnk hands to the game
+// as a pad, and it stops reading the keyboard as long as any button is hidden: nobody got off an NPC tattoo any more
+// (2027-01-02). `panel_shown`: the random look's panel, whose keys must not reach the game in any case.
+constexpr uint16_t buttons_to_hide(uint16_t wanted, bool has_pad, bool panel_shown)
+{
+    return has_pad || panel_shown ? wanted : uint16_t{0};
+}
 
 } // namespace extshops

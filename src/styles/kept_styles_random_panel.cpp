@@ -237,7 +237,8 @@ void pad_thread_main()
         const bool colour_down = input_device_colour_key_down();
         const RandomLookOptions o = g_random;
         PadState st{};
-        const WORD now = o.pad_hold && read_pads(st) ? st.buttons : WORD(0);
+        const bool has_pad = read_pads(st);
+        const WORD now = o.pad_hold ? st.buttons : WORD(0);
         const WORD pressed = static_cast<WORD>(now & ~last);
         last = now;
         if (const uint64_t ticked = g_pad_tick_ms.load(std::memory_order_relaxed);
@@ -388,7 +389,9 @@ void pad_thread_main()
             want &= static_cast<uint16_t>(~kSticks);
             still_held &= static_cast<uint16_t>(~kSticks);
         }
-        set_my_mask(static_cast<uint16_t>(want | still_held));
+        const bool panel_shown = g_random_on.load(std::memory_order_relaxed) && g_random.panel &&
+                                 !g_panel_hidden.load(std::memory_order_relaxed);
+        set_my_mask(buttons_to_hide(static_cast<uint16_t>(want | still_held), has_pad, panel_shown));
         if (o.pad_hold == 0x0020 && (now & 0x0020)) // View is the button to hold for the mod's combos
             g_own_key_at = GetTickCount64();
         keyboard_keys(now);

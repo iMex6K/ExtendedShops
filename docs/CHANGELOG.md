@@ -85,6 +85,10 @@ Restart needed: yes
   - <details><summary>Fixed the skin of the body not matching the face with "Body shape and height" off</summary>
     <sub><i>Only the head changed. Characters with a very large body still bring only their face then.</i></sub>
     </details>
+- **Barber and Tattoo Studio**
+  - <details><summary>Fixed the keyboard doing nothing on NPC tattoos and on NPC hairstyles with variants</summary>
+    <sub><i>Only with VISE's keyboard plugin (vise-mnk) and no controller, for example on CNF 2.0.</i></sub>
+    </details>
 - **Mod Menu**
   - Fixed some messages still showing with Messages set to "Off" or "Problems only" ("Version ... loaded", fitting
     progress, Play as)
