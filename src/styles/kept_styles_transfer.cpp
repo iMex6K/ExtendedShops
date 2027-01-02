@@ -360,11 +360,18 @@ void apply_step()
 // Hair and beards come into the inventory only once they are worn, so what is missing is told after the dressing.
 void dress_step()
 {
-    constexpr uint64_t kAtLeastMs = 2000, kAtMostMs = 60000;
+    constexpr uint64_t kAtLeastMs = 2000, kAtMostMs = 60000, kStoreWaitMs = 20000;
     const uint64_t waited = GetTickCount64() - g_job.since;
     if (waited < kAtLeastMs || (waited < kAtMostMs && (g_after_load || g_state != Dress::Idle || g_dressing.load() ||
                                                        !booking_done() || !saved_outfits_settled())))
         return;
+    // Right after the file's data came in, the other lead's styles were not in the kit store yet: Jason's stored
+    // appearance stayed without hair, and the switch to him showed him bald for 8 s (2027-01-02)
+    if (const uint32_t other = g_not_dressed_yet.load(std::memory_order_relaxed)) {
+        if (waited < kStoreWaitMs && !kept_appearance_in_store(other))
+            return;
+        give_kept_look_back_to_stored_appearance(other, character_of_model(other));
+    }
     size_t added = 0;
     std::vector<uint32_t> missing;
     for (const Round& round : g_job.rounds) {

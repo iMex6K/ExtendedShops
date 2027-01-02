@@ -687,6 +687,22 @@ void give_worn_look_back_to_stored_outfits()
         put_bought_clothes_into_stored_outfit(ped, model, who, stored);
 }
 
+// The hair, make-up ... the mod keeps on this lead in this save. Breast piercings go on by a look of their own
+// (fit/body_piercings.cpp)
+std::vector<uint32_t> kept_appearance_of(uint32_t model)
+{
+    std::vector<uint32_t> kept = kept_styles_of_model(model);
+    filter_by_save(model, kept, false);
+    std::erase_if(kept, [](uint32_t kit) { return is_npc_garment(kit) || copies_is_breast_piercing(kit); });
+    return kept;
+}
+
+bool kept_appearance_in_store(uint32_t model)
+{
+    const std::vector<uint32_t> kept = kept_appearance_of(model);
+    return std::all_of(kept.begin(), kept.end(), [](uint32_t kit) { return kit_in_store_now(kit); });
+}
+
 // The game dresses the lead it switches to from the stored appearance as well: at the first switch after a load Jason
 // stood bald and without his beard for 3.5 s, until the mod's own dressing (2026-12-29 16:06:09, "hair none"). Nobody
 // can be looked at yet, so what the mod keeps on this lead in this save counts as worn.
@@ -695,12 +711,8 @@ void give_kept_look_back_to_stored_appearance(uint32_t model, uint32_t character
     if (!g_options.mod_on || !g_options.redress_after_load || !play_as_name(model).empty() ||
         !inventory_calls_ready() || !inventory_of_model(model))
         return; // a character the lead plays as brings its own hair and face
-    std::vector<uint32_t> kept = kept_styles_of_model(model);
-    filter_by_save(model, kept, false);
-    // Breast piercings go on by a look of their own (fit/body_piercings.cpp)
-    std::erase_if(kept, [](uint32_t kit) {
-        return is_npc_garment(kit) || copies_is_breast_piercing(kit) || !kit_in_store_now(kit);
-    });
+    std::vector<uint32_t> kept = kept_appearance_of(model);
+    std::erase_if(kept, [](uint32_t kit) { return !kit_in_store_now(kit); });
     std::vector<uint64_t> worn;
     for (const uint32_t kit : kept)
         worn.push_back(uint64_t{kKitRefTag} << 32 | kit);
