@@ -154,14 +154,22 @@ std::vector<uint32_t> worn_style_kits(EntityHandle ped, uint32_t groups)
     return out;
 }
 
+HeldItems held_items_of(uint32_t inventory)
+{
+    if (!inventory || inventory != inventory_of_model(g_player_model.load(std::memory_order_relaxed)))
+        return {};
+    return HeldItems(inventory_items_of(current_player_ped()));
+}
+
 // Items of `groups` the inventory marks worn (the game's own and NPC styles).
 std::vector<uint32_t> inventory_worn_styles(uint32_t inventory, uint32_t groups)
 {
     std::vector<uint32_t> out;
     if (!inventory || !inventory_calls_ready())
         return out;
+    const HeldItems held = held_items_of(inventory);
     const auto look = [&](uint32_t k) {
-        if (inventory_item_count(inventory, k) > 0 && inventory_item_worn(inventory, k))
+        if (held.may_hold(k) && inventory_item_count(inventory, k) > 0 && inventory_item_worn(inventory, k))
             out.push_back(k);
     };
     for (const AppearanceItem& a : kAppearanceItems)
@@ -290,11 +298,13 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
         b.free = list_of(g_free, model);
         b.off = list_of(g_off, model);
     }
-    if (inventory && inventory_calls_ready())
+    if (inventory && inventory_calls_ready()) {
+        const HeldItems held = held_items_of(inventory);
         for (const AppearanceItem& a : kAppearanceItems)
-            if ((kRandomGroups & group_bit(a.group)) && inventory_item_count(inventory, a.hash) > 0 &&
-                inventory_item_worn(inventory, a.hash))
+            if ((kRandomGroups & group_bit(a.group)) && held.may_hold(a.hash) &&
+                inventory_item_count(inventory, a.hash) > 0 && inventory_item_worn(inventory, a.hash))
                 b.own_worn.push_back(a.hash);
+    }
     // Every style kit the ped wears (game and NPC) and every NPC style item the inventory wears.
     for (uint32_t k : worn_style_kits(ped, kRandomGroups))
         if (!g_rolled.count(k))
@@ -533,8 +543,9 @@ bool restore_look(EntityHandle ped, uint32_t model)
     // The game's own styles: off what the roll put on, on again what was worn.
     size_t own_off = 0, own_on = 0;
     if (b.own_known && inventory && inventory_calls_ready()) {
+        const HeldItems held = held_items_of(inventory);
         for (const AppearanceItem& a : kAppearanceItems)
-            if ((kRandomGroups & group_bit(a.group)) && !in(b.own_worn, a.hash) &&
+            if ((kRandomGroups & group_bit(a.group)) && held.may_hold(a.hash) && !in(b.own_worn, a.hash) &&
                 inventory_item_count(inventory, a.hash) > 0 && inventory_item_worn(inventory, a.hash) &&
                 take_off_inventory_item(inventory, a.hash) == TakeOff::Asked)
                 ++own_off;

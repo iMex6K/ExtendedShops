@@ -864,6 +864,9 @@ constexpr uint32_t kStripGroups = group_bit(StyleGroup::Makeup) | group_bit(Styl
 bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group);
 bool style_of_kit_cached(uint32_t kit, uint32_t& item, StyleGroup& group);
 std::vector<uint32_t> worn_style_kits(EntityHandle ped, uint32_t groups);
+// Before the game is asked about every style the mod knows: which of them the inventory holds at all. Known for the
+// played lead's inventory, for any other every style is worth the question.
+HeldItems held_items_of(uint32_t inventory);
 std::vector<uint32_t> inventory_worn_styles(uint32_t inventory, uint32_t groups);
 extern SafeMutex g_backup_mutex;
 extern std::optional<LookBackup> g_backup;

@@ -114,6 +114,7 @@
 #include "game/body_control_stub.hpp"
 #include "game/hook_code.hpp"
 #include "fit/converter_run.hpp"
+#include "game/inventory_items.hpp"
 #include "game/kept_body_controls.hpp"
 #include "game/hook_target.hpp"
 #include "fit/left_out_name.hpp"
@@ -2867,6 +2868,38 @@ bool ends_within(ConverterRun& run, DWORD& code, int ms)
         Sleep(20);
     }
     return run.ended(&code);
+}
+
+void an_inventory_is_read_in_one_pass()
+{
+    // the game's objects with the fields the mod reads
+    alignas(8) uint8_t definitions[3][0x40] = {}, items[3][0x50] = {}, list[0x20] = {}, inventory[0x90] = {};
+    const auto put = [](uint8_t* at, auto value) { std::memcpy(at, &value, sizeof value); };
+    const uint32_t keys[] = {0x11111111, 0x22222222, 0x33333333};
+    const uint8_t* places[3] = {items[0], items[1], nullptr}; // an empty place is passed over
+    for (size_t i = 0; i < 3; ++i) {
+        put(definitions[i] + 0x08, keys[i]);
+        put(definitions[i] + 0x28, keys[i] + 1);
+        put(items[i] + 0x38, reinterpret_cast<uintptr_t>(definitions[i]));
+        put(items[i] + 0x40, uint32_t(i + 7));
+    }
+    items[1][0x44] = 3;
+    put(list + 0x08, reinterpret_cast<uintptr_t>(places));
+    put(list + 0x10, uint16_t(3));
+    put(inventory + 0x78, reinterpret_cast<uintptr_t>(list)); // the second of its lists
+
+    const std::vector<InventoryItem> found = read_inventory_items(reinterpret_cast<uintptr_t>(inventory), 1);
+    CHECK(found.size() == 2);
+    if (found.size() == 2) {
+        CHECK(found[0].key == keys[0] && found[0].kit == keys[0] + 1 && found[0].slot == 7 && !found[0].worn);
+        CHECK(found[1].key == keys[1] && found[1].worn);
+    }
+    const HeldItems held(found);
+    CHECK(held.may_hold(keys[0]) && held.may_hold(keys[1]) && !held.may_hold(keys[2]));
+    // no list: every item is worth the question
+    CHECK(read_inventory_items(reinterpret_cast<uintptr_t>(inventory), 0).empty());
+    CHECK(read_inventory_items(0, 0).empty());
+    CHECK(HeldItems().may_hold(keys[2]) && HeldItems(std::vector<InventoryItem>{}).may_hold(keys[2]));
 }
 
 void a_converter_run_is_started_beside_the_game()
@@ -7254,6 +7287,7 @@ void a_run_in_the_background_gets_one_card()
 int main()
 {
     a_hook_on_one_long_instruction_stops_no_thread();
+    an_inventory_is_read_in_one_pass();
     a_converter_run_is_started_beside_the_game();
     a_worn_style_stays_on_until_it_is_put_on_anew();
     only_collars_cover_the_lower_neck();

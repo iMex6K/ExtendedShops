@@ -11,6 +11,7 @@
 // after checking that the code at the address really is that native's handler.
 #pragma once
 
+#include "game/inventory_items.hpp"
 #include <array>
 #include <vector>
 #include <vise.h>
@@ -110,6 +111,8 @@ void release_outfit_collection(uint32_t coll); // MISC::_RELEASE_OUTFIT_COLLECTI
 // taking one out for good. `inventory` is the id the game's scripts pass to the INVENTORY natives.
 bool inventory_calls_ready();
 uint32_t inventory_item_count(uint32_t inventory, uint32_t item);
+// Everything this ped's inventory holds, in one pass (game/inventory_items.hpp). Script thread.
+std::vector<InventoryItem> inventory_items_of(EntityHandle ped);
 enum class TakeOff { CallsMissing, NotFound, NotWorn, Asked };
 // Asks the game to unequip the inventory's item with this key (a style the player wears). `game_answer`: the
 // number of the game's request, which it works off later.
