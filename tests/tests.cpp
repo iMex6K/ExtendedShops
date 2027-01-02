@@ -6542,11 +6542,16 @@ void the_look_we_serve_carries_only_this_leads_kits()
     using Look = std::vector<uint64_t>;
     const auto kit_of = [](uint64_t e) { return static_cast<uint32_t>(e); };
     constexpr uint32_t kLuciaHead = 0x144E6EE3, kLuciaEyes = 0x9B098D4E, kLuciaTorso = 0x492EEE75,
-                       kLuciaLegs = 0x07D27AF3, kJasonHead = 0x1FFA54DC, kJasonEyes = 0x90355D25;
-    const Look contaminated{kJasonHead, kJasonEyes, kLuciaHead, kLuciaEyes, kLuciaTorso, kLuciaLegs, 0x12345678};
+                       kLuciaLegs = 0x07D27AF3, kJasonHead = 0x1FFA54DC, kJasonEyes = 0x90355D25,
+                       kJasonTorso = 0xB9BAB173, kJasonLegs = 0x25789079;
+    const Look contaminated{kJasonHead, kJasonEyes,  kJasonTorso, kJasonLegs, kLuciaHead,
+                            kLuciaEyes, kLuciaTorso, kLuciaLegs,  0x12345678};
+    // Jason's look: Lucia's four base kits leave it, his own four stay (2027-01-02 probe: her four were served on him).
     CHECK(entries_of_the_other_lead(contaminated, kJasonModel, kit_of) ==
           (Look{kLuciaHead, kLuciaEyes, kLuciaTorso, kLuciaLegs}));
-    CHECK(entries_of_the_other_lead(contaminated, kLuciaModel, kit_of) == (Look{kJasonHead, kJasonEyes}));
+    // Lucia's look: Jason's four base kits leave it, her own four stay.
+    CHECK(entries_of_the_other_lead(contaminated, kLuciaModel, kit_of) ==
+          (Look{kJasonHead, kJasonEyes, kJasonTorso, kJasonLegs}));
     CHECK(entries_of_the_other_lead(contaminated, 0, kit_of).empty()); // not a lead: nothing is told from it
 }
 

@@ -72,6 +72,9 @@ const uint64_t kSceneStripMs = 240000;
 // This scene's strip has begun: the game names no outfit for it, so the strip is keyed to the scene and not
 // to an outfit hash. Reset when the record's clothes are back on the ped (the scene is over).
 bool g_scene_strip_began = false;
+// The record's garments were on the ped last round, per lead: the undressing beat (note_scene_undressing) keys on
+// it. A load resets it (scene_machinery_disarm): the restored ped never wore them, so there is no beat to catch.
+bool g_scene_record_on[2] = {false, false};
 
 LeadLook& look_of(uint32_t model) { return g_looks[is_lucia_model(model) ? 1 : 0]; }
 
@@ -174,11 +177,13 @@ void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool last_look)
     const bool newest_awaited = newest && !has(on, newest) && !kit_in_store_now(newest);
     const auto in_store = [&](uint32_t kit) { return !has(l.late, kit) && kit_in_store_now(kit); };
     // The shower and the bed take garments off without an outfit change: the recorded look waits for the scene to
-    // be over instead of coming back over it at once (2027-01-01).
+    // be over instead of coming back over it at once (2027-01-01). The hold arms on the anim scene signal alone:
+    // a save load restores the ped in the scene's stripped state with no scene playing (2027-01-02), and there the
+    // recorded look goes back on instead of being held.
     Garments missing;
     std::copy_if(before.begin(), before.end(), std::back_inserter(missing),
                  [&](uint32_t kit) { return !has(on, kit); });
-    if (!missing.empty() && !l.shop) {
+    if (!missing.empty() && !l.shop && g_early_scene_ms) {
         if (g_scene_strip_ms == 0) {
             g_scene_strip_ms = GetTickCount64();
             log("worn garments:%s are off in the game's own scene, holding the look", keys_text(missing).c_str());
@@ -421,8 +426,7 @@ bool wears_outfit_of_the_game(uint32_t model)
 // were never on, so there is no beat to catch, and a ped not readable gives no beat and keeps the last state.
 bool note_scene_undressing(EntityHandle ped, uint32_t model)
 {
-    static bool record_on[2] = {false, false};
-    bool& was_on = record_on[is_lucia_model(model) ? 1 : 0];
+    bool& was_on = g_scene_record_on[is_lucia_model(model) ? 1 : 0];
     std::vector<uint32_t> on, parts;
     if (!ped.valid() || !ped_worn_kits(ped, on, parts))
         return false;
@@ -496,6 +500,12 @@ bool scene_strip_on(uint32_t model)
             g_scene_strip_began = false; // the record's clothes are back on: the next scene strips again
         return false;
     }
+    // The record's clothes being off is no scene by itself: a save load restores the ped in the scene's stripped
+    // state (2027-01-02: the strip was armed from the first poll of a session, with no anim scene playing, and the
+    // hybrid came back every few seconds). The machinery arms on the anim scene signal alone (g_early_scene_ms),
+    // which a load and the end of a scene reset (scene_machinery_disarm).
+    if (!g_early_scene_ms)
+        return false;
     if (g_scene_strip_ms == 0) {
         g_scene_strip_ms = GetTickCount64();
         log("%s is missing what the record wears and nothing took it off: a scene is on, the look waits",
@@ -717,7 +727,9 @@ void worn_look_load_begins()
     }
     g_scripts_dressed_ms = 0;
     g_wheel_used_ms = 0;
-    g_scene_strip_ms = 0;
+    // A load is no scene: the game may restore the scene's state from the save, so the machinery is disarmed here
+    // and arms again only on the anim scene signal (2027-01-02).
+    scene_machinery_disarm();
     forget_garments_check();
     g_last_event = "a load";
 }
@@ -971,6 +983,26 @@ uint64_t g_early_since = 0;
 // targets, so the look removes them instead of holding them (2027-01-02 probe: the re-dress served the lead's own
 // garments back on over the strip). Script thread.
 std::vector<uint32_t> g_early_back;
+
+// The scene machinery is disarmed: the strip hold, its follow-up and the early clock are reset. A save load and the
+// end of an anim scene call it, so the game restoring a scene's state from a save (2027-01-02: the strip was armed
+// from the first poll of a session, with no scene playing, and the hybrid came back every few seconds) or a scene
+// that ended cannot keep the machinery running. The one-re-dress timing, the give-up ordering and the 20 s hold are
+// the real scene's own, untouched here.
+void scene_machinery_disarm()
+{
+    g_scene_strip_ms = 0;
+    g_scene_strip_began = false;
+    g_scene_follow_up = {};
+    g_early_scene_ms = 0;
+    g_early_done = false;
+    g_early_pending = false;
+    g_early_since = 0;
+    g_early_back.clear();
+    drop_look_over_ped(g_early_over);
+    g_scene_record_on[0] = false;
+    g_scene_record_on[1] = false;
+}
 
 // The scene strip holds: its flag is set, or the scene's own clock is within the hold's window (the game's re-dress
 // can put garments back on a beat before the flag reads again). A dressing begun meanwhile must not put garments

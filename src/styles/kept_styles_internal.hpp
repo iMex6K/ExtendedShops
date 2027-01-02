@@ -330,8 +330,11 @@ bool scene_strip_on(uint32_t model);
 // The scene strip holds: its flag is set, or the scene's own clock is within the hold's window. A dressing begun
 // meanwhile must not put garments back on (2027-01-02: the inventory's game styles re-dressed the lead mid-shower).
 bool scene_strip_held();
-extern uint64_t g_early_scene_ms;       // when the shower's anim scene started, 0: not now
-extern bool g_early_done;               // the early undress of this scene has started
+extern uint64_t g_early_scene_ms; // when the shower's anim scene started, 0: not now
+extern bool g_early_done;         // the early undress of this scene has started
+// The scene machinery is disarmed (kept_styles_worn_look.cpp): on a save load and when an anim scene ends, so a
+// scene state restored from a save cannot keep the strip, its follow-up and the early clock running.
+void scene_machinery_disarm();
 void worn_look_swapped(uint32_t model); // another mod made the lead another character while the game ran
 void worn_look_load_begins();           // every look round of a loading screen
 // The dressing after a load: `garments` (what the inventory marks worn) becomes what the lead wore in that save.
