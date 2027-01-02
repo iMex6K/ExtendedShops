@@ -191,6 +191,8 @@ void add_language_rows(extshops::GuiPage& page);
 extshops::GuiRow translate_row();
 void choose_language(const std::string& code); // "auto", "en", "de" ...
 void step_language(int dir);
+// The shop names in the language in use now; false: the game holds some already, they stay for this session
+bool make_shop_names_again(); // script thread
 void write_translation_files();
 
 void configure_tile_numbers(const extshops::RuleSettings& s);

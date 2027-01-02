@@ -19,12 +19,29 @@ namespace {
 // The texts in use, shared by every thread that asks: a change puts a new table in place, a reader keeps the one it
 // holds until it is done with it.
 SafeMutex g_mutex;
-std::shared_ptr<const Translations> g_texts;
+struct TextsInUse {
+    std::shared_ptr<const Translations> own, in_game; // the mod's windows, what the game draws
+};
+TextsInUse g_texts;
 
-std::shared_ptr<const Translations> texts_in_use()
+TextsInUse texts_in_use()
 {
     std::lock_guard<SafeMutex> lock(g_mutex);
     return g_texts;
+}
+
+std::string text_in(const std::shared_ptr<const Translations>& texts, std::string_view english)
+{
+    std::string key(english);
+    if (texts)
+        if (const auto it = texts->find(key); it != texts->end())
+            return it->second;
+    return key;
+}
+
+bool holds_text(const std::shared_ptr<const Translations>& texts, std::string_view english)
+{
+    return texts && texts->contains(std::string(english));
 }
 
 // The text between the first and the last quote of a .po line, its escapes resolved
@@ -120,25 +137,23 @@ std::string fill_in(std::string text, std::initializer_list<TextValue> values)
     return out;
 }
 
-std::string tr(std::string_view english)
-{
-    std::string key(english);
-    if (const auto texts = texts_in_use())
-        if (const auto it = texts->find(key); it != texts->end())
-            return it->second;
-    return key;
-}
+std::string tr(std::string_view english) { return text_in(texts_in_use().own, english); }
 
 std::string tr(std::string_view english, std::initializer_list<TextValue> values)
 {
     return fill_in(tr(english), values);
 }
 
-bool has_translation(std::string_view english)
+bool has_translation(std::string_view english) { return holds_text(texts_in_use().own, english); }
+
+std::string tr_in_game(std::string_view english) { return text_in(texts_in_use().in_game, english); }
+
+std::string tr_in_game(std::string_view english, std::initializer_list<TextValue> values)
 {
-    const auto texts = texts_in_use();
-    return texts && texts->contains(std::string(english));
+    return fill_in(tr_in_game(english), values);
 }
+
+bool has_translation_in_game(std::string_view english) { return holds_text(texts_in_use().in_game, english); }
 
 std::wstring tr_wide(std::string_view english) { return wide(tr(english)); }
 
@@ -211,9 +226,37 @@ std::string language_with_hash(uint32_t hash)
     return {};
 }
 
+bool game_draws_own_language()
+{
+    const TextsInUse texts = texts_in_use();
+    return texts.own == texts.in_game;
+}
+
+bool beyond_latin(const Translations& texts)
+{
+    // A few such letters are no sign: symbols and keys' names stand in every language
+    constexpr size_t kFewLetters = 50;
+    size_t letters = 0;
+    for (const auto& [english, translated] : texts) {
+        for (const wchar_t c : wide(translated))
+            letters += (c >= 0x0370 && c < 0x1E00) || (c >= 0x2E80 && c < 0xE000) || c >= 0xF900;
+        if (letters >= kFewLetters)
+            return true;
+    }
+    return false;
+}
+
 void use_translations(Translations texts)
 {
-    auto fresh = std::make_shared<const Translations>(std::move(texts));
+    const auto fresh = std::make_shared<const Translations>(std::move(texts));
+    std::lock_guard<SafeMutex> lock(g_mutex);
+    g_texts = {fresh, fresh};
+}
+
+void use_translations(Translations texts, Translations in_game)
+{
+    TextsInUse fresh{std::make_shared<const Translations>(std::move(texts)),
+                     std::make_shared<const Translations>(std::move(in_game))};
     std::lock_guard<SafeMutex> lock(g_mutex);
     g_texts = std::move(fresh);
 }

@@ -5297,6 +5297,27 @@ void the_games_language_is_known_by_its_hash()
     CHECK(extshops::language_with_hash(0x12345678u).empty());
 }
 
+void the_game_gets_texts_its_font_can_show()
+{
+    using extshops::tr;
+    using extshops::tr_in_game;
+    const std::wstring ini = temp_folder() + L"language_in_game.ini";
+    DeleteFileW(ini.c_str());
+    extshops::use_translations({{"Short", "\xE7\x9F\xAD"}, {"Variant", "\xE5\x8F\x98"}}, {{"Short", "Kurz"}});
+    CHECK(tr("Short") == "\xE7\x9F\xAD");
+    CHECK(tr_in_game("Short") == "Kurz");
+    CHECK(!extshops::game_draws_own_language());
+    CHECK(has_translation("Variant") && !extshops::has_translation_in_game("Variant"));
+    CHECK(extshops::load_text_in_game(ini, L"hair_variant", "Variant") == "Variant");
+    extshops::use_translations({{"Short", "Kurz"}});
+    CHECK(tr_in_game("Short") == "Kurz"); // one language for both
+    CHECK(extshops::game_draws_own_language());
+    extshops::use_translations({});
+    DeleteFileW(ini.c_str());
+    for (const extshops::BuiltInLanguage& l : extshops::built_in_languages())
+        CHECK(extshops::beyond_latin(extshops::read_po(l.po).texts) == (std::string(l.code) == "zh_Hans"));
+}
+
 void a_text_the_player_changed_in_the_ini_stays()
 {
     const std::wstring ini = temp_folder() + L"language_texts.ini";
@@ -7155,6 +7176,7 @@ int main()
     an_unchanged_item_list_is_passed_over();
     texts_come_in_the_language_in_use();
     the_games_language_is_known_by_its_hash();
+    the_game_gets_texts_its_font_can_show();
     a_text_the_player_changed_in_the_ini_stays();
     an_item_name_is_translated_as_a_whole_or_not_at_all();
     german_item_names_are_all_there_and_unique();

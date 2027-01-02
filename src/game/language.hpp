@@ -33,6 +33,14 @@ std::string tr(std::string_view english);
 std::string tr(std::string_view english, std::initializer_list<TextValue> values);
 bool has_translation(std::string_view english); // the language in use has the text, also when it reads the same
 std::wstring tr_wide(std::string_view english); // for the drawing code
+// The same for a text the game itself draws (shop tabs, tiles and their lines): its font holds only the letters of the
+// language it is set to (2027-01-02: Chinese texts in an English game were boxes), so the text comes in a language that
+// font has.
+std::string tr_in_game(std::string_view english);
+std::string tr_in_game(std::string_view english, std::initializer_list<TextValue> values);
+bool has_translation_in_game(std::string_view english);
+// False while the game has no letters for the language of the mod's windows: messages stay out of its notifications
+bool game_draws_own_language();
 // Marks a text of a constant table for the translators; tr() is called where it is shown
 constexpr const char* tr_later(const char* english) { return english; }
 
@@ -55,7 +63,11 @@ LanguageFile read_po(std::string_view po);
 uint32_t hash_of_language(std::string_view code);
 std::string language_with_hash(uint32_t hash);
 
-// The language in use from now on; empty = English
+// Whether texts are written in letters beyond the Latin ones, which not every language of the game has in its font
+bool beyond_latin(const Translations& texts);
+
+// The language in use from now on; empty = English. The second one: for the texts the game draws, where it is another.
 void use_translations(Translations texts);
+void use_translations(Translations texts, Translations in_game);
 
 } // namespace extshops

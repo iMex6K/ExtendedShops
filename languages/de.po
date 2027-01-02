@@ -927,14 +927,6 @@ msgid "Remove Mod Hairstyles"
 msgstr "Mod-Frisuren entfernen"
 
 #: src/plugin/plugin_main.cpp
-msgid "OK"
-msgstr "OK"
-
-#: src/plugin/plugin_main.cpp
-msgid "The mod's styles were taken off this character."
-msgstr "Die Styles der Mod wurden von dieser Figur entfernt."
-
-#: src/plugin/plugin_main.cpp
 msgid "Remove Mod Styles"
 msgstr "Mod-Styles entfernen"
 
@@ -974,14 +966,6 @@ msgstr "Alle Tattoos entfernen"
 msgid "Remove All Piercings"
 msgstr "Alle Piercings entfernen"
 
-#: src/plugin/plugin_main.cpp src/plugin/plugin_menu.cpp
-msgid "Version {version} loaded"
-msgstr "Version {version} geladen"
-
-#: src/plugin/plugin_main.cpp
-msgid "All {count} NPC styles are ready"
-msgstr "Alle {count} NPC-Styles sind bereit"
-
 #: src/plugin/plugin_main.cpp
 msgid "NPCs"
 msgstr "NPCs"
@@ -997,6 +981,22 @@ msgstr "Varianten"
 #: src/plugin/plugin_main.cpp
 msgid "Standard"
 msgstr "Standard"
+
+#: src/plugin/plugin_main.cpp
+msgid "OK"
+msgstr "OK"
+
+#: src/plugin/plugin_main.cpp
+msgid "The mod's styles were taken off this character."
+msgstr "Die Styles der Mod wurden von dieser Figur entfernt."
+
+#: src/plugin/plugin_main.cpp src/plugin/plugin_menu.cpp
+msgid "Version {version} loaded"
+msgstr "Version {version} geladen"
+
+#: src/plugin/plugin_main.cpp
+msgid "All {count} NPC styles are ready"
+msgstr "Alle {count} NPC-Styles sind bereit"
 
 #: src/plugin/plugin_main.cpp
 msgid "Converted styles are off: this game version is not the one ExtendedShops knows. Styles made for the other body sit at that body's height."

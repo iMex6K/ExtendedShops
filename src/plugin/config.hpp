@@ -25,6 +25,8 @@ std::string describe_switches(const RuleSettings& s);
 // hairstyles have entries right after loading a save, before a barber was opened.
 // [Texts] in the ini: mod_name (shown as an NPC style's badge and source).
 std::string load_text(const std::wstring& ini_path, const wchar_t* key, const char* fallback);
+// The same for a text the game draws (tr_in_game)
+std::string load_text_in_game(const std::wstring& ini_path, const wchar_t* key, const char* fallback);
 uint32_t load_hair_template(const std::wstring& ini_path);
 void save_hair_template(const std::wstring& ini_path, uint32_t item);
 

@@ -1109,7 +1109,8 @@ example to give the mod another name. A text you change here is used in every la
 
 **Language:** the menu's page **Settings > Language** (`language` in the ini) sets the language of the mod's menu,
 messages, panels and shop tabs: Automatic (the default: the game's language), English, German, French or Simplified Chinese. The names in the
-shops change at the next game start; the logs and the Setup stay English.
+shops change at the next game start; the logs and the Setup stay English. The game can only show Chinese shop names
+when the game itself is set to Chinese. In any other case the shop names use the game's language.
 
 **Adding a language:** **Settings > Translate the mod yourself** creates a file with all texts and opens its folder.
 Changes to the file appear in the game immediately. For instructions, see [Translate the mod](#translate).

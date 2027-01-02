@@ -32,6 +32,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <unordered_map>
 #include <utility>
@@ -58,8 +59,8 @@ constexpr uint32_t mix(uint32_t key)
 
 std::string body_piercing_name(const BodyPiercing& piercing)
 {
-    const std::string kind =
-        piercing.place == BodyPiercingPlace::Navel ? tr("Belly Button Piercing") : tr("Nipple Piercings");
+    const std::string kind = piercing.place == BodyPiercingPlace::Navel ? tr_in_game("Belly Button Piercing")
+                                                                        : tr_in_game("Nipple Piercings");
     return kind + " " + std::to_string(piercing.number);
 }
 
@@ -112,16 +113,29 @@ struct OwnText {
     std::string words;
     TextEntry entry;
 };
-std::vector<OwnText> g_texts; // sorted by label; built once, never resized afterwards (the game holds pointers)
 std::atomic<const void*> g_vtable{nullptr};
 struct VariantName {
     uint32_t label;
     uint32_t tile;
     std::string base;
 };
-std::vector<VariantName> g_variant_names;
-constexpr size_t kVariantNameBytes = 160; // the name, "· Variant n/m" and the key symbol markup
-std::atomic<bool> g_ready{false};
+// What item_texts_configure built; not resized afterwards (the game holds pointers)
+struct TextTable {
+    std::vector<OwnText> texts; // sorted by label
+    std::vector<VariantName> variant_names;
+
+    OwnText* find(uint32_t label)
+    {
+        const auto it = std::lower_bound(texts.begin(), texts.end(), label,
+                                         [](const OwnText& t, uint32_t l) { return t.label < l; });
+        return it != texts.end() && it->label == label ? &*it : nullptr;
+    }
+};
+std::vector<std::unique_ptr<TextTable>> g_tables; // the one in use last; a replaced one may still be read, so it stays
+std::atomic<TextTable*> g_table{nullptr};         // nullptr before item_texts_configure
+std::atomic<bool> g_entry_given{false};           // the game asked for a text and may hold its entry
+bool g_build_again = false;                       // item_texts_start_over, until the next item_texts_configure
+constexpr size_t kVariantNameBytes = 160;         // the name, "· Variant n/m" and the key symbol markup
 
 using IdenticalGroups = std::unordered_map<uint32_t, const IdenticalStyle*>; // kit -> its entry
 
@@ -147,9 +161,10 @@ std::string identical_suffix(const IdenticalGroups& groups, uint32_t kit)
 
 // Texts added after the table above was built (tab titles that depend on the game's shop tree). A fixed block,
 // filled front to back: the game may hold a pointer to an entry.
-constexpr size_t kMostLateTexts = 96;
+constexpr size_t kMostLateTexts = 160;
 OwnText g_late_texts[kMostLateTexts];
 std::atomic<size_t> g_late_count{0};
+size_t g_late_first = 0; // texts before it were replaced by a later one of the same label, if there is one
 SafeMutex g_late_mutex;
 
 // The game draws a key symbol for ~INPUT_...~ (round 4144): FRONTEND_SOCIAL_CLUB lies on V (View on a pad); Page Up /
@@ -159,7 +174,7 @@ std::string g_colour_keys = "~INPUT_FRONTEND_SOCIAL_CLUB~";
 std::string g_own_colour_key; // the player's own key for the same step, named before the symbol; empty = none
 
 // The texts that end with the colour key: rewritten when the player picks another one.
-std::unordered_map<uint32_t, KeyLine> g_key_lines; // by label; filled before g_ready
+std::unordered_map<uint32_t, KeyLine> g_key_lines; // by label; filled before the table is in use
 constexpr size_t kOwnKeyRoom = 8;                  // "F12 / "
 std::atomic<bool> g_garment_lines_shown{true};
 SafeMutex g_key_lines_mutex; // one writer of the texts at a time
@@ -173,10 +188,10 @@ void write_keys(std::string& words, const KeyLine& line)
 }
 
 // Gives the texts with a colour key their room, once they are in their place (never reallocated afterwards).
-void make_room_for_keys()
+void make_room_for_keys(std::vector<OwnText>& texts)
 {
     const size_t room = kBeforeKeys.size() + kOwnKeyRoom + g_colour_keys.size();
-    for (OwnText& t : g_texts)
+    for (OwnText& t : texts)
         if (const auto line = g_key_lines.find(t.label); line != g_key_lines.end()) {
             t.words.resize(line->second.head + room);
             write_keys(t.words, line->second);
@@ -192,7 +207,7 @@ std::string variant_text(const std::string& base, const std::string& word, uint3
 void write_all_keys(bool only_garments)
 {
     std::lock_guard<SafeMutex> g(g_key_lines_mutex);
-    for (OwnText& t : g_texts)
+    for (OwnText& t : g_table.load()->texts)
         if (const auto line = g_key_lines.find(t.label);
             line != g_key_lines.end() && (line->second.garment || !only_garments))
             write_keys(t.words, line->second);
@@ -200,8 +215,7 @@ void write_all_keys(bool only_garments)
 
 OwnText* late_text(uint32_t label)
 {
-    const size_t n = g_late_count.load(std::memory_order_acquire);
-    for (size_t i = 0; i < n; ++i)
+    for (size_t i = g_late_count.load(std::memory_order_acquire); i-- > 0;) // the newest of a label counts
         if (g_late_texts[i].label == label)
             return &g_late_texts[i];
     return nullptr;
@@ -244,17 +258,19 @@ uint32_t free_with_label() { return kFreeWithLabel; }
 void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups,
                           const std::string& variant_word, bool identical_groups, bool garment_colours)
 {
-    if (g_ready.load())
+    if (g_table.load() && !std::exchange(g_build_again, false))
         return; // the game may hold our entries: they stay as they are for the session
-    std::vector<OwnText> texts;
+    auto table = std::make_unique<TextTable>();
+    std::vector<OwnText>& texts = table->texts;
+    g_key_lines.clear();
     texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + garment_pairs().size() + 64);
     const std::string mod = mod_name.empty() ? "ExtendedShops" : mod_name;
     texts.push_back({kModNameLabel, mod, {}});
-    texts.push_back({kPartOfLabel, tr("Part of {mod}", {{"mod", mod}}), {}});
-    texts.push_back({kFreeWithLabel, tr("Free with {mod}", {{"mod", mod}}), {}});
+    texts.push_back({kPartOfLabel, tr_in_game("Part of {mod}", {{"mod", mod}}), {}});
+    texts.push_back({kFreeWithLabel, tr_in_game("Free with {mod}", {{"mod", mod}}), {}});
     texts.push_back({kBadgeLabel, to_upper_text(mod), {}}); // the game writes its badges in capitals
     for (const auto& [tab, title] : kKindTabTitles)
-        texts.push_back({tab, tr(title), {}});
+        texts.push_back({tab, tr_in_game(title), {}});
 
     for (uint32_t zone = 0; zone < kNpcTattooZones; ++zone)
         texts.push_back({kNpcTattooTabNode + zone, npc_tab.empty() ? "NPCs" : npc_tab, {}});
@@ -290,7 +306,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         // One name for the whole 3D model group: the generated name of its first kit.
         std::string name = names.of(model_first); // empty: a kit added after the table was made
         if (name.empty())
-            name = tr(style_kind_name(StyleGroup::Hair, 0)) + " " + std::to_string(number);
+            name = tr_in_game(style_kind_name(StyleGroup::Hair, 0)) + " " + std::to_string(number);
         if (dup != std::end(kHairDuplicates))
             name += " \xC2\xB7 G" + std::to_string(dup->group);
         else
@@ -310,7 +326,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             texts.push_back({mix(kit), name + " \xC2\xB7 " + variant_word + " " + std::to_string(k + 1), {}});
         } else if (count > 1) {
             texts.push_back({mix(kit), name, {}});
-            g_variant_names.push_back({mix(kit), tile, name});
+            table->variant_names.push_back({mix(kit), tile, name});
         } else {
             texts.push_back({mix(kit), name, {}});
         }
@@ -344,7 +360,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             ++it->n; // counted for every style, so a kit without a generated name keeps the number it had
             std::string name = names.of(v.hash);
             if (name.empty())
-                name = tr(kind) + " " + std::to_string(it->n);
+                name = tr_in_game(kind) + " " + std::to_string(it->n);
             texts.push_back({mix(v.hash), name + identical_suffix(identical, v.hash), {}});
         }
     // NPC garments: a name of their own instead of the game garment they copy (item_tables.cpp gives them the label).
@@ -357,50 +373,60 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         size_t index = 0, count = 0;
         if (garment_colours && garment_colour_place(g.key, &index, &count)) {
             texts.push_back({colour_line_label(g.key),
-                             tr("Color {number}/{count}",
-                                {{"number", std::to_string(index + 1)}, {"count", std::to_string(count)}}),
+                             tr_in_game("Color {number}/{count}",
+                                        {{"number", std::to_string(index + 1)}, {"count", std::to_string(count)}}),
                              {}});
             g_key_lines[colour_line_label(g.key)] = {texts.back().words.size(), true, texts.back().words[0]};
         }
     }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
-    g_texts = std::move(texts);
-    make_room_for_keys();
+    make_room_for_keys(texts);
     // Tiles with variants: their text points into a fixed buffer that hair_variants.cpp rewrites.
-    for (const VariantName& v : g_variant_names) {
-        const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), v.label,
-                                         [](const OwnText& t, uint32_t l) { return t.label < l; });
-        if (it == g_texts.end() || it->label != v.label)
+    for (const VariantName& v : table->variant_names) {
+        OwnText* const t = table->find(v.label);
+        if (!t)
             continue;
-        it->words.assign(kVariantNameBytes, ' '); // capacity for every variant's name, never reallocated
-        it->words[0] = 0;
-        hair_variants_set_name_buffer(v.tile, it->words.data(), kVariantNameBytes, v.base, variant_word,
+        t->words.assign(kVariantNameBytes, ' '); // capacity for every variant's name, never reallocated
+        t->words[0] = 0;
+        hair_variants_set_name_buffer(v.tile, t->words.data(), kVariantNameBytes, v.base, variant_word,
                                       kBeforeKeys + colour_keys_text());
     }
-    g_ready = true;
+    g_table = table.get();
+    g_tables.push_back(std::move(table));
 }
 
-bool item_texts_ready() { return g_ready.load(); }
+bool item_texts_start_over()
+{
+    if (!g_table.load() || g_entry_given.load())
+        return false;
+    g_build_again = true;
+    std::lock_guard<SafeMutex> g(g_late_mutex);
+    g_late_first = g_late_count.load();
+    return true;
+}
+
+bool item_texts_ready() { return g_table.load() != nullptr; }
 
 std::string style_name_of(uint32_t kit)
 {
-    if (!g_ready.load())
+    TextTable* const table = g_table.load();
+    if (!table)
         return {};
     const uint32_t label = mix(kit);
     // A tile's own text is rewritten while its variants are stepped through: its base name stays.
-    for (const VariantName& v : g_variant_names)
+    for (const VariantName& v : table->variant_names)
         if (v.label == label)
             return v.base;
-    const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
-                                     [](const OwnText& t, uint32_t l) { return t.label < l; });
-    return it != g_texts.end() && it->label == label ? it->words : std::string();
+    const OwnText* const t = table->find(label);
+    return t ? t->words : std::string();
 }
 
 void item_texts_add(uint32_t label, const std::string& words)
 {
     std::lock_guard<SafeMutex> g(g_late_mutex);
     const size_t n = g_late_count.load(std::memory_order_relaxed);
-    if (late_text(label) || n >= kMostLateTexts)
+    const OwnText* const before = late_text(label);
+    if ((before && before >= g_late_texts + g_late_first) || n >= kMostLateTexts)
         return;
     g_late_texts[n].label = label;
     g_late_texts[n].words = words;
@@ -409,20 +435,20 @@ void item_texts_add(uint32_t label, const std::string& words)
 
 void item_texts_set_colour_keys(const std::string& keys)
 {
-    if (!keys.empty() && !g_ready.load())
+    if (!keys.empty() && !g_table.load())
         g_colour_keys = keys;
 }
 
 void item_texts_show_colour_lines(bool show)
 {
-    if (!g_ready.load() || g_garment_lines_shown.exchange(show) == show)
+    if (!g_table.load() || g_garment_lines_shown.exchange(show) == show)
         return;
     write_all_keys(true);
 }
 
 void item_texts_set_own_colour_key(const std::string& name)
 {
-    if (name.size() + 3 > kOwnKeyRoom || std::exchange(g_own_colour_key, name) == name || !g_ready.load())
+    if (name.size() + 3 > kOwnKeyRoom || std::exchange(g_own_colour_key, name) == name || !g_table.load())
         return;
     write_all_keys(false);
     hair_variants_set_keys(kBeforeKeys + colour_keys_text());
@@ -432,22 +458,20 @@ void item_texts_set_vtable(const void* plain_text_vtable) { g_vtable = plain_tex
 
 bool is_own_text_label(uint32_t label)
 {
-    if (!g_ready.load(std::memory_order_relaxed))
+    TextTable* const table = g_table.load(std::memory_order_acquire);
+    if (!table)
         return false;
-    const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
-                                     [](const OwnText& t, uint32_t l) { return t.label < l; });
-    return (it != g_texts.end() && it->label == label) || late_text(label) != nullptr || rack_tab_title(label) ||
-           wardrobe_shelf_title(label);
+    return table->find(label) || late_text(label) != nullptr || rack_tab_title(label) || wardrobe_shelf_title(label);
 }
 
 TextEntry* own_text_entry(uint32_t label)
 {
     const void* vtable = g_vtable.load(std::memory_order_relaxed);
-    if (!vtable || !g_ready.load(std::memory_order_relaxed))
+    TextTable* const table = g_table.load(std::memory_order_acquire);
+    if (!vtable || !table)
         return nullptr;
-    const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
-                                     [](const OwnText& t, uint32_t l) { return t.label < l; });
-    if (it == g_texts.end() || it->label != label) {
+    OwnText* const own = table->find(label);
+    if (!own) {
         if (const char* title = rack_tab_title(label)) {
             // A clothing rack's tab (each rack has its own keys): one entry per title. The game keeps the pointer, so
             // the words are taken in the language of the first ask and never change.
@@ -456,8 +480,9 @@ TextEntry* own_text_entry(uint32_t label)
             std::lock_guard<SafeMutex> g(rack_tabs_mutex);
             OwnText& t = rack_tabs[label & 0xF];
             if (t.words.empty())
-                t.words = tr(title);
+                t.words = tr_in_game(title);
             t.entry = {vtable, t.words.c_str()};
+            g_entry_given = true;
             return &t.entry;
         }
         if (const char* title = wardrobe_shelf_title(label)) {
@@ -469,10 +494,12 @@ TextEntry* own_text_entry(uint32_t label)
         if (!late)
             return nullptr;
         late->entry = {vtable, late->words.c_str()};
+        g_entry_given = true;
         return &late->entry;
     }
-    it->entry = {vtable, it->words.c_str()};
-    return &it->entry;
+    own->entry = {vtable, own->words.c_str()};
+    g_entry_given = true;
+    return &own->entry;
 }
 
 } // namespace extshops

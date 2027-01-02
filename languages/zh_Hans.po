@@ -927,14 +927,6 @@ msgid "Remove Mod Hairstyles"
 msgstr "移除模组发型"
 
 #: src/plugin/plugin_main.cpp
-msgid "OK"
-msgstr "确定"
-
-#: src/plugin/plugin_main.cpp
-msgid "The mod's styles were taken off this character."
-msgstr "已移除该角色身上的模组造型。"
-
-#: src/plugin/plugin_main.cpp
 msgid "Remove Mod Styles"
 msgstr "移除模组造型"
 
@@ -974,14 +966,6 @@ msgstr "移除所有纹身"
 msgid "Remove All Piercings"
 msgstr "移除所有穿孔饰品"
 
-#: src/plugin/plugin_main.cpp src/plugin/plugin_menu.cpp
-msgid "Version {version} loaded"
-msgstr "已加载 {version} 版"
-
-#: src/plugin/plugin_main.cpp
-msgid "All {count} NPC styles are ready"
-msgstr "全部 {count} 款 NPC 造型已就绪"
-
 #: src/plugin/plugin_main.cpp
 msgid "NPCs"
 msgstr "NPC 造型"
@@ -997,6 +981,22 @@ msgstr "变体款式"
 #: src/plugin/plugin_main.cpp
 msgid "Standard"
 msgstr "标准款"
+
+#: src/plugin/plugin_main.cpp
+msgid "OK"
+msgstr "确定"
+
+#: src/plugin/plugin_main.cpp
+msgid "The mod's styles were taken off this character."
+msgstr "已移除该角色身上的模组造型。"
+
+#: src/plugin/plugin_main.cpp src/plugin/plugin_menu.cpp
+msgid "Version {version} loaded"
+msgstr "已加载 {version} 版"
+
+#: src/plugin/plugin_main.cpp
+msgid "All {count} NPC styles are ready"
+msgstr "全部 {count} 款 NPC 造型已就绪"
 
 #: src/plugin/plugin_main.cpp
 msgid "Converted styles are off: this game version is not the one ExtendedShops knows. Styles made for the other body sit at that body's height."

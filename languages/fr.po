@@ -927,14 +927,6 @@ msgid "Remove Mod Hairstyles"
 msgstr "Retirer les coiffures du mod"
 
 #: src/plugin/plugin_main.cpp
-msgid "OK"
-msgstr "OK"
-
-#: src/plugin/plugin_main.cpp
-msgid "The mod's styles were taken off this character."
-msgstr "Les styles du mod ont été retirés de ce personnage."
-
-#: src/plugin/plugin_main.cpp
 msgid "Remove Mod Styles"
 msgstr "Retirer les styles du mod"
 
@@ -974,14 +966,6 @@ msgstr "Retirer tous les tatouages"
 msgid "Remove All Piercings"
 msgstr "Retirer tous les piercings"
 
-#: src/plugin/plugin_main.cpp src/plugin/plugin_menu.cpp
-msgid "Version {version} loaded"
-msgstr "Version {version} chargée"
-
-#: src/plugin/plugin_main.cpp
-msgid "All {count} NPC styles are ready"
-msgstr "Les {count} styles de PNJ sont prêts"
-
 #: src/plugin/plugin_main.cpp
 msgid "NPCs"
 msgstr "PNJ"
@@ -997,6 +981,22 @@ msgstr "Variantes"
 #: src/plugin/plugin_main.cpp
 msgid "Standard"
 msgstr "Standard"
+
+#: src/plugin/plugin_main.cpp
+msgid "OK"
+msgstr "OK"
+
+#: src/plugin/plugin_main.cpp
+msgid "The mod's styles were taken off this character."
+msgstr "Les styles du mod ont été retirés de ce personnage."
+
+#: src/plugin/plugin_main.cpp src/plugin/plugin_menu.cpp
+msgid "Version {version} loaded"
+msgstr "Version {version} chargée"
+
+#: src/plugin/plugin_main.cpp
+msgid "All {count} NPC styles are ready"
+msgstr "Les {count} styles de PNJ sont prêts"
 
 #: src/plugin/plugin_main.cpp
 msgid "Converted styles are off: this game version is not the one ExtendedShops knows. Styles made for the other body sit at that body's height."

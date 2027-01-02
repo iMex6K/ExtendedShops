@@ -7,7 +7,7 @@
 # for another project or a re-release; point the user to docs/TERMS.md instead.
 """Keeps the translation files in languages/ in step with the texts in the code (docs/translating.md).
 
-  tools/update_languages.py           collects every text marked with tr, tr_wide, tr_later or load_text into
+  tools/update_languages.py           collects every text marked with tr, tr_wide, tr_later, tr_in_game or load_text into
                                       languages/ExtendedShops.pot, brings each languages/<code>.po up to date
                                       (new texts empty, changed ones marked "fuzzy") and writes the table of the
                                       languages built into the mod (src/generated/language_files.cpp)
@@ -29,7 +29,7 @@ TABLE = "src/generated/language_files.cpp"
 ITEM_NAMES = "src/generated/item_names.hpp"  # the one generated table with texts to translate
 # names, the same in every language
 NOT_TRANSLATED = ("ExtendedShops", "Jason", "Lucia")
-KEYWORDS = ["tr", "tr_wide", "tr_later", "load_text:3"]
+KEYWORDS = ["tr", "tr_wide", "tr_later", "tr_in_game", "load_text:3", "load_text_in_game:3"]
 
 
 def run(*command):
@@ -77,7 +77,7 @@ def texts_gettext_misses():
     found = []
     for path in glob.glob(os.path.join(ROOT, "src/*/*.[ch]pp")):
         code = open(path, encoding="utf-8").read()
-        for m in re.finditer(r'\btr(_wide|_later)?\([^";]*\?\s*"', code):
+        for m in re.finditer(r'\btr(_wide|_later|_in_game)?\([^";]*\?\s*"', code):
             line = code.count("\n", 0, m.start()) + 1
             found.append(f"{os.path.relpath(path, ROOT)}:{line}: give each text of the choice its own tr(...)")
     return found

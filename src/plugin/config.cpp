@@ -380,14 +380,31 @@ void save_switches(const std::wstring& ini_path, const RuleSettings& s)
 
 // A text of the [Texts] section; written with its default when missing, so it can be found and changed.
 // The mod's own text there comes in the language in use; a text the player changed stays as written.
-std::string load_text(const std::wstring& ini_path, const wchar_t* key, const char* fallback)
+namespace {
+
+// The player's own text of the ini; empty while it is the default, which is written there for them to change
+std::string own_text(const std::wstring& ini_path, const wchar_t* key, const char* fallback)
 {
     wchar_t text[200] = {};
     GetPrivateProfileStringW(L"Texts", key, L"", text, static_cast<DWORD>(std::size(text)), ini_path.c_str());
     if (!text[0])
         WritePrivateProfileStringW(L"Texts", key, wide(fallback).c_str(), ini_path.c_str());
     const std::string own = narrow(text);
-    return own.empty() || own == fallback ? tr(fallback) : own;
+    return own == fallback ? std::string() : own;
+}
+
+} // namespace
+
+std::string load_text(const std::wstring& ini_path, const wchar_t* key, const char* fallback)
+{
+    const std::string own = own_text(ini_path, key, fallback);
+    return own.empty() ? tr(fallback) : own;
+}
+
+std::string load_text_in_game(const std::wstring& ini_path, const wchar_t* key, const char* fallback)
+{
+    const std::string own = own_text(ini_path, key, fallback);
+    return own.empty() ? tr_in_game(fallback) : own;
 }
 
 uint32_t load_hair_template(const std::wstring& ini_path) { return read_hex(ini_path, L"Templates", L"hair"); }

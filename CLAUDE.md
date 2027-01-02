@@ -74,7 +74,8 @@ when the work touches one of them.
   `plugin/config.cpp` unless `developer=1` and has its own page in `docs/`, never in the guide or changelog.
 - A game function is tried in the running game first (call it, read the result from the ped or the log), only then
   wired into a menu or step. New shop tabs or menu entries need a fresh game start.
-- Every text a player sees goes through `game/language.hpp` (`tr`, `tr_wide`, `tr_later`; values as `{name}`, whole
+- Every text a player sees goes through `game/language.hpp` (`tr`, `tr_wide`, `tr_later`; `tr_in_game` and
+  `load_text_in_game` where the game draws it, whose font has only its own language's letters; values as `{name}`, whole
   sentences, one `tr` per text); logs and `dev/` stay English. After changing one run `tools/update_languages.py` and
   fill in `languages/de.po` ([docs/translating.md](docs/translating.md)).
 - Messages to the player: `ui/notify.hpp`, never a full-screen box. A new setting goes into `ui/mod_gui.cpp` and the

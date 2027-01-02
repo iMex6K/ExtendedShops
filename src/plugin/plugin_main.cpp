@@ -940,7 +940,7 @@ std::string barber_hair_tile_text()
     constexpr const char* kText = tr_later("Remove Mod Hairstyles");
     if (extshops::load_text(g_ini, L"remove_tile", kText) == "Remove all mod styles")
         WritePrivateProfileStringW(L"Texts", L"remove_tile", extshops::wide(kText).c_str(), g_ini.c_str());
-    return extshops::load_text(g_ini, L"remove_tile", kText);
+    return extshops::load_text_in_game(g_ini, L"remove_tile", kText);
 }
 
 // [ExtendedShops] shop_grid: the tiles of the shops the mod fills (shop/shop_menu_kind.hpp) as a grid of 3 columns,
@@ -964,42 +964,60 @@ int tile_grid_test(const extshops::RuleSettings& s)
     return shop_grid_columns() ? 1022 : 0;
 }
 
+// The entries that take the mod's styles off again (mod_actions.hpp): each one's title; its tile reads the same, the
+// barbers' has a text of its own.
+void name_remove_entries()
+{
+    const struct {
+        const wchar_t* key;
+        const char* text;
+    } titles[] = {{L"remove_entry", tr_later("Remove Mod Styles")},
+                  {L"remove_tattoos", tr_later("Remove Mod Tattoos")},
+                  {L"remove_piercings", tr_later("Remove Mod Piercings")},
+                  {L"remove_grillz", tr_later("Remove Mod Grillz")},
+                  {L"remove_nails", tr_later("Remove Mod Nails")},
+                  {L"remove_beard_tile", tr_later("Clean Shaven")},
+                  {L"remove_beards_tile", tr_later("Remove Mod Beards")},
+                  {L"remove_makeup_tile", tr_later("Remove Mod Make-up")}};
+    static_assert(std::size(titles) == std::size(extshops::kResetActions));
+    size_t i = 0;
+    for (const extshops::ResetAction& a : extshops::kResetActions) {
+        const auto title = extshops::load_text_in_game(g_ini, titles[i].key, titles[i].text);
+        if (a.node)
+            extshops::item_texts_add(a.node, title);
+        extshops::item_texts_add(extshops::name_label_of(a.item),
+                                 a.shop == extshops::ResetShop::Barber && a.node ? barber_hair_tile_text() : title);
+        if (a.all_item)
+            extshops::item_texts_add(
+                extshops::name_label_of(a.all_item),
+                a.item == 0xE57D5A32u
+                    ? extshops::load_text_in_game(g_ini, L"remove_all_tattoos", "Remove All Tattoos")
+                    : extshops::load_text_in_game(g_ini, L"remove_all_piercings", "Remove All Piercings"));
+        ++i;
+    }
+}
+
+// The names, badges and tab titles of the mod's items
+void name_shop_items(const extshops::RuleSettings& s)
+{
+    extshops::item_texts_configure(extshops::load_text_in_game(g_ini, L"mod_name", "ExtendedShops"),
+                                   extshops::load_text_in_game(g_ini, L"npc_tab", "NPCs"), s.compare_hair,
+                                   extshops::load_text_in_game(g_ini, L"hair_variant", "Variant"), s.compare_identical,
+                                   s.npc_clothing && s.clothing_colours_in_tile);
+    extshops::item_texts_add(extshops::kEmptyPromptLabel, "");
+    extshops::item_texts_add(extshops::kNpcHairVariantTabNode,
+                             extshops::load_text_in_game(g_ini, L"variants_tab", "Variants"));
+    for (uint32_t tab : {extshops::kBeardColorOwnTabNode, extshops::kGrillzOwnTabNode})
+        extshops::item_texts_add(tab, extshops::load_text_in_game(g_ini, L"own_tab", "Standard"));
+}
+
 // The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
 void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
 {
     extshops::item_texts_add(extshops::kAlertHeadingLabel, g_mod_name);
     extshops::item_texts_add(extshops::kAlertButtonLabel, extshops::load_text(g_ini, L"alert_button", "OK"));
     g_removed_text = extshops::load_text(g_ini, L"removed_message", "The mod's styles were taken off this character.");
-    {
-        // Each entry's title; its tile reads the same, the barbers' has a text of its own.
-        const struct {
-            const wchar_t* key;
-            const char* text;
-        } titles[] = {{L"remove_entry", tr_later("Remove Mod Styles")},
-                      {L"remove_tattoos", tr_later("Remove Mod Tattoos")},
-                      {L"remove_piercings", tr_later("Remove Mod Piercings")},
-                      {L"remove_grillz", tr_later("Remove Mod Grillz")},
-                      {L"remove_nails", tr_later("Remove Mod Nails")},
-                      {L"remove_beard_tile", tr_later("Clean Shaven")},
-                      {L"remove_beards_tile", tr_later("Remove Mod Beards")},
-                      {L"remove_makeup_tile", tr_later("Remove Mod Make-up")}};
-        static_assert(std::size(titles) == std::size(extshops::kResetActions));
-        size_t i = 0;
-        for (const extshops::ResetAction& a : extshops::kResetActions) {
-            const auto title = extshops::load_text(g_ini, titles[i].key, titles[i].text);
-            if (a.node)
-                extshops::item_texts_add(a.node, title);
-            extshops::item_texts_add(extshops::name_label_of(a.item),
-                                     a.shop == extshops::ResetShop::Barber && a.node ? barber_hair_tile_text() : title);
-            if (a.all_item)
-                extshops::item_texts_add(
-                    extshops::name_label_of(a.all_item),
-                    a.item == 0xE57D5A32u
-                        ? extshops::load_text(g_ini, L"remove_all_tattoos", "Remove All Tattoos")
-                        : extshops::load_text(g_ini, L"remove_all_piercings", "Remove All Piercings"));
-            ++i;
-        }
-    }
+    name_remove_entries();
     // "{version}" in the text stands for the mod's version, so the ini never goes out of date.
     g_start_title = extshops::load_text(g_ini, L"mod_name", "ExtendedShops");
     g_start_text = extshops::load_text(g_ini, L"start_message", "Version {version} loaded");
@@ -1023,15 +1041,21 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
                                  g_ini.c_str());
         extshops::item_texts_set_colour_keys(extshops::narrow(keys));
     }
-    extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", "ExtendedShops"),
-                                   extshops::load_text(g_ini, L"npc_tab", "NPCs"), s.compare_hair,
-                                   extshops::load_text(g_ini, L"hair_variant", "Variant"), s.compare_identical,
-                                   s.npc_clothing && s.clothing_colours_in_tile);
-    extshops::item_texts_add(extshops::kEmptyPromptLabel, "");
-    extshops::item_texts_add(extshops::kNpcHairVariantTabNode, extshops::load_text(g_ini, L"variants_tab", "Variants"));
-    for (uint32_t tab : {extshops::kBeardColorOwnTabNode, extshops::kGrillzOwnTabNode})
-        extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", "Standard"));
+    name_shop_items(s);
 }
+
+} // namespace
+
+bool es_plugin::make_shop_names_again()
+{
+    if (!extshops::item_texts_start_over())
+        return false;
+    name_remove_entries();
+    name_shop_items(g_rules.settings());
+    return true;
+}
+
+namespace {
 
 // developer=1 only: the recorder of the game's native calls, shop tile data and scenes (dev/recorder.hpp)
 void configure_recorder(const extshops::RuleSettings& s)
