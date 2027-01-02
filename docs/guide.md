@@ -220,7 +220,7 @@ install:
 |---|---|---|---|
 | **Locked styles** (magazines, chapters, editions, packs) | unlocked | unlocked | unlocked |
 | **NPC styles** | in the shops | in the shops | in the shops |
-| **The other character's styles** | not in your shops | in your shops, in a tab of their own | in your shops, in a tab of their own |
+| **The other character's styles, shoes and jerseys** | not in your shops | in your shops, in a tab of their own | in your shops, in a tab of their own |
 | **NPC hairstyles** | only those made for the body you play | for both bodies | for both bodies |
 | **Prices** | an NPC style costs what the game's own style it is based on costs, NPC clothing what the stores' own pieces of its kind cost | like Immersive | NPC styles and NPC clothing are free |
 | **Shop spread** | as in the original game, each shop sells its own fixed part of the styles, so other shops sell other styles. Barbers sell the NPC hairstyles and beards that match their own cuts | every shop sells everything | every shop sells everything |
@@ -940,6 +940,7 @@ The most important changes of each version. The [changelog](CHANGELOG.md) lists 
 - Play as: pick one exact person, for example one of the 57 strip club dancers, instead of a random one
 - Play as: jackets, skirts and other loose clothes move with the body again instead of being stiff
 - Play as: other characters can also become more muscular, heavier or slimmer through the gym and food (experimental)
+- Export and import: take bought styles, clothing, outfits and settings to another runner
 - The mod is also available in Simplified Chinese
 - Short freezes every second and every ten seconds fixed
 
@@ -1248,6 +1249,7 @@ the setup's files. All other files are in subfolders. To open the folder, use **
 | folder `dev\` | Only with `developer=1`: dumps and tables of the developer tools |
 | `before-1.1.0\` in a folder | Left over from an update from a very old version. Nothing in it is used, you can delete it |
 | `logo.png`, `symbol.png` | Tile picture and symbol |
+| `Documents\ExtendedShops\` (outside the mod's folder) | Files of **Export and import**, and the backups made before an import |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | From the setup program: the list of installed files and the uninstaller |
 
 </details>
@@ -1681,6 +1683,26 @@ newer, on Larp More Better 0.9 VISE 1.1.0 or newer. The Setup updates VISE.
 | Messages cause stutter or turn off G-SYNC | This can happen with frame generation, because the mod draws its messages in a window over the game. Set **Settings > Message look** to the notifications of the game |
 | Jason or Lucia is invisible or has no head | Wait a few seconds after loading. If nothing changes, use **Repair invisible character** on the menu page **Help**, then save |
 | Styles are missing after you removed the mod | The game cannot show NPC styles without the mod. Install the mod again, or follow the order under [Uninstalling](#uninstalling) when you remove it |
+
+### Export and import
+
+Takes what the mod added to a save, and the settings of the mod, to another runner, another PC or another save.
+
+1. In the old runner, load the save and choose **Settings** > **Export and import** > **Export this save**. The file is
+   saved in `Documents\ExtendedShops`.
+2. In the new runner, install ExtendedShops, load the save and choose the file on the same page. If the new runner is on
+   another PC, copy the file to `Documents\ExtendedShops` there first.
+3. Wait for the message **Import finished**, then save the game by hand.
+4. Restart the game. The imported settings then apply.
+
+- **In the file:** bought NPC styles and NPC clothing of both characters, what they wear, saved outfits with NPC
+  clothing, who you play as, and the settings: preset, shops, keys, random look, messages and your own sorting
+- **Not in the file:** money, missions and everything else of the game itself
+- **Your save keeps what it has:** the import only adds items. Saved outfits in the new save stay, the imported ones use
+  empty slots. Both characters then wear what the file says
+- **Backup:** before each import the mod writes **Backup before import** to the same folder. It contains the previous
+  data and settings and can be imported like any other file. To undo an import before you save, load your last save
+- Only files written by ExtendedShops are accepted. Damaged files, and files from a newer version of the mod, are refused
 
 ### Get a save back
 

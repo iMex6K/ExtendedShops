@@ -27,6 +27,7 @@
 #include "game/language.hpp"
 #include "game/language_files.hpp"
 #include "game/ped_ground_height.hpp"
+#include "game/transfer_file.hpp"
 #include "plugin/config.hpp"
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
@@ -34,6 +35,7 @@
 #include "plugin/mod_api.hpp"
 #include "plugin/pause_row_register.hpp"
 #include "plugin/release_info.hpp"
+#include "plugin/settings_transfer.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
 #include "ui/card_queue.hpp"
@@ -7235,6 +7237,82 @@ void a_run_in_the_background_gets_one_card()
     CHECK(q.add_lasting(run, 6000)); // the next run
 }
 
+void a_transfer_file_is_taken_whole_or_not_at_all()
+{
+    TransferFile file;
+    file.version = "1.3.6";
+    file.parts = {{"styles", "kept 1\nsha256 x\n"}, {"of a later version", std::string("a\0b", 3)}, {"empty", ""}};
+    const std::string text = transfer_file_text(file);
+    TransferFile read;
+    CHECK(transfer_file_from(text, read) == TransferRead::Ok);
+    CHECK(read.version == file.version && read.parts == file.parts);
+    CHECK(read.part("empty") && read.part("empty")->empty() && !read.part("outfits"));
+
+    CHECK(transfer_file_from("", read) == TransferRead::Foreign);
+    CHECK(transfer_file_from("-- a script\nprint(1)\n", read) == TransferRead::Foreign);
+    for (size_t size = 0; size < text.size(); ++size)
+        CHECK(transfer_file_from(text.substr(0, size), read) != TransferRead::Ok);
+    std::string changed = text;
+    changed[text.find("kept 1") + 5] = '2';
+    CHECK(transfer_file_from(changed, read) == TransferRead::Damaged);
+    CHECK(transfer_file_from(text + "x", read) == TransferRead::Damaged);
+
+    std::string newer = text;
+    newer.replace(newer.find("format 1"), 8, "format 2");
+    CHECK(transfer_file_from(newer, read) == TransferRead::Newer);
+}
+
+void imported_settings_wait_for_the_next_start()
+{
+    const std::wstring old_one = fresh_folder(L"settingsold"), new_one = fresh_folder(L"settingsnew");
+    const auto value = [](const std::wstring& folder, const wchar_t* section, const wchar_t* key) {
+        wchar_t text[64] = {};
+        GetPrivateProfileStringW(section, key, L"none", text, 64, (folder + L"ExtendedShops.ini").c_str());
+        return narrow(text);
+    };
+    write_text(old_one + L"ExtendedShops.ini", "; a comment = 1\r\n[ExtendedShops]\r\nprices=0\r\ndeveloper=1\r\n"
+                                               "a_later_switch=7\r\n[Convert]\r\ngame_folder=D:\\old\r\nfitting=off\r\n"
+                                               "[Developer]\r\nself_test=1\r\n");
+    mod_files_set_folder(old_one);
+    write_text(mod_file(ModPlace::Data, L"category_fixes.txt"), "sorted by hand\n");
+    const std::string text = settings_to_export();
+
+    write_text(new_one + L"ExtendedShops.ini", "[ExtendedShops]\r\nprices=1\r\ndeveloper=0\r\nlogo=0\r\n"
+                                               "[Convert]\r\ngame_folder=D:\\new\r\n");
+    mod_files_set_folder(new_one);
+    CHECK(take_imported_settings().empty()); // none wait
+    CHECK(settings_to_import(text) == 1);
+    CHECK(value(new_one, L"ExtendedShops", L"prices") == "1"); // not before the next start
+    CHECK(!take_imported_settings().empty());
+    CHECK(value(new_one, L"ExtendedShops", L"prices") == "0");
+    CHECK(value(new_one, L"ExtendedShops", L"a_later_switch") == "7");
+    CHECK(value(new_one, L"Convert", L"fitting") == "off");
+    CHECK(value(new_one, L"ExtendedShops", L"logo") == "0"); // not in the file: stays
+    CHECK(value(new_one, L"ExtendedShops", L"developer") == "0");
+    CHECK(value(new_one, L"Convert", L"game_folder") == "D:\\new");
+    CHECK(value(new_one, L"Developer", L"self_test") == "none");
+    CHECK(read_text_of(mod_file(ModPlace::Data, L"category_fixes.txt")) ==
+          "sorted by hand\r\n");             // a text file of Windows
+    CHECK(take_imported_settings().empty()); // once
+}
+
+// 1.3.5 left the other lead's shoes and jerseys on in the preset Immersive
+void immersive_sells_no_clothes_of_the_other_lead()
+{
+    const std::wstring ini = temp_folder() + L"ExtendedShops.ini", none = temp_folder() + L"no_such_AllStyles.ini";
+    DeleteFileW(ini.c_str());
+    RuleSettings s = load_settings(ini, none);
+    CHECK(s.other_lead_clothing); // a new ini is no Immersive one
+    s.cross_character = s.all_styles_everywhere = false;
+    save_switches(ini, s);
+    WritePrivateProfileStringW(L"ExtendedShops", L"immersive_clothing_done", nullptr, ini.c_str());
+    CHECK(!load_settings(ini, none).other_lead_clothing);
+    s.other_lead_clothing = true; // by the player: stays
+    save_switches(ini, s);
+    CHECK(load_settings(ini, none).other_lead_clothing);
+    DeleteFileW(ini.c_str());
+}
+
 int main()
 {
     a_hook_on_one_long_instruction_stops_no_thread();
@@ -7478,6 +7556,9 @@ int main()
     messages_that_only_inform_follow_their_switch();
     message_cards_come_one_by_one();
     a_run_in_the_background_gets_one_card();
+    a_transfer_file_is_taken_whole_or_not_at_all();
+    imported_settings_wait_for_the_next_start();
+    immersive_sells_no_clothes_of_the_other_lead();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

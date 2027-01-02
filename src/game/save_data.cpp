@@ -13,8 +13,10 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <iterator>
 
 namespace extshops {
 namespace {
@@ -92,9 +94,12 @@ bool new_story_through_vise()
 // The loads the mod saw itself count from here on, so that they are never taken for one of VISE's.
 constexpr uint64_t kOwnGenerations = 1000000;
 
-} // namespace
+// An import counts as another load for everybody who follows the data, though neither VISE nor the mod saw one.
+constexpr uint64_t kImportGenerations = 1000000000;
+uint64_t g_imports = 0;
+uint64_t g_imported_into = 0; // the loaded save the last one went into, as VISE or the mod counts it
 
-SaveData save_data_read(const char* name)
+SaveData read_as_loaded(const char* name)
 {
     SaveData data = read_through_vise(name);
     if (data.load_seen)
@@ -109,7 +114,7 @@ SaveData save_data_read(const char* name)
     return data;
 }
 
-bool save_data_write(const char* name, uint64_t generation, const std::string& payload)
+bool write_as_loaded(const char* name, uint64_t generation, const std::string& payload)
 {
     if (generation >= kOwnGenerations)
         return own_save_writer_works() && own_save_write(name, generation - kOwnGenerations, payload);
@@ -118,6 +123,46 @@ bool save_data_write(const char* name, uint64_t generation, const std::string& p
     const GameCallMark mark("game", "VISE save data: write");
     return g_ui.save_data_set(g_ui.ctx, name, generation, payload.data(), static_cast<uint32_t>(payload.size())) ==
            VISE_OK;
+}
+
+} // namespace
+
+SaveData save_data_read(const char* name)
+{
+    SaveData data = read_as_loaded(name);
+    data.imported = g_imports && data.generation == g_imported_into;
+    data.new_story = data.new_story && !data.imported;
+    data.generation += g_imports * kImportGenerations;
+    return data;
+}
+
+bool save_data_write(const char* name, uint64_t generation, const std::string& payload)
+{
+    return generation / kImportGenerations == g_imports &&
+           write_as_loaded(name, generation % kImportGenerations, payload);
+}
+
+bool save_data_import(const SavedParts& parts)
+{
+    std::vector<std::pair<std::string, SaveData>> before;
+    for (const auto& [name, payload] : parts) {
+        const SaveData now = read_as_loaded(name.c_str());
+        if (std::none_of(std::begin(kSavedNames), std::end(kSavedNames), [&](const char* n) { return name == n; }) ||
+            payload.size() > 4096 || (now.state != SaveDataState::Present && now.state != SaveDataState::Absent))
+            return false;
+        before.emplace_back(name, now);
+    }
+    for (size_t i = 0; i < parts.size(); ++i)
+        if (!write_as_loaded(parts[i].first.c_str(), before[i].second.generation, parts[i].second)) {
+            while (i-- > 0)
+                write_as_loaded(before[i].first.c_str(), before[i].second.generation, before[i].second.payload);
+            return false;
+        }
+    if (!before.empty()) {
+        g_imported_into = before.front().second.generation;
+        ++g_imports;
+    }
+    return true;
 }
 
 void save_data_note_new_story() { g_new_story_noted_ms.store(GetTickCount64(), std::memory_order_relaxed); }

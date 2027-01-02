@@ -3,11 +3,13 @@ src/game/text.cpp
 src/game/language.cpp
 src/generated/language_files.cpp
 src/game/state_file.cpp
+src/game/transfer_file.cpp
 src/game/log.cpp
 src/game/game_call_mark.cpp
 src/game/hook_count.cpp
 src/game/body_control_stub.cpp
 src/plugin/config.cpp
+src/plugin/settings_transfer.cpp
 src/plugin/hot_reload.cpp
 src/game/game_image.cpp
 src/game/sha256.cpp

@@ -96,7 +96,8 @@ struct BookJob {
     // Styles booked into a place (parent + slot), checked at check_at, with the places still to try when the game
     // did not take one.
     std::unordered_map<uint32_t, std::vector<BookPlace>> placed;
-    std::vector<uint32_t> used_slots; // slots this job booked into: one worn item per slot
+    std::vector<uint32_t> used_slots;        // slots this job booked into: one worn item per slot
+    std::unordered_set<uint32_t> only_owned; // nobody wears them: no other item leaves its place, no worn mark
     // Styles whose place held another item: the place they were booked into and how often it was freed
     std::unordered_map<uint32_t, std::pair<BookPlace, int>> freed;
     uint64_t next_at = 0;
@@ -116,16 +117,27 @@ BookJob g_book_job;
 
 namespace kept_styles_parts {
 
-void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items)
+void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items, bool worn)
 {
     if (!inventory || items.empty())
         return;
     std::lock_guard<SafeMutex> g(g_book_mutex);
     g_book_job.inventory = inventory;
     for (uint32_t k : items)
+        if (worn)
+            g_book_job.only_owned.erase(k);
+        else
+            g_book_job.only_owned.insert(k);
+    for (uint32_t k : items)
         if (std::find(g_book_job.items.begin(), g_book_job.items.end(), k) == g_book_job.items.end())
             g_book_job.items.push_back(k);
     g_book_job.next_at = 0;
+}
+
+bool booking_done()
+{
+    std::lock_guard<SafeMutex> g(g_book_mutex);
+    return g_book_job.items.empty() && !g_book_job.check_at && !g_book_job.worn_check_at;
 }
 
 // The game takes hairstyles, hair colours and beards into the inventory only when the character wears them (the add
@@ -657,7 +669,7 @@ bool book_into_next_place(BookJob& job, uint32_t item, std::vector<BookPlace> pl
     while (!places.empty()) {
         const BookPlace place = places.front();
         places.erase(places.begin());
-        if (make_room_in_place(job, item, place))
+        if (!job.only_owned.count(item) && make_room_in_place(job, item, place))
             job.freed[item] = {place, 1};
         int64_t answer = -1;
         const BookItem step = book_inventory_item(job.inventory, item, booking_template(item), &answer, &place);
@@ -727,9 +739,13 @@ bool book_unplaced_styles_again(BookJob& job)
             continue;
         int64_t answer = -1;
         const BookItem step = book_inventory_item(job.inventory, item, booking_template(item), &answer);
-        warn(LogArea::Styles, "STYL-W08",
-             "booking: %08X not taken into any place the game named, booked by its pathset (%s, answer %llX)", item,
-             step == BookItem::Asked ? "asked" : "not possible", static_cast<unsigned long long>(answer));
+        if (job.only_owned.count(item)) // its place holds the one that is worn
+            log("booking: %08X is booked by its pathset (%s)", item,
+                step == BookItem::Asked ? "asked" : "not possible");
+        else
+            warn(LogArea::Styles, "STYL-W08",
+                 "booking: %08X not taken into any place the game named, booked by its pathset (%s, answer %llX)", item,
+                 step == BookItem::Asked ? "asked" : "not possible", static_cast<unsigned long long>(answer));
     }
     return again;
 }
@@ -806,9 +822,11 @@ void book_next_style()
         job.check_at = 0;
         job.used_slots.clear();
         log_booked_counts(job);
-        job.to_mark.insert(job.to_mark.end(), job.asked.begin(), job.asked.end());
+        std::copy_if(job.asked.begin(), job.asked.end(), std::back_inserter(job.to_mark),
+                     [&](uint32_t k) { return !job.only_owned.count(k); });
         job.asked.clear();
-        mark_booked_styles_worn(job, now);
+        if (!job.to_mark.empty())
+            mark_booked_styles_worn(job, now);
     }
     if (job.worn_check_at && now >= job.worn_check_at) {
         job.worn_check_at = 0;

@@ -84,6 +84,10 @@ when the work touches one of them.
 - Files the mod writes get their place through `game/mod_files.hpp`; a file an earlier version wrote elsewhere gets a
   line in `plugin/folder_migration.cpp` (moved, never deleted). State files go through `game/state_file.hpp`,
   those a player would miss through `game/saved_state.hpp` (warns when a read or write fails).
+- Export and import (`styles/kept_styles_transfer.cpp`) need no work for most new things: a new blob in the save goes into
+  `kSavedNames` (`game/save_data.hpp`), a new ini key is taken along by itself (one that belongs to this install only goes
+  into `kStaysHere` in `plugin/settings_transfer.cpp`, a list the player made by hand into `kLists`), a new kind of item
+  into `items_of_the_mod`. A new main switch is decided for every preset (`apply_preset`, `matching_preset`).
 - Hot reload (auto-update, every test build, also in the middle of a shop visit): hooks come back, memory does not.
   State a shop visit needs, and whatever holds something taken off a body or owed back to a look, goes into the
   hand-over (`shop_visit_state` / `take_shop_visit_state` in `styles/kept_styles_handover.cpp`, its count into the

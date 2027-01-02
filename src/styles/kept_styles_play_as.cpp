@@ -246,18 +246,26 @@ void remember(uint32_t model, const Played& p)
     save();
 }
 
-void read()
+using KnownCharacters = std::map<std::pair<uint32_t, PlayAsPick>, Played>;
+struct PlayAsFile {
+    KnownCharacters known;
+    PlayAsPicks older_picks, leaving, unseen;
+};
+
+PlayAsFile play_as_file_in(const std::string& text)
 {
-    g_read = true;
-    std::FILE* f = open_saved_state(file_path());
-    if (!f)
-        return;
-    static char line[16384]; // a controls line holds about 190 values
+    PlayAsFile out;
     bool format_2 = false;
     Played* entry = nullptr; // the entry the lines of its model belong to
     uint32_t entry_model = 0;
     PlayAsPicks active; // a build before format 2 kept one entry per lead, the one it played as
-    while (std::fgets(line, sizeof line, f)) {
+    std::string
+        held; // a line of its own: sscanf looks through all that follows, a controls line holds about 190 values
+    for (size_t from = 0; from < text.size();) {
+        const size_t end = std::min(text.find('\n', from), text.size());
+        held.assign(text, from, end - from);
+        from = end + 1;
+        const char* const line = held.c_str();
         char word[16] = {};
         unsigned model = 0;
         int at = 0;
@@ -275,7 +283,7 @@ void read()
                             &own_size, &used) != 6 ||
                 !character)
                 continue;
-            entry = &g_known[{model, PlayAsPick{character}}];
+            entry = &out.known[{model, PlayAsPick{character}}];
             entry_model = model;
             *entry = Played{};
             entry->character = character;
@@ -288,10 +296,10 @@ void read()
                 active[model] = {character};
         } else if (!std::strcmp(word, "leaving")) {
             if (const PlayAsPick pick = pick_in(rest); pick.character)
-                g_owed_way_back[model] = pick;
+                out.leaving[model] = pick;
         } else if (!std::strcmp(word, "unseen")) {
             if (const PlayAsPick pick = pick_in(rest); pick.character)
-                g_unseen_picks[model] = pick;
+                out.unseen[model] = pick;
         } else if (!entry || model != entry_model)
             continue;
         else if (!std::strcmp(word, "person")) {
@@ -303,9 +311,9 @@ void read()
             entry->outfit = outfit;
             entry->outfit_known = outfit_known != 0;
             // the entry was made under the model alone: it goes under the person
-            auto node = g_known.extract({model, PlayAsPick{entry->character}});
+            auto node = out.known.extract({model, PlayAsPick{entry->character}});
             node.key().second = entry->pick();
-            entry = &g_known.insert(std::move(node)).position->second;
+            entry = &out.known.insert(std::move(node)).position->second;
         } else if (!std::strcmp(word, "face"))
             entry->face = kits_in(rest);
         else if (!std::strcmp(word, "body"))
@@ -324,10 +332,23 @@ void read()
         } else if (!std::strcmp(word, "own_controls"))
             entry->own_controls = controls_in(rest);
     }
-    std::fclose(f);
-    std::erase_if(g_known, [](const auto& known) { return known.second.face.empty(); });
+    std::erase_if(out.known, [](const auto& known) { return known.second.face.empty(); });
     if (!format_2)
-        g_older_picks = active;
+        out.older_picks = active;
+    return out;
+}
+
+void read()
+{
+    g_read = true;
+    std::string text;
+    if (!read_saved_state(file_path(), text))
+        return;
+    PlayAsFile file = play_as_file_in(text);
+    g_known = std::move(file.known);
+    g_older_picks = std::move(file.older_picks);
+    g_owed_way_back = std::move(file.leaving);
+    g_unseen_picks = std::move(file.unseen);
 }
 
 // The mod that gives the leads another look itself ("Modmee", "Protagonist Swap"), "" without one: the two would take
@@ -2401,6 +2422,27 @@ void show_fitted_clothes(EntityHandle ped, uint32_t model)
 }
 
 } // namespace
+
+std::string play_as_people_text()
+{
+    std::string text;
+    if (!g_read)
+        read();
+    for (const auto& [key, p] : g_known)
+        add_entry(text, key.first, p);
+    return text;
+}
+
+size_t play_as_add_people(const std::string& text)
+{
+    if (!g_read)
+        read();
+    const size_t before = g_known.size();
+    g_known.merge(play_as_file_in(text).known);
+    if (g_known.size() != before)
+        save();
+    return g_known.size() - before;
+}
 
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
 {

@@ -1848,6 +1848,10 @@ msgid "Turns the whole mod on or off. If it is off, the shops only sell the game
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
+msgid "Another runner"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
 msgid "Reset"
 msgstr ""
 
@@ -2757,6 +2761,54 @@ msgstr ""
 
 #: src/plugin/plugin_style_tools_page.cpp
 msgid "Writes both lists into one file in plugins\\ExtendedShops\\reports\\exports and opens that folder. Send it to the mod's author: your sorting can become the default for every player. Nothing is sent by the mod."
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Export and import"
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Takes your bought styles, clothing, outfits and the settings of the mod from one runner to another."
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Takes what you bought and your settings to another runner or save."
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "1. In the old runner"
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Export this save"
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Writes into a file: the NPC styles and clothing both characters bought and wear, saved outfits with NPC clothing, who you play as and all settings of the mod, such as preset, shops, keys and your own sorting. Nothing in the save changes."
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Open the folder"
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Opens Documents\\ExtendedShops. Put a file from another PC in here."
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "2. In the new runner: import a file"
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Load the save first, then choose the file. What you own in this save stays. Both characters then wear what the file says. Save the game by hand afterwards: until then nothing in the save is permanent. The settings of the mod are replaced at the next game start. A backup is made first and appears in this list."
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "No files yet"
+msgstr ""
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "ExtendedShops is off: turn it on first"
 msgstr ""
 
 #: src/plugin/update_check.cpp
@@ -4010,7 +4062,7 @@ msgstr ""
 msgid "{name}'s look is off"
 msgstr ""
 
-#: src/styles/kept_styles_play_as.cpp
+#: src/styles/kept_styles_play_as.cpp src/styles/kept_styles_transfer.cpp
 msgid "The save is not ready yet: try again in a moment"
 msgstr ""
 
@@ -4368,6 +4420,94 @@ msgstr ""
 
 #: src/styles/kept_styles_settings.cpp
 msgid "Random look cannot be used while a shop or wardrobe menu is open."
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Nothing was imported"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Importing"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Exporting"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "This takes a few seconds"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The file could not be written"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Exported"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "{count} bought items. The file is in Documents\\ExtendedShops"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Nothing was exported"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Only the bought items were imported"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The save did not take what the leads wear"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "{count} bought items added. Save the game by hand now, or they are gone after the next load."
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "{count} could not be added."
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The settings apply after a restart of the game."
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Import finished"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "An export or import is still running"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "VISE cannot store the mod's data in saves here: update VISE"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "End the Random look first"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Close the shop or wardrobe first"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The file is from a newer version of the mod: update ExtendedShops"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "This is not an export of ExtendedShops"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The file is damaged: export it again"
+msgstr ""
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "A save was loaded meanwhile"
 msgstr ""
 
 #: src/styles/kept_styles_underwear.cpp

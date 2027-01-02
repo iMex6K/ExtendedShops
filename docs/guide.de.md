@@ -227,7 +227,7 @@ Installation ist **Complete** vorgewählt:
 |---|---|---|---|
 | **Gesperrte Styles** (Magazine, Kapitel, Editionen, Packs) | freigeschaltet | freigeschaltet | freigeschaltet |
 | **NPC-Styles** | in den Shops | in den Shops | in den Shops |
-| **Styles der anderen Figur** | nicht in deinen Shops | in deinen Shops, in einem eigenen Tab | in deinen Shops, in einem eigenen Tab |
+| **Styles, Schuhe und Trikots der anderen Figur** | nicht in deinen Shops | in deinen Shops, in einem eigenen Tab | in deinen Shops, in einem eigenen Tab |
 | **NPC-Frisuren** | nur die für den gespielten Körper | für beide Körper | für beide Körper |
 | **Preise** | ein NPC-Style kostet so viel wie der spieleigene Style, auf dem er aufsetzt, NPC-Kleidung so viel wie die Teile ihrer Art in den Läden | wie Immersive | NPC-Styles und NPC-Kleidung sind kostenlos |
 | **Verteilung auf die Shops** | wie im Originalspiel verkauft jeder Shop einen eigenen, festen Teil der Styles; andere Shops verkaufen andere Styles. Friseure verkaufen die NPC-Frisuren und NPC-Bärte, die zu ihren eigenen Schnitten passen | jeder Shop verkauft alles | jeder Shop verkauft alles |
@@ -966,6 +966,7 @@ Die wichtigsten Neuerungen jeder Version. Alle Änderungen stehen im [Changelog]
 - Play as: eine bestimmte Person wählen, zum Beispiel eine der 57 Tänzerinnen aus dem Stripclub, statt einer zufälligen
 - Play as: Jacken, Röcke und andere lockere Kleidung bewegen sich wieder mit dem Körper und sind nicht mehr starr
 - Play as: Auch andere Figuren können durch Training und Essen muskulöser, dicker oder dünner werden (experimentell)
+- Export und Import: gekaufte Styles, Kleidung, Outfits und Einstellungen auf einen anderen Runner mitnehmen
 - Den Mod gibt es auch auf vereinfachtem Chinesisch
 - Kurze Hänger jede Sekunde und alle zehn Sekunden behoben
 
@@ -1280,6 +1281,7 @@ Ordner.
 | Ordner `dev\` | Nur mit `developer=1`: Dumps und Tabellen der Entwickler-Werkzeuge |
 | `before-1.1.0\` in einem Ordner | Übrig vom Update einer sehr alten Version. Nichts darin wird benutzt, du kannst es löschen |
 | `logo.png`, `symbol.png` | Kachelbild und Symbol |
+| `Dokumente\ExtendedShops\` (außerhalb des Mod-Ordners) | Dateien von **Export und Import** und die Sicherungen vor einem Import |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | Vom Setup-Programm: die Liste der installierten Dateien und der Uninstaller |
 
 </details>
@@ -1739,6 +1741,30 @@ VISE 0.9.8 oder neuer, auf Larp More Better 0.9 VISE 1.1.0 oder neuer. Das Setup
 | Meldungen verursachen Ruckler oder schalten G-SYNC ab | Das kann mit Frame Generation passieren, weil der Mod seine Meldungen in einem Fenster über dem Spiel zeichnet. Stelle unter **Settings > Message look** die Benachrichtigungen des Spiels ein |
 | Jason oder Lucia ist unsichtbar oder hat keinen Kopf | Warte nach dem Laden ein paar Sekunden. Ändert sich nichts, nimm **Repair invisible character** auf der Menüseite **Help** und speichere danach |
 | Styles fehlen, seit der Mod weg ist | Ohne den Mod kann das Spiel NPC-Styles nicht zeigen. Installiere den Mod wieder, oder halte beim Entfernen die Reihenfolge unter [Deinstallieren](#deinstallieren) ein |
+
+### Export und Import
+
+Bringt das, was der Mod in einem Spielstand ergänzt hat, und die Einstellungen des Mods auf einen anderen Runner, einen
+anderen PC oder in einen anderen Spielstand.
+
+1. Im alten Runner den Spielstand laden und **Settings** > **Export und Import** > **Diesen Spielstand exportieren**
+   wählen. Die Datei liegt dann in `Dokumente\ExtendedShops`.
+2. Im neuen Runner ExtendedShops installieren, den Spielstand laden und auf derselben Seite die Datei wählen. Ist der
+   neue Runner auf einem anderen PC, kopiere die Datei dort zuerst nach `Dokumente\ExtendedShops`.
+3. Auf die Meldung **Import fertig** warten, dann das Spiel von Hand speichern.
+4. Das Spiel neu starten. Danach gelten auch die importierten Einstellungen.
+
+- **In der Datei:** gekaufte NPC-Styles und NPC-Kleidung beider Figuren, was sie tragen, gespeicherte Outfits mit
+  NPC-Kleidung, als wen du spielst, und die Einstellungen: Voreinstellung, Shops, Tasten, Zufalls-Look, Meldungen und
+  deine eigene Sortierung
+- **Nicht in der Datei:** Geld, Missionen und alles andere, was zum Spiel selbst gehört
+- **Dein Spielstand behält, was er hat:** Der Import fügt Artikel nur hinzu. Gespeicherte Outfits im neuen Spielstand
+  bleiben, importierte kommen auf freie Plätze. Beide Figuren tragen danach, was in der Datei steht
+- **Sicherung:** Vor jedem Import schreibt der Mod **Backup before import** in denselben Ordner. Die Datei enthält die
+  bisherigen Daten und Einstellungen und lässt sich wie jede andere importieren. Solange du nicht gespeichert hast, machst
+  du einen Import rückgängig, indem du deinen letzten Spielstand lädst
+- Angenommen werden nur Dateien von ExtendedShops. Beschädigte Dateien und Dateien einer neueren Version des Mods lehnt
+  der Mod ab
 
 ### Einen Spielstand zurückholen
 

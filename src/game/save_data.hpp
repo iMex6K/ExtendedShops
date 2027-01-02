@@ -13,6 +13,8 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace extshops {
 
@@ -31,6 +33,7 @@ struct SaveData {
     bool load_seen = false; // a load was seen since the game started (else the state says nothing about a save)
     bool saves_out_of_reach = false; // Missing: VISE has the calls, but not the save functions of this runner
     bool new_story = false;          // not a load: a new story was begun, nothing of the save before belongs to it
+    bool imported = false;           // not a load: the player brought the data in from a file (save_data_import)
 };
 
 // The mod's blobs in a save. The names stay: saves hold them.
@@ -40,10 +43,20 @@ inline constexpr const char* kSavedOutfits = "ExtendedShops.outfits";
 inline constexpr const char* kSavedOutfits2 = "ExtendedShops.outfits2";
 inline constexpr const char* kSavedOutfits3 = "ExtendedShops.outfits3";
 inline constexpr const char* kSavedPlayAs = "ExtendedShops.play_as";
+// All of them. A new one goes in here: the mod's own writer (game/own_save_writer.cpp) and the player's export and import
+// (styles/kept_styles_transfer.cpp) go through this list.
+inline constexpr const char* kSavedNames[] = {kSavedStyles, kSavedOutfits, kSavedOutfits2, kSavedOutfits3,
+                                              kSavedPlayAs};
 
 SaveData save_data_read(const char* name);
 // Replaces the name's blob for the next save, only while `generation` is the current one. False: refused.
 bool save_data_write(const char* name, uint64_t generation, const std::string& payload);
+
+// Names of kSavedNames and what the next save holds under them from now on, as if a save with them had been loaded: the
+// generation changes, so every unit that keeps something there takes it over by itself, and what it still writes for
+// the generation before is refused. A name that is not given stays as it is. False: refused, nothing changed.
+using SavedParts = std::vector<std::pair<std::string, std::string>>;
+bool save_data_import(const SavedParts& parts);
 
 // "New Game" reads no save, so neither VISE nor the mod's own way sees a load. The game's call that begins one is noted
 // (any thread); the data of the save before goes once the loading screen is there: until then that story is still played

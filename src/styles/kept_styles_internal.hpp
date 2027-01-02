@@ -550,6 +550,10 @@ bool play_as_keep_shown(uint32_t model); // Select: it plays as the one it shows
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name);
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading);
+// For the export and import (kept_styles_transfer.cpp): every character a lead played as, in the form of play_as.txt;
+// those not known here yet are added, how many.
+std::string play_as_people_text();
+size_t play_as_add_people(const std::string& text);
 void reliefs_tick(); // breast piercings show through the tight tops of an open rack
 // The body the lead of `model` has while it plays as nobody (kept_styles_present_body.cpp). note: true when its clothes
 // are to be fitted to another one from now on; forget: a character is played, whose body counts instead.
@@ -1409,7 +1413,10 @@ void poll_dressing(double dt);
 void note_worn_as_look_was_copied(EntityHandle ped); // in the tick that copied the ped into a look to load
 extern std::atomic<uint32_t> g_switches;
 void inv_probe_tick();
-void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items);
+// `worn` false: only owned from then on, what the lead wears keeps its place and its mark. One inventory at a time.
+void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items, bool worn = true);
+bool booking_done();  // nothing waits to be booked or looked at afterwards
+void transfer_tick(); // the export or import that runs (kept_styles_transfer.cpp)
 // The same, and until they are booked the dressing counts them as held.
 void book_into_save(uint32_t model, uint32_t inventory, const std::vector<uint32_t>& items);
 

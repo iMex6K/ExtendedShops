@@ -52,6 +52,7 @@ uint64_t g_followed = kNoSave;        // VISE's count of loaded saves the record
 bool g_save_takes = false;            // VISE takes the mod's data for the next save
 bool g_first_look_due = false;        // the outfits were not read since the load
 bool g_give_back = false;             // at that look: the record is the loaded save's
+bool g_imported = false;              // at that look: ... or came out of a file, from another save
 bool g_taken_over = false;            // a copy of the mod before handed its state over
 uint64_t g_quiet_since = 0;           // no loading screen since
 uint64_t g_ask_until = 0;
@@ -122,7 +123,10 @@ void look_for_lost_entries(uint32_t character, uint32_t slot, const OutfitEntrie
     const SavedOutfit* const known = outfit_in(g_record, character, slot);
     const OutfitEntries stand_ins = known ? outfit_stand_ins(known->entries, now, kPieces) : OutfitEntries{};
     const OutfitEntries own = outfit_without(now, stand_ins);
-    const OutfitEntries lost = known ? outfit_entries_lost(known->entries, own, is_mods) : OutfitEntries{};
+    // A slot this save never used takes an imported outfit whole, the game's own clothes in it too
+    const OutfitEntries lost = !known                      ? OutfitEntries{}
+                               : g_imported && now.empty() ? known->entries
+                                                           : outfit_entries_lost(known->entries, own, is_mods);
     if (lost.empty()) {
         if (known && !outfit_without(known->entries, now).empty())
             log("%s's saved outfit %08X is another one than the save's record: holds%s, recorded%s", name_of(character),
@@ -210,7 +214,7 @@ void first_look_after_load()
             if (is_lead_model(played) && lead_of_model(model) != lead_of_model(played))
                 give_kept_look_back_to_stored_appearance(model, character_of_model(model));
     }
-    g_give_back = false;
+    g_give_back = g_imported = false;
     g_ask_until = GetTickCount64() + kAskForKitsMs;
     log("saved outfits read: %zu with kits of the mod, %zu wait for pieces the load dropped", g_record.size(),
         g_waiting.size());
@@ -389,6 +393,7 @@ void take_record_of_save(const SaveData& data)
     }
     g_record = std::move(saved);
     g_give_back = own;
+    g_imported = own && data.imported;
 }
 
 // VISE reads a name only at the loads after it was first asked for.

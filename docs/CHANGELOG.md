@@ -17,6 +17,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   were stiff
 - The character you play as can now also become more muscular, heavier or slimmer through the gym and food, like Jason
   and Lucia (experimental, off by default)
+- Export and import: take your bought styles, clothing, outfits and settings to another runner
 - The mod is now also available in Simplified Chinese
 - Fixed short freezes of the game that came back every second and every ten seconds
 - Fixed clothing bugs: body armor that could not be taken off, hair sticking out through hats, showering with clothes
@@ -59,6 +60,15 @@ Restart needed: yes
 
 ### Mod Menu
 
+- <details><summary>Added "Export and import" on the page Settings</summary>
+  <sub><i>The export writes a file to Documents\ExtendedShops: bought NPC styles and clothing, what both characters wear,
+  saved outfits with NPC clothing, who you play as and all settings. Import it in the other runner, save the game by hand
+  and restart. Items are only added, and a backup is made first.</i></sub>
+  </details>
+- <details><summary>The presets now include NPC clothing and the other character's shoes and jerseys</summary>
+  <sub><i>Immersive no longer sells the other character's shoes and jerseys, also if you already use this preset. Pieces
+  you bought stay. All presets turn NPC clothing on.</i></sub>
+  </details>
 - <details><summary>Added "Save the report zip only" on the page Help</summary>
   <sub><i>Packs the same zip as "Report a problem on GitHub" and opens its folder, without opening GitHub: for logs you
   add to a report you have already sent.</i></sub>

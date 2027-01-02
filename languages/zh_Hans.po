@@ -1868,6 +1868,10 @@ msgid "Turns the whole mod on or off. If it is off, the shops only sell the game
 msgstr "控制整个模组。关闭后，商店仅出售游戏原有商品，读档时也会跳过已购 NPC 造型的自动穿戴。"
 
 #: src/plugin/plugin_menu.cpp
+msgid "Another runner"
+msgstr "更换运行环境"
+
+#: src/plugin/plugin_menu.cpp
 msgid "Reset"
 msgstr "重置"
 
@@ -2778,6 +2782,54 @@ msgstr "导出我的分类"
 #: src/plugin/plugin_style_tools_page.cpp
 msgid "Writes both lists into one file in plugins\\ExtendedShops\\reports\\exports and opens that folder. Send it to the mod's author: your sorting can become the default for every player. Nothing is sent by the mod."
 msgstr "将两份列表合并写入 plugins\\ExtendedShops\\reports\\exports 并打开目录。可自行将文件发给模组作者，供其采纳为所有玩家的默认分类。"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Export and import"
+msgstr "导出与导入"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Takes your bought styles, clothing, outfits and the settings of the mod from one runner to another."
+msgstr "将已购买的造型、服装、套装以及模组设置从一个运行环境转移到另一个。"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Takes what you bought and your settings to another runner or save."
+msgstr "将已购买的物品和设置转移到其他运行环境或存档。"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "1. In the old runner"
+msgstr "1. 在旧运行环境中"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Export this save"
+msgstr "导出此存档"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Writes into a file: the NPC styles and clothing both characters bought and wear, saved outfits with NPC clothing, who you play as and all settings of the mod, such as preset, shops, keys and your own sorting. Nothing in the save changes."
+msgstr "写入文件的内容：两位主角已购买和穿着的 NPC 造型与服装、含 NPC 服装的已保存套装、当前扮演的角色，以及模组的全部设置，例如预设、商店、按键和你自己的分类。存档本身不会改变。"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Open the folder"
+msgstr "打开文件夹"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Opens Documents\\ExtendedShops. Put a file from another PC in here."
+msgstr "打开“文档\\ExtendedShops”。来自其他电脑的文件请放在这里。"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "2. In the new runner: import a file"
+msgstr "2. 在新运行环境中：导入文件"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "Load the save first, then choose the file. What you own in this save stays. Both characters then wear what the file says. Save the game by hand afterwards: until then nothing in the save is permanent. The settings of the mod are replaced at the next game start. A backup is made first and appears in this list."
+msgstr "请先读取存档，再选择文件。此存档中已拥有的物品会保留，两位主角随后会换上文件中记录的穿着。完成后请手动保存游戏，在此之前存档中的更改都不是永久的。模组设置将在下次启动游戏时替换。导入前会先创建备份，并显示在此列表中。"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "No files yet"
+msgstr "暂无文件"
+
+#: src/plugin/plugin_transfer_page.cpp
+msgid "ExtendedShops is off: turn it on first"
+msgstr "ExtendedShops 已关闭，请先启用"
 
 #: src/plugin/update_check.cpp
 msgid "Update check: GitHub could not be reached"
@@ -4030,7 +4082,7 @@ msgstr "已恢复扮演本人"
 msgid "{name}'s look is off"
 msgstr "已停用{name}的外观"
 
-#: src/styles/kept_styles_play_as.cpp
+#: src/styles/kept_styles_play_as.cpp src/styles/kept_styles_transfer.cpp
 msgid "The save is not ready yet: try again in a moment"
 msgstr "存档尚未就绪，请稍后重试"
 
@@ -4389,6 +4441,94 @@ msgstr "已移除模组造型。因缺少可替换的原版服装，部分 NPC �
 #: src/styles/kept_styles_settings.cpp
 msgid "Random look cannot be used while a shop or wardrobe menu is open."
 msgstr "商店或衣柜菜单打开时无法使用随机造型。"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Nothing was imported"
+msgstr "未导入任何内容"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Importing"
+msgstr "正在导入"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Exporting"
+msgstr "正在导出"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "This takes a few seconds"
+msgstr "需要几秒钟"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The file could not be written"
+msgstr "无法写入文件"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Exported"
+msgstr "导出完成"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "{count} bought items. The file is in Documents\\ExtendedShops"
+msgstr "已购物品：{count}。文件位于“文档\\ExtendedShops”"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Nothing was exported"
+msgstr "未导出任何内容"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Only the bought items were imported"
+msgstr "仅导入了已购物品"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The save did not take what the leads wear"
+msgstr "存档未能接受主角的穿着数据"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "{count} bought items added. Save the game by hand now, or they are gone after the next load."
+msgstr "已添加 {count} 件已购物品。请立即手动保存游戏，否则下次读取存档后将会丢失。"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "{count} could not be added."
+msgstr "{count} 件无法添加。"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The settings apply after a restart of the game."
+msgstr "设置将在重启游戏后生效。"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Import finished"
+msgstr "导入完成"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "An export or import is still running"
+msgstr "导出或导入仍在进行"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "VISE cannot store the mod's data in saves here: update VISE"
+msgstr "VISE 无法在此处将模组数据写入存档，请更新 VISE"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "End the Random look first"
+msgstr "请先结束随机造型"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "Close the shop or wardrobe first"
+msgstr "请先关闭商店或衣柜"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The file is from a newer version of the mod: update ExtendedShops"
+msgstr "文件来自更新版本的模组，请更新 ExtendedShops"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "This is not an export of ExtendedShops"
+msgstr "这不是 ExtendedShops 的导出文件"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "The file is damaged: export it again"
+msgstr "文件已损坏，请重新导出"
+
+#: src/styles/kept_styles_transfer.cpp
+msgid "A save was loaded meanwhile"
+msgstr "期间读取了其他存档"
 
 #: src/styles/kept_styles_underwear.cpp
 msgid "Set {number}"

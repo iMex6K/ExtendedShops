@@ -227,8 +227,9 @@ int matching_preset()
     const extshops::RangeCount sold = extshops::count_range(s, {});
     for (int i = 0; i < kPresetCount; ++i) {
         const GuiPreset& p = kPresets[i];
-        if (s.enabled && s.unlock_locked_styles == p.locked && s.npc_styles == p.npc && s.cross_character == p.cross &&
-            s.prices == p.prices && (p.every ? sold.is_all() : sold.is_none()) && s.play_as_met_only == p.met_only &&
+        if (s.enabled && s.unlock_locked_styles == p.locked && s.npc_styles == p.npc && s.npc_clothing == p.npc &&
+            s.cross_character == p.cross && s.other_lead_clothing == p.cross && s.prices == p.prices &&
+            (p.every ? sold.is_all() : sold.is_none()) && s.play_as_met_only == p.met_only &&
             s.hair_own_body == p.own_body && (p.every || s.barber_matching_hair == p.matching_hair) &&
             extshops::convert_fitting_on() == p.convert)
             return i;
@@ -855,6 +856,8 @@ extshops::GuiPage settings_page(bool setup)
         add_fitting_rows(page, tr("Fit NPC styles"));
     } else {
         page.rows.push_back(translate_row());
+        page.rows.push_back(section_row(tr("Another runner")));
+        page.rows.push_back(transfer_row());
         page.rows.push_back(section_row(tr("Reset")));
         page.rows.push_back(reset_row());
     }
@@ -974,6 +977,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         pages.push_back(help_page());
         pages.push_back(random_panel_keys_page()); // opened from Controls: not in the bar, so it comes last
         pages.push_back(play_as_people_page());    // the same, opened from Play as
+        pages.push_back(transfer_page());          // and from Settings
         return pages;
     }
     GuiPage fin{tr_later("Done"), tr("You can change all of this later: pause menu > ExtendedShops."), {}};
@@ -997,7 +1001,8 @@ void apply_preset(int i, bool keep_fitting = false)
     s.enabled = true;
     s.unlock_locked_styles = p.locked;
     s.npc_styles = p.npc;
-    s.cross_character = p.cross;
+    s.npc_clothing = p.npc;
+    s.cross_character = s.other_lead_clothing = p.cross;
     s.prices = p.prices;
     extshops::set_range(s, {}, p.every);
     s.play_as_met_only = p.met_only;
@@ -1163,7 +1168,7 @@ void set_gui_content();
 void gui_do(const extshops::GuiInput& in)
 {
     if (shops_page_do(in) || controls_page_do(in) || log_pages_do(in) || install_page_do(in) ||
-        style_tools_page_do(in) || play_as_page_do(in)) {
+        style_tools_page_do(in) || play_as_page_do(in) || transfer_page_do(in)) {
         g_gui_build_wait = 0.0; // show the change at once
         return;
     }

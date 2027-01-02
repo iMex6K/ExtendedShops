@@ -28,6 +28,7 @@
 #include "game/play_stats.hpp"
 #include "game/process_end.hpp"
 #include "plugin/folder_migration.hpp"
+#include "plugin/settings_transfer.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/mod_api_styles.hpp"
 #include "plugin/update_test_source.hpp"
@@ -1552,6 +1553,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                                     &log_styles);
     extshops::model_probe_configure(&log_dev);
     extshops::wide_trace_configure(g_dir);
+    if (const std::string imported = extshops::take_imported_settings(); !imported.empty())
+        log_line(imported);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
     extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer, s.debug_log));

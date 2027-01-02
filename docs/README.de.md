@@ -65,6 +65,8 @@ Story-Figuren oder als fast jeder andere im Spiel spielen.
 - **Training und Essen verändern auch andere Figuren:** Die Figur, als die du spielst, kann muskulöser, dicker oder
   dünner werden, so wie Jason und Lucia. Bisher blieb ihr Körper immer gleich. Die Option ist experimentell und
   standardmäßig aus
+- **Export und Import:** Nimm gekaufte Styles, Kleidung und Outfits und alle Einstellungen des Mods auf einen anderen
+  Runner mit. Du findest es im Menü des Mods auf der Seite Settings
 - **Vereinfachtes Chinesisch:** Das Menü des Mods, seine Meldungen und die Namen seiner Artikel gibt es jetzt in dieser
   Sprache
 - **Weniger Meldungen:** Du kannst die Meldungen beim Spielstart abschalten und auch die, die erscheinen, während der Mod

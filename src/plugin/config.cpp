@@ -277,6 +277,13 @@ void bring_old_ini_up_to_date(const std::wstring& ini)
 {
     add_missing_immersive_switch(ini, L"hair_own_body");
     add_missing_immersive_switch(ini, L"barber_matching_hair");
+    // 1.3.5 brought the other lead's shoes and jerseys, and Immersive, where each store sells only its own lead's things,
+    // left them on. Once: a 1 the player sets later stays.
+    if (!has_key(ini, L"immersive_clothing_done")) {
+        if (is_immersive_ini(ini))
+            WritePrivateProfileStringW(kSection, L"other_lead_clothing", L"0", ini.c_str());
+        WritePrivateProfileStringW(kSection, L"immersive_clothing_done", L"1", ini.c_str());
+    }
     if (add_missing_immersive_switch(ini, L"play_as_met_only") && has_key(ini, L"npc_brows"))
         WritePrivateProfileStringW(kSection, L"npc_brows", L"1", ini.c_str());
 }

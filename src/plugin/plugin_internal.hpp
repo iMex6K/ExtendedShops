@@ -133,6 +133,10 @@ bool install_page_do(const extshops::GuiInput& in);
 // The Sort & check page (plugin_style_tools_page.cpp): Sort styles, Find copies, export of both
 extshops::GuiPage style_tools_page();
 bool style_tools_page_do(const extshops::GuiInput& in);
+// The page Export and import and the row on the Settings page that opens it (plugin_transfer_page.cpp)
+extshops::GuiRow transfer_row();
+extshops::GuiPage transfer_page();
+bool transfer_page_do(const extshops::GuiInput& in);
 // The PLAY AS page (plugin_play_as_page.cpp): the characters to play as and what changes
 extshops::GuiPage play_as_page();
 extshops::GuiPage play_as_people_page(); // one kind of people of the crowd, opened by its row

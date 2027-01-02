@@ -35,6 +35,10 @@ std::wstring mod_file(ModPlace place, const std::wstring& name);
 // The files of a place stay at the top this session (the converter's, while the game holds them).
 void mod_files_keep_at_top(ModPlace place);
 
+// Documents\ExtendedShops\, made when missing: what the player carries from one runner to another lies where every
+// copy of the mod finds it. Without a Documents folder a folder in data\.
+std::wstring mod_shared_folder();
+
 const wchar_t* mod_place_folder_name(ModPlace place); // L"data\\", L"" for the top
 
 } // namespace extshops

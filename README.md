@@ -62,6 +62,8 @@ saved with your game. You can also play as one of over 200 story characters or a
   Now they move with the body. Only on the very heaviest characters they are still stiff
 - **Gym and food change other characters too:** the character you play as can become more muscular, heavier or slimmer,
   like Jason and Lucia. Until now their body always stayed the same. The option is experimental and off by default
+- **Export and import:** take your bought styles, clothing and outfits and all settings of the mod to another runner. You
+  find it in the mod's menu on the page Settings
 - **Simplified Chinese:** the mod's menu, its messages and the names of its items are available in this language
 - **Fewer messages:** you can turn off the messages at game start, and those shown while the mod fits clothes or changes
   your character. Most others can appear as normal notifications of the game

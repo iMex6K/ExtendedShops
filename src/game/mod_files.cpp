@@ -8,6 +8,8 @@
 
 #include <windows.h>
 
+#include <shlobj.h>
+
 #include <atomic>
 
 namespace extshops {
@@ -90,6 +92,19 @@ std::wstring mod_plugins_folder()
         dir.pop_back();
     const size_t cut = dir.find_last_of(L'\\');
     return cut == std::wstring::npos ? std::wstring() : dir.substr(0, cut + 1);
+}
+
+std::wstring mod_shared_folder()
+{
+    wchar_t documents[MAX_PATH] = {};
+    if (SHGetFolderPathW(nullptr, CSIDL_PERSONAL | CSIDL_FLAG_CREATE, nullptr, 0, documents) == S_OK) {
+        const std::wstring folder = std::wstring(documents) + L"\\ExtendedShops\\";
+        if (CreateDirectoryW(folder.c_str(), nullptr) || exists(folder))
+            return folder;
+    }
+    const std::wstring folder = mod_place(ModPlace::Data) + L"transfer\\";
+    CreateDirectoryW(folder.c_str(), nullptr);
+    return folder;
 }
 
 } // namespace extshops

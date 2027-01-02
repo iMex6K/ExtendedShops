@@ -41,7 +41,6 @@ constexpr GUID kGameSaveInterface = {0x1bfff3af, 0xf14a, 0x40a3, {0x8e, 0x35, 0x
 constexpr int32_t kBlobNotFound = static_cast<int32_t>(0x80830008);
 constexpr const char* kStoryPrefix = "SARC"; // SARC0000 to SARC0014 by hand, SARC0015 the autosave
 constexpr const char* kStoryBlob = "Save Game Data";
-constexpr const char* kNames[] = {kSavedStyles, kSavedOutfits, kSavedOutfits2, kSavedOutfits3, kSavedPlayAs};
 constexpr size_t kMostBytes = 4096;
 
 using QueryApiImpl = int32_t (*)(const GUID*, const GUID*, void**);
@@ -126,12 +125,12 @@ void take_blobs_of_loaded_save(void* self, void* container, const std::string& s
 {
     std::map<std::string, OwnSaveBlob> read;
     size_t found = 0;
-    for (const char* name : kNames)
+    for (const char* name : kSavedNames)
         found += (read[name] = read_blob(self, container, name)).state == SaveDataState::Present;
     std::lock_guard<SafeMutex> g(g_lock);
     if (g_blobs.loaded(story, read, GetTickCount64()))
         log_text<LogArea::Core>("save " + story + " is loaded, it holds " + std::to_string(found) + " of the mod's " +
-                                std::to_string(std::size(kNames)) + " parts (read without VISE)");
+                                std::to_string(std::size(kSavedNames)) + " parts (read without VISE)");
 }
 
 int32_t detour_create_container(void* self, void* provider, const char* name, void** out)
