@@ -652,6 +652,15 @@ void each_save_keeps_its_own_lists()
           std::string::npos);
 
     // An older save without lists: what it wears joins the list, the newer save's garment is not in it.
+    // saved while a random look was on: the save tells what it may lack, the lists from then on do not
+    KeptLists in_random_look = newer, read_in_random_look;
+    in_random_look.owned_before_rolls[kJasonLine] = {0x430A865Cu, 0xEA65FC96u};
+    CHECK(save_lists_from(save_lists_text(in_random_look), read_in_random_look));
+    CHECK(read_in_random_look == in_random_look);
+    KeptLists after_load;
+    take_lists_of_save(after_load, read_in_random_look);
+    CHECK(after_load.owned_before_rolls.empty() && after_load.kept == newer.kept);
+
     KeptLists now = newer;
     take_lists_for_older_save(now);
     CHECK(now.worn_look.empty() && now.only_piece_known.empty() && now.worn_ways.empty());

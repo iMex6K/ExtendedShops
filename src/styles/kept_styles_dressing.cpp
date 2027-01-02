@@ -1319,6 +1319,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
          why ? why : "");
     refresh = give_back_toenails_taken_off(ped, model) || refresh;
     refresh = wears_unfitted_piece(ped, model) || refresh;
+    book_back_what_save_lacks(model);
     filter_by_save(model, kits, true);
     note_active_styles(model, kits);
     hold_back_until_fitted(model, kits, g_take_off);

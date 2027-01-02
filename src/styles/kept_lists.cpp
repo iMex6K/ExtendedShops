@@ -212,6 +212,9 @@ std::string save_lists_text(const KeptLists& lists)
         add_save_line(text, 'h', model, kits); // versions up to 1.3.4 pass over these two
     for (const auto& [model, kits] : lists.beard_off_with_it)
         add_save_line(text, 'd', model, kits);
+    for (const auto& [model, kits] : lists.owned_before_rolls)
+        if (!kits.empty())
+            add_save_line(text, 'r', model, kits); // versions up to 1.3.5 pass over it
     for (const auto& [model, ways] : lists.worn_ways) {
         std::vector<uint32_t> pairs;
         for (const auto& [kit, way] : ways)
@@ -253,6 +256,9 @@ bool save_lists_from(const std::string& text, KeptLists& lists)
             break;
         case 'd':
             add_all(read.beard_off_with_it, kMostTiedKits);
+            break;
+        case 'r':
+            add_all(read.owned_before_rolls, kMaxKeptPerCharacter);
             break;
         case 'c':
             if (numbers.size() >= 3)

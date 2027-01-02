@@ -107,6 +107,9 @@ Restart needed: yes
     <sub><i>Its panel covered the tiles. Random look now ends when such a menu opens, and your look comes back. It cannot be
     started while the menu is open.</i></sub>
     </details>
+  - <details><summary>Fixed a bought hair color, hairstyle or beard being gone after a load</summary>
+    <sub><i>Only when the game had saved while Random look was on.</i></sub>
+    </details>
   - <details><summary>Fixed "Underwear" showing normal clothes</summary>
     <sub><i>Clothes tried on in a store were taken for underwear. Jason and Lucia now have ready-made sets, and all their
     clothes come off. Sets you saved yourself stay.</i></sub>

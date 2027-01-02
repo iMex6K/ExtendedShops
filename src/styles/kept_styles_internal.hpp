@@ -1301,6 +1301,10 @@ extern KitLists g_kept_elsewhere;            // kept styles only other saves wea
 void use_kept_lists_locked(KeptLists lists); // all but the "free" lines
 // kept_styles_per_save.cpp: each save wears its own styles; a loaded save's lists count from then on.
 void kept_lists_per_save_tick(bool loading);
+// What a random look may have taken the place of in the inventory: written into each save, booked again after its load.
+void owned_before_rolls_for_save(KeptLists& lists);
+void owned_before_rolls_brought_by_save(const KeptLists& save);
+void book_back_what_save_lacks(uint32_t model);
 void backup_takes_lists_of_save(); // a backup left by the session before gets the loaded save's lists
 // kept_styles_saved_outfits.cpp: the player's saved outfits keep their NPC clothing over a game start.
 void saved_outfits_tick(bool loading);
