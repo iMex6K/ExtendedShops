@@ -949,10 +949,10 @@ size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t
     std::vector<uint32_t> others_own = own_kits_of_lead(model_of(other_lead(lead)));
     std::vector<uint32_t> own_back = own;
     const LeadBase theirs_base = base_of(other_lead(lead)), own_base = base_of(lead);
-    for (uint32_t k : {theirs_base.head, theirs_base.eyes, theirs_base.torso, theirs_base.legs})
+    for (uint32_t k : {theirs_base.head, theirs_base.eyes, theirs_base.torso, theirs_base.legs, theirs_base.grooming})
         if (k && !has(others_own, k))
             others_own.push_back(k);
-    for (uint32_t k : {own_base.head, own_base.eyes, own_base.torso, own_base.legs})
+    for (uint32_t k : {own_base.head, own_base.eyes, own_base.torso, own_base.legs, own_base.grooming})
         if (k && !has(own_back, k))
             own_back.push_back(k);
     for (uint32_t worn : on_ped) {
@@ -1263,7 +1263,7 @@ void add_leads_side(EntityHandle lead, uint32_t model, const std::vector<uint32_
     // the lead wore a wrong head, eyes or body when it was picked: its own base kit is the one the character's kit of
     // that place takes the place of
     const LeadBase base = base_of(lead_of_model(model));
-    for (uint32_t b : {base.head, base.eyes, base.torso, base.legs})
+    for (uint32_t b : {base.head, base.eyes, base.torso, base.legs, base.grooming})
         if (b && takes_place_of(b) &&
             std::none_of(p.own.begin(), p.own.end(), [&](uint32_t k) { return place_of(k) == place_of(b); }))
             p.own.push_back(b);

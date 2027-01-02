@@ -17,6 +17,7 @@
 #include "dev/recorder.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/other_mods.hpp"
+#include "game/stand_in_model.hpp"
 #include "shop/item_texts.hpp"
 #include <map>
 #include <set>
@@ -491,6 +492,23 @@ void before_other_mod_look(const uint64_t* args, int count, const char* by)
         std::snprintf(k, sizeof k, " %08X", kit);
         in_list += k;
     }
+    // The lead's body-grooming kit — the body hair and the private parts — stays in the look as well: the game puts a
+    // look on as a whole and takes off what it lacks, and the looks it makes of a ped's base outfit hold no appearance
+    // kit (2027-01-02: Jason lost his private parts to the shower's re-dress and in a shop). Out and back in, as the
+    // bought styles above: the look then holds it under the plain way, whether it held it or not.
+    if (is_lead_model(model) && play_as_name(model).empty() && !play_as_trying_on(model) &&
+        !g_stand_in_models.stand_in_of(model))
+        if (const uint32_t grooming = base_of(lead_of_model(model)).grooming) {
+            const bool was_in = remove_collection_item(coll, grooming); // the removal tells whether the look held it
+            if (!insert_kit(coll, grooming) && !was_in) {
+                char word[12];
+                std::snprintf(word, sizeof word, "%08X", grooming);
+                log_info(LogArea::Styles,
+                         std::string("the lead's body-grooming kit ") + word +
+                             " is not in the kit store: the look goes on without it",
+                         {{"look", std::to_string(coll)}});
+            }
+        }
     kept_styles_parts::put_mask_in_last(coll, model);
     char look[12];
     std::snprintf(look, sizeof look, "%08X", coll);
@@ -536,6 +554,11 @@ void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t mode
     // count as previews for shop_menu_open(), which held the check back until the next look.
     if (shop_menu_open() && in_style_shop())
         return;
+    // A look of the game or of another mod can have left the lead without his body-grooming kit (the private parts):
+    // the looks they put on are not made of the ped, and a look takes off what it lacks (2027-01-02: Jason lost it in
+    // a shop, lookwatch.log 03:18:59). The missing-body repair looks for it once things are quiet
+    // (kept_styles_missing_body.cpp); a load arms it as well.
+    kept_styles_parts::look_for_missing_body_after_load();
     const uint32_t events = g_events.exchange(0, std::memory_order_relaxed);
     std::string cause, by;
     LookBurst burst;

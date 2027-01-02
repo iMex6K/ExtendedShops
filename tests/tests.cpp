@@ -5241,14 +5241,23 @@ void game_image_is_known_with_a_runners_sections_behind_it()
 void missing_base_kits_are_found_by_their_place()
 {
     const auto category = [](uint32_t kit) -> uint32_t {
-        return kit == 1 ? kHeadKitCategory : kit == 2 ? kOtherHeadKitCategory : kit == 3 ? 0x3817131Du : 0;
+        return kit == 1   ? kHeadKitCategory
+               : kit == 2 ? kOtherHeadKitCategory
+               : kit == 3 ? 0x3817131Du
+               : kit == 4 ? kBodyGroomingKitCategoryFemale
+                          : 0;
     };
     const LeadBase own = base_of(Lead::Lucia);
     using Kits = std::vector<uint32_t>;
-    CHECK((missing_base_kits(Lead::Lucia, {77}, category) == Kits{own.head, own.eyes, own.torso, own.legs}));
-    CHECK((missing_base_kits(Lead::Lucia, {own.head, own.eyes, own.torso, own.legs}, category).empty()));
-    CHECK((missing_base_kits(Lead::Lucia, {1, own.eyes, 3}, category) == Kits{own.legs}));
-    CHECK((missing_base_kits(Lead::Lucia, {2, own.eyes, 3, own.legs}, category).empty())); // another face
+    CHECK((missing_base_kits(Lead::Lucia, {77}, category) ==
+           Kits{own.head, own.eyes, own.torso, own.legs, own.grooming}));
+    CHECK((missing_base_kits(Lead::Lucia, {own.head, own.eyes, own.torso, own.legs, own.grooming}, category).empty()));
+    CHECK((missing_base_kits(Lead::Lucia, {1, own.eyes, 3}, category) == Kits{own.legs, own.grooming}));
+    CHECK((missing_base_kits(Lead::Lucia, {2, own.eyes, 3, own.legs}, category) == Kits{own.grooming})); // another face
+    // The body-grooming kit (the body hair and the private parts): kit 4 stands for it by its category, and any kit
+    // of the category takes its place (2027-01-02: a look put on the lead takes off what it lacks, the private parts
+    // among them)
+    CHECK((missing_base_kits(Lead::Lucia, {4}, category) == Kits{own.head, own.eyes, own.torso, own.legs}));
     CHECK(missing_base_kits(Lead::None, {}, category).empty());
 }
 
@@ -6553,6 +6562,13 @@ void the_look_we_serve_carries_only_this_leads_kits()
     CHECK(entries_of_the_other_lead(contaminated, kLuciaModel, kit_of) ==
           (Look{kJasonHead, kJasonEyes, kJasonTorso, kJasonLegs}));
     CHECK(entries_of_the_other_lead(contaminated, 0, kit_of).empty()); // not a lead: nothing is told from it
+    // The body-grooming kit — the body hair and the private parts — is a base kit too (2027-01-02: Lucia's 1058A252
+    // was served on Jason while the lead had lost his own, lookwatch.log 01:39:44-48): the other lead's leaves the
+    // look, the lead's own stays.
+    constexpr uint32_t kJasonGrooming = 0x76978833, kLuciaGrooming = 0x1058A252;
+    const Look groomed{kJasonGrooming, kLuciaGrooming, kLuciaHead};
+    CHECK(entries_of_the_other_lead(groomed, kJasonModel, kit_of) == (Look{kLuciaGrooming, kLuciaHead}));
+    CHECK(entries_of_the_other_lead(groomed, kLuciaModel, kit_of) == (Look{kJasonGrooming}));
 }
 
 // The dress D3A6F89B came through the blazer 07F3FE2B on Bailey Moore (2026-12-27): under a jacket the game draws the
