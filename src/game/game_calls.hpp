@@ -96,6 +96,13 @@ bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_
 // PERSCHAR::_RESET_STORED_PERSCHAR_OUTFIT: an outfit of the game's own is again as the game made it for this chapter. False:
 // the call is missing.
 bool reset_stored_outfit(uint32_t character, uint32_t outfit);
+// What the wardrobe calls a saved outfit: a text of the game ("Outfit", "Casual") and which one of that name it is, from 0
+struct OutfitName {
+    uint32_t text = 0; // 0: none
+    uint32_t number = 0;
+};
+OutfitName name_of_stored_outfit(uint32_t character, uint32_t outfit);
+bool name_stored_outfit(uint32_t character, uint32_t outfit, const OutfitName& name);
 // MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION: hair, tattoos ... without the clothes. The game keeps that
 // per character in the stored outfit kAppearanceOutfit.
 bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll);

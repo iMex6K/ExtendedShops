@@ -20,6 +20,7 @@
 #include "generated/virtual_hair.hpp"
 #include "generated/virtual_styles.hpp"
 #include "plugin/settings_transfer.hpp"
+#include "shop/game_facial_colours.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/other_lead_garments.hpp"
 #include "shop/virtual_items.hpp"
@@ -48,6 +49,7 @@ struct ExtraPart {
     size_t (*add)(const std::string& text);
 };
 constexpr ExtraPart kExtraParts[] = {
+    {"outfit_names", &outfit_names_text, &outfit_names_from_file},
     {"people", &play_as_people_text, &play_as_add_people},     // whom a save names as played is looked up there
     {kSettingsPart, &settings_to_export, &settings_to_import}, // they count from the next start of the game on
 };
@@ -74,6 +76,9 @@ struct Job {
     uint64_t since = 0;
 };
 Job g_job; // script thread
+
+SafeMutex g_replaced_mutex;
+std::vector<uint32_t> g_replaced; // the colours an import takes off, until it is over
 
 // Whatever the mod sells to the lead and the game's stores do not
 std::vector<uint32_t> items_of_the_mod(uint32_t model)
@@ -178,6 +183,10 @@ TransferRead read_file(const std::wstring& path, TransferFile& file)
 void end_job(const std::string& title, const std::string& line, OverlayTone tone)
 {
     g_job = {};
+    {
+        std::lock_guard<SafeMutex> g(g_replaced_mutex);
+        g_replaced.clear();
+    }
     overlay_busy_clear(kNoticeKey);
     overlay_show(title, line, tone == OverlayTone::Done ? 15.0f : 8.0f, kNoticeKey, tone);
 }
@@ -223,6 +232,34 @@ void plan_rounds(const KitLists& wanted, const KitLists& worn)
     std::move(worn_rounds.begin(), worn_rounds.end(), std::back_inserter(g_job.rounds));
 }
 
+// The game holds one hair colour and one facial hair colour. The one of this save, still on the lead and in the stored
+// appearance, was booked again and again into the place of the file's (2027-01-02: 7E926C2D over D78B3D56, 18661102 over
+// 430A865C), so it goes as at a purchase of a colour.
+void make_way_for_colours(const KitLists& worn)
+{
+    std::vector<uint32_t> all;
+    for (const auto& [model, items] : worn) {
+        const std::vector<uint32_t> replaced = colours_replaced_by(items);
+        if (replaced.empty() || !play_as_name(model).empty())
+            continue;
+        const auto goes = [&](uint32_t kit) { return std::binary_search(replaced.begin(), replaced.end(), kit); };
+        all.insert(all.end(), replaced.begin(), replaced.end());
+        const bool was = g_dressing.exchange(true);
+        take_out_of_stored_appearance(model, replaced, items);
+        std::vector<uint32_t> on, parts;
+        if (const EntityHandle ped = ped_of_lead(model); ped.valid() && ped_worn_kits(ped, on, parts)) {
+            std::erase_if(on, [&](uint32_t kit) { return !goes(kit); });
+            for (const uint32_t kit : on)
+                take_style_off_ped(ped, kit);
+            log("import: colours of this save taken off %s for the file's:%s",
+                is_lucia_model(model) ? "Lucia" : "Jason", on.empty() ? " none" : keys_text(on).c_str());
+        }
+        g_dressing = was;
+    }
+    std::lock_guard<SafeMutex> g(g_replaced_mutex);
+    g_replaced = std::move(all);
+}
+
 void scan_step()
 {
     constexpr double kMsPerTick = 3.0;
@@ -250,6 +287,7 @@ void scan_step()
     if (g_job.is_import) {
         if (!written)
             return refuse(not_written);
+        make_way_for_colours(*worn_in(g_job.file));
         const std::string* const owned = g_job.file.part(kOwnedPart);
         plan_rounds(owned ? owned_in(*owned) : KitLists{}, *worn_in(g_job.file));
         g_job.step = Step::Book;
@@ -348,6 +386,12 @@ void dress_step()
 }
 
 } // namespace
+
+std::vector<uint32_t> colours_an_import_replaces()
+{
+    std::lock_guard<SafeMutex> g(g_replaced_mutex);
+    return g_replaced;
+}
 
 const char* transfer_not_now()
 {

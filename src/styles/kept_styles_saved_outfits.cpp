@@ -18,12 +18,14 @@
 #include "shop/saved_outfits.hpp"
 #include "shop/virtual_items.hpp"
 #include "styles/outfit_record.hpp"
+#include "styles/save_numbers.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstdio>
 #include <map>
 #include <optional>
+#include <sstream>
 #include <utility>
 
 namespace extshops::kept_styles_parts {
@@ -46,17 +48,18 @@ struct WaitingOutfit {
 };
 
 // Script thread only
-SavedOutfits g_record;                // what the next save holds
-std::vector<WaitingOutfit> g_waiting; // their entries are still in g_record
-uint64_t g_followed = kNoSave;        // VISE's count of loaded saves the record belongs to
-bool g_save_takes = false;            // VISE takes the mod's data for the next save
-bool g_first_look_due = false;        // the outfits were not read since the load
-bool g_give_back = false;             // at that look: the record is the loaded save's
-bool g_imported = false;              // at that look: outfits out of a file came into it
-std::optional<SavedOutfits> g_import; // those outfits, until that look
-size_t g_import_no_slot = 0;          // how many of them found no empty slot
-bool g_taken_over = false;            // a copy of the mod before handed its state over
-uint64_t g_quiet_since = 0;           // no loading screen since
+SavedOutfits g_record;                               // what the next save holds
+std::vector<WaitingOutfit> g_waiting;                // their entries are still in g_record
+uint64_t g_followed = kNoSave;                       // VISE's count of loaded saves the record belongs to
+bool g_save_takes = false;                           // VISE takes the mod's data for the next save
+bool g_first_look_due = false;                       // the outfits were not read since the load
+bool g_give_back = false;                            // at that look: the record is the loaded save's
+bool g_imported = false;                             // at that look: outfits out of a file came into it
+std::optional<SavedOutfits> g_import;                // those outfits, until that look
+std::vector<std::array<uint32_t, 4>> g_import_names; // character, slot there, text, number
+size_t g_import_no_slot = 0;                         // how many of them found no empty slot
+bool g_taken_over = false;                           // a copy of the mod before handed its state over
+uint64_t g_quiet_since = 0;                          // no loading screen since
 uint64_t g_ask_until = 0;
 std::array<std::string, std::size(kSaveParts)> g_in_save;
 
@@ -198,6 +201,27 @@ void repair_saved_outfits()
     }
 }
 
+// The wardrobe lists an outfit without a name as an empty row (2027-01-02). The number is the lowest one that is free, as
+// the game's script picks it (func_0BF2A7).
+void name_added_outfit(const AddedOutfits::Move& move)
+{
+    constexpr uint32_t kOutfitText = 0xCBE62F7C; // what the game calls one that the player gave no other name
+    if (name_of_stored_outfit(move.character, move.to).text)
+        return; // the save came without the mod's data, its names are there
+    const auto there = std::find_if(g_import_names.begin(), g_import_names.end(),
+                                    [&](const auto& n) { return n[0] == move.character && n[1] == move.from; });
+    OutfitName name{there != g_import_names.end() ? (*there)[2] : kOutfitText, 0};
+    std::vector<uint32_t> taken;
+    for (const uint32_t slot : saved_outfit_slots())
+        if (const OutfitName other = name_of_stored_outfit(move.character, slot); other.text == name.text)
+            taken.push_back(other.number);
+    while (std::find(taken.begin(), taken.end(), name.number) != taken.end())
+        ++name.number;
+    const bool named = name_stored_outfit(move.character, move.to, name);
+    log("%s's imported outfit %08X is in %08X now, named %08X %u%s", name_of(move.character), move.from, move.to,
+        name.text, name.number + 1, named ? "" : " (the game did not take the name)");
+}
+
 // Only now, with the outfits readable, is it known which slots are empty.
 void add_imported_to_record()
 {
@@ -205,10 +229,14 @@ void add_imported_to_record()
         return;
     const SavedOutfits imported = std::move(*g_import);
     g_import.reset();
-    const size_t before = g_record.size();
-    g_import_no_slot = add_imported_outfits(g_record, imported, {saved_outfit_slots(), &entries_of_slot, &is_mods});
+    const AddedOutfits result =
+        add_imported_outfits(g_record, imported, {saved_outfit_slots(), &entries_of_slot, &is_mods});
+    g_import_no_slot = result.no_slot;
+    for (const AddedOutfits::Move& move : result.added)
+        name_added_outfit(move);
+    g_import_names.clear();
     log("import: %zu saved outfits in the file, %zu added, %zu found no empty slot", imported.size(),
-        g_record.size() - before, g_import_no_slot);
+        result.added.size(), result.no_slot);
 }
 
 void first_look_after_load()
@@ -514,6 +542,29 @@ void saved_outfits_tick(bool loading)
 }
 
 bool saved_outfits_settled() { return !g_first_look_due && g_waiting.empty(); }
+
+std::string outfit_names_text()
+{
+    std::string text;
+    for (const uint32_t model : {kJasonModel, kLuciaModel})
+        for (const uint32_t slot : saved_outfit_slots())
+            if (const OutfitName name = name_of_stored_outfit(character_of_model(model), slot); name.text) {
+                for (const uint32_t n : {character_of_model(model), slot, name.text, name.number})
+                    add_number(text, n);
+                text += '\n';
+            }
+    return text;
+}
+
+size_t outfit_names_from_file(const std::string& text)
+{
+    g_import_names.clear();
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);)
+        if (std::vector<uint32_t> n; numbers_from(line, n) && n.size() == 4)
+            g_import_names.push_back({n[0], n[1], n[2], n[3]});
+    return g_import_names.size();
+}
 
 size_t saved_outfits_without_slot() { return g_import_no_slot; }
 

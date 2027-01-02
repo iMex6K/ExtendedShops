@@ -13,6 +13,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -22,6 +23,7 @@ struct CardMessage {
     uint64_t not_before = 0;
     int tries = 0;
     bool problem = false;
+    std::vector<std::string> rest{}; // what did not fit on the card, each on one of its own after it
 };
 
 class CardQueue {
@@ -49,5 +51,7 @@ private:
 
 // A card draws no colours and no second line: the mark between the two parts of a message's text becomes a space.
 std::string card_line(const std::string& line);
+// The game ends a text that is too long for a card with "...": cut between words into what fits on one each.
+std::vector<std::string> card_parts(const std::string& line);
 
 } // namespace extshops

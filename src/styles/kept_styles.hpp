@@ -306,6 +306,7 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); /
 // A look goes on the lead right after the purchase of an NPC beard or moustache colour: the old colours stay off.
 void note_replaced_facial_colours(uint64_t ped_lo, uint64_t ped_hi);
 std::vector<uint32_t> facial_colours_just_replaced();
+std::vector<uint32_t> colours_an_import_replaces(); // while one runs (kept_styles_transfer.cpp)
 // Right after it: the look goes on that ped once more if the game still wears it as it was before the changes.
 void note_corrected_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll);
 // The same look: a moment later its ped is read once for the hairstyle of the focused tile

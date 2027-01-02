@@ -482,6 +482,10 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   `saved_outfit_slots` takes the added ones from that list, never asking for one the game does not know. 62 outfits do
   not fit into one blob: `ExtendedShops.outfits2` and `outfits3` hold the rest, only in saves that need them. Not tried in
   the game yet.
+- A saved outfit's name is a text of the game and a number: `MISC::_GET_SLOTTED_CHARACTER_ITEM(character, slot)` and
+  `..._INDEX`, set with `PERSCHAR::_SET_SAVED_PERSCHAR_OUTFIT_TYPE` and `_SOURCE` (2027-01-02, read from the scripts). New
+  ones are `CBE62F7C` with the lowest free number (func_0BF2A7). One the import put into an empty slot without them was
+  an empty row in the wardrobe.
 - Where a lost top, pair of trousers or shoes leaves an outfit bare, the game may put clothing of its own in before the
   mod can look. Lucia's outfit in slot `E251A9C6`, which she wore, came back from the save with the game's top `62D2E13B`
   in place of the NPC top `0C02D6AB`; dev.4314 took that for another outfit and the piece was lost for good. Such a

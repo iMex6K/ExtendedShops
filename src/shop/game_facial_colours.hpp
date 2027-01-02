@@ -64,6 +64,28 @@ inline std::vector<uint32_t> facial_colours_replaced_by(uint32_t bought, const s
     return replaced;
 }
 
+// The hair, beard and moustache colours that give way to those in `worn`, which holds styles of the mod only; sorted.
+inline std::vector<uint32_t> colours_replaced_by(const std::vector<uint32_t>& worn)
+{
+    constexpr auto is_hair_colour = [](const AppearanceItem& a) {
+        return a.group == StyleGroup::Hair && a.sub_page == 1;
+    };
+    const auto is_worn = [&](uint32_t kit) { return std::find(worn.begin(), worn.end(), kit) != worn.end(); };
+    std::vector<uint32_t> replaced;
+    for (const AppearanceItem& a : kVirtualStyleKits)
+        if (is_facial_colour(a) && is_worn(a.hash)) {
+            replaced = facial_colours_replaced_by(a.hash, worn);
+            break;
+        }
+    if (std::any_of(std::begin(kVirtualStyleKits), std::end(kVirtualStyleKits),
+                    [&](const AppearanceItem& a) { return is_hair_colour(a) && is_worn(a.hash); }))
+        for (const AppearanceItem& a : kAppearanceItems)
+            if (is_hair_colour(a) && !is_worn(a.hash))
+                replaced.push_back(a.hash);
+    std::sort(replaced.begin(), replaced.end());
+    return replaced;
+}
+
 inline bool wears_game_facial_colour(const std::vector<uint32_t>& kits)
 {
     const std::vector<uint32_t>& colours = game_facial_colour_kits();

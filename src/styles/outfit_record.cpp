@@ -98,7 +98,7 @@ bool outfit_still_waits(const OutfitEntries& record, const OutfitEntries& waitin
            std::all_of(record.begin(), record.end(), [&](uint64_t e) { return holds(now, e) || holds(waiting, e); });
 }
 
-size_t add_imported_outfits(SavedOutfits& record, const SavedOutfits& imported, const OutfitPlaces& places)
+AddedOutfits add_imported_outfits(SavedOutfits& record, const SavedOutfits& imported, const OutfitPlaces& places)
 {
     // What the record says counts: the slot itself may still wait for its kits
     const auto content = [&](uint32_t character, uint32_t slot) {
@@ -123,28 +123,30 @@ size_t add_imported_outfits(SavedOutfits& record, const SavedOutfits& imported, 
         return !lost.empty() && std::all_of(lost.begin(), lost.end(),
                                             [&](uint64_t e) { return places.is_mods(static_cast<uint32_t>(e)); });
     };
+    AddedOutfits result;
     SavedOutfits elsewhere;
     for (const SavedOutfit& o : imported) {
         if (is_here(o))
             continue;
         const bool has_slot = std::find(places.slots.begin(), places.slots.end(), o.slot) != places.slots.end();
-        if (has_slot && (is_empty(o.character, o.slot) || lacks_only_npc_pieces(o)))
+        if (has_slot && (is_empty(o.character, o.slot) || lacks_only_npc_pieces(o))) {
             set_outfit(record, o);
-        else
+            result.added.push_back({o.character, o.slot, o.slot});
+        } else
             elsewhere.push_back(o);
     }
-    size_t no_slot = 0;
     for (SavedOutfit& o : elsewhere) {
         const auto slot = std::find_if(places.slots.begin(), places.slots.end(),
                                        [&](uint32_t s) { return is_empty(o.character, s); });
         if (slot == places.slots.end()) {
-            ++no_slot;
+            ++result.no_slot;
             continue;
         }
+        result.added.push_back({o.character, o.slot, *slot});
         o.slot = *slot;
         set_outfit(record, o);
     }
-    return no_slot;
+    return result;
 }
 
 std::string outfits_text(const SavedOutfits& outfits, size_t most, size_t* left_out)

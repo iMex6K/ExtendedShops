@@ -1303,7 +1303,9 @@ void kept_lists_per_save_tick(bool loading);
 void backup_takes_lists_of_save(); // a backup left by the session before gets the loaded save's lists
 // kept_styles_saved_outfits.cpp: the player's saved outfits keep their NPC clothing over a game start.
 void saved_outfits_tick(bool loading);
-bool saved_outfits_settled();        // read since the load, and none waits for a piece
+bool saved_outfits_settled();    // read since the load, and none waits for a piece
+std::string outfit_names_text(); // for a file, and out of it
+size_t outfit_names_from_file(const std::string& text);
 size_t saved_outfits_without_slot(); // of the last import: how many found no empty slot
 void saved_outfits_hand_over(std::vector<uint64_t>& out);
 size_t saved_outfits_take_over(const std::vector<uint64_t>& in); // how many outfits wait for a kit

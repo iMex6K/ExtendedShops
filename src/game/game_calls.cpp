@@ -1425,6 +1425,38 @@ bool reset_stored_outfit(uint32_t character, uint32_t outfit)
     return invoke_marked(vise::Host(g_host), "game", kResetStoredOutfit, c) == VISE_OK;
 }
 
+OutfitName name_of_stored_outfit(uint32_t character, uint32_t outfit)
+{
+    constexpr uint64_t kName = 0xD8FB6FBC27A4DA76ull,
+                       kNumber = 0x0ACC0AA2A49B0ABFull; // MISC::_GET_SLOTTED_CHARACTER_ITEM
+    const auto ask = [&](uint64_t native) -> uint32_t {
+        vise::NativeCall c;
+        c.push_u32(character);
+        c.push_u32(outfit);
+        return g_host && invoke_marked(vise::Host(g_host), "game", native, c) == VISE_OK
+                   ? static_cast<uint32_t>(c.return_i32())
+                   : 0;
+    };
+    OutfitName name{ask(kName), 0};
+    if (name.text)
+        name.number = ask(kNumber);
+    return name;
+}
+
+bool name_stored_outfit(uint32_t character, uint32_t outfit, const OutfitName& name)
+{
+    // PERSCHAR::_SET_SAVED_PERSCHAR_OUTFIT_SOURCE and _TYPE, in the order the wardrobe's script calls them
+    constexpr uint64_t kSetNumber = 0x5DEA1F1A979DE4FBull, kSetName = 0xF33E27C8D1F03DC0ull;
+    const auto set = [&](uint64_t native, uint32_t value) {
+        vise::NativeCall c;
+        c.push_u32(character);
+        c.push_u32(outfit);
+        c.push_u32(value);
+        return g_host && invoke_marked(vise::Host(g_host), "game", native, c) == VISE_OK;
+    };
+    return set(kSetNumber, name.number) && set(kSetName, name.text);
+}
+
 void set_game_calls_host(const vise_host_api_v1* host) { g_host = host; }
 
 uint32_t focused_shop_tile(EntityHandle player)

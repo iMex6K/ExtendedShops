@@ -6247,7 +6247,14 @@ void saved_outfits_get_their_entries_back()
                                   is_mods};
         const SavedOutfits file{{kLucia, kOne, whole}, {kLucia, kTwo, {jeans, boots}}, {kJason, kOne, whole}};
         const auto added_to = [&](SavedOutfits save, const SavedOutfits& imported, size_t no_slot = 0) {
-            CHECK(add_imported_outfits(save, imported, places) == no_slot);
+            const AddedOutfits result = add_imported_outfits(save, imported, places);
+            CHECK(result.no_slot == no_slot);
+            for (const AddedOutfits::Move& m : result.added)
+                CHECK(outfit_in(save, m.character, m.to) &&
+                      outfit_in(save, m.character, m.to)->entries ==
+                          std::find_if(imported.begin(), imported.end(), [&](const SavedOutfit& o) {
+                              return o.character == m.character && o.slot == m.from;
+                          })->entries);
             return save;
         };
         // the taken slot keeps its outfit, the one from the file goes behind the second one
@@ -6690,6 +6697,17 @@ void game_beard_colours_are_told_from_npc_ones()
     extshops::BookingPlan beside;
     CHECK(extshops::leave_removed_styles_out(
               beside, look, extshops::facial_colours_replaced_by(kNpcColour, {kNpcColour, kItsMoustache})) == 1);
+
+    // An import takes this save's colours off for the file's (2027-01-02), hair and beard each only for one of their own
+    const auto holds = [](const std::vector<uint32_t>& kits, uint32_t kit) {
+        return std::binary_search(kits.begin(), kits.end(), kit);
+    };
+    const std::vector<uint32_t> for_beard = extshops::colours_replaced_by({0xD78B3D56u});
+    CHECK(holds(for_beard, 0x7E926C2Du) && holds(for_beard, 0x5AC72B90u) && !holds(for_beard, 0xD78B3D56u));
+    CHECK(!holds(for_beard, 0x18661102u));
+    const std::vector<uint32_t> for_hair = extshops::colours_replaced_by({0x430A865Cu, 0xEA65FC96u});
+    CHECK(holds(for_hair, 0x18661102u) && !holds(for_hair, 0x430A865Cu) && !holds(for_hair, 0x7E926C2Du));
+    CHECK(extshops::colours_replaced_by({0xEA65FC96u}).empty());
 }
 
 // The wardrobe copies the lead before its menu opens: rolled make-up stayed on after it (2027-01-02)
@@ -7296,6 +7314,24 @@ void message_cards_come_one_by_one()
     CHECK(tries == 4);
     CHECK(q.empty());
     CHECK(card_line("one\x01two") == "one two");
+    // A card ends a long text with "..." (2027-01-02: where the file was written was missing): it goes on in the next one
+    CHECK(card_parts("short") == std::vector<std::string>{"short"});
+    CHECK((card_parts("115 bought items. The file is in Documents\\ExtendedShops") ==
+           std::vector<std::string>{"115 bought items. The file is in", "Documents\\ExtendedShops"}));
+    CHECK(card_parts("已购物品已购物品已购物品已购物品已购物品已购物品已购物品已购物品").size() ==
+          2); // no spaces there
+    q.add({.key = "long",
+           .title = "t",
+           .line = "one two three four five six seven eight nine ten eleven",
+           .seconds = 10.0f});
+    const auto part = q.next(100000);
+    CHECK(part && part->line == "one two three four five six seven eight nine ten" && part->seconds == 5.0f);
+    q.shown(*part, 100000);
+    CHECK(!q.next(104999));
+    const auto last = q.next(105000);
+    CHECK(last && last->line == "eleven" && last->title == "t");
+    q.shown(*last, 105000);
+    CHECK(q.empty());
 }
 
 void a_run_in_the_background_gets_one_card()

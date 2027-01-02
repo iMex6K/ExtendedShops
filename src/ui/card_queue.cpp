@@ -17,6 +17,8 @@ constexpr uint64_t kMomentMs = 500; // what lasts shorter gets no card
 constexpr uint64_t kTryAgainMs = 2000;
 constexpr int kMostTries = 5;
 constexpr size_t kMostWaiting = 6;
+constexpr float kLeastSeconds = 4.0f;
+constexpr size_t kCardWidth = 50; // letters; 54 were seen whole (2027-01-02)
 constexpr char kSecondPart = '\x01';
 
 } // namespace
@@ -35,6 +37,12 @@ void CardQueue::add(CardMessage m)
         const auto news =
             std::find_if(waiting_.begin(), waiting_.end(), [](const CardMessage& w) { return !w.problem; });
         waiting_.erase(news == waiting_.end() ? waiting_.begin() : news);
+    }
+    std::vector<std::string> parts = card_parts(m.line);
+    if (parts.size() > 1) {
+        m.seconds = std::max(kLeastSeconds, m.seconds / static_cast<float>(parts.size()));
+        m.line = std::move(parts.front());
+        m.rest.assign(std::make_move_iterator(parts.begin() + 1), std::make_move_iterator(parts.end()));
     }
     waiting_.push_back(std::move(m));
 }
@@ -72,6 +80,13 @@ std::optional<CardMessage> CardQueue::next(uint64_t now)
 void CardQueue::shown(const CardMessage& m, uint64_t now)
 {
     free_at_ = now + static_cast<uint64_t>(m.seconds * 1000.0f);
+    if (m.rest.empty())
+        return;
+    CardMessage next = m;
+    next.line = m.rest.front();
+    next.rest.erase(next.rest.begin());
+    next.tries = 0;
+    waiting_.push_front(std::move(next));
 }
 
 bool CardQueue::put_back(CardMessage m, uint64_t now)
@@ -88,6 +103,32 @@ std::string card_line(const std::string& line)
     std::string out = line;
     std::replace(out.begin(), out.end(), kSecondPart, ' ');
     return out;
+}
+
+std::vector<std::string> card_parts(const std::string& line)
+{
+    std::vector<std::string> parts;
+    size_t begin = 0, can_end = 0, width = 0; // can_end: after the last space or Chinese letter
+    for (size_t at = 0; at < line.size();) {
+        const auto lead = static_cast<unsigned char>(line[at]);
+        const size_t size = lead < 0xC0 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+        const bool is_wide = size > 2 && lead >= 0xE3;
+        width += is_wide ? 2 : 1;
+        if (width > kCardWidth && can_end > begin && line[at] != ' ') {
+            parts.push_back(line.substr(begin, can_end - begin));
+            at = begin = can_end;
+            width = 0;
+            continue;
+        }
+        at += size;
+        if (is_wide || lead == ' ')
+            can_end = at;
+    }
+    parts.push_back(line.substr(begin));
+    for (std::string& part : parts)
+        while (part.size() > 1 && part.back() == ' ')
+            part.pop_back();
+    return parts;
 }
 
 } // namespace extshops

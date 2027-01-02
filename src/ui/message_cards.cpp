@@ -98,6 +98,8 @@ void message_cards_tick(const vise::Host& host, bool in_shop)
         log_text<LogArea::Ui>("message shown as the game's card: " + m->title + ": " + m->line);
         return;
     }
+    for (const std::string& part : m->rest)
+        m->line += " " + part;
     overlay_show_in_window(m->title, m->line, m->seconds, m->key,
                            m->problem ? OverlayTone::Problem : OverlayTone::Info);
     log_text<LogArea::Ui>("message shown in the mod's window, the game took no card: " + m->title + ": " + m->line);
