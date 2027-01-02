@@ -925,6 +925,8 @@ std::vector<uint32_t> kits_the_leads_need()
     return kits;
 }
 
+bool g_price_entries_due = false; // every 2 s, and at every tick until a walk over the entries is through
+
 } // namespace
 
 void kept_styles_tick(const vise::Host& host, double dt)
@@ -961,6 +963,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     walk_style_test_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     tick_step("met characters");
     met_characters_tick(current_player_ped(), g_in_loading);
+    tick_step("booking, record types");
     book_next_style();
     tick_step("random look panel");
     random_pad_tick(host);
@@ -1026,6 +1029,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("single piercings");
     keep_single_piercings_apart();
     watch_worn_style_tile(current_player_ped());
+    if (g_price_entries_due && !g_in_loading) {
+        SlowPart t("price entries");
+        g_price_entries_due = sync_npc_style_costs(g_options.price_rows);
+    }
     if (g_since_watch < 0.5)
         return;
     g_since_watch = 0.0;
@@ -1069,11 +1076,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         log("loading screen: the shop visited before it no longer counts, the looks the game builds now are left as "
             "they are");
     }
-    if (static int turn = 0; ped.valid() && !loading && ++turn % 4 == 0) {
-        // In game only: the price lists are read from the game's items on first use.
-        SlowPart t("price entries");
-        sync_npc_style_costs(g_options.price_rows);
-    }
+    if (static int turn = 0; ped.valid() && !loading && ++turn % 4 == 0)
+        g_price_entries_due = true; // in game only: the price lists are read from the game's items on first use
     if (g_options.outfit_repair && ped.valid() && !loading && model)
         repair_other_characters_outfit(model);
     tell_player_map_cell(host, ped, loading);
@@ -1088,9 +1092,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
         SlowPart t("inventory watch");
         developer_watch_inventory(host, ped, model, loading);
     }
-    tick_step("look: settle, timers"); // dev.105: the round after "position" cost 12-18 ms, split to find where
+    tick_step("look: kits held"); // dev.105: the round after "position" cost 12-18 ms, split to find where
     // Also while a loading screen is up: the NPC outfits that brought the kits are given back there.
     hold_kits(kits_the_leads_need());
+    tick_step("look: settle");
     if (settle_after_load_or_new_ped(ped, model, loading))
         return;
     // Switched off, the mod leaves every look as it is: the steps from here on take kits off, put them on or write into
@@ -1106,6 +1111,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         watch_shop_ped();
         tied_hair_tick(ped, model);
     }
+    tick_step("look: garments off, make-up, nails");
     check_garments_off(ped, model);
     if (dress_for_awaited_kits(ped, model))
         return;
@@ -1118,8 +1124,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     take_off_styles_out_of_the_inventory();
     if (release_asked_slots(ped, model))
         return;
+    tick_step("look: asked for (random look, remove)");
     if (do_what_was_asked(host, ped, model))
         return;
+    tick_step("look: bought variant, remove preview");
     if (put_bought_variant_on(ped, model))
         return;
     if (bring_back_missing_body(ped, model))
