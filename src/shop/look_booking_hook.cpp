@@ -328,7 +328,9 @@ void* look_to_book(uint32_t index)
     if (const size_t left_out = leave_removed_styles_out(plan, kits, colours_an_import_replaces()))
         log_text<LogArea::Shop>("a look is booked that still draws " + std::to_string(left_out) +
                                 " colours an import replaces: not booked");
-    if (a_load_dresses())
+    // The first switch after an import is like a load: the save's own hairstyle took the place of the imported one, which
+    // was gone from the inventory 2 s later (2027-01-02, E5B081A3 over EA65FC96)
+    if (a_load_dresses() || (import_waits_for_switch() && !shop_menu_open()))
         keep_bought_hair_through_a_load(plan, kits, owned.kits);
     keep_own_hair_while_tied_back(plan, kits, owned);
     t_no_items = plan.no_items;

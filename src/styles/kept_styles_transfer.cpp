@@ -80,6 +80,9 @@ Job g_job; // script thread
 SafeMutex g_replaced_mutex;
 std::vector<uint32_t> g_replaced; // the colours an import takes off, until it is over
 
+// The lead not played during an import (0: none): the game dresses them at the next switch in the look this save had
+std::atomic<uint32_t> g_not_dressed_yet{0};
+
 // Whatever the mod sells to the lead and the game's stores do not
 std::vector<uint32_t> items_of_the_mod(uint32_t model)
 {
@@ -241,8 +244,6 @@ void make_way_for_worn(const KitLists& worn)
     for (const auto& [model, items] : worn) {
         if (!play_as_name(model).empty())
             continue;
-        if (model != g_player_model.load(std::memory_order_relaxed))
-            make_way_in_stored_appearance(model, items);
         const std::vector<uint32_t> replaced = colours_replaced_by(items);
         if (replaced.empty())
             continue;
@@ -346,6 +347,7 @@ void apply_step()
         return end_job(tr("Only the bought items were imported"), tr("The save did not take what the leads wear"),
                        OverlayTone::Problem);
     }
+    g_not_dressed_yet = is_lucia_model(g_player_model.load(std::memory_order_relaxed)) ? kJasonModel : kLuciaModel;
     worn_look_load_begins();
     g_dress_why = "import";
     g_after_load = true;
@@ -390,6 +392,8 @@ void dress_step()
 }
 
 } // namespace
+
+bool import_waits_for_switch() { return g_not_dressed_yet.load(std::memory_order_relaxed) != 0; }
 
 std::vector<uint32_t> colours_an_import_replaces()
 {
@@ -439,10 +443,31 @@ void transfer_import(const std::wstring& file, const std::wstring& backup, const
     begin_scan(true, backup, version);
 }
 
+namespace {
+
+// Until the lead switched to has been dressed by the mod, and the look written into the save
+void note_switched_lead_dressed()
+{
+    constexpr uint64_t kAfterDressingMs = 5000;
+    static uint64_t dressed_since = 0;
+    const uint32_t model = g_not_dressed_yet.load(std::memory_order_relaxed);
+    if (!model)
+        return;
+    const uint64_t now = GetTickCount64();
+    if (model != g_player_model.load(std::memory_order_relaxed) || g_after_load || g_state != Dress::Idle ||
+        g_dressing.load())
+        dressed_since = now;
+    if (g_in_loading || now - dressed_since > kAfterDressingMs)
+        g_not_dressed_yet = 0; // a load keeps the bought hairstyle by itself
+}
+
+} // namespace
+
 namespace kept_styles_parts {
 
 void transfer_tick()
 {
+    note_switched_lead_dressed();
     if (g_job.step == Step::None)
         return;
     if (g_in_loading) {

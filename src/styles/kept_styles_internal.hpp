@@ -1422,7 +1422,6 @@ void leave_out_not_held(KitLists& lists);           // what filter_by_save last 
 uint32_t count_in_save(uint32_t inv, uint32_t kit); // how often the save holds `kit` (or a copy left out for it)
 void store_players_look(EntityHandle ped, uint32_t model);
 void give_worn_look_back_to_stored_outfits(); // the bought styles and NPC clothing a load dropped from them
-void make_way_in_stored_appearance(uint32_t model, const std::vector<uint32_t>& worn); // what these take the place of
 void give_kept_look_back_to_stored_appearance(uint32_t model, uint32_t character); // the same for the lead not played
 extern const char* g_dress_why;
 void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own);
