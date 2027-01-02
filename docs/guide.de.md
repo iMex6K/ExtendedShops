@@ -1136,7 +1136,7 @@ Abschnitt `[Texts]`. Die Namen der Tabs, Menüpunkte und Kacheln des Mods und ei
 ändern, zum Beispiel um dem Mod einen anderen Namen zu geben. Ein hier geänderter Text gilt in jeder Sprache.
 
 **Sprache:** Die Menüseite **Settings > Language** (**Einstellungen > Sprache**, in der ini `language`) stellt die Sprache
-von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Automatisch (Standard: die Sprache des Spiels), Englisch, Deutsch oder Französisch. Die Namen in den Shops ändern sich
+von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Automatisch (Standard: die Sprache des Spiels), Englisch, Deutsch, Französisch oder vereinfachtes Chinesisch. Die Namen in den Shops ändern sich
 beim nächsten Spielstart; die Logs und das Setup bleiben englisch. Dieses Handbuch nennt die
 englischen Namen der Menüseiten.
 
@@ -1351,8 +1351,8 @@ Der Mod verschickt die Datei nicht selbst. Alle Tasten und Einzelheiten beider W
 ## Den Mod übersetzen
 
 Menü, Meldungen, Panels, Shop-Tabs und Kacheln des Mods lassen sich in jeder Sprache anzeigen, ebenso die
-Namen von NPC-Styles und NPC-Kleidung. Englisch, Deutsch und
-Französisch sind enthalten. Du kannst eine weitere Sprache hinzufügen oder eine davon verbessern. Programmieren ist nicht
+Namen von NPC-Styles und NPC-Kleidung. Englisch, Deutsch,
+Französisch und vereinfachtes Chinesisch sind enthalten. Du kannst eine weitere Sprache hinzufügen oder eine davon verbessern. Programmieren ist nicht
 nötig, ein Texteditor oder [Poedit](https://poedit.net) (kostenlos) genügt.
 
 ### Eine Übersetzung anlegen

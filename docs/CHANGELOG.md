@@ -11,7 +11,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Languages
 
-- Added Simplified Chinese (简体中文) for the menus, messages, shop tabs and item names.
+- Added Simplified Chinese (简体中文) for the menus, messages, shop tabs and item names
 
 ### Clothing Stores
 

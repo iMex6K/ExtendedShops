@@ -1032,6 +1032,30 @@ msgid "Problems and actions"
 msgstr "问题和操作"
 
 #: src/plugin/plugin_menu.cpp
+msgid "Message at game start"
+msgstr "游戏启动时的消息"
+
+#: src/plugin/plugin_menu.cpp
+msgid "\"Version ... loaded\" a few seconds after the game has loaded."
+msgstr "游戏加载几秒后显示“已加载 … 版”。"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages about fitting"
+msgstr "适配相关消息"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Progress and end of fitting styles and clothes in the background. Errors are always shown."
+msgstr "后台适配造型和服装的进度与完成提示。错误始终显示。"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages of Play as"
+msgstr "扮演角色相关消息"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Who you play as now, and new characters you met. Errors are always shown."
+msgstr "当前扮演的角色，以及新遇见的角色。错误始终显示。"
+
+#: src/plugin/plugin_menu.cpp
 msgid "Top right"
 msgstr "右上角"
 
@@ -1636,6 +1660,14 @@ msgid "Off: no messages. Problems only: messages about errors. Problems and acti
 msgstr "关：隐藏消息。仅显示问题：只提示错误。问题和操作：也会提示模组执行的操作，例如购买造型。"
 
 #: src/plugin/plugin_menu.cpp
+msgid "Message look"
+msgstr "消息外观"
+
+#: src/plugin/plugin_menu.cpp
+msgid "GTA VI: messages use the game's own notifications. Choose it if messages cause stutter or turn off G-SYNC while you use frame generation. Messages in shops and in this menu keep the look of ExtendedShops."
+msgstr "GTA VI：使用游戏自带的通知显示消息。若使用帧生成时消息导致卡顿或关闭 G-SYNC，请选择此项。商店和此菜单中的消息仍使用 ExtendedShops 外观。"
+
+#: src/plugin/plugin_menu.cpp
 msgid "Message corner"
 msgstr "消息位置"
 
@@ -1904,6 +1936,14 @@ msgid "Packs a report and the logs into a zip, without your user name, and opens
 msgstr "将报告和日志打包为不含用户名的 ZIP 文件，并打开所在文件夹和浏览器中的反馈表单。请将压缩包拖入表单，描述问题并自行提交。需要 GitHub 账号。建议先开启本页下方的“调试日志”再复现问题，以便记录详细信息。"
 
 #: src/plugin/plugin_menu.cpp
+msgid "Save the report zip only"
+msgstr "仅保存报告压缩包"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Packs the same zip and opens its folder, without opening GitHub. Use this to add the logs to a report you have already sent, or to pass them on some other way. Nothing is sent by the mod. First turn on Debug logs further down on this page and make the problem happen again."
+msgstr "生成同样的压缩包并打开所在文件夹，但不打开 GitHub。可用于为已提交的报告补充日志，或通过其他方式发送。模组不会发送任何内容。请先开启本页下方的调试日志，再复现问题。"
+
+#: src/plugin/plugin_menu.cpp
 msgid "Repair invisible character"
 msgstr "修复角色隐形"
 
@@ -2044,6 +2084,10 @@ msgid "Favourite shop"
 msgstr "最常光顾的商店"
 
 #: src/plugin/plugin_play_as_page.cpp
+msgid "Person"
+msgstr "人物"
+
+#: src/plugin/plugin_play_as_page.cpp
 msgid "People in the street"
 msgstr "街头行人"
 
@@ -2068,24 +2112,60 @@ msgid "Play as"
 msgstr "扮演角色"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "You play as this person now. Select again to become someone else of this kind. ({model})"
-msgstr "你正在扮演此人。再次选择可切换到同类中的其他人。（{model}）"
+msgid "There are {count} different people of this kind. Opens the list to choose one of them or a random one. ({model})"
+msgstr "此类人物共有 {count} 个。打开列表后可选择其中一人或随机选择。（{model}）"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "Changes face and skin, and the body and height if Body shape is on. Everyone of this kind has another face, you become one of them. Clothes, hair, bought styles, weapons, money and save of {lead} do not change. ({model})"
-msgstr "更换面容和肤色，开启体型选项后也会改变体型和身高。此类角色各有不同的脸型，你将扮演其中一人。保留{lead}的服装、发型、已购造型、武器、金钱和存档。（{model}）"
+msgid "You play as {lead} now."
+msgstr "你正在扮演{lead}。"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. Clothes, hair, bought styles, weapons, money and save of {lead} do not change. ({model})"
+msgstr "更换面容和肤色，开启体型选项后也会改变体型和身高。保留{lead}的服装、发型、已购造型、武器、金钱和存档。（{model}）"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "getting ready ..."
 msgstr "正在准备…"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "More people"
-msgstr "更多人物"
+msgid "you play as one of them"
+msgstr "你正在扮演其中一人"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "{group} · {count}"
 msgstr "{group} · {count}"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Random person"
+msgstr "随机人物"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "You play as one of these people, chosen at random. Select it again to play as someone else of them."
+msgstr "你正在扮演从此类人物中随机选出的一人。再次选择可换成另一人。"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Person {number}"
+msgstr "人物 {number}"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. This face exists with several bodies: the number after the dash counts them. Clothes, hair and styles of {lead} do not change."
+msgstr "更换面容和肤色，开启体型选项后也会改变体型和身高。此面容有多种体型，以连字符后的数字区分。保留{lead}的服装、发型和造型。"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Changes face and skin, and the body and height if Body shape is on. Clothes, hair and styles of {lead} do not change."
+msgstr "更换面容和肤色，开启体型选项后也会改变体型和身高。保留{lead}的服装、发型和造型。"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as is off"
+msgstr "扮演角色已停用"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as is disabled while {mod} is loaded, because both mods change your character's face and body. To use Play as, remove {mod} from the game."
+msgstr "由于两个模组都会改变角色的面容和体型，加载 {mod} 时会停用“扮演角色”。如需使用，请先移除 {mod}。"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "More people"
+msgstr "更多人物"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "{count} more"
@@ -2122,10 +2202,6 @@ msgstr "请更改搜索内容，或用 Backspace、左键或右键清空。"
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Your character"
 msgstr "你的角色"
-
-#: src/plugin/plugin_play_as_page.cpp
-msgid "You play as {lead} now."
-msgstr "你正在扮演{lead}。"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Changes back to {lead}'s own face and body."
@@ -2204,8 +2280,16 @@ msgid "Body shape and height"
 msgstr "体型和身高"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change."
-msgstr "开启后也会改变体型和身高，并将服装适配到新体型。关闭时仅改变面容和肤色。"
+msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change. Very large bodies then keep the skin of your own."
+msgstr "开启后也会改变体型和身高，并将服装适配到新体型。关闭时仅改变面容和肤色，体型很大的角色则保留你自己的肤色。"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your fitness and weight (experimental)"
+msgstr "你的健身程度和体重（实验性）"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "On: the character is always exactly as fit and as heavy as {name} is right now, and training and food change the body. Off: the character keeps their own body, and training and food do not change it. Very large bodies always stay as they are. Only matters while Body shape and height is on."
+msgstr "开启后，角色的健身程度和体重始终与{name}当前状态一致，锻炼和饮食会改变体型。关闭后，角色保持自身体型，不受锻炼和饮食影响。体型很大的角色始终不变。仅在开启“体型和身高”时有效。"
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Usual height in scenes"
@@ -2256,16 +2340,16 @@ msgid "Play as is only available for Jason and Lucia."
 msgstr "仅杰森和露西亚可以使用“扮演角色”。"
 
 #: src/plugin/plugin_play_as_page.cpp
-msgid "Play as is off"
-msgstr "扮演角色已停用"
-
-#: src/plugin/plugin_play_as_page.cpp
-msgid "Play as is disabled while {mod} is loaded, because both mods change your character's face and body. To use Play as, remove {mod} from the game."
-msgstr "由于两个模组都会改变角色的面容和体型，加载 {mod} 时会停用“扮演角色”。如需使用，请先移除 {mod}。"
-
-#: src/plugin/plugin_play_as_page.cpp
 msgid "Select plays as this person."
 msgstr "按选择键扮演此人。"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your character shows each person right away. Select plays as the person shown."
+msgstr "你的角色会立即显示所选人物的外观。按选择键即可扮演当前显示的人物。"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Go back and choose a kind of people from the list."
+msgstr "请返回并从列表中选择一类人物。"
 
 #: src/plugin/plugin_random_settings.cpp
 #: src/styles/kept_styles_random_panel.cpp
@@ -2309,6 +2393,10 @@ msgstr "随机造型：关（恢复原造型）"
 #: src/plugin/plugin_report.cpp
 msgid "The report could not be written to plugins\\ExtendedShops\\reports"
 msgstr "无法将报告写入 plugins\\ExtendedShops\\reports"
+
+#: src/plugin/plugin_report.cpp
+msgid "Report zip saved and its folder opened. Nothing was sent: drag the marked zip to where you want to send it, or paste it with Ctrl+V"
+msgstr "报告压缩包已保存，并已打开所在文件夹。未发送任何内容。请将选中的 ZIP 拖到要发送的位置，或按 Ctrl+V 粘贴"
 
 #: src/plugin/plugin_report.cpp
 msgid "Report zip saved and GitHub opened in your browser. Nothing was sent: drag the marked zip into the issue (or paste it with Ctrl+V), describe what happened and submit"
