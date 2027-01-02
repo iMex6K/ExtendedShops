@@ -1053,7 +1053,7 @@ means off. Changes to the file apply from the next game start.
 | `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens; Settings > Message at game start) |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
 | `fitting_messages` | 1 | Messages about NPC styles and clothes being fitted in the background. Errors are always shown (Settings > Messages about fitting) |
-| `game_messages` | 0 | 1: messages are the game's own notifications instead of the mod's small window. Choose it if messages cause stutter or turn off G-SYNC while you use frame generation. In shops and in the mod menu messages always use the window, the message at game start is always a notification of the game (Settings > Message look) |
+| `game_messages` | 0 | 1: messages are the game's own notifications instead of the mod's small window. Choose it if messages cause stutter or turn off G-SYNC while you use frame generation. In shops and in the mod menu messages always use the window, the message at game start is always a notification of the game. The game may show its notifications later, for example when its HUD is hidden (Settings > Message look) |
 | `play_as_messages` | 1 | Messages about who you play as now and new characters you met. Errors are always shown (Settings > Messages of Play as) |
 | `debug_log` | 0 | 1: every part of the mod writes its own log, for a bug report. 0: only the start, warnings, errors, updates and the install check (Help > Debug logs) |
 | `developer` | 0 | For development: extra log lines and a menu action that writes data for the generators in `tools/` |
