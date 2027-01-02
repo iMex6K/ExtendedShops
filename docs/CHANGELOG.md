@@ -40,6 +40,14 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   <sub><i>Packs the same zip as "Report a problem on GitHub" and opens its folder, without opening GitHub: for logs you
   add to a report you have already sent.</i></sub>
   </details>
+- <details><summary>Added switches for the message at game start and the messages about fitting and Play as</summary>
+  <sub><i>On the page Settings, under Messages. Errors and updates are still shown.</i></sub>
+  </details>
+- <details><summary>Added "Message look": messages as notifications of the game</summary>
+  <sub><i>For frame generation, where a window over the game can cause stutter and turn off G-SYNC. Messages in shops and
+  in the mod menu still use the mod's own window.</i></sub>
+  </details>
+- The message at game start is now a notification of the game
 
 ### Bug Fixes
 
@@ -53,6 +61,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - <details><summary>Fixed the skin of the body not matching the face with "Body shape and height" off</summary>
     <sub><i>Only the head changed. Characters with a very large body still bring only their face then.</i></sub>
     </details>
+- **Mod Menu**
+  - Fixed some messages still showing with Messages set to "Off" or "Problems only" ("Version ... loaded", fitting
+    progress, Play as)
 - **Performance**
   - Fixed small regular hitches every second and every ten seconds
 - **Clothing Stores**

@@ -23,6 +23,7 @@
 #include "fit/face_sets.hpp"
 #include "fit/strand_list.hpp"
 #include "styles/kept_styles.hpp"
+#include "ui/message_kinds.hpp"
 #include "ui/notify.hpp"
 #include "ui/overlay_toast.hpp"
 
@@ -1189,7 +1190,7 @@ static void refresh_old_conversion()
         if (!ready)
             return;
     }
-    if (std::exchange(g_tell_fit_mode, false) && convert_fitting_on())
+    if (std::exchange(g_tell_fit_mode, false) && convert_fitting_on() && message_kind_shown(MessageKind::Fitting))
         notify(Notice::Action, "fit_mode",
                tr("NPC styles are now fitted when you wear or look at them. To fit every style at once: mod menu, Fit "
                   "NPC styles, When to fit: All in advance"));
@@ -1219,7 +1220,8 @@ static void refresh_old_conversion()
             return;
         redone = checked = true;
         log("the last conversion did not finish: it goes on where it stopped");
-        notify(Notice::Action, "convert", tr("Fitting all NPC styles continues in the background"));
+        if (message_kind_shown(MessageKind::Fitting))
+            notify(Notice::Action, "convert", tr("Fitting all NPC styles continues in the background"));
         convert_start();
         return;
     }
@@ -1251,7 +1253,8 @@ static void refresh_old_conversion()
     }
     log("converted styles are from an older converter: converting them again (face fit, all strand parts, all kit "
         "models)");
-    notify(Notice::Action, "convert", tr("Refreshing fitted NPC styles: improved fit (once, in the background)"));
+    if (message_kind_shown(MessageKind::Fitting))
+        notify(Notice::Action, "convert", tr("Refreshing fitted NPC styles: improved fit (once, in the background)"));
     convert_start();
 }
 
@@ -1274,6 +1277,10 @@ static void show_progress(bool have, const ConvertProgress& p)
 {
     if (g_only && !g_report_run)
         return; // styles worn or looked at: the shop's tile says it (kept_styles_purchase.cpp), no window
+    if (!g_only && !message_kind_shown(MessageKind::Fitting)) { // a style the player reported always gets its answer
+        overlay_busy_clear(kProgressKey);
+        return;
+    }
     // 1.2.2-dev.2091: styles worn or looked at in a shop are fitted first, the run stops while the player is in a shop
     const std::string line = g_only ? tr("Fitting the reported style") + "\x01" + tr("You can keep playing")
                                     : fitting_progress_line(have, p, g_time_left) + "\x01" +
@@ -1506,12 +1513,18 @@ void convert_tick(double dt)
         // 0.32.378: one clear message that the run is finished, in the small window. No restart: files
         // are replaced whole (esconvert writes a copy and swaps it in), and worn styles whose models the game still
         // holds go off and on again once those slots are free (body_fit fresh)
-        overlay_show(tr("Fitting NPC styles finished"),
-                     tr("{count} models fitted ({size})", {{"count", std::to_string(total)}, {"size", mb(bytes)}}) +
-                         (state == "done" ? "" : ". " + tr("A few could not be converted (convert_errors.txt)")) +
-                         "\x01" + tr("Worn styles take the fitted shape in a moment, no restart needed"),
-                     12.0f, kProgressKey, OverlayTone::Done);
-        log("fitting finished: the success message is shown");
+        const bool all_fitted = state == "done";
+        if (!all_fitted || message_kind_shown(MessageKind::Fitting)) {
+            overlay_show(tr("Fitting NPC styles finished"),
+                         tr("{count} models fitted ({size})", {{"count", std::to_string(total)}, {"size", mb(bytes)}}) +
+                             (all_fitted ? "" : ". " + tr("A few could not be converted (convert_errors.txt)")) +
+                             "\x01" + tr("Worn styles take the fitted shape in a moment, no restart needed"),
+                         12.0f, kProgressKey, OverlayTone::Done);
+            log("fitting finished: the success message is shown");
+        } else {
+            overlay_busy_clear(kProgressKey);
+            log("fitting finished: no message, they are switched off");
+        }
     } else {
         overlay_busy_clear(kProgressKey);
         notify(Notice::Problem, "convert", tr("Fitting NPC styles stopped with an error (convert_errors.txt)"));

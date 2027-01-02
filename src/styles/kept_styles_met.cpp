@@ -14,6 +14,7 @@
 // (game data, the same in every save). One known name per tick is asked whether it is known by now (one native call).
 // The first full round after a load or a hot reload only learns what is known; later changes bring the notice.
 #include "styles/kept_styles_internal.hpp"
+#include "ui/message_kinds.hpp"
 #include "game/language.hpp"
 
 #include "dev/dev_triggers.hpp"
@@ -177,7 +178,7 @@ void check_one()
     if (met && !p.met && g_met.baseline) {
         log("play as: met a new playable character: %s (model %016llX)", p.shown.c_str(),
             static_cast<unsigned long long>(p.model));
-        if (g_options.play_as_met_only)
+        if (g_options.play_as_met_only && message_kind_shown(MessageKind::PlayAs))
             notify(Notice::Action, ("new-face-" + std::to_string(p.model)).c_str(),
                    tr("You met a new playable character: {name}", {{"name", p.shown}}));
     }

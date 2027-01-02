@@ -48,6 +48,7 @@
 #include "styles/played_character.hpp"
 #include "styles/portrait_refresh.hpp"
 #include "styles/walk_styles.hpp"
+#include "ui/message_kinds.hpp"
 #include "ui/overlay_toast.hpp"
 
 #include <algorithm>
@@ -593,8 +594,9 @@ void settle_look(EntityHandle ped, uint32_t model)
             g_played.erase(it); // only shown: neither the file nor the player hears of it
             return;
         }
-        overlay_show(tr("Playing as yourself"), tr("{name}'s look is off", {{"name", p.name}}), 5.0f, kNoticeKey,
-                     OverlayTone::Done);
+        if (message_kind_shown(MessageKind::PlayAs))
+            overlay_show(tr("Playing as yourself"), tr("{name}'s look is off", {{"name", p.name}}), 5.0f, kNoticeKey,
+                         OverlayTone::Done);
         g_played.erase(it);
         g_owed_way_back.erase(model);
         save();
@@ -1382,7 +1384,7 @@ bool play_as_keep_shown(uint32_t model)
         if (it != g_played.end()) {
             it->second.tried_on = false; // the notice comes with the look (settle_look)
             save();                      // the way back is owed until it is done, also over a hot reload
-        } else
+        } else if (message_kind_shown(MessageKind::PlayAs))
             overlay_show(tr("Playing as yourself"),
                          tr("{name}'s look is off", {{"name", before ? before->name : std::string("?")}}), 5.0f,
                          kNoticeKey, OverlayTone::Done);
@@ -1402,8 +1404,9 @@ bool play_as_keep_shown(uint32_t model)
                                                  : " (a body clothes are not fitted to)",
             p.controls.size(), p.has_size ? std::to_string(p.size + 1.0f).c_str() : "not read");
         remember(model, p);
-        overlay_show(tr("Playing as {name}", {{"name", p.name}}), tr("Your clothes, hair and styles stay yours"), 6.0f,
-                     kNoticeKey, OverlayTone::Done);
+        if (message_kind_shown(MessageKind::PlayAs))
+            overlay_show(tr("Playing as {name}", {{"name", p.name}}), tr("Your clothes, hair and styles stay yours"),
+                         6.0f, kNoticeKey, OverlayTone::Done);
         npc_outfit_hold_model(p.character, kits_of(p), p.outfit);
         // what waited while it was only looked at: the converter's run for its body, and the second look a big body needs
         if (look_is_on)

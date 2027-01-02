@@ -30,6 +30,10 @@ enum class OverlayTone : unsigned char { Info, Done, Problem };
 // at once. Up to four messages show at a time, stacked from the corner.
 bool overlay_show(const std::string& title, const std::string& line, float seconds, const std::string& key = {},
                   OverlayTone tone = OverlayTone::Info);
+// The same, always in the mod's window: overlay_show and overlay_busy use the game's message card instead where the
+// player chose it (ui/message_cards.hpp).
+bool overlay_show_in_window(const std::string& title, const std::string& line, float seconds, const std::string& key,
+                            OverlayTone tone);
 // A busy message: the card with a spinner around the icon while something loads, for `key` (not empty), up until
 // overlay_busy_clear(key). It goes up only if the wait lasts longer than a moment (a clear before that shows nothing),
 // a newer one with the same key changes its text, and it goes by itself after two minutes if nobody clears it.
@@ -42,6 +46,7 @@ void overlay_busy_clear(const std::string& key);
 // "loaded" message at game start comes first); overlay_hold(false) lets them go without it.
 bool overlay_show_first(const std::string& title, const std::string& line, float seconds);
 void overlay_hold(bool on);
+bool overlay_held();
 bool overlay_show_list(const std::string& title, const std::string& lines, float seconds);
 // The debug panel, a window of its own at the right edge below the messages; stays (refreshed by calling
 // again) until overlay_panel_hide. Shown only while the game is in front.
