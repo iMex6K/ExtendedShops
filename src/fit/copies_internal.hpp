@@ -119,7 +119,7 @@ struct CopyEntry {
     uint64_t original = 0, copy = 0;
     uint8_t rig = 0;
     std::string path; // relative to the folder of converted.txt
-    // A garment fitted to another body ("copyb"): it hangs on the bones alone
+    // A garment fitted to another body ("copyb")
     bool is_garment() const { return path.rfind("body\\", 0) == 0; }
 };
 

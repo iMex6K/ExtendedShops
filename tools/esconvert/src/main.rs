@@ -198,7 +198,7 @@ fn is_footwear(model: &str) -> bool {
 
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1344;
+const CONVERTER_BUILD: u32 = 1352;
 // 1.2.2-dev.2091 (fit styles on demand, nobody waits at the start): a full run stops while the player is in a
 // shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
 // on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
@@ -1497,12 +1497,19 @@ fn over_trousers_group(body: &str) -> Option<&'static str> {
 /// Reads a model of the game by its name.
 type ReadModel<'a> = &'a dyn Fn(&str) -> Result<(Vec<u8>, usize)>;
 
+/// The folder of a garment's copy in that of its body: the second one tells the mod that parts of it hang on bones that
+/// only the garment's cloth parts move (`copy_keeps_cloth`). The name cannot tell it: the game knows a file by it, and
+/// took none that ended in `.cloth.zdd` (2027-01-02).
+const PLAIN: &str = "";
+const WITH_CLOTH: &str = "cloth\\";
+
 /// The copies of a model for `body` as lines of reskin.txt: the model, its close-up and far models (`+hi`, `+lo`), each
 /// changed by `fit`, which is given the file, the size of its virtual block and which of the three it is, and says what
 /// it did.
 fn fitted_copies(
     model: &str,
     body: &str,
+    folder: &str,
     read: ReadModel,
     out: &Path,
     fit: &dyn Fn(&mut Vec<u8>, &mut usize, &str) -> Result<String>,
@@ -1517,12 +1524,16 @@ fn fitted_copies(
         let told = fit(&mut d, &mut virt, s)?;
         let (names, _) = copies::patch_name(&mut d, model, &copy);
         ensure!(names > 0, "the model's own name was not found in its file");
-        let path = out.join("copies").join(body).join(format!("{copy}{s}.zdd"));
+        let path = out
+            .join("copies")
+            .join(body)
+            .join(folder.trim_end_matches('\\'))
+            .join(format!("{copy}{s}.zdd"));
         std::fs::create_dir_all(path.parent().unwrap())?;
         write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
         eprintln!("{model}{s} -> {copy}{s}: {told}");
         made.push(format!(
-            "copyb {:016X} {:016X} {body} copies\\{body}\\{copy}{s}.zdd",
+            "copyb {:016X} {:016X} {body} copies\\{body}\\{folder}{copy}{s}.zdd",
             name64(&format!("{model}{s}")),
             name64(&format!("{copy}{s}"))
         ));
@@ -1540,7 +1551,7 @@ fn boots_over_trousers(
     out: &Path,
 ) -> Result<Vec<String>> {
     ensure!(is_footwear(model), "no footwear");
-    fitted_copies(model, body, read, out, &|d, virt, s| {
+    fitted_copies(model, body, PLAIN, read, out, &|d, virt, s| {
         let mut trousers = Vec::new();
         for name in reskin::shaft::trousers_of(group) {
             let file = read(&format!("{name}{s}")).or_else(|_| read(name));
@@ -1571,7 +1582,8 @@ fn top_over_piercing(
         copies::made_for_female(model) == Some(true),
         "no garment of the female lead"
     );
-    fitted_copies(model, tag, read, out, &|d, virt, s| {
+    // it is worn on the body it was made for and keeps its skin, so it goes on hanging as the game's own does
+    fitted_copies(model, tag, WITH_CLOTH, read, out, &|d, virt, s| {
         press_through(d, *virt, model, s, shape)
     })
 }
@@ -1701,6 +1713,33 @@ fn fitted_hair_shapes(
     )])
 }
 
+/// Whether loose clothes go on hanging as cloth on a body. Not on the XXL ones, where the whole garment lies on the body:
+/// simulated, a blazer broke into a hard edge under the breast of the woman (game, dev.4503 to 4505, 2027-01-02). Most
+/// likely the cloth falls in there because the lead's own slim body is what it collides with.
+fn cloth_hangs_on(body: &str) -> bool {
+    !matches!(body, "fo1" | "mo1")
+}
+
+/// Writes a garment's cloth part fitted to another body, number `i` of the garment's copy, and gives its line.
+fn cloth_part_copy(
+    part: u64,
+    d: &[u8],
+    garment: &str,
+    i: usize,
+    body: &str,
+    out: &Path,
+) -> Result<String> {
+    let copy = format!("{garment}_cloth{i}");
+    let dir = out.join("copies").join(body);
+    std::fs::create_dir_all(&dir)?;
+    let head = rsc8v(d.len(), 0, 0x6A);
+    write_whole(&dir.join(format!("{copy}.strands")), &head, d)?;
+    Ok(format!(
+        "copyb {part:016X} {:016X} {body} copies\\{body}\\{copy}.strands",
+        name64(&copy)
+    ))
+}
+
 /// A line of reskin.txt: which zones of the body a garment is made for lie under each zone of `body`.
 fn zones_line(body: &str, map: &[(u8, u8, u32)]) -> String {
     let map: Vec<String> = map.iter().map(|(t, f, n)| format!("{t}:{f}:{n}")).collect();
@@ -1769,14 +1808,14 @@ fn piece_of_other_lead(
     read: ReadModel,
     out: &Path,
 ) -> Result<Vec<String>> {
-    fitted_copies(model, body, read, out, &|d, virt, _| {
+    fitted_copies(model, body, PLAIN, read, out, &|d, virt, _| {
         let (far, rep) = match by {
             OtherLead::Feet(feet) => feet.fit(d, virt)?,
             OtherLead::Torso(torso) => torso.fit(d, virt)?,
         };
         // a top takes the skin of the body it ends on, a shoe stays on the bones of the foot
         if let (Some((bones, target)), OtherLead::Torso(_)) = (then, by) {
-            reskin::reskin(d, virt, target, bones, reskin::Kind::Cloth)?;
+            reskin::reskin(d, virt, target, bones, reskin::Kind::Cloth, None)?;
         }
         let further = match then {
             Some((_, reskin::Target::Other(shift))) => {
@@ -2141,6 +2180,11 @@ fn run() -> Result<()> {
         let a = &arcs[f.arc];
         let e: &Entry = &a.entries[f.entry];
         Ok((a.read(&exe, e)?, e.virt as usize))
+    };
+    let read_hash = |hash: u64| -> Result<Vec<u8>> {
+        let f = index.get(&hash).context("not in the game files")?;
+        let a = &arcs[f.arc];
+        a.read(&exe, &a.entries[f.entry])
     };
     let size_of = |name: &str| -> Option<u64> {
         index
@@ -2543,7 +2587,8 @@ fn run() -> Result<()> {
         return Ok(());
     }
     if let Some(fl) = arg(&args, "--find") {
-        // developer: where names live, their file type, size; --dump writes the decoded entries
+        // developer: where names live, their file type, size; --dump writes the decoded entries. "0x" and a hash finds
+        // what has no known name
         let dump = args.iter().any(|a| a == "--dump");
         let dd = out.join("find_dump");
         if dump {
@@ -2555,7 +2600,11 @@ fn run() -> Result<()> {
             .map(|l| l.trim().to_lowercase())
             .filter(|l| !l.is_empty())
         {
-            match index.get(&name64(&n)) {
+            let hash = match n.strip_prefix("0x") {
+                Some(hex) => u64::from_str_radix(hex, 16).context("not a hash in --find")?,
+                None => name64(&n),
+            };
+            match index.get(&hash) {
                 Some(f) => {
                     let a = &arcs[f.arc];
                     let e = &a.entries[f.entry];
@@ -2588,7 +2637,7 @@ fn run() -> Result<()> {
         // character's body controls change (a jacket hangs on garment bones alone and stayed in the lead's shape over
         // the character's hips, 2026-12-26); each model gets a copy named for that body (copies::body_copy_name)
         // whose vertices on garment bones hang on the body bones under them (reskin.rs). reskin.txt lists them:
-        //   copyb <original> <copy> <body> copies\<body>\<copy>.zdd
+        //   copyb <original> <copy> <body> copies\<body>\<copy>.zdd (in copies\<body>\cloth: it needs the garment's cloth parts)
         // Bodies pr1 to pr4, pu1 to pu4 and po1 to po4 are tight tops of the female lead over a breast piercing
         // (pressed_tag, reskin/press.rs).
         // Body lf1 / lm1 is the female / male lead as themselves, for flat shoes and tops of the other lead
@@ -2691,6 +2740,12 @@ fn run() -> Result<()> {
                 }
             }
         }
+        let motion_map = (!bodies.is_empty())
+            .then(|| reskin::hang::MotionMap::read(&read(reskin::hang::MOTION_MAP)?.0))
+            .and_then(|map| {
+                map.map_err(|e| eprintln!("garments are fitted without their cloth ({e:#})"))
+                    .ok()
+            });
         let fitted = on_threads(
             &asked.iter().zip(&names).collect::<Vec<_>>(),
             |(asked, model)| {
@@ -2767,6 +2822,7 @@ fn run() -> Result<()> {
                     // unchanged on the lead however its copy was made (rounds 21 and 22, 2026-12-18)
                     let mut made = Vec::new();
                     let mut kind = None;
+                    let mut hang = None;
                     for s in ["", "+hi", "+lo"] {
                         let Ok((mut d, mut virt)) = read(&format!("{model}{s}")) else {
                             ensure!(!s.is_empty(), "no file of the model");
@@ -2816,8 +2872,34 @@ fn run() -> Result<()> {
                                 press_through(&mut d, virt, model, s, shape)?
                             );
                         }
+                        // What is simulated goes on hanging (reskin/hang.rs), with copies of its cloth parts made for
+                        // this body
+                        let map = motion_map.as_ref().filter(|_| cloth_hangs_on(body));
+                        if let (Some(reskin::Kind::Cloth), Some(map), "") = (kind, map, s) {
+                            let cloth = reskin::hang::fitted_cloth(
+                                map,
+                                name64(model),
+                                (&d, virt),
+                                by,
+                                bones,
+                                &read_hash,
+                            );
+                            match cloth {
+                                Ok(Some(cloth)) => {
+                                    for (i, (part, file)) in cloth.parts.iter().enumerate() {
+                                        made.push(cloth_part_copy(
+                                            *part, file, &copy, i, tag, &out,
+                                        )?);
+                                    }
+                                    hang = Some(cloth.hang);
+                                }
+                                Ok(None) => {}
+                                Err(e) => eprintln!("{model}: fitted without its cloth ({e:#})"),
+                            }
+                        }
                         let rep = if let Some(kind) = kind {
-                            let rep = reskin::reskin(&mut d, &mut virt, by, bones, kind)?;
+                            let rep =
+                                reskin::reskin(&mut d, &mut virt, by, bones, kind, hang.as_ref())?;
                             // a boot on a big body was moved to it at least
                             let shifted_boot = matches!(by, reskin::Target::Other(_))
                                 && kind == reskin::Kind::Footwear;
@@ -2844,8 +2926,13 @@ fn run() -> Result<()> {
                         };
                         let (names, _) = copies::patch_name(&mut d, model, &copy);
                         ensure!(names > 0, "the model's own name was not found in its file");
-                        let rel = format!("copies\\{tag}\\{copy}{s}.zdd");
-                        let path = out.join("copies").join(tag).join(format!("{copy}{s}.zdd"));
+                        let folder = if hang.is_some() { WITH_CLOTH } else { PLAIN };
+                        let rel = format!("copies\\{tag}\\{folder}{copy}{s}.zdd");
+                        let path = out
+                            .join("copies")
+                            .join(tag)
+                            .join(folder.trim_end_matches('\\'))
+                            .join(format!("{copy}{s}.zdd"));
                         std::fs::create_dir_all(path.parent().unwrap())?;
                         write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
                         eprintln!(
@@ -4739,6 +4826,12 @@ mod tests {
         let twice: Vec<usize> = items.iter().map(|i| i * 2).collect();
         assert_eq!(on_threads(&items, |i| i * 2), twice);
         assert!(on_threads(&[] as &[usize], |i| *i).is_empty());
+    }
+
+    #[test]
+    fn loose_clothes_hang_on_all_but_the_xxl_bodies() {
+        assert!(["fr1", "mr1", "fb1", "mb1"].into_iter().all(cloth_hangs_on));
+        assert!(!["fo1", "mo1"].into_iter().any(cloth_hangs_on));
     }
 
     #[test]

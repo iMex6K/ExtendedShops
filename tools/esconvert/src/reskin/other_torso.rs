@@ -262,7 +262,7 @@ impl OtherTorso {
     /// Moves a top onto this lead's body and gives it that body's skin. Returns the farthest move in metres.
     pub fn fit(&self, d: &mut Vec<u8>, virt: &mut usize) -> Result<(f64, Report)> {
         let far = move_vertices(d, *virt, |at, _| self.moves(at))?;
-        let rep = reskin(d, virt, &self.body, &self.skeleton, Kind::Cloth)?;
+        let rep = reskin(d, virt, &self.body, &self.skeleton, Kind::Cloth, None)?;
         Ok((far, rep))
     }
 }

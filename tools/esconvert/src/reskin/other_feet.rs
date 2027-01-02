@@ -300,7 +300,14 @@ impl OtherFeet {
             }
         }
         let far = move_vertices(d, *virt, |at, _| self.moves(at))?;
-        let rep = reskin(d, virt, &self.feet, &self.skeleton, Kind::OtherLeadsShoe)?;
+        let rep = reskin(
+            d,
+            virt,
+            &self.feet,
+            &self.skeleton,
+            Kind::OtherLeadsShoe,
+            None,
+        )?;
         Ok((far, rep))
     }
 }

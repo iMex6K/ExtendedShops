@@ -280,6 +280,28 @@ before that build.
   garment stays in place and only takes the body's skin. By the nearest point of the body alone that skin jumps where
   cloth spans a fold: under Bailey's breasts jackets broke into a ledge and their pockets stood off (game, 2026-12-26).
   esconvert 1306 (body fit 5) gives cloth that hangs free the skin of the body around it.
+- Cloth of fitted garments (2027-01-02, esconvert 1352, body fit 36): loose cloth hangs on garment bones (`GM_*`) that
+  only its cloth parts move (format: [Cloth parts](#cloth-parts-2027-01-02)). Until then every copy took the body's skin as
+  a whole and lost those parts, so a fitted jacket was rigid. Copies now keep the weight on the bones the cloth moves
+  wherever it is simulated (`reskin/hang.rs`); the rest of each vertex takes the body's skin. Such a copy lies in the
+  folder `cloth` and keeps its cloth parts (`copy_keeps_cloth`; the game knows a file by its name and took none that ended
+  in `.cloth.zdd`).
+  - The simulation pulls its particles to places on the ped's skeleton, as the lead's body moves. A character's body moves
+    on other bones: on recorded bones of Lucia as Bailey Moore simulation and body parted by up to 22 mm, and up to 30 of
+    1390 points of the torso came out of a denim jacket. So each copy has copies of its cloth parts too
+    (`<copy>_cloth<n>.strands`, named in its list instead of the game's), pulled to the bones the fitted garment takes from
+    the body (`reskin/cloth_parts.rs`): 0 to 3 points come out.
+  - On a body of another mesh the particles also move as the nearest vertices of the garment do, and the springs grow with
+    the way between their ends.
+  - The garment goes over from the cloth's bones to the body's skin among the pinned particles, 6 to 14 cm from the next
+    simulated one (`GOES_OVER`): there the two lie together. Where it went over among the simulated ones it broke into a
+    hard step as soon as the cloth moved against the body: flared jeans under the knee in a jump (kept only where the cloth
+    lies 10 to 22 mm off the body, dev.4499 and 4500; from half simulated on, dev.4503, 1 of 7 jumps). Dev.4505: none in 12
+    jumps of Bailey Moore, as in 12 of Lucia herself.
+  - The XXL bodies keep rigid clothes (`cloth_hangs_on`): a blazer had a hard edge under the breast of `fo1`, also with the
+    place of the change moved (dev.4505). A guess: the cloth falls in there, held off by the capsules of the lead's slim
+    body only. Naming the shapes that keep hair off such a body in the garment's list did not help (dev.4504). `fb1`
+    (Raina) has no such edge; `mb1` was not seen in the game.
 - XXL bodies (`hand_fo1_000_nude_cull` `018F2EBA7C1F31C3`, `hand_mo1_000_nude_cull` `A8559B5958DBF836`; skeletons
   `ambient_femalexxl` / `ambient_malexxl`; 13 women and 14 men, none in the Play as list without the search): esconvert
   1317, body fit 11 (2026-12-28). `mo1` pairs with `mr1` vertex by vertex by the whole key. Of the `fo1` torso only 9 %
@@ -684,6 +706,28 @@ before that build.
   sizes +50h, kind +80h (1 box, 3 capsule, 4 tapered capsule, 6 ellipsoid), the long axis is y.
 - `metapeds.zmt` +0x168 has one value per body type (`fr1` `C2025E07`, `fb1` `786252E4`, `fo1` `B7D91B9E`, `mr1`
   `58EEB7E9`, `mb1` `6332E5B5`, `mo1` `4B269021`), +0x16C the bounds by sex. What the first one names is unknown.
+
+## Cloth parts (2027-01-02)
+
+Read from 706 files of the game, not from its code; 1 file lacks the painted channel.
+
+- `characters_secondary_motion_asset_map` (type 110): entries of 32 bytes at multiples of 16, the model's name hash, two
+  empty words and a pointer to its list (see the hair shapes above: u32 header, low three bits = cloth parts). 2711 models.
+  About half of the garments have cloth, nearly all jackets and hoodies. Names: `cloth_<model without _full>`, often with the
+  part behind it (`_base`, `_collar`, `_zipper`, `_drawstrings`).
+- A cloth part is a file of type 88 with one block (pointers from 0x50000000). Detail levels are records of 0x2A0 bytes from
+  0x20 on: +0x138 number of particles, +0x08 the particles (x, y, z in the space the garment is made in, then a mass);
+  +0x20 (u16) number of springs, +0x18 the springs of 16 bytes (two u16 particles, rest length = the distance of the two
+  as made, a stiffness); three arrays of skins (number +0x188, +0x1C0, +0x1F8, pointer behind it), 40 bytes a particle:
+  eight bone hashes, eight weights (255 in all). Behind each skin (+0x20 from it) a table numbers its bones: number of
+  groups, number of bones, pointer, number of bones again with 1 in the upper half; a group is 16 bytes (low seven bits of
+  the bone's hash, 0x80 for an empty place) and 16 times bone and number, its place the other bits of the hash, a full
+  group passes on to the next. Every bone a skin names has to be in its table, the 0 of empty places too: the lookup
+  (`0x4293D70`, loop at `0x4295520`) has no end, the game stands still (flared jeans, dev.4502). +0x260 count, +0x268 floats in rows of a multiple of 8: x, y, z, turn (x, y, z, w), mass, one
+  by mass. The first two hang on garment bones, the third on the ped's: where the particle is
+  pulled to. Painted channels: number +0x230, pointer +0x238, 24 bytes each (name hash, 0, count twice, pointer to a byte
+  per particle). `E4DF46D5` says how far a particle is simulated: 0 at shoulders and chest, 255 from the waist down.
+- The particles lie 12 to 13 mm from the garment's nearest vertex (95 %: 22 mm).
 
 ## The crowd as Play-as characters (2026-12-27, from the game files; tried in the game 2026-12-28)
 
