@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace extshops {
@@ -54,6 +55,10 @@ inline std::vector<uint8_t> list_with_more(const uint8_t* list, size_t size, con
     std::memcpy(longer.data(), &header, sizeof header);
     return longer;
 }
+
+// Whether a garment's copy needs its cloth parts: free parts of it still hang on bones of its own, which only those move
+// (esconvert's reskin/hang.rs says so by the file's ending). Every other copy hangs on the body's bones alone.
+inline bool copy_keeps_cloth(std::string_view path) { return path.ends_with(".cloth.zdd"); }
 
 // Takes the first group out of a list, in place: in the game's garments it names cloth parts, the second one what hair
 // and cloth collide with (of 1218 known lists no hair shape stands in the first, 2027-01-01). No such list: left empty.

@@ -280,6 +280,17 @@ before that build.
   garment stays in place and only takes the body's skin. By the nearest point of the body alone that skin jumps where
   cloth spans a fold: under Bailey's breasts jackets broke into a ledge and their pockets stood off (game, 2026-12-26).
   esconvert 1306 (body fit 5) gives cloth that hangs free the skin of the body around it.
+- Cloth of fitted garments (2027-01-02, esconvert 1345, body fit 29; computed, not yet seen in the game): the free parts of
+  a garment hang on garment bones (`GM_*`) that only its cloth parts move (format: [Cloth parts](#cloth-parts-2027-01-02)).
+  Until then every copy took the body's skin as a whole and lost those parts, so a fitted jacket was rigid. Copies for
+  `fr1` and `mr1` now keep the garment's skin where the cloth is simulated and lies 10 to 22 mm or more off the body
+  (`reskin/hang.rs`) and take the body's elsewhere; such a copy ends in `.cloth.zdd` and keeps its cloth parts
+  (`copy_keeps_cloth`). The simulation pulls its particles to places on the ped's skeleton, so they follow the
+  character's shape: on recorded bones of Lucia and of Lucia as Bailey Moore the springs are as long as on the lead
+  (median 1.03 of their rest length, 1.24 to 1.29 at most, 1.19 on herself), and simulation and skin part by 2 to 13 mm
+  (median), 9 to 22 mm (95 %). Blazer and denim jacket in those poses: no skin comes out. Garment wholly on its
+  cloth: up to 42 of 1425 points of the torso do. Wind and movement are not in that.
+  The big bodies still lose the cloth parts: there these would have to move with the garment.
 - XXL bodies (`hand_fo1_000_nude_cull` `018F2EBA7C1F31C3`, `hand_mo1_000_nude_cull` `A8559B5958DBF836`; skeletons
   `ambient_femalexxl` / `ambient_malexxl`; 13 women and 14 men, none in the Play as list without the search): esconvert
   1317, body fit 11 (2026-12-28). `mo1` pairs with `mr1` vertex by vertex by the whole key. Of the `fo1` torso only 9 %
@@ -684,6 +695,23 @@ before that build.
   sizes +50h, kind +80h (1 box, 3 capsule, 4 tapered capsule, 6 ellipsoid), the long axis is y.
 - `metapeds.zmt` +0x168 has one value per body type (`fr1` `C2025E07`, `fb1` `786252E4`, `fo1` `B7D91B9E`, `mr1`
   `58EEB7E9`, `mb1` `6332E5B5`, `mo1` `4B269021`), +0x16C the bounds by sex. What the first one names is unknown.
+
+## Cloth parts (2027-01-02)
+
+Read from 706 files of the game, not from its code; 1 file lacks the painted channel.
+
+- `characters_secondary_motion_asset_map` (type 110): entries of 32 bytes at multiples of 16, the model's name hash, two
+  empty words and a pointer to its list (see the hair shapes above: u32 header, low three bits = cloth parts). 2711 models.
+  About half of the garments have cloth, nearly all jackets and hoodies. Names: `cloth_<model without _full>`, often with the
+  part behind it (`_base`, `_collar`, `_zipper`, `_drawstrings`).
+- A cloth part is a file of type 88 with one block (pointers from 0x50000000). Detail levels are records of 0x2A0 bytes from
+  0x20 on: +0x138 number of particles, +0x08 the particles (x, y, z in the space the garment is made in, then a mass);
+  +0x20 (u16) number of springs, +0x18 the springs of 16 bytes (two u16 particles, rest length = the distance of the two
+  as made, a stiffness); three arrays of skins (number +0x188, +0x1C0, +0x1F8, pointer behind it), 40 bytes a particle:
+  eight bone hashes, eight weights. The first two hang on garment bones, the third on the ped's: where the particle is
+  pulled to. Painted channels: number +0x230, pointer +0x238, 24 bytes each (name hash, 0, count twice, pointer to a byte
+  per particle). `E4DF46D5` says how far a particle is simulated: 0 at shoulders and chest, 255 from the waist down.
+- The particles lie 12 to 13 mm from the garment's nearest vertex (95 %: 22 mm).
 
 ## The crowd as Play-as characters (2026-12-27, from the game files; tried in the game 2026-12-28)
 

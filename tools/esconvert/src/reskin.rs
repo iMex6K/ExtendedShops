@@ -21,6 +21,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 pub mod drape;
+pub mod hang;
 mod necks;
 pub mod other_feet;
 pub mod other_torso;
@@ -1648,7 +1649,8 @@ fn share_of_body(kind: Kind, height: f64, own: f64, neck: f64) -> f64 {
 
 /// Rewrites the weights of a garment so it follows the body's shape bones: every vertex takes the skin of the body
 /// under it as far as it lies over the body (`share_of_body`). A garment for another body takes its skin before it is
-/// moved there (`shift`). `skeleton`: the bones of the ped (others are the garment's own).
+/// moved there (`shift`). `skeleton`: the bones of the ped (others are the garment's own). `hang`: what goes on hanging
+/// as cloth and keeps its skin; the copy then needs the garment's cloth parts.
 ///
 /// The far models of a garment have few palette places (a swimsuit 40, its body there 94 bones). The bones that found
 /// none were left out and their weight went to whatever else moved the vertex: up to 20 mm off at Bailey Moore's
@@ -1660,6 +1662,7 @@ pub fn reskin(
     target: &Target,
     skeleton: &Skeleton,
     kind: Kind,
+    hang: Option<&hang::Hang>,
 ) -> Result<Report> {
     let mut rep = Report::default();
     let list = models(d, *virt)?;
@@ -1692,7 +1695,8 @@ pub fn reskin(
                     .sum();
                 own_total += own;
                 rep.vertices += 1;
-                let share = share_of_body(kind, p[2], own, neck);
+                let hangs = hang.map_or(0.0, |h| h.share(&p));
+                let share = share_of_body(kind, p[2], own, neck) * (1.0 - hangs);
                 let mut taken: HashMap<u32, f64> = HashMap::new();
                 if share > 0.0 {
                     for (h, w) in body.skin_at(&field, &p, limbs) {
@@ -1748,22 +1752,26 @@ fn put_skins(
             .flatten()
             .map(|(h, _)| *h)
             .collect();
-        let grown = palette_size(4 * used.len());
-        let most = if used.len() <= m.bones.len() {
-            m.bones.len()
-        } else if used.len() <= MOST_BONES && added + grown <= room && m.counts_agree(d) {
-            added += grown;
-            used.len()
+        // as many places as it needs, or as there is room for: the lightest bones go only from there on (a blazer that
+        // keeps its cloth needs 149 for its second detail level, and the file had room for 144, 2027-01-02)
+        let most = if m.counts_agree(d) {
+            let fitting = (room - added) / palette_size(1) * palette_size(1) / 4;
+            used.len().min(fitting).min(MOST_BONES).max(m.bones.len())
         } else {
-            rep.bones_dropped += drop_lightest_bones(&mut new_skins, &mut used, m.bones.len());
+            m.bones.len()
+        };
+        if most > m.bones.len() {
+            added += palette_size(4 * most);
+        }
+        if used.len() > most {
+            rep.bones_dropped += drop_lightest_bones(&mut new_skins, &mut used, most);
             // a vertex whose every bone went with the lightest ones has no skin left and is drawn at the ped's root
             // (a watch on the big body lay on the floor between the feet, 16 bones dropped, LarpCity 2026-12-21): it
             // takes the skin of the nearest vertex that kept one
             for (s, skins) in m.streams.iter().zip(new_skins.iter_mut()) {
                 give_bare_vertices_nearest_skin(d, s, skins, rep);
             }
-            m.bones.len()
-        };
+        }
         let palette = palette_with(&m.bones, &used, most);
         if palette.is_none() {
             rep.models_skipped += 1;

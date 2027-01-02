@@ -28,6 +28,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Play as
 
+- <details><summary>Jackets, skirts and other loose clothes move again on characters of Jason's and Lucia's size</summary>
+  <sub><i>They were rigid while you played as somebody else. Clothes fitted to the larger bodies still are. All fitted clothes
+  are made anew once, when you wear them.</i></sub>
+  </details>
 - <details><summary>Added a list to choose the exact person where a row stands for several people</summary>
   <sub><i>For example 57 different dancers of the strip club. Select the row to open the list. "Random person" at the top
   still picks one by chance.</i></sub>
