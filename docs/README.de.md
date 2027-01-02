@@ -116,7 +116,7 @@ Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).
 |---|---|
 | **Spiel** | GTA VI Build 1.0.2.1. Auf anderen Builds funktioniert der Mod nicht. Nur für den Einzelspieler |
 | **Runner** | Einen larp-basierten Runner. Getestet mit Larp More Better 0.9.1, LarpCity v1.4-rc.1 und Vodka Continued 1.1.2, andere sind ungetestet. [Was du über die einzelnen Runner wissen solltest](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#runner) |
-| **VISE** | 0.9.8 oder neuer (1.1.0 für die Zeile im Pause-Menü auf Larp More Better 0.9); das Setup kann es installieren |
+| **VISE** | 0.9.8 oder neuer (1.1.0 für die Zeile im Pause-Menü auf Larp More Better 0.9, 1.3.0 auf CNF 2.0); das Setup kann es installieren |
 | **Andere Mod-Loader** | Nur VISE ist getestet. ViceHook (Kerosene) und andere nutzt du auf eigene Gefahr, sie können Fehler auslösen |
 
 <a name="virenscanner"></a>
