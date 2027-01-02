@@ -48,8 +48,11 @@ std::atomic<bool> g_on{false};
 std::atomic<const CopyList*> g_list{nullptr};
 std::atomic<uint32_t> g_list_serial{0}; // counts the lists published
 SafeMutex g_list_mutex;                 // making a new list
-SafeMutex g_register_mutex;             // registering copies (tick, shop preview, save read)
-std::string g_dir_utf8;                 // the folder of converted.txt
+// Lines added to the list while converted.txt is read for the next one, which has to get them too; empty: none is read.
+// g_list_mutex
+std::optional<std::vector<std::string>> g_added_meanwhile;
+SafeMutex g_register_mutex; // registering copies (tick, shop preview, save read)
+std::string g_dir_utf8;     // the folder of converted.txt
 std::atomic<bool> g_any_registered{false};
 
 void log_line(const std::string& text)
@@ -873,40 +876,62 @@ bool copies_configure(uintptr_t image_base, void (*log)(const std::string&))
 
 void copies_set_on(bool on) { g_on.store(on && g_base, std::memory_order_release); }
 
-void copies_load_list(const std::wstring& file)
+CopyListRead copies_begin_list(const std::wstring& file)
 {
+    const size_t slash = file.find_last_of(L"\\/");
+    g_dir_utf8 = narrow(slash == std::wstring::npos ? std::wstring() : file.substr(0, slash + 1));
     {
-        const size_t slash = file.find_last_of(L"\\/");
-        g_dir_utf8 = narrow(slash == std::wstring::npos ? std::wstring() : file.substr(0, slash + 1));
+        std::lock_guard<SafeMutex> g(g_list_mutex);
+        g_added_meanwhile.emplace();
     }
+    return {file, body_copy_lines()};
+}
+
+void copies_read_list(CopyListRead& read, const std::atomic<bool>& stop)
+{
     // the copies of a face set (fit/face_sets.hpp) come first: a copy listed twice keeps its first line
     std::vector<std::string> lines;
     for (std::string& line : face_set_lines())
         if (!note_strandless_part(line.c_str()) && !std::strncmp(line.c_str(), "copy", 4))
             lines.push_back(std::move(line));
-    if (FILE* f = _wfopen(file.c_str(), L"r")) {
+    if (FILE* f = _wfopen(read.file.c_str(), L"r")) {
         char line[512];
-        while (fgets(line, sizeof line, f))
+        while (!stop.load(std::memory_order_relaxed) && fgets(line, sizeof line, f))
             if (!note_strandless_part(line) && !std::strncmp(line, "copy", 4))
                 lines.emplace_back(line);
         fclose(f);
     }
-    for (std::string& line : body_copy_lines())
+    for (std::string& line : read.body_lines)
         lines.push_back(std::move(line));
-    std::lock_guard<SafeMutex> g(g_list_mutex);
-    std::lock_guard<SafeMutex> r(g_register_mutex);
-    // a list read anew: copies registered before stay registered with the game and are found again (str index)
-    const CopyList* l = make_list(nullptr, lines);
-    publish_list(l);
-    g_queue.clear();
-    g_queued.clear();
-    g_worn_waiting.clear();
-    g_ready_generation.fetch_add(1);
+    if (!stop.load(std::memory_order_relaxed))
+        read.list = make_list(nullptr, lines);
+}
+
+void copies_take_list(const CopyListRead& read)
+{
+    const CopyList* const l = read.list;
+    if (!l)
+        return;
+    std::vector<std::string> added;
+    {
+        std::lock_guard<SafeMutex> g(g_list_mutex);
+        std::lock_guard<SafeMutex> r(g_register_mutex);
+        // a list read anew: copies registered before stay registered with the game and are found again (str index)
+        publish_list(l);
+        g_queue.clear();
+        g_queued.clear();
+        g_worn_waiting.clear();
+        g_ready_generation.fetch_add(1);
+        if (g_added_meanwhile)
+            added = std::move(*g_added_meanwhile);
+        g_added_meanwhile.reset();
+    }
     char text[220];
     snprintf(text, sizeof text, "%zu model copies and %zu strand part copies listed in converted.txt%s",
              l->models.size(), l->strands.size(),
              l->models.empty() ? " (no copies: the styles converted for the other body show the game's shape)" : "");
     log_line(text);
+    copies_add_lines(added);
 }
 
 void copies_add_lines(const std::vector<std::string>& lines)
@@ -918,6 +943,8 @@ void copies_add_lines(const std::vector<std::string>& lines)
     if (mine.empty())
         return;
     std::lock_guard<SafeMutex> g(g_list_mutex);
+    if (g_added_meanwhile)
+        g_added_meanwhile->insert(g_added_meanwhile->end(), mine.begin(), mine.end());
     const CopyList* const before = g_list.load();
     // the end of a run hands over the whole of converted.txt again: only what is new is worth a new list
     if (before)

@@ -115,6 +115,7 @@
 #include "game/body_control_stub.hpp"
 #include "game/hook_code.hpp"
 #include "fit/converter_run.hpp"
+#include "game/background_read.hpp"
 #include "game/inventory_items.hpp"
 #include "game/kept_body_controls.hpp"
 #include "game/hook_target.hpp"
@@ -2931,6 +2932,33 @@ void an_inventory_is_read_in_one_pass()
     CHECK(read_inventory_items(reinterpret_cast<uintptr_t>(inventory), 0).empty());
     CHECK(read_inventory_items(0, 0).empty());
     CHECK(HeldItems().may_hold(keys[2]) && HeldItems(std::vector<InventoryItem>{}).may_hold(keys[2]));
+}
+
+void a_file_is_read_beside_the_game()
+{
+    BackgroundRead<DWORD> read("test");
+    CHECK(!read.is_going() && !read.take());
+    std::atomic<bool> go{false};
+    read.start([&](const std::atomic<bool>&) {
+        while (!go)
+            Sleep(1);
+        return GetCurrentThreadId();
+    });
+    CHECK(read.is_going() && !read.take()); // the caller goes on meanwhile
+    go = true;
+    std::optional<DWORD> by;
+    for (int i = 0; i < 2000 && !(by = read.take()); ++i)
+        Sleep(1);
+    CHECK(by && *by != GetCurrentThreadId());
+    CHECK(!read.is_going() && !read.take()); // taken once
+
+    read.start([](const std::atomic<bool>& stop) {
+        while (!stop)
+            Sleep(1);
+        return DWORD(0);
+    });
+    read.stop();
+    CHECK(!read.is_going());
 }
 
 void a_converter_run_is_started_beside_the_game()
@@ -7320,6 +7348,7 @@ int main()
     a_hook_on_one_long_instruction_stops_no_thread();
     only_what_a_look_holds_gives_way_to_a_style();
     an_inventory_is_read_in_one_pass();
+    a_file_is_read_beside_the_game();
     a_converter_run_is_started_beside_the_game();
     a_worn_style_stays_on_until_it_is_put_on_anew();
     only_collars_cover_the_lower_neck();

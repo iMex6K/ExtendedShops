@@ -9,6 +9,7 @@
 
 #include "fit/face_sets.hpp"
 #include "fit/list_line.hpp"
+#include "game/background_read.hpp"
 
 namespace extshops {
 
@@ -65,12 +66,36 @@ std::string listed_key(const char* line, uint64_t* model_out = nullptr, unsigned
 }
 } // namespace
 
-void body_fit_load_converted(const std::wstring& file) { body_fit_load_converted(file, false); }
-void body_fit_load_converted(const std::wstring& file, bool fresh)
+namespace {
+
+// converted.txt as it was read, for the next tick
+struct ConvertedList {
+    CopyListRead copies;
+    std::unordered_set<std::string> listed{};
+    size_t face_lines = 0;
+};
+
+ConvertedList read_converted_list(ConvertedList list, const std::atomic<bool>& stop)
 {
     // 1.1.3: a model fitted for the other body is drawn from a copy of its own (fit/copies.hpp); the original model
     // keeps the game's file for everyone
-    copies_load_list(file);
+    copies_read_list(list.copies, stop);
+    if (FILE* f = _wfopen(list.copies.file.c_str(), L"r")) {
+        char line[512];
+        while (!stop.load(std::memory_order_relaxed) && fgets(line, sizeof line, f))
+            if (std::string key = listed_key(line); !key.empty())
+                list.listed.insert(std::move(key));
+        fclose(f);
+    }
+    for (const std::string& face_line : face_set_lines())
+        list.face_lines += !listed_key(face_line.c_str()).empty();
+    return list;
+}
+
+void take_converted_list(ConvertedList list, bool fresh)
+{
+    const std::wstring& file = list.copies.file;
+    copies_take_list(list.copies);
     g_listed.clear();
     {
         const size_t slash = file.find_last_of(L"\\/");
@@ -87,22 +112,30 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
     }
     if (converted_folder_missing(file))
         return; // 1.0.26: listed files with no folder; convert.cpp converts again
-    FILE* f = _wfopen(file.c_str(), L"r");
-    if (!f)
+    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES)
         return;
-    char line[512];
-    while (fgets(line, sizeof line, f))
-        if (std::string key = listed_key(line); !key.empty())
-            g_listed.insert(std::move(key));
-    fclose(f);
-    size_t face_lines = 0;
-    for (const std::string& face_line : face_set_lines())
-        face_lines += !listed_key(face_line.c_str()).empty();
+    g_listed = std::move(list.listed);
     if (g_log)
         g_log("body fit: " + std::to_string(g_listed.size()) + " converted files listed in converted.txt" +
-              (face_lines ? ", " + std::to_string(face_lines) + " more from the set of a face another mod gave a lead"
-                          : std::string()));
+              (list.face_lines
+                   ? ", " + std::to_string(list.face_lines) + " more from the set of a face another mod gave a lead"
+                   : std::string()));
 }
+
+// Read while the game goes on: 1.7 MB gone through twice in one tick were 20 to 40 ms a moment after each load and
+// character switch of a lead who plays as somebody (2027-01-02).
+BackgroundRead<ConvertedList> g_reading{"converted list"}; // game thread
+
+} // namespace
+
+void body_fit_load_converted(const std::wstring& file)
+{
+    const std::atomic<bool> stop{false};
+    take_converted_list(read_converted_list({copies_begin_list(file)}, stop), false);
+}
+
+void body_fit_parts::stop_reading_converted_list() { g_reading.stop(); }
+
 namespace body_fit_parts {
 
 std::wstring g_reload_file;
@@ -128,14 +161,23 @@ void take_new_converted_lines()
     std::vector<std::string> add;
     {
         std::lock_guard<std::mutex> l(g_reload_mx);
-        file.swap(g_reload_file);
+        if (!g_reading.is_going())
+            file.swap(g_reload_file);
+    }
+    if (!file.empty())
+        g_reading.start([list = ConvertedList{copies_begin_list(file)}](const std::atomic<bool>& stop) {
+            return read_converted_list(list, stop);
+        });
+    std::optional<ConvertedList> list = g_reading.take();
+    if (!g_reading.is_going()) { // else they wait: the list being read takes the place of the one they would go into
+        std::lock_guard<std::mutex> l(g_reload_mx);
         add.swap(g_add_lines);
     }
     std::lock_guard<std::mutex> l(g_mx);
-    if (!file.empty()) {
+    if (list) {
         undo_all();
         g_fit_before.clear();
-        body_fit_load_converted(file, true);
+        take_converted_list(std::move(*list), true);
     }
     // dev.191: a running conversion hands over files every two seconds: the count is written at most once a minute
     static size_t added_sum = 0;
