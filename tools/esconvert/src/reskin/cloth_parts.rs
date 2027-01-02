@@ -193,6 +193,9 @@ fn put_pull(d: &mut Vec<u8>, level: &Level, skins: Vec<HashMap<u32, f64>>) -> Re
     for (i, skin) in skins.into_iter().enumerate() {
         let skin = quantize(skin, 8);
         ensure!(!skin.is_empty(), "a particle on no bone");
+        if skin.len() < 8 {
+            used.push(0); // the game looks up what an empty place names as well
+        }
         let mut entry = [0u8; 40];
         for (k, (bone, weight)) in skin.into_iter().enumerate() {
             put(&mut entry, 4 * k, &bone.to_le_bytes());
@@ -205,7 +208,8 @@ fn put_pull(d: &mut Vec<u8>, level: &Level, skins: Vec<HashMap<u32, f64>>) -> Re
 }
 
 /// Adds bones to a table that numbers them. A bone is its own hash: its low seven bits stand in the group's first
-/// bytes, the others choose the group; a full one passes on to the next.
+/// bytes, the others choose the group; a full one passes on to the next. Every bone a skin names has to be in it: the
+/// game searches for one that is not without an end (flared jeans stopped the game, 0x4295520, 2027-01-02).
 fn number_bones(d: &mut Vec<u8>, table: usize, bones: &[u32]) -> Result<()> {
     let groups = u32_at(d, table).context("no table of bones")? as usize;
     let mut at = target_of(d, table + 8).context("no table of bones")?;
@@ -318,13 +322,12 @@ mod tests {
         assert_eq!((float(0x384), float(0x380 + 2 * 32)), (0.2, 1.0));
         assert_eq!(u32_at(&d, 0x680), Some(0x85));
         assert_eq!(d[0x6A0] as u32 + d[0x6A1] as u32, 255);
-        // the new bone got the next number, the old one kept its own
-        assert_eq!((d[0x700], d[0x701]), (0x05, 0x34));
-        assert_eq!(
-            (u32_at(&d, 0x718), u32_at(&d, 0x71C)),
-            (Some(0x1234), Some(1))
-        );
-        assert_eq!(u32_at(&d, LEVELS + 0x228), Some(0x1_0002));
+        // the old bone kept its number, the 0 of the empty places and the new one got the next ones
+        assert_eq!((d[0x700], d[0x701], d[0x702]), (0x05, 0, 0x34));
+        let bone_and_number = |at: usize| (u32_at(&d, at), u32_at(&d, at + 4));
+        assert_eq!(bone_and_number(0x718), (Some(0), Some(1)));
+        assert_eq!(bone_and_number(0x720), (Some(0x1234), Some(2)));
+        assert_eq!(u32_at(&d, LEVELS + 0x228), Some(0x1_0003));
     }
 
     #[test]

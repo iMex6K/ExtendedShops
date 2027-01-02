@@ -280,7 +280,7 @@ before that build.
   garment stays in place and only takes the body's skin. By the nearest point of the body alone that skin jumps where
   cloth spans a fold: under Bailey's breasts jackets broke into a ledge and their pockets stood off (game, 2026-12-26).
   esconvert 1306 (body fit 5) gives cloth that hangs free the skin of the body around it.
-- Cloth of fitted garments (2027-01-02, esconvert 1349, body fit 33): loose cloth hangs on garment bones (`GM_*`) that
+- Cloth of fitted garments (2027-01-02, esconvert 1350, body fit 34): loose cloth hangs on garment bones (`GM_*`) that
   only its cloth parts move (format: [Cloth parts](#cloth-parts-2027-01-02)). Until then every copy took the body's skin as
   a whole and lost those parts, so a fitted jacket was rigid. Copies now keep the weight on the bones the cloth moves
   wherever it is simulated (`reskin/hang.rs`); the rest of each vertex takes the body's skin. Such a copy lies in the
@@ -716,7 +716,8 @@ Read from 706 files of the game, not from its code; 1 file lacks the painted cha
   eight bone hashes, eight weights (255 in all). Behind each skin (+0x20 from it) a table numbers its bones: number of
   groups, number of bones, pointer, number of bones again with 1 in the upper half; a group is 16 bytes (low seven bits of
   the bone's hash, 0x80 for an empty place) and 16 times bone and number, its place the other bits of the hash, a full
-  group passes on to the next. +0x260 count, +0x268 floats in rows of a multiple of 8: x, y, z, turn (x, y, z, w), mass, one
+  group passes on to the next. Every bone a skin names has to be in its table, the 0 of empty places too: the lookup
+  (`0x4293D70`, loop at `0x4295520`) has no end, the game stands still (flared jeans, dev.4502). +0x260 count, +0x268 floats in rows of a multiple of 8: x, y, z, turn (x, y, z, w), mass, one
   by mass. The first two hang on garment bones, the third on the ped's: where the particle is
   pulled to. Painted channels: number +0x230, pointer +0x238, 24 bytes each (name hash, 0, count twice, pointer to a byte
   per particle). `E4DF46D5` says how far a particle is simulated: 0 at shoulders and chest, 255 from the waist down.
