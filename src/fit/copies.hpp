@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <atomic>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,8 +31,19 @@ bool copies_configure(uintptr_t image_base, void (*log)(const std::string&));
 HookTally copies_hook(uintptr_t image_base, std::string& details);
 // Body fit on or off (off also after a crash pause of converted styles): off, every lookup goes to the game as it is.
 void copies_set_on(bool on);
-// converted.txt (game thread): its "copy" / "copyt" lines. A list read again (after a conversion) starts anew.
-void copies_load_list(const std::wstring& file);
+// converted.txt: its "copy" / "copyt" lines. A list read again (after a conversion) starts anew. Begun and taken on the
+// game thread; the reading in between takes some 20 ms and may be done on any.
+namespace copies_parts {
+struct CopyList;
+}
+struct CopyListRead {
+    std::wstring file;
+    std::vector<std::string> body_lines;
+    const copies_parts::CopyList* list = nullptr;
+};
+CopyListRead copies_begin_list(const std::wstring& file);
+void copies_read_list(CopyListRead& read, const std::atomic<bool>& stop);
+void copies_take_list(const CopyListRead& read);
 // Lines of a conversion that runs while the game does (any thread): the copy lines among them are added.
 void copies_add_lines(const std::vector<std::string>& lines);
 // A converted file listed for `rig` that has a copy (the shop's "fitted" notice, body_fit).

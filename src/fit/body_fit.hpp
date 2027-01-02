@@ -25,8 +25,6 @@ bool body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::st
 void body_fit_set(bool on);
 // Reads converted.txt (the copies' lines go to fit/copies.hpp).
 void body_fit_load_converted(const std::wstring& file);
-// fresh: the list comes from a conversion that ended while the game runs (worn styles on loaded slots refresh)
-void body_fit_load_converted(const std::wstring& file, bool fresh);
 // true when converted.txt was not used at the start (a conversion was cut off, convert_running.txt)
 bool body_fit_list_skipped();
 // Models whose listed converted file was missing or empty (the slot kept the game's model): taken once, to be
@@ -36,7 +34,7 @@ std::vector<uint64_t> body_fit_take_missing_models();
 std::vector<std::pair<uint32_t, bool>> body_fit_take_fresh_styles(); // (kit, worn) fitted just now
 size_t body_fit_kit_store_size(); // Kits in store 0 (the converter waits until it is filled)
 size_t body_fit_dump_kit_models(const std::wstring& path);
-// Any thread: the game thread reads converted.txt again at its next tick (after a conversion).
+// Any thread: converted.txt is read again beside the game and used from a tick soon after (after a conversion).
 void body_fit_reload_converted_later(const std::wstring& file);
 // converted.txt lines of a conversion that runs (any thread): their copies are added at once
 void body_fit_add_lines_later(std::vector<std::string> lines, bool renew);
