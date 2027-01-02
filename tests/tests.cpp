@@ -2895,6 +2895,22 @@ void a_converter_run_is_started_beside_the_game()
     CHECK(run && ends_within(*run, code, 20000));
     CHECK(code == kExitNotStarted);
 
+    // What the run needs first is made beside the game too, before the process starts
+    const std::wstring list = out + L".list";
+    DeleteFileW(list.c_str());
+    DWORD made_by = 0;
+    run = ConverterRun::start({L"cmd.exe /c type \"" + list + L"\"", temp, out, false, [&] {
+                                   made_by = GetCurrentThreadId();
+                                   if (std::FILE* f = _wfopen(list.c_str(), L"w")) {
+                                       std::fputs("models of the kits", f);
+                                       std::fclose(f);
+                                   }
+                               }});
+    CHECK(run && ends_within(*run, code, 20000));
+    CHECK(made_by != 0 && made_by != GetCurrentThreadId());
+    CHECK(read_all(out).find("models of the kits") != std::string::npos);
+    DeleteFileW(list.c_str());
+
     // stopped in the moment it is being started: no process stays behind
     run = ConverterRun::start({L"cmd.exe /c ping -n 30 127.0.0.1", temp, out, false});
     CHECK(run != nullptr);

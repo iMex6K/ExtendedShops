@@ -239,6 +239,18 @@ std::unique_ptr<ConverterRun> launch(const std::wstring& extra, const std::wstri
     return describe_run(extra, out_dir, false, add_to_output, start) ? ConverterRun::start(std::move(start)) : nullptr;
 }
 
+// As launch(), with the models of every kit the game holds, so that styles missing from convert_models.txt are fitted
+// too. The list is made on the run's own thread: reading ~29,000 kits held the game 107 to 139 ms (2027-01-02).
+std::unique_ptr<ConverterRun> launch_with_kit_models(const std::wstring& extra)
+{
+    const std::wstring list = g_dir + L"kit_models.txt";
+    ConverterStart start;
+    if (!describe_run(extra + L" --kitmodels \"" + list + L"\"", {}, false, true, start))
+        return nullptr;
+    start.prepare = [list] { log("kit models for the converter: " + std::to_string(body_fit_dump_kit_models(list))); };
+    return ConverterRun::start(std::move(start));
+}
+
 // Runs esconvert to its end (the measuring thread only). False when it could not start.
 bool run_and_wait(const std::wstring& extra, DWORD& exit_code)
 {
@@ -585,17 +597,12 @@ void convert_start(bool fresh)
         return;
     }
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
-    // Models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
-    const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
-    log("kit models for the converter: " + std::to_string(km));
     g_stall.clear();
     g_live_off = 0; // the new run writes its live list from the start
     g_full_paused = false;
     const long long prio_from = std::exchange(g_resume_prio_from, 0);
-    g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") +
-                        (prio_from > 0 ? L" --prio-from " + std::to_wstring(prio_from) : L"") +
-                        (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
-                    {}, true);
+    g_proc = launch_with_kit_models(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") +
+                                    (prio_from > 0 ? L" --prio-from " + std::to_wstring(prio_from) : L""));
     g_since_start = 0.0;
     if (g_proc)
         g_want_unserved = false; // a full run reads the wanted styles first
@@ -831,13 +838,10 @@ static void start_priority_run()
     if (g_game.empty())
         return;
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
-    const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
     g_stall.clear();
     g_live_off = 0;
-    g_proc = launch(L"--kinds " + all_kinds() + L" --only-priority --serve " + std::to_wstring(kServeSeconds) +
-                        L" --prio-from " + std::to_wstring(g_prio_served) +
-                        (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
-                    {}, true);
+    g_proc = launch_with_kit_models(L"--kinds " + all_kinds() + L" --only-priority --serve " +
+                                    std::to_wstring(kServeSeconds) + L" --prio-from " + std::to_wstring(g_prio_served));
     g_only = g_proc != nullptr;
     if (g_proc) {
         g_want_unserved = false;
