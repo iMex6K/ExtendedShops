@@ -11,7 +11,8 @@
 
 namespace extshops {
 
-void open_shop_menu_tick(EntityHandle player); // script thread, every tick
-uint32_t open_shop_menu_type();                // any thread; 0: none is open
+// Script thread, every tick. `other_lead`: who stands by while a rack is open for them, its menu may write there.
+void open_shop_menu_tick(EntityHandle player, EntityHandle other_lead);
+uint32_t open_shop_menu_type(); // any thread; 0: none is open
 
 } // namespace extshops

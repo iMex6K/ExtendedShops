@@ -92,7 +92,9 @@ bool shop_menu_open()
     return shop_menu_open_for_guard() && (shop_tile_focused() || ms_since_last_preview() < kShopQuietMs);
 }
 
-bool shop_menu_on_screen() { return open_shop_menu_type() != 0 || shop_menu_open(); }
+// Not shop_menu_open(): a preview of the last seconds counts there too, so the seconds after Play as or a visit to a shop
+// passed for a menu (2027-01-02).
+bool shop_menu_on_screen() { return open_shop_menu_type() != 0; }
 
 bool is_game_through_vise(const char* caller) { return caller && std::strcmp(caller, "vise_core.dll") == 0; }
 

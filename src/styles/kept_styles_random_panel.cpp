@@ -1241,7 +1241,8 @@ void random_pad_tick(const vise::Host& host)
 {
     g_pad_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     pad_thread_start();
-    open_shop_menu_tick(current_player_ped());
+    open_shop_menu_tick(current_player_ped(),
+                        rack_kit_asked_for() ? kept_styles_parts::rack_leads_ped() : EntityHandle{});
     if (g_random_on.load() && shop_menu_on_screen()) {
         log_random("random look: a shop's menu opened, the look before it comes back");
         kept_styles_random_mode(false);
