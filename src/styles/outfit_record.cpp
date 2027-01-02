@@ -116,9 +116,8 @@ AddedOutfits add_imported_outfits(SavedOutfits& record, const SavedOutfits& impo
         });
     };
     const auto lacks_only_npc_pieces = [&](const SavedOutfit& o) {
-        if (outfit_in(record, o.character, o.slot))
-            return false;
-        const std::optional<OutfitEntries> now = places.holds(o.character, o.slot);
+        // The record too may hold what the load left of it: read after a load without the mod's data (2027-01-02)
+        const std::optional<OutfitEntries> now = content(o.character, o.slot);
         const OutfitEntries lost = now ? outfit_entries_lost(o.entries, *now, places.is_mods) : OutfitEntries{};
         return !lost.empty() && std::all_of(lost.begin(), lost.end(),
                                             [&](uint64_t e) { return places.is_mods(static_cast<uint32_t>(e)); });

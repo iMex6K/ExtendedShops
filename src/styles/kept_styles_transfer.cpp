@@ -235,12 +235,16 @@ void plan_rounds(const KitLists& wanted, const KitLists& worn)
 // The game holds one hair colour and one facial hair colour. The one of this save, still on the lead and in the stored
 // appearance, was booked again and again into the place of the file's (2027-01-02: 7E926C2D over D78B3D56, 18661102 over
 // 430A865C), so it goes as at a purchase of a colour.
-void make_way_for_colours(const KitLists& worn)
+void make_way_for_worn(const KitLists& worn)
 {
     std::vector<uint32_t> all;
     for (const auto& [model, items] : worn) {
+        if (!play_as_name(model).empty())
+            continue;
+        if (model != g_player_model.load(std::memory_order_relaxed))
+            make_way_in_stored_appearance(model, items);
         const std::vector<uint32_t> replaced = colours_replaced_by(items);
-        if (replaced.empty() || !play_as_name(model).empty())
+        if (replaced.empty())
             continue;
         const auto goes = [&](uint32_t kit) { return std::binary_search(replaced.begin(), replaced.end(), kit); };
         all.insert(all.end(), replaced.begin(), replaced.end());
@@ -287,7 +291,7 @@ void scan_step()
     if (g_job.is_import) {
         if (!written)
             return refuse(not_written);
-        make_way_for_colours(*worn_in(g_job.file));
+        make_way_for_worn(*worn_in(g_job.file));
         const std::string* const owned = g_job.file.part(kOwnedPart);
         plan_rounds(owned ? owned_in(*owned) : KitLists{}, *worn_in(g_job.file));
         g_job.step = Step::Book;

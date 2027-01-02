@@ -6326,6 +6326,9 @@ void saved_outfits_get_their_entries_back()
         game[{kLucia, kOne}] = {boots};
         const SavedOutfits at_one{{kLucia, kOne, whole}};
         CHECK(added_to({}, at_one) == at_one);
+        // also where this save's record already holds what the load left
+        const SavedOutfits jeans_left{{kLucia, kOne, {jeans, boots}}};
+        CHECK(added_to(jeans_left, at_one) == at_one);
         // the record of this save counts for a slot whose kits are not there yet
         game.clear();
         const SavedOutfits beside{{kLucia, kOne, {shirt}}, {kLucia, kTwo, whole}};
@@ -7377,6 +7380,9 @@ void message_cards_come_one_by_one()
     CHECK(card_parts("short") == std::vector<std::string>{"short"});
     CHECK((card_parts("115 bought items. The file is in Documents\\ExtendedShops") ==
            std::vector<std::string>{"115 bought items. The file is in", "Documents\\ExtendedShops"}));
+    CHECK((card_parts("0 bought items added. Save the game by hand now, or they are gone after the next load.") ==
+           std::vector<std::string>{"0 bought items added. Save the game by hand",
+                                    "now, or they are gone after the next load."}));
     CHECK(card_parts("已购物品已购物品已购物品已购物品已购物品已购物品已购物品已购物品").size() ==
           2); // no spaces there
     q.add({.key = "long",

@@ -18,7 +18,8 @@ constexpr uint64_t kTryAgainMs = 2000;
 constexpr int kMostTries = 5;
 constexpr size_t kMostWaiting = 6;
 constexpr float kLeastSeconds = 4.0f;
-constexpr size_t kCardWidth = 50; // letters; 54 were seen whole (2027-01-02)
+// Seen on the cards: "Save" no longer fits behind "0 bought items added." (2027-01-02)
+constexpr size_t kCardLineWidth = 24, kCardLines = 2; // letters
 constexpr char kSecondPart = '\x01';
 
 } // namespace
@@ -107,24 +108,35 @@ std::string card_line(const std::string& line)
 
 std::vector<std::string> card_parts(const std::string& line)
 {
-    std::vector<std::string> parts;
-    size_t begin = 0, can_end = 0, width = 0; // can_end: after the last space or Chinese letter
+    std::vector<std::string> parts(1);
+    size_t lines = 1, used = 0;
     for (size_t at = 0; at < line.size();) {
-        const auto lead = static_cast<unsigned char>(line[at]);
-        const size_t size = lead < 0xC0 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
-        const bool is_wide = size > 2 && lead >= 0xE3;
-        width += is_wide ? 2 : 1;
-        if (width > kCardWidth && can_end > begin && line[at] != ' ') {
-            parts.push_back(line.substr(begin, can_end - begin));
-            at = begin = can_end;
-            width = 0;
-            continue;
+        // a word with the spaces behind it, or one Chinese letter
+        const size_t begin = at;
+        size_t width = 0;
+        bool ends = false;
+        while (at < line.size() && !ends) {
+            const auto lead = static_cast<unsigned char>(line[at]);
+            const size_t size = lead < 0xC0 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+            const bool is_wide = lead >= 0xE3;
+            if (is_wide && at > begin)
+                break;
+            at += size;
+            if (lead != ' ')
+                width += is_wide ? 2 : 1;
+            ends = is_wide || (lead == ' ' && (at >= line.size() || line[at] != ' '));
         }
-        at += size;
-        if (is_wide || lead == ' ')
-            can_end = at;
+        if (used && used + width > kCardLineWidth) {
+            used = 0;
+            if (++lines > kCardLines) {
+                parts.emplace_back();
+                lines = 1;
+            }
+        }
+        const std::string word = line.substr(begin, at - begin);
+        parts.back() += word;
+        used += width + (word.back() == ' ' ? 1 : 0);
     }
-    parts.push_back(line.substr(begin));
     for (std::string& part : parts)
         while (part.size() > 1 && part.back() == ' ')
             part.pop_back();

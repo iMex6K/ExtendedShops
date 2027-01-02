@@ -707,6 +707,23 @@ void give_kept_look_back_to_stored_appearance(uint32_t model, uint32_t character
     put_styles_into_stored_appearance(model, character, kept, worn);
 }
 
+// The game dresses the lead it switches to from there: this save's own hairstyle took the place of an imported one, which
+// was gone from the inventory 2 s later (2027-01-02, E5B081A3 over EA65FC96). Without it the lead is like after any load
+// whose kits are not there yet, until the mod's own dressing.
+void make_way_in_stored_appearance(uint32_t model, const std::vector<uint32_t>& worn)
+{
+    const uint32_t character = character_of_model(model);
+    const uint32_t stored = stored_outfit_in(character, kAppearanceOutfit);
+    std::vector<uint64_t> entries;
+    for (const uint32_t kit : worn)
+        entries.push_back(uint64_t{kKitRefTag} << 32 | kit);
+    StoredAppearanceChange change = stored_appearance_change(
+        entries, stored ? entries_of_look(stored, true) : std::vector<uint64_t>{}, [](uint32_t) { return true; },
+        styles_of_one_place);
+    change.put_in.clear();
+    change_stored_outfit(character, stored, "appearance", change);
+}
+
 void store_players_look(EntityHandle ped, uint32_t model)
 {
     if (tied_hair_blocks_store(ped, model))
