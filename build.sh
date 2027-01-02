@@ -16,6 +16,7 @@ CC="${CC:-x86_64-w64-mingw32-gcc-posix}"
 CXX="${CXX:-x86_64-w64-mingw32-g++-posix}"
 command -v "$CXX" >/dev/null 2>&1 || { CC=x86_64-w64-mingw32-gcc; CXX=x86_64-w64-mingw32-g++; }
 STRIP="${STRIP:-x86_64-w64-mingw32-strip}"
+WINDRES="${WINDRES:-x86_64-w64-mingw32-windres}"
 
 mkdir -p build/obj
 
@@ -78,8 +79,16 @@ if (( ${#TODO[@]} )); then
         'o="build/obj/es_$(basename "{}" .cpp).o"; '"$CXX $CXXFLAGS"' -MMD -MP -c "{}" -o "$o" || { rm -f "$o"; exit 255; }'
 fi
 
+# Version info for Windows: X,Y,Z,N with N the dev build number of "X.Y.Z-dev.N" (0 for a release)
+version="$(sed -n 's/.*kVersion = "\([^"]*\)".*/\1/p' src/plugin/plugin_main.cpp | head -1)"
+IFS=. read -r v1 v2 v3 _ <<<"${version%%-*}.0.0.0"
+dev="${version##*-dev.}"
+[[ "$version" == *-dev.* && "$dev" =~ ^[0-9]+$ ]] || dev=0
+"$WINDRES" -DES_VER_STR="\\\"$version\\\"" -DES_VER_COMMA="${v1:-0},${v2:-0},${v3:-0},$dev" \
+    src/plugin/version.rc -O coff -o build/obj/version.res
+
 "$CXX" -shared -static -static-libgcc -static-libstdc++ \
-    "${OBJ[@]}" "${MH_OBJ[@]}" \
+    "${OBJ[@]}" "${MH_OBJ[@]}" build/obj/version.res \
     -o build/ExtendedShops.asi -lwindowscodecs -lole32 -luuid -lgdi32 -lwinhttp -lbcrypt -lwinmm \
     -Wl,--kill-at
 "$STRIP" build/ExtendedShops.asi

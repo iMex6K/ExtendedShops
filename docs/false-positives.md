@@ -14,7 +14,7 @@ detection name under the table in the release notes; the name says which vendor 
 - No second program inside: the uninstaller is a copy of the Setup itself (it removes when its file name says
   Uninstall). The mod's files inside are stored with their SHA-256 and checked before they are written.
 - A normal Windows app header: version info with InternalName and Comments, manifest (`asInvoker`), PE checksum,
-  terminal-server aware, a debug directory.
+  terminal-server aware, a debug directory. `ExtendedShops.asi` has the version info too (`src/plugin/version.rc`).
 - No packer, no compression of the payload, no obfuscation: every file inside stays readable for a scanner.
 
 ## Reporting a false positive
