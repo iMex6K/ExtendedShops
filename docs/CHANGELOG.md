@@ -15,8 +15,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   strip club dancers, instead of getting a random one
 - Jackets, skirts and other loose clothes move with your body again when you play as another character. Before, they
   were stiff
-- New option, off by default: the character you play as becomes as muscular and as heavy as your Jason or Lucia
-  (experimental)
+- The character you play as can now also become more muscular, heavier or slimmer through the gym and food, like Jason
+  and Lucia (experimental, off by default)
 - The mod is now also available in Simplified Chinese
 - Fixed short freezes of the game that came back every second and every ten seconds
 - Fixed clothing bugs: body armor that could not be taken off, hair sticking out through hats, showering with clothes
