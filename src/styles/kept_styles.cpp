@@ -1166,18 +1166,21 @@ void kept_styles_tick(const vise::Host& host, double dt)
     remember_own_face(ped, model);
     mark_bought_makeup_or_nails_worn(ped, model);
     mark_picked_garment_worn(model);
-    tick_step("look: stored look, companion");
+    tick_step("look: stored look");
     dev_log_stored_hair();
     store_look_refused_before();
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open() &&
         !play_as_trying_on(model)) {
         g_store_due = 0;
+        tick_step("look: stored look written");
         store_players_look(ped, model);
     }
+    tick_step("look: companion");
     find_companion_after_hot_reload(host, model);
     redress_companion_when_style_is_back(host, model);
     if (dress_companion_when_due(host))
         return;
+    tick_step("look: dressed once quiet");
     if (dress_once_things_are_quiet(ped, model))
         return;
     tick_step("look: worn garments");

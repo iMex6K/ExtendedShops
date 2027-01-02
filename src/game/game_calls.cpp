@@ -672,7 +672,7 @@ bool ped_kit_entry_bytes(EntityHandle ped, uint32_t kit, uint8_t (&out)[0x28])
             break;
         const uint8_t* entry = chunk + (i % 3) * 0x28;
         const uint8_t* object = *reinterpret_cast<uint8_t* const*>(entry);
-        if (object && *reinterpret_cast<const uint32_t*>(object + 0x50) == kit && readable(entry, sizeof out)) {
+        if (object && *reinterpret_cast<const uint32_t*>(object + 0x50) == kit && readable_now(entry, sizeof out)) {
             std::memcpy(out, entry, sizeof out);
             return true;
         }

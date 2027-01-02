@@ -666,6 +666,47 @@ void kept_styles_parts::backup_takes_lists_of_save()
     g_backup->off = list_of(g_off, g_backup->model);
 }
 
+namespace {
+KitLists g_owned_before_rolls; // of the save loaded last, until its lead is dressed (script thread)
+} // namespace
+
+void kept_styles_parts::owned_before_rolls_for_save(KeptLists& lists)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_backup_mutex);
+        if (g_backup)
+            lists.owned_before_rolls[g_backup->model] = g_backup->owned;
+    }
+    // the look is back, the game has not taken all of it into the inventory yet
+    std::lock_guard<SafeMutex> g(g_booked_back_mutex);
+    for (const auto& [model, booked] : g_booked_back)
+        if (GetTickCount64() < booked.second)
+            for (const uint32_t kit : booked.first)
+                if (auto& owned = lists.owned_before_rolls[model];
+                    std::find(owned.begin(), owned.end(), kit) == owned.end())
+                    owned.push_back(kit);
+}
+
+void kept_styles_parts::owned_before_rolls_brought_by_save(const KeptLists& save)
+{
+    g_owned_before_rolls = save.owned_before_rolls;
+    std::lock_guard<SafeMutex> g(g_booked_back_mutex);
+    g_booked_back.clear(); // of the save played before
+}
+
+// The game saved while a random look was on: Lucia's bought hair colour 430A865C was gone after the next start
+// (2027-01-02).
+void kept_styles_parts::book_back_what_save_lacks(uint32_t model)
+{
+    const auto it = g_owned_before_rolls.find(model);
+    const uint32_t inventory = it != g_owned_before_rolls.end() ? inventory_of_model(model) : 0;
+    if (!inventory || !inventory_calls_ready())
+        return;
+    const std::vector<uint32_t> owned = std::move(it->second);
+    g_owned_before_rolls.erase(it);
+    book_back_what_rolls_replaced(model, inventory, owned);
+}
+
 uint32_t lead_whose_look_waits()
 {
     std::lock_guard<SafeMutex> g(g_backup_mutex);

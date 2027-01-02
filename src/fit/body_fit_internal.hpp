@@ -115,6 +115,7 @@ extern std::wstring g_reload_file;
 extern std::mutex g_reload_mx;
 extern std::vector<std::string> g_add_lines;
 void take_new_converted_lines();
+void stop_reading_converted_list(); // at the unload
 extern std::mutex g_prev_mx;
 extern std::vector<std::pair<uint32_t, uint64_t>> g_prev_times;
 

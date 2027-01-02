@@ -963,6 +963,10 @@ size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t
         ++changed;
         log("play as: the lead of model %08X wore %08X of the other lead: its own kit is back", model, worn);
     }
+    // once per dressing, not once per known character: 4 to 9 ms with a few dozen of them (2027-01-02)
+    std::vector<uint32_t> as_game_kits;
+    for (uint32_t worn : on_ped)
+        as_game_kits.push_back(game_kit_of(worn));
     for (const auto& [key, p] : g_known) {
         if (now && key.first == model && key.second == now->pick())
             continue; // the character played now: add_played_character looks after its kits
@@ -970,8 +974,8 @@ size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t
             continue;
         std::vector<uint32_t> theirs = p.face;
         theirs.insert(theirs.end(), p.body.begin(), p.body.end());
-        for (uint32_t worn : on_ped) {
-            const uint32_t k = game_kit_of(worn);
+        for (size_t i = 0; i < on_ped.size(); ++i) {
+            const uint32_t worn = on_ped[i], k = as_game_kits[i];
             if (!has(theirs, k) || has(take_off, worn) || has(own, k) || has(own, worn) || has(kept, k) ||
                 (now && (has(now->face, k) || has(now->body, k))))
                 continue;

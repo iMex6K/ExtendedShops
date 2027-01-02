@@ -117,6 +117,9 @@ Restart needed: yes
     <sub><i>Its panel covered the tiles. Random look now ends when such a menu opens, and your look comes back. It cannot be
     started while the menu is open.</i></sub>
     </details>
+  - <details><summary>Fixed a bought hair color, hairstyle or beard being gone after a load</summary>
+    <sub><i>Only when the game had saved while Random look was on.</i></sub>
+    </details>
   - <details><summary>Fixed "Underwear" showing normal clothes</summary>
     <sub><i>Clothes tried on in a store were taken for underwear. Jason and Lucia now have ready-made sets, and all their
     clothes come off. Sets you saved yourself stay.</i></sub>
@@ -126,8 +129,8 @@ Restart needed: yes
     progress, Play as)
 - **Performance**
   - Fixed small regular hitches every second and every ten seconds
-  - Fixed or shortened stutters when random look goes on or off, when styles are taken off in a shop and when a style
-    is fitted
+  - Fixed or shortened stutters when random look goes on or off, when styles are taken off in a shop, when a style is
+    fitted and, while playing as another character, after a load and a character switch
 - **Clothing Stores**
   - Fixed Jason or Lucia standing there without briefs or bra when trying on NPC stockings or overalls
   - Fixed some NPC jumpsuits not showing while NPC overalls were worn

@@ -326,6 +326,7 @@ void body_fit_material_test(bool on)
 void body_fit_shutdown()
 {
     body_fit_note_tick_running(); // the save-read hook stops
+    stop_reading_converted_list();
     std::lock_guard<std::mutex> l(g_mx);
     undo_all();
     body_fit_guard_clean_end();

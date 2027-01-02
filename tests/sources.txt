@@ -84,3 +84,4 @@ src/fit/collar_zones.cpp
 src/fit/piercing_cover.cpp
 src/ui/wine_window.cpp
 src/styles/walk_styles.cpp
+src/shop/slot_rivals.cpp
