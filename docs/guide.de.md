@@ -41,8 +41,7 @@ funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 
 > [!IMPORTANT]
 > **Download:** [**neuestes Release**](https://github.com/iMex6K/ExtendedShops/releases/latest). Nimm `ExtendedShops-Setup-<version>.exe` (empfohlen, installiert
-> alles für dich). Die `ExtendedShops-<version>.zip` ist für die Installation von Hand;
-> das Setup liegt auch darin.
+> alles für dich). Die `ExtendedShops-<version>.zip` ist für die Installation von Hand.
 
 > [!WARNING]
 > **Sichere zuerst deine Speicherstände.** Das Setup kopiert deine Spielstände, bevor es den Mod installiert, siehe
@@ -55,7 +54,7 @@ funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 |---|---|
 | **Spiel** | GTA VI, Xbox-Series-Build **1.0.2.1**. Auf anderen Builds funktioniert der Mod nicht: Er vergleicht vor jeder Änderung den Code des Spiels und lässt ihn unverändert, wenn er nicht übereinstimmt. Nur für den Einzelspieler |
 | **Runner** | Ein larp-basierter Runner, am besten Larp More Better. Was getestet wurde und was bei welchem Runner zu beachten ist, steht unter [Runner](#runner) |
-| **[VISE](https://github.com/letilav0/VISE)** | **0.9.8** oder neuer. Auf Larp More Better 0.9 nimm **1.1.0** oder neuer, mit einem älteren fehlt dort die Zeile im Pause-Menü. Mit einem VISE vor 0.9.8 wird der Mod noch geladen, fordert dich aber bei jedem Spielstart auf, es zu aktualisieren. Das Setup-Programm installiert oder aktualisiert VISE für dich |
+| **[VISE](https://github.com/letilav0/VISE)** | **0.9.8** oder neuer. Auf Larp More Better 0.9 nimm **1.1.0** oder neuer, mit einem älteren fehlt dort die Zeile im Pause-Menü. CNF 2.0 braucht **1.3.0** oder neuer. Mit einem VISE vor 0.9.8 wird der Mod noch geladen, fordert dich aber bei jedem Spielstart auf, es zu aktualisieren. Das Setup-Programm installiert oder aktualisiert VISE für dich |
 | **Andere Mod-Loader** | Der Mod ist nur mit VISE getestet. Andere Loader wie ViceHook (von Kerosene verwendet) sind ungetestet. Die Nutzung zusammen mit ExtendedShops geschieht auf eigene Gefahr und kann Fehler auslösen, zum Beispiel bei der Steuerung mit dem Controller |
 | **Optional** | `vise-menu.asi` (gehört zu VISE): dessen <kbd>F4</kbd>-Menü hat einen Eintrag, der das Menü des Mods öffnet |
 | **Speicherplatz** | Angepasste Kopien der NPC-Styles werden auf der Festplatte gespeichert. Bei **On demand** (Standard) sind das nur die Styles, die du trägst oder ansiehst. **All in advance** speichert alle Styles und braucht deutlich mehr Platz |
@@ -67,7 +66,7 @@ funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 | **Larp More Better** | Ja, 0.9.1 mit VISE 1.1.0 und 1.2.2 | Version 0.9 lädt Mods aus dem Ordner mit der `larp.exe`, frühere Versionen aus `bin`. Starte das Setup noch einmal, wenn du von einer früheren Version aktualisierst. Die Zeile im Pause-Menü braucht VISE 1.1.0 oder neuer |
 | **LarpCity** | Ja, v1.4-rc.1, zuletzt mit ExtendedShops 1.3.0 | Mods liegen im Ordner `bin`. Der Mod steht still, solange das Pause-Menü offen ist. Wählst du sein Menü dort aus, kann es deshalb einen Moment später aufgehen |
 | **Vodka Continued** | Ja, 1.1.2 mit VISE 1.1.0 | Er führt den eingestellten Runner Vodka fort. Mods liegen im Ordner mit der `vodka-continued.exe` |
-| **CNF 2.0** (`cnf.exe`) | Nur der Start | Braucht VISE 1.3.0 oder neuer. Mods liegen im Ordner `bin`. Im Test wurde ein Spielstand geladen und das Menü des Mods geöffnet. Shops, Kleiderschrank und Play as sind ungetestet |
+| **CNF 2.0** (`cnf.exe`) | Nur der Start | Braucht VISE 1.3.0 oder neuer, das Setup installiert es. Im AmericasLauncher heißt er „Original CNF“. Mods liegen im Ordner `bin`. Im Test wurde ein Spielstand geladen und das Menü des Mods geöffnet. Shops, Kleiderschrank und Play as sind ungetestet |
 | **Vodka** | Nicht mehr, zuletzt 0.7.6 mit ExtendedShops 1.3.2 | Eingestellt, nimm stattdessen Vodka Continued. Mods liegen neben der `vodka.exe` |
 | **Anachronic** und andere auf Basis von **Hustler** | Nein | Sie brauchen VISE 1.0.0 oder neuer |
 | **Coroq**, **Kelvaroq** | Nein | VISE ist dort ein Script-Hook in einem eigenen Ordner. Entpacke den Download VISE-Kelvaroq, füge seine `vise_kelvaroq_hook.dll` im Tab Mods des Runners hinzu und wähle dann diesen Ordner im Setup. Das Setup installiert und aktualisiert VISE dort nicht |
@@ -123,9 +122,8 @@ again**. [So funktioniert runners.ini](../tools/installer/README.md#finding-runn
    bin\plugins\ExtendedShops.asi                 der Mod, wird von VISE geladen
    bin\plugins\ExtendedShops\logo.png            Bild für die Kacheln der NPC-Styles
    bin\plugins\ExtendedShops\symbol.png          optionales kleines Symbol über dem Logo
-   bin\plugins\ExtendedShops\converter\esconvert.exe       der Konverter, der Styles an deinen Körper anpasst
+   bin\plugins\ExtendedShops\converter\esconvert.exe       der Konverter, der Styles an deinen Körper anpasst, ein Doppelklick öffnet sein Fenster
    bin\plugins\ExtendedShops\converter\convert_models.txt  die Liste der Modelle, die er umwandelt
-   bin\plugins\ExtendedShops\converter\ExtendedShops Converter.exe  passt die Styles ohne laufendes Spiel an
    bin\scripts\ExtendedShops_pause_icon.luau     VISE-Skript: das Logo an der Zeile im Pause-Menü
    bin\scripts\ExtendedShops\pause_icon.png      dessen Bild
    ```
@@ -383,7 +381,7 @@ Die Menüseite **Fit NPC styles** hat einen Schalter, **Fit NPC styles**, und ei
 
 Auf einem langsameren PC dauert es lange, alle Styles anzupassen, und die Bildrate im Spiel sinkt. Du kannst die
 Styles auch bei geschlossenem Spiel anpassen: mit **Fit NPC styles** auf der letzten Seite des Setups. Später öffnest
-du diese Seite mit `ExtendedShops Converter.exe` oder `esconvert.exe` in `plugins\ExtendedShops\converter\`.
+du diese Seite mit einem Doppelklick auf `esconvert.exe` in `plugins\ExtendedShops\converter\`.
 
 - Die Seite zeigt den Fortschritt und die Restzeit. Du kannst sie jederzeit schließen. Startest du das Spiel, bevor
   alles fertig ist, wird das Anpassen im Spiel fortgesetzt.
@@ -1274,7 +1272,7 @@ Ordner.
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung: Kopf, Kern des Mods und jede Warnung und jeder Fehler. **Bitte bei Fehlermeldungen anhängen.** |
 | Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Help), `first_start\` (die vollständigen Logs vom ersten Spielstart mit dieser Version), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
 | Ordner `data\` | Deine eigenen Daten: `KeptStyles.txt` (gekaufte NPC-Styles pro Figur, zum Wiederanziehen nach dem Laden), `play_as.txt` (als welche Figur jede Hauptfigur spielt), `play_as_names.txt` (die Namen, die das Spiel den Figuren gibt, die du gesehen hast, für „nur getroffene Figuren“), `category_fixes.txt` und `copy_check.txt` (deine Sortierung von der Seite Styles), `TattooCameras.txt` (die Kameras, die du für NPC-Tattoos gewählt hast), `RandomLookBackup.txt` und `UnderwearBackup.txt` (dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind; damit wird er wiederhergestellt, auch nach einem Absturz), `UnderwearLook.txt` (die Unterwäsche-Sets für den Zufalls-Look), `install_check_seen.txt` (die inkompatiblen Mods, die die Installationsprüfung schon gemeldet hat), `stats.txt` (die Spielstatistik auf der Seite Start des Menüs). Eine `.bak` neben einer Datei ist ihre Kopie vom letzten Start: Die Mod stellt sie wieder her, wenn ein Stromausfall die Datei leer hinterlassen hat. Zum Neuanfangen löschst du die Datei selbst; ihre Kopie verschwindet mit |
-| Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe`, `ExtendedShops Converter.exe` (passt sie ohne das Spiel an), `convert_models.txt` (die Modelle, die er umwandelt), `game_folder.txt` (der Spielordner, für das Konverter-Fenster), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `convert_tidy.request` (nach einem fertigen Lauf: nicht gelistete angepasste Dateien werden beim nächsten Start gelöscht), `reported_styles.txt` (Styles, die du als falsch gemeldet hast), `body_fit_running.txt`, `body_fit_paused.txt` und `body_fit_unclear_ends.txt` (die Absturz-Sicherung: umgewandelte Styles in Gebrauch, nach einem Absturz abgeschaltet, nicht normal beendete Sitzungen) und der Ordner `converted\` mit den angepassten Dateien und `copies\` mit den Kopien der Styles für den anderen Körper |
+| Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe` (ein Doppelklick öffnet sein Fenster, das die Styles ohne das Spiel anpasst), `convert_models.txt` (die Modelle, die er umwandelt), `game_folder.txt` (der Spielordner, für das Konverter-Fenster), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `convert_tidy.request` (nach einem fertigen Lauf: nicht gelistete angepasste Dateien werden beim nächsten Start gelöscht), `reported_styles.txt` (Styles, die du als falsch gemeldet hast), `body_fit_running.txt`, `body_fit_paused.txt` und `body_fit_unclear_ends.txt` (die Absturz-Sicherung: umgewandelte Styles in Gebrauch, nach einem Absturz abgeschaltet, nicht normal beendete Sitzungen) und der Ordner `converted\` mit den angepassten Dateien und `copies\` mit den Kopien der Styles für den anderen Körper |
 | Ordner `languages\` | Deine eigenen Übersetzungen (`es.po`) und `ExtendedShops.pot`, die Vorlage zum Übersetzen. Angelegt von **Settings > Translate the mod yourself** |
 | Ordner `cache\` | Was der Mod beim Spielen vom Spiel gelernt hat (`catalog.txt` mit Shop-Artikeln, `hair_kit_models.txt`, `pictures\` mit den Style-Bildern, ...). Wird neu angelegt, wenn du ihn löschst |
 | Ordner `reports\` | Dateien zum Lesen oder Einschicken: `ExtendedShops_report_<Zeit>.zip` und `ExtendedShops_worn_styles.txt` von der Seite Help, `exports\ExtendedShops_sorting_<Zeit>.txt` von der Seite Styles |
@@ -1874,7 +1872,7 @@ sudo apt install g++-mingw-w64-x86-64-posix   # Debian/Ubuntu
 ```
 
 Der Konverter ist ein Rust-Programm (`tools/esconvert`, `cargo build --release --target x86_64-pc-windows-gnu`), und
-`tools/installer/build.sh` baut das Setup-Programm und den Uninstaller.
+`tools/installer/build.sh` baut die `esconvert.exe` mit ihrem Fenster, das Setup-Programm und den Uninstaller.
 
 GitHub Actions baut jeden Push und Pull Request und lädt einen fertigen `bin`-Ordner (mit Logo und Symbol) als
 Artefakt hoch.

@@ -108,6 +108,10 @@ constexpr const wchar_t* kConverterGroup[] = {
 // Files the Setup ships: a copy at the top is an old one when the new place already has it.
 constexpr const wchar_t* kConverterProgram[] = {L"esconvert.exe", L"convert_models.txt"};
 
+// The converter window up to 1.3.5: esconvert.exe beside it opens the window itself now (2027-01-02). The Setup removes
+// it by installed.txt, this is for a mod unpacked by hand.
+constexpr const wchar_t* kOldConverterWindow = L"ExtendedShops Converter.exe";
+
 constexpr const wchar_t* kSetAsideFolder = L"before-1.1.0\\";
 
 bool exists(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
@@ -219,6 +223,8 @@ void move_converter(Mover& m, bool may_move)
             ++r.dropped_program_files;
         }
     }
+    if (exists(place_dir + L"esconvert.exe") && DeleteFileW((place_dir + kOldConverterWindow).c_str()))
+        ++r.dropped_program_files;
     m.done.clear();
 }
 
@@ -246,7 +252,8 @@ std::string folder_migration_summary(const FolderMigrationReport& r)
     if (r.set_aside)
         s += ", " + std::to_string(r.set_aside) + " older copies kept in <folder>\\before-1.1.0\\";
     if (r.dropped_program_files)
-        s += ", " + std::to_string(r.dropped_program_files) + " old program copies removed (new ones in converter\\)";
+        s += ", " + std::to_string(r.dropped_program_files) +
+             " old program files removed (the new ones are in converter\\)";
     if (r.converter_kept_at_top)
         s += "; the converter's files stay at the top this session (" + r.converter_reason + ")";
     if (!r.failed.empty()) {

@@ -72,6 +72,18 @@ Restart needed: yes
   </details>
 - The message at game start is now a notification of the game
 
+### Updates and Setup
+
+- <details><summary>The Setup supports CNF 2.0</summary>
+  <sub><i>It finds it whether a launcher installed it or you unpacked it yourself, backs up its saves and installs the
+  VISE it needs (1.3.0 or newer).</i></sub>
+  </details>
+- The release zip no longer contains the Setup, which is still a download of its own on the release page
+- <details><summary>The converter is one program instead of two</summary>
+  <sub><i>To fit every style without the game, double-click esconvert.exe in plugins\ExtendedShops\converter. ExtendedShops
+  Converter.exe is removed when you update.</i></sub>
+  </details>
+
 ### Bug Fixes
 
 - **Play as**

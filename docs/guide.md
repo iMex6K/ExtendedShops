@@ -41,8 +41,7 @@ short version. The
 
 > [!IMPORTANT]
 > **Download:** [**latest release**](https://github.com/iMex6K/ExtendedShops/releases/latest). Take `ExtendedShops-Setup-<version>.exe` (recommended, installs
-> everything for you). The `ExtendedShops-<version>.zip` is for installing by hand; the
-> setup is in it as well.
+> everything for you). The `ExtendedShops-<version>.zip` is for installing by hand.
 
 > [!WARNING]
 > **Back up your saves first.** The setup copies your saves before it installs the mod, see [Install](#install). If
@@ -54,7 +53,7 @@ short version. The
 |---|---|
 | **Game** | GTA VI, Xbox Series build **1.0.2.1**. On other builds the mod does not work: it compares the game's code before every change and leaves it unchanged if it does not match. Single player only |
 | **Runner** | A larp-based runner, best Larp More Better. See [Runners](#runners) for what was tested and what to know about each |
-| **[VISE](https://github.com/letilav0/VISE)** | **0.9.8** or newer. On Larp More Better 0.9 use **1.1.0** or newer, an older one has no pause menu row there. With a VISE older than 0.9.8 the mod still loads and asks you to update it at every game start. The setup program installs or updates VISE for you |
+| **[VISE](https://github.com/letilav0/VISE)** | **0.9.8** or newer. On Larp More Better 0.9 use **1.1.0** or newer, an older one has no pause menu row there. CNF 2.0 needs **1.3.0** or newer. With a VISE older than 0.9.8 the mod still loads and asks you to update it at every game start. The setup program installs or updates VISE for you |
 | **Other mod loaders** | The mod is tested only with VISE. Other loaders such as ViceHook (used by Kerosene) are untested. Using them together with ExtendedShops is at your own risk and can cause bugs, for example with the controller |
 | **Optional** | `vise-menu.asi` (comes with VISE): its <kbd>F4</kbd> menu has an entry that opens the mod's menu |
 | **Disk space** | Fitted copies of NPC styles are saved to disk. With **On demand** (default) these are only the styles you wear or look at. **All in advance** saves every style and needs much more space |
@@ -66,7 +65,7 @@ short version. The
 | **Larp More Better** | Yes, 0.9.1 with VISE 1.1.0 and 1.2.2 | Version 0.9 loads mods from the folder with `larp.exe`, earlier versions from `bin`. Run the setup again after you update from an earlier version. The row in the pause menu needs VISE 1.1.0 or newer |
 | **LarpCity** | Yes, v1.4-rc.1, last with ExtendedShops 1.3.0 | Mods are in the `bin` folder. The mod stands still while the pause menu is open, so its menu can open a moment later when you choose it there |
 | **Vodka Continued** | Yes, 1.1.2 with VISE 1.1.0 | It continues the discontinued Vodka. Mods are in the folder with `vodka-continued.exe` |
-| **CNF 2.0** (`cnf.exe`) | Only the start | Needs VISE 1.3.0 or newer. Mods are in the `bin` folder. In the test a save loaded and the mod's menu opened. Shops, the wardrobe and Play as are untested |
+| **CNF 2.0** (`cnf.exe`) | Only the start | Needs VISE 1.3.0 or newer, the setup installs it. AmericasLauncher calls it "Original CNF". Mods are in the `bin` folder. In the test a save loaded and the mod's menu opened. Shops, the wardrobe and Play as are untested |
 | **Vodka** | No longer, last 0.7.6 with ExtendedShops 1.3.2 | Discontinued, use Vodka Continued instead. Mods are beside `vodka.exe` |
 | **Anachronic** and others based on **Hustler** | No | They need VISE 1.0.0 or newer |
 | **Coroq**, **Kelvaroq** | No | VISE is a script hook in a folder of its own there. Unpack the VISE-Kelvaroq download and add its `vise_kelvaroq_hook.dll` on the runner's Mods tab, then pick that folder in the setup. The setup does not install or update VISE there |
@@ -119,9 +118,8 @@ the Runner folders page, add the runner or a folder to search, save, and press *
    bin\plugins\ExtendedShops.asi                 the mod, loaded by VISE
    bin\plugins\ExtendedShops\logo.png            picture for the tiles of NPC styles
    bin\plugins\ExtendedShops\symbol.png          optional small symbol over the logo
-   bin\plugins\ExtendedShops\converter\esconvert.exe       the converter that fits styles to your body
+   bin\plugins\ExtendedShops\converter\esconvert.exe       the converter that fits styles to your body, a double-click opens its window
    bin\plugins\ExtendedShops\converter\convert_models.txt  the list of models it converts
-   bin\plugins\ExtendedShops\converter\ExtendedShops Converter.exe  fits the styles without the game running
    bin\scripts\ExtendedShops_pause_icon.luau     VISE script: the logo on the pause menu row
    bin\scripts\ExtendedShops\pause_icon.png      its picture
    ```
@@ -368,8 +366,8 @@ The menu page **Fit NPC styles** has one switch, **Fit NPC styles**, and one cho
 <summary><b>Fitting every style before you play</b></summary>
 
 On a slower PC, fitting every style takes a long time and lowers the frame rate. You can fit the styles while the game
-is closed: use **Fit NPC styles** on the last page of the setup. To open this page later, start `ExtendedShops
-Converter.exe` or `esconvert.exe` in `plugins\ExtendedShops\converter\`.
+is closed: use **Fit NPC styles** on the last page of the setup. To open this page later, start `esconvert.exe` in
+`plugins\ExtendedShops\converter\` with a double-click.
 
 - The page shows the progress and the time left. You can close it at any time. If you start the game before it has
   finished, fitting continues in the game.
@@ -1242,7 +1240,7 @@ the setup's files. All other files are in subfolders. To open the folder, use **
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
 | folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Help page), `first_start\` (the full logs of the first game start with this version), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | folder `data\` | Your own data: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `play_as.txt` (who you play as with Jason and with Lucia), `play_as_names.txt` (the names the game gives the characters you have seen, for "only characters you have met"), `category_fixes.txt` and `copy_check.txt` (your sorting from the Styles page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, used to restore it, also after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the incompatible mods the install check has already reported), `stats.txt` (the play stats on the menu's Start page). A `.bak` beside a file is its copy from the last start: the mod puts it back when a power cut left the file empty. To start over, delete the file itself; its copy goes with it |
-| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `ExtendedShops Converter.exe` (fits them without the game), `convert_models.txt` (the models it converts), `game_folder.txt` (the game folder, for the converter window), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that did not end normally) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
+| folder `converter\` | The converter that fits styles to your body: `esconvert.exe` (a double-click opens its window, which fits them without the game), `convert_models.txt` (the models it converts), `game_folder.txt` (the game folder, for the converter window), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that did not end normally) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
 | folder `languages\` | Your own translations (`es.po`) and `ExtendedShops.pot`, the file to translate from. Made by **Settings > Translate the mod yourself** |
 | folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop items, `hair_kit_models.txt`, `pictures\` with the style pictures, ...). If you delete the folder, the mod creates it again |
 | folder `reports\` | Files to read or to send in: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the Help page, `exports\ExtendedShops_sorting_<time>.txt` from the Styles page |
@@ -1934,7 +1932,7 @@ sudo apt install g++-mingw-w64-x86-64-posix   # Debian/Ubuntu
 ```
 
 The converter is a Rust program (`tools/esconvert`, `cargo build --release --target x86_64-pc-windows-gnu`), and
-`tools/installer/build.sh` builds the setup program and the uninstaller.
+`tools/installer/build.sh` builds `esconvert.exe` with its window, the setup program and the uninstaller.
 
 GitHub Actions builds every push and pull request and uploads a ready-to-copy `bin` folder (with logo and symbol) as
 an artifact.

@@ -58,6 +58,7 @@
 #include <vector>
 
 #include "resource.h"
+#include "save_layout.hpp"
 #include "vise_place.hpp"
 
 #include "fit/convert_files.hpp"  // the converter folder, shared with the game (fitting styles here)
@@ -93,14 +94,16 @@ const wchar_t* const kRepoUrl = L"https://github.com/iMex6K/ExtendedShops";
 // the Setup (virus scanners count an .exe carried inside an .exe as a dropper).
 const wchar_t* const kUninstallerRel = L"plugins\\ExtendedShops\\Uninstall ExtendedShops.exe";
 bool g_is_uninstaller = false;  // set first thing in wWinMain
-// "ExtendedShops Converter.exe" in the mod's converter folder: only the page that fits the styles (no mod files inside)
+// esconvert.exe in the mod's converter folder, one program for both (2027-01-02): started with arguments it is the
+// converter (tools/esconvert, linked in), without any it opens the page that fits the styles (no mod files inside)
 #ifdef ES_CONVERTER_APP
 constexpr bool kIsConverterApp = true;
+extern "C" int esconvert_run();  // tools/esconvert/src/lib.rs: one run as the command line says, returns the exit code
 #else
 constexpr bool kIsConverterApp = false;
 #endif
 bool plain_window() { return g_is_uninstaller || kIsConverterApp; }  // no pictures, no intro, no update check
-const char* const kMinVise = "0.9.8";  // the oldest VISE the mod is tested on (the mod's install check asks the same)
+const char* const kMinVise = "0.9.8";  // the oldest VISE the mod is tested on (the mod's install check asks the same); runners.ini "vise =" asks for more
 const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
 // rv-8e699d7b3911
@@ -362,6 +365,8 @@ struct RunnerKind {
     std::vector<std::wstring> programs;  // lower case, may hold * and ?
     bool tested = false;
     bool unsupported = false;  // "supported = no": known not to work with the mod
+    std::string min_vise;      // "vise = 1.3.0": the oldest VISE that works on this runner, when newer than kMinVise
+    bool saves_only = false;   // "saves_only = yes": its saves are only in its own "saves" places
     std::vector<std::wstring> saves;
     std::vector<std::wstring> repos;   // "owner/name" on GitHub, lower case: BUILD.txt or the source's .git\config
     std::vector<std::wstring> titles;  // first words of BUILD.txt / README.txt ("LarpCity"), lower case
@@ -426,10 +431,18 @@ struct RunnerList {
             } else {
                 RunnerKind* k = kind_named(key);
                 if (!k && !sec.has(L"program") && !sec.has(L"repo") && !sec.has(L"title")) continue;  // a change for a runner nobody listed
-                if (!k) k = &kinds.emplace_back(RunnerKind{sec.name, {}, false, false, {}, {}, {}});
+                if (!k) {
+                    k = &kinds.emplace_back();
+                    k->name = sec.name;
+                }
                 for (auto& v : sec.all(L"program")) add_unique(k->programs, lower(v));
                 if (sec.has(L"tested")) k->tested = is_yes(sec.all(L"tested").back());
                 if (sec.has(L"supported")) k->unsupported = !is_yes(sec.all(L"supported").back());
+                if (sec.has(L"vise")) {
+                    const std::string v = narrow(sec.all(L"vise").back());
+                    if (extshops::is_whole_version(v)) k->min_vise = v;
+                }
+                if (sec.has(L"saves_only")) k->saves_only = is_yes(sec.all(L"saves_only").back());
                 for (auto& v : sec.all(L"saves")) add_unique(k->saves, v);
                 for (auto& v : sec.all(L"repo")) add_unique(k->repos, lower(v));
                 for (auto& v : sec.all(L"title")) add_unique(k->titles, lower(v));
@@ -481,10 +494,16 @@ struct RunnerList {
         return k && k->unsupported;
     }
 
+    // The oldest VISE the mod works with on this runner.
+    static std::string min_vise_of(const RunnerKind* k) {
+        return k && !k->min_vise.empty() && compare_versions(k->min_vise, kMinVise) > 0 ? k->min_vise : kMinVise;
+    }
+
     // Where one runner may keep its saves: [Save folders], then the runner's own "saves" lines.
     std::vector<std::wstring> saves_for(const std::wstring& exe_lower, const std::wstring& kind_name) const {
-        std::vector<std::wstring> out = saves;
         const RunnerKind* by_exe = kind_of(exe_lower);
+        if (by_exe && by_exe->saves_only) return by_exe->saves;
+        std::vector<std::wstring> out = saves;
         if (by_exe) out.insert(out.end(), by_exe->saves.begin(), by_exe->saves.end());
         for (auto& k : kinds)
             if (&k != by_exe && !kind_name.empty() && k.name == kind_name) out.insert(out.end(), k.saves.begin(), k.saves.end());
@@ -526,6 +545,7 @@ struct RunnerList {
 // `marker` is text the file must hold, so a captive portal page never ends up as list lines.
 std::string fetch_online_list(const wchar_t* path, const char* marker) {
     std::string out;
+    if (kIsConverterApp) return out;  // it never goes online
     HINTERNET s = WinHttpOpen(L"ExtendedShops-Installer", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
                               WINHTTP_NO_PROXY_BYPASS, 0);
     if (!s)
@@ -566,7 +586,8 @@ struct Runner {
     bool vise = false;        // vise_core.dll there with xinput1_4.dll, or as a script hook
     bool vise_off = false;    // VISE switched off (xinput1_4.dll.off)
     std::string vise_version; // from vise-bundle.json, may be empty
-    bool vise_too_old = false;
+    std::string min_vise = kMinVise;  // the oldest VISE that works here
+    bool vise_too_old = false;        // older than min_vise
     bool es_installed = false;
     std::string es_version;   // from plugins\ExtendedShops\installed.txt or the .asi, may be empty
     bool es_newer = false;    // the installed build is newer than the one in this installer
@@ -698,6 +719,9 @@ void identify_fork(const RunnerList& list, Runner& r) {
         r.name = k->name;
         r.tested = k->tested;
         r.unsupported = k->unsupported;
+        r.min_vise = RunnerList::min_vise_of(k);
+    } else if (o.repo.empty() && lower(o.title) == lower(file_stem(r.exe))) {
+        // CNF 2.0's README.txt says just "cnf", no more than its cnf.exe does: the section of the program stays
     } else {
         r.name = o.repo.empty() ? o.title : o.repo.substr(o.repo.find(L'/') + 1);
         r.tested = false;
@@ -731,7 +755,7 @@ void read_status(Runner& r) {
              (hook || file_exists(join(r.dir, L"xinput1_4.dll")) || r.vise_off);
     r.vise_version = r.vise ? json_string(read_file(join(r.dir, L"vise-bundle.json")), "version") : std::string();
     // vise-bundle.json exists since VISE 0.3.x; no file at all means older than what we need.
-    r.vise_too_old = r.vise && (r.vise_version.empty() || compare_versions(r.vise_version, kMinVise) < 0);
+    r.vise_too_old = r.vise && (r.vise_version.empty() || compare_versions(r.vise_version, r.min_vise) < 0);
     r.es_installed = file_exists(join(r.dir, L"plugins\\ExtendedShops.asi"));
     r.es_version.clear();
     if (r.es_installed) {
@@ -807,6 +831,14 @@ std::vector<std::string> pe_imports(const std::wstring& exe) {
     return out;
 }
 
+// AmericasLauncher keeps its runners below a folder of the player's choice: [Search] lines for it.
+std::vector<std::wstring> launcher_runner_folders() {
+    const std::string config = read_file(expand_env(L"%LOCALAPPDATA%\\AmericasLauncher\\config.json"), 256 * 1024);
+    const std::wstring runners = trim(widen(extshops::json_text(config, "CustomRunnersDir")));
+    if (runners.empty()) return {};
+    return {join(runners, L"*"), join(runners, L"sources\\*")};
+}
+
 class Finder {
 public:
     explicit Finder(const RunnerList& list) : list_(list) {}
@@ -818,7 +850,9 @@ public:
         std::wstring here = exe_dir();
         inspect(here, L"next to the installer");
         inspect(parent_of(here), L"next to the installer");
-        for (const auto& look : list_.looks) {
+        std::vector<std::wstring> looks = launcher_runner_folders();
+        looks.insert(looks.end(), list_.looks.begin(), list_.looks.end());
+        for (const auto& look : looks) {
             if (GetTickCount64() - start_ > 8000) break;
             for (const auto& dir : expand(look)) {
                 if (GetTickCount64() - start_ > 8000) break;
@@ -870,6 +904,7 @@ private:
         r.running = running;
         r.tested = list_.is_tested(lower(exe));
         r.unsupported = list_.is_unsupported(lower(exe));
+        r.min_vise = RunnerList::min_vise_of(list_.kind_of(lower(exe)));
         found_.push_back(r);
     }
 
@@ -1467,25 +1502,28 @@ struct InstallStep {
 bool recycle(const std::wstring& path, std::wstring& err);
 
 constexpr int kKeptBackups = 3;
-const wchar_t* const kSaveParts[] = {L"saves", L"storage"};
 
 std::wstring backup_root() {
     std::wstring local = expand_env(L"%LOCALAPPDATA%");
     return local.empty() ? std::wstring() : join(local, L"ExtendedShops\\Save backups");
 }
 
-// The title folders (data\<id>) under `data` that hold saves.
-std::vector<std::wstring> save_titles(const std::wstring& data) {
+// The names of the folders in `dir`.
+std::vector<std::wstring> folders_in(const std::wstring& dir) {
     std::vector<std::wstring> out;
     WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW(join(data, L"*").c_str(), &fd);
+    HANDLE h = FindFirstFileW(join(dir, L"*").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return out;
     do {
-        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
-        if (dir_exists(join(join(data, fd.cFileName), L"saves"))) out.push_back(fd.cFileName);
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.cFileName[0] != L'.') out.push_back(fd.cFileName);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return out;
+}
+
+// The folders under `data` that are saves (save_layout.hpp), empty when it holds none.
+std::vector<std::wstring> save_parts_in(const std::wstring& data) {
+    return extshops::save_parts([&](const std::wstring& rel) { return folders_in(rel.empty() ? data : join(data, rel)); });
 }
 
 // Save folders the player set by hand (Runner folders page, "Set save folder"), one per runner folder. They live in
@@ -1535,7 +1573,8 @@ bool remember_own_save_folder(const std::wstring& runner_dir, const std::wstring
 
 // The save folder ("data", which holds <title id>\saves) a typed or picked path stands for. larp keeps saves in
 // <data>\<title id>\saves and \storage, and players pick any of these levels: data, the title id folder, or saves /
-// storage itself. Empty when none of them holds saves.
+// storage itself. CNF 2.0's are in <data>\GameSave, which may be picked too, or a folder in it. Empty when none of
+// them holds saves.
 std::wstring save_folder_from(std::wstring typed) {
     typed = trim(typed);
     if (typed.size() >= 2 && typed.front() == L'"' && typed.back() == L'"') typed = trim(typed.substr(1, typed.size() - 2));
@@ -1546,8 +1585,10 @@ std::wstring save_folder_from(std::wstring typed) {
     std::vector<std::wstring> tries{dir};
     if (dir_exists(join(dir, L"saves"))) tries.push_back(parent_of(dir));
     if (last == L"saves" || last == L"storage") tries.push_back(parent_of(parent_of(dir)));
+    for (std::wstring at = dir, up = parent_of(at); !up.empty() && up != at; at = up, up = parent_of(at))
+        if (lower(at.substr(at.find_last_of(L'\\') + 1)) == L"gamesave") tries.push_back(up);
     for (const auto& t : tries)
-        if (!t.empty() && !save_titles(t).empty()) return t;
+        if (!t.empty() && !save_parts_in(t).empty()) return t;
     return {};
 }
 
@@ -1611,11 +1652,13 @@ std::vector<std::wstring> launcher_save_folders(const Runner& r) {
 std::vector<std::wstring> save_folders(const RunnerList& list, const Runner& r) {
     std::vector<std::wstring> out;
     std::wstring own = own_save_folder(r.dir);
-    if (!own.empty() && dir_exists(own) && !save_titles(own).empty()) out.push_back(normalize(own));
-    for (const auto& dir : launcher_save_folders(r)) {
+    if (!own.empty() && dir_exists(own) && !save_parts_in(own).empty()) out.push_back(normalize(own));
+    const RunnerKind* kind = list.kind_of(lower(r.exe));
+    const bool own_places_only = kind && kind->saves_only;  // no LARP_DATA_DIR there, so no launcher can move them
+    for (const auto& dir : own_places_only ? std::vector<std::wstring>{} : launcher_save_folders(r)) {
         bool known = false;
         for (auto& o : out) known |= lower(o) == lower(normalize(dir));
-        if (!known && dir_exists(dir) && !save_titles(dir).empty()) out.push_back(normalize(dir));
+        if (!known && dir_exists(dir) && !save_parts_in(dir).empty()) out.push_back(normalize(dir));
     }
     std::wstring launcher, target;
     bool in_launcher = find_launcher_target(r.dir, launcher, target);
@@ -1635,7 +1678,7 @@ std::vector<std::wstring> save_folders(const RunnerList& list, const Runner& r) 
         dir = normalize(dir);
         bool known = false;
         for (auto& o : out) known |= lower(o) == lower(dir);
-        if (!known && !save_titles(dir).empty()) out.push_back(dir);
+        if (!known && !save_parts_in(dir).empty()) out.push_back(dir);
     }
     return out;
 }
@@ -1735,11 +1778,8 @@ BackupResult backup_saves(const RunnerList& list, const Runner& r, std::set<std:
         std::wstring owner = join(root, backup_label(data)), dst = join(owner, stamp);
         int files = 0;
         bool ok = true;
-        for (const auto& title : save_titles(data))
-            for (const wchar_t* part : kSaveParts) {
-                std::wstring from = join(join(data, title), part);
-                if (ok && dir_exists(from)) ok = copy_tree(from, join(join(dst, title), part), files, res.error);
-            }
+        for (const auto& part : save_parts_in(data))
+            if (ok) ok = copy_tree(join(data, part), join(dst, part), files, res.error);
         std::string note = "Saves of " + narrow(data) + "\r\nTo bring them back, close the game and copy the folders here "
                            "over the ones in that folder.\r\n";
         std::wstring werr;
@@ -1856,7 +1896,7 @@ void drop_files_moved_in_this_version(const std::wstring& runner_dir, Report rep
         bool still_shipped = false;
         for (const auto& f : g_payload) still_shipped = still_shipped || lower(f.rel) == lower(rel);
         if (still_shipped) continue;
-        if (DeleteFileW(join(runner_dir, rel).c_str())) report(InstallStep{true, L"Old place of " + rel + L" cleared"});
+        if (DeleteFileW(join(runner_dir, rel).c_str())) report(InstallStep{true, L"Old file removed: " + rel});
     }
 }
 
@@ -2034,12 +2074,12 @@ bool install_into(Runner r, bool want_vise, bool update_vise, const RunnerList& 
     if (vise_reported) {
         // the VISE step above already said how it went
     } else if (!r.vise)
-        report(InstallStep{false, L"No VISE here. ExtendedShops runs only with VISE " + widen(kMinVise) + L" or newer"});
+        report(InstallStep{false, L"No VISE here. ExtendedShops runs only with VISE " + widen(r.min_vise) + L" or newer"});
     else if (r.vise_off)
         report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off). Rename it back to xinput1_4.dll to use the mod"});
     else if (r.vise_too_old)
         report(InstallStep{false, L"VISE " + (r.vise_version.empty() ? std::wstring(L"here") : widen(r.vise_version)) +
-                                      L" is too old. The mod needs " + widen(kMinVise) + L" or newer"});
+                                      L" is too old. The mod needs " + widen(r.min_vise) + L" or newer"});
     return all_ok;
 }
 
@@ -2225,7 +2265,7 @@ void check_install(Runner r, const RunnerList& list, const BackupResult& backup,
     else if (!r.vise) report(InstallStep{false, L"VISE not found (xinput1_4.dll and vise_core.dll): the mod will not load. Use Get VISE"});
     else if (r.vise_too_old)
         report(InstallStep{false, L"VISE " + (r.vise_version.empty() ? std::wstring(L"here") : widen(r.vise_version)) +
-                                      L" is too old: the mod needs " + widen(kMinVise) + L" or newer"});
+                                      L" is too old: the mod needs " + widen(r.min_vise) + L" or newer"});
     else report(InstallStep{true, L"VISE " + widen(r.vise_version) + L" found"});
 
     // Every file of this installer, with the right size (a picture the player replaced is right as it is).
@@ -2373,6 +2413,7 @@ bool uninstall_from(const Runner& r, const UninstallChoice& choice, const Runner
         std::vector<std::wstring> files = {L"plugins\\ExtendedShops\\logo.png", L"plugins\\ExtendedShops\\symbol.png",
                                            L"plugins\\ExtendedShops\\converter\\convert_models.txt",
                                            L"plugins\\ExtendedShops\\converter\\esconvert.exe",
+                                           L"plugins\\ExtendedShops\\converter\\ExtendedShops Converter.exe",  // up to 1.3.5
                                            L"plugins\\ExtendedShops\\convert_models.txt", L"plugins\\ExtendedShops\\esconvert.exe"};
         for (const auto& f : g_payload) files.push_back(f.rel);
         std::string listed = read_file(join(r.dir, L"plugins\\ExtendedShops\\installed.txt"), 1 << 16);
@@ -3447,7 +3488,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             else if (r.vise_off) vise = L"VISE switched off", vc = kWarn;
             else if (r.vise_too_old)
                 vise = L"VISE " + (r.vise_version.empty() ? std::wstring(L"too old") : widen(r.vise_version)) + L", needs " +
-                       widen(kMinVise),
+                       widen(r.min_vise),
                 vc = kWarn;
             else vise = L"VISE " + widen(r.vise_version) + (!g.uninstall && vise_is_behind(r) ? L" · " + widen(g.list.vise_latest) + L" is out" : L"");
             std::wstring meta;
@@ -3685,7 +3726,7 @@ void draw_bar(Graphics& gc, float W, float H) {
     };
     bool need = false;
     for (int i : g.install_targets) need |= !g.uninstall && needs_vise(g.runners[i]);
-    if (g.page == PAGE_FIT) {
+    if (kIsConverterApp || g.page == PAGE_FIT) {
         draw_fit_bar(gc, rx, y, bh);
         return;
     }
@@ -4149,8 +4190,8 @@ void place_saves_edit() {
 
 // ---------------------------------------------------------------------------------------------------------
 // Fitting styles without the game (1.2.2: on weak PCs the fitting should run before playing, not inside the
-// game where it eats the game's frames). The Setup offers it after the install; "ExtendedShops Converter.exe" in
-// the mod's converter folder (and esconvert.exe started by hand) opens the same page later. One esconvert at a time:
+// game where it eats the game's frames). The Setup offers it after the install; esconvert.exe in the mod's
+// converter folder opens the same page later when it is started by hand. One esconvert at a time:
 // a run of the game holds kEsconvertMutex, and when the game starts during a run here it sets kHandOverEvent, this
 // run ends and the game goes on where it stopped (esconvert's journal and convert_running.txt).
 // ---------------------------------------------------------------------------------------------------------
@@ -4203,14 +4244,22 @@ std::wstring converter_dir_of(const std::wstring& runner) {
     return with_backslash(file_exists(join(sub, L"esconvert.exe")) || !file_exists(join(top, L"esconvert.exe")) ? sub : top);
 }
 
-// The game folder: the ini's [Convert] game_folder, else what the mod wrote when the game last ran, else the usual
-// install places on every drive.
+// The game CNF 2.0's configure.cmd was given (%LOCALAPPDATA%\cnf\game.txt holds the path of its .exe), empty if none.
+std::wstring game_folder_of_cnf() {
+    const std::wstring exe = first_line(read_file(expand_env(L"%LOCALAPPDATA%\\cnf\\game.txt"), 4096));
+    const std::wstring folder = extshops::with_slash(parent_of(exe));
+    return extshops::has_packs(folder) ? folder : std::wstring();
+}
+
+// The game folder: the ini's [Convert] game_folder, else what the mod wrote when the game last ran, else CNF 2.0's, else
+// the usual install places on every drive.
 std::wstring game_folder_of(const FitTarget& t) {
     wchar_t buf[MAX_PATH] = {};
     GetPrivateProfileStringW(L"Convert", L"game_folder", L"", buf, MAX_PATH, mod_ini_of(t.runner).c_str());
     if (std::wstring g = extshops::with_slash(trim(buf)); extshops::has_packs(g)) return g;
     std::wstring seen = trim(widen(read_file(join(t.conv, L"game_folder.txt"), 4096)));
     if (std::wstring g = extshops::with_slash(seen); extshops::has_packs(g)) return g;
+    if (std::wstring g = game_folder_of_cnf(); !g.empty()) return g;
     return extshops::find_game_on_drives();
 }
 
@@ -4819,7 +4868,7 @@ void paint(HDC hdc, const RECT& rc) {
                 gc.FillRectangle(&dim, 0, 0, W, H);
             }
             g.hots.clear();
-            switch (g.page) {
+            switch (kIsConverterApp ? PAGE_FIT : g.page) {
             case PAGE_WELCOME: draw_welcome(gc, (float)W, (float)H); break;
             case PAGE_FOLDER: draw_folder(gc, (float)W, (float)H); break;
             case PAGE_OVERVIEW: draw_overview(gc, (float)W, (float)H); break;
@@ -4830,9 +4879,11 @@ void paint(HDC hdc, const RECT& rc) {
             }
             draw_sidebar(gc, (float)H);
             draw_bar(gc, (float)W, (float)H);
-            draw_showcase(gc, (float)W, (float)H);
-            if (saves_popup_open()) draw_saves_popup(gc, (float)W, (float)H);
-            if (update_popup_open()) draw_update_popup(gc, (float)W, (float)H);
+            if (!kIsConverterApp) {
+                draw_showcase(gc, (float)W, (float)H);
+                if (saves_popup_open()) draw_saves_popup(gc, (float)W, (float)H);
+                if (update_popup_open()) draw_update_popup(gc, (float)W, (float)H);
+            }
             gc.Flush(FlushIntentionSync);
             if (g.intro && g_ui.make(W, H)) {
                 BitBlt(g_ui.dc, 0, 0, W, H, g_back.dc, 0, 0, SRCCOPY);
@@ -5299,8 +5350,7 @@ std::wstring space_problem(const Runner& r) {
     for (const auto& f : g_payload) mod_bytes += f.size;
     uint64_t save_bytes = 0;
     for (const auto& data : save_folders(g.list, r))
-        for (const wchar_t* part : kSaveParts)
-            for (const auto& title : save_titles(data)) save_bytes += folder_bytes(join(join(data, title), part));
+        for (const auto& part : save_parts_in(data)) save_bytes += folder_bytes(join(data, part));
     auto short_of = [](const std::wstring& dir, uint64_t need) -> std::wstring {
         ULARGE_INTEGER free{};
         if (need == 0 || !GetDiskFreeSpaceExW(dir.c_str(), &free, nullptr, nullptr) || free.QuadPart >= need) return {};
@@ -5354,12 +5404,12 @@ void fill_overview() {
         if (r.vise_off) line(false, L"VISE is switched off here (xinput1_4.dll.off). Rename it back to xinput1_4.dll to use the mod", true);
         else if (r.place == extshops::VisePlace::hook_folder && (!r.vise || r.vise_too_old))
             line(false, L"The VISE script hook here is " + std::wstring(r.vise ? L"too old" : L"incomplete") + L": the mod needs VISE " +
-                            widen(kMinVise) + L" or newer. Replace it with the newest VISE-Kelvaroq download",
+                            widen(r.min_vise) + L" or newer. Replace it with the newest VISE-Kelvaroq download",
                  true);
         else if (r.place == extshops::VisePlace::beside_runner && (!r.vise || r.vise_too_old)) {
             std::wstring have = r.vise ? L"VISE " + (r.vise_version.empty() ? std::wstring(L"here") : widen(r.vise_version)) + L" is too old" : L"No VISE here";
             if (g.install_vise) line(true, have + L": the newest VISE" + (g.list.vise_latest.empty() ? L"" : L" (" + widen(g.list.vise_latest) + L")") + L" gets installed");
-            else line(false, have + L": the mod won't run until you install VISE " + widen(kMinVise) + L" or newer", true);
+            else line(false, have + L": the mod won't run until you install VISE " + widen(r.min_vise) + L" or newer", true);
         } else if (vise_is_behind(r)) {
             line(true, L"VISE " + widen(r.vise_version) + L" works. VISE " + widen(g.list.vise_latest) +
                            (g.update_vise ? L" gets installed" : L" is out"));
@@ -5698,7 +5748,26 @@ void on_update_key(WPARAM key) {
 
 void open_url(const wchar_t* url) { ShellExecuteW(g.hwnd, L"open", url, nullptr, nullptr, SW_SHOWNORMAL); }
 
+void open_issue_page() {
+    open_url((std::wstring(kRepoUrl) + L"/issues/new?template=bug_report.yml&version=" + kVersion).c_str());
+}
+
+// The converter window has one page. Its clicks, messages and drawing branch off before the Setup's, so the compiler
+// leaves the Setup's code (downloads, registry, other processes) out of esconvert.exe, where a virus scanner would
+// only wonder about it.
+void on_converter_click(int id) {
+    if (id == HOT_CANCEL) PostMessageW(g.hwnd, WM_CLOSE, 0, 0);
+    else if (id == HOT_REPO) open_url(kRepoUrl);
+    else if (id == HOT_ISSUE) open_issue_page();
+    else on_fit_click(id);
+    redraw();
+}
+
 void on_click(int id) {
+    if (kIsConverterApp) {
+        on_converter_click(id);
+        return;
+    }
     if (id == HOT_UPDATE_GO || id == HOT_UPDATE_CANCEL || id == HOT_UPDATE_NOTES) {
         on_update_click(id);
         redraw();
@@ -5799,7 +5868,7 @@ void on_click(int id) {
     case HOT_FOLDER_DETAILS: g.folder_details = !g.folder_details; break;
     case HOT_VISE: open_url(kViseUrl); break;
     case HOT_REPO: open_url(kRepoUrl); break;
-    case HOT_ISSUE: open_url((std::wstring(kRepoUrl) + L"/issues/new?template=bug_report.yml&version=" + kVersion).c_str()); break;
+    case HOT_ISSUE: open_issue_page(); break;
     case HOT_OWN_RUNNERS: open_own_runner_list(g.hwnd); break;
     case HOT_BACKUPS: {
         std::wstring dir = backup_root();
@@ -5818,6 +5887,7 @@ void on_click(int id) {
 }
 
 LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (kIsConverterApp && msg >= WM_APP && msg < 0xC000) return 0;  // the Setup's own messages
     switch (msg) {
     case WM_PAINT: {
         PAINTSTRUCT ps;
@@ -5833,7 +5903,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == kFadeTimer) {
             if (!g.show_fade.from && !g.shot_fade.from) KillTimer(hwnd, kFadeTimer);
             redraw();
-        } else if (wp == kUpdateWaitTimer) {
+        } else if (!kIsConverterApp && wp == kUpdateWaitTimer) {
             on_update_wait_over();
             redraw();
         } else if (wp == kIntroTimer) {
@@ -5928,7 +5998,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             skip_intro();
             return 0;
         }
-        if (update_popup_open()) {
+        if (!kIsConverterApp && update_popup_open()) {
             on_update_key(wp);
             redraw();
             return 0;
@@ -6239,7 +6309,7 @@ int run_cli(int argc, wchar_t** argv) {
 // One Setup or uninstaller window at a time: two would write the same files and back up the same saves at once.
 // A second start brings the open window to the front instead. The mutex is held until this process ends; a
 // Setup started by the self-update (--updated-from) waits for the old one to close first.
-// The converter window is a program of its own: it neither waits for a Setup nor stops one (esconvert's own mutex
+// The converter window (esconvert.exe started by hand) neither waits for a Setup nor stops one (esconvert's own mutex
 // keeps two fittings apart), only a second converter window.
 const wchar_t* window_class() { return kIsConverterApp ? L"ExtendedShopsConverter" : L"ExtendedShopsInstaller"; }
 
@@ -6261,13 +6331,20 @@ bool another_setup_is_open(bool after_update) {
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    bool cli = argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
+#ifdef ES_CONVERTER_APP
+    if (argc >= 2 && std::wstring(argv[1]) != L"--folder") {
+        // A program with a window gets no console: typed into one, its lines go there
+        if (!GetStdHandle(STD_OUTPUT_HANDLE)) AttachConsole(ATTACH_PARENT_PROCESS);
+        return esconvert_run();
+    }
+#endif
+    bool cli = !kIsConverterApp && argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
                              std::wstring(argv[1]) == L"--uninstall" || std::wstring(argv[1]) == L"--update-after");
     std::wstring own_name = lower(self_path().substr(self_path().find_last_of(L'\\') + 1));
-    g_is_uninstaller = own_name.find(L"uninstall") != std::wstring::npos;
+    g_is_uninstaller = !kIsConverterApp && own_name.find(L"uninstall") != std::wstring::npos;
     g.intro = !plain_window();
-    remove_old_uninstaller_copies();
-    if (g_is_uninstaller) {
+    if (!kIsConverterApp) remove_old_uninstaller_copies();
+    if (!kIsConverterApp && g_is_uninstaller) {
         for (int i = 1; i < argc; ++i) {
             std::wstring a = argv[i];
             if (a == L"--folder" && i + 1 < argc) g.preselect = argv[++i];
