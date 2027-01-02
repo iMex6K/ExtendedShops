@@ -487,6 +487,8 @@ police, gang members and people from missions, close to 2,000 kinds of people.
   <kbd>Esc</kbd> closes it
 - **Controls:** select a row with the D-pad or the arrow keys, change its value with left / right and confirm with
   <kbd>A</kbd> / <kbd>Enter</kbd>. <kbd>R3</kbd> + D-pad down or <kbd>H</kbd> hides the panel for screenshots
+- **Shops and wardrobe:** Random look ends when the menu of a shop or the wardrobe opens, and your own look is restored.
+  It cannot be started while such a menu is open
 - **Focus mode:** the mod only uses <kbd>R3</kbd> (or the hold button you set) together with a D-pad button. Focus
   mode (<kbd>L3</kbd> + <kbd>R3</kbd>) works as usual
 

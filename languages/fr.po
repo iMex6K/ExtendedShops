@@ -4347,12 +4347,12 @@ msgid "Hide this panel"
 msgstr "Masquer ce panneau"
 
 #: src/styles/kept_styles_random_panel.cpp
-msgid "Random look on"
-msgstr "Look au hasard activé"
-
-#: src/styles/kept_styles_random_panel.cpp
 msgid "Random look off: your look is back"
 msgstr "Look au hasard terminé : le vôtre est revenu"
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Random look on"
+msgstr "Look au hasard activé"
 
 #: src/styles/kept_styles_random_panel.cpp
 msgid "Look before ({count} of {all})"
@@ -4397,6 +4397,10 @@ msgstr "Les styles du mod et les vêtements de PNJ ont été retirés. Les style
 #: src/styles/kept_styles_removal.cpp
 msgid "The mod's styles were taken off. Some NPC clothing stays on because you own no matching clothing of the game. Put on a piece of the game from a store or the wardrobe."
 msgstr "Les styles du mod ont été retirés. Certains vêtements de PNJ restent, car vous n'avez aucun vêtement du jeu pour les remplacer. Mettez-en un en magasin ou depuis la garde-robe."
+
+#: src/styles/kept_styles_settings.cpp
+msgid "Random look cannot be used while a shop or wardrobe menu is open."
+msgstr ""
 
 #: src/styles/kept_styles_underwear.cpp
 msgid "Set {number}"

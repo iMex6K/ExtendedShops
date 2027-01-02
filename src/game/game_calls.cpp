@@ -1420,13 +1420,18 @@ void set_game_calls_host(const vise_host_api_v1* host) { g_host = host; }
 
 uint32_t focused_shop_tile(EntityHandle player)
 {
-    constexpr uint64_t kGetBlackboardHash = 0x6816C417B7191100ull; // PED::_GET_PED_BLACKBOARD_SCRIPT_HASH(ped, key)
     constexpr uint32_t kTileKey = 0xCC31EF4Au;
-    if (!g_host || !player.valid())
+    return ped_blackboard_hash(player, kTileKey);
+}
+
+uint32_t ped_blackboard_hash(EntityHandle ped, uint32_t key)
+{
+    constexpr uint64_t kGetBlackboardHash = 0x6816C417B7191100ull; // PED::_GET_PED_BLACKBOARD_SCRIPT_HASH(ped, key)
+    if (!g_host || !ped.valid())
         return 0;
     vise::NativeCall c;
-    c.push_handle({player.lo, player.hi});
-    c.push_u32(kTileKey);
+    c.push_handle({ped.lo, ped.hi});
+    c.push_u32(key);
     return invoke_marked(vise::Host(g_host), "game", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
 }
 

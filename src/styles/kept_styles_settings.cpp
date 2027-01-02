@@ -16,6 +16,8 @@
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/style_copies.hpp"
+#include "game/language.hpp"
+#include "ui/notify.hpp"
 
 namespace extshops {
 
@@ -139,10 +141,25 @@ void kept_styles_random_look()
         g_random_asked = true;
 }
 
+// No random look in a shop or at the wardrobe (2027-01-02): its panel covered the tiles, its keys were the shop's, and what
+// was bought there went into a look that the end of the random look takes off again.
+bool random_look_waits_for_shop()
+{
+    if (!shop_menu_on_screen())
+        return false;
+    notify(Notice::Problem, "random-in-shop", tr("Random look cannot be used while a shop or wardrobe menu is open."));
+    log("random look: not switched on, a shop's menu is open");
+    if (g_random_state_changed)
+        g_random_state_changed(false, false); // the menu's toggles go back
+    return true;
+}
+
 void set_random_loop(bool on, bool from_pad)
 {
     if (on == g_random_loop.load() && (!on || g_random_on.load()))
         return; // also the menu's own echo of a state set from here
+    if (on && !g_random_on.load() && random_look_waits_for_shop())
+        return;
     if (on && !g_random_on.load()) {
         g_random_on = true;
         g_restore_asked = false;
@@ -208,7 +225,7 @@ void book_kept_styles_not_held(uint32_t model)
 
 void kept_styles_random_mode(bool on)
 {
-    if (on == g_random_on.load())
+    if (on == g_random_on.load() || (on && random_look_waits_for_shop()))
         return;
     g_random_on = on;
     if (on) {

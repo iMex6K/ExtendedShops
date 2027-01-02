@@ -510,6 +510,8 @@ Polizei, Gangmitglieder und Leute aus Missionen, knapp 2.000 Arten von Personen.
 - **Steuerung:** Wähle eine Zeile mit Steuerkreuz oder Pfeiltasten, ändere ihren Wert mit links / rechts und bestätige
   mit <kbd>A</kbd> / <kbd>Enter</kbd>. <kbd>R3</kbd> + Steuerkreuz runter oder <kbd>H</kbd> blendet das Panel für
   Screenshots aus
+- **Läden und Kleiderschrank:** Der Random Look endet, sobald sich das Menü eines Ladens oder des Kleiderschranks
+  öffnet, und dein eigener Look kommt zurück. Solange ein solches Menü offen ist, lässt er sich nicht starten
 - **Fokus-Modus:** Der Mod nutzt <kbd>R3</kbd> (oder die Halte-Taste, die du eingestellt hast) nur zusammen mit einer
   Steuerkreuz-Taste. Der Fokus-Modus (<kbd>L3</kbd> + <kbd>R3</kbd>) funktioniert wie gewohnt
 

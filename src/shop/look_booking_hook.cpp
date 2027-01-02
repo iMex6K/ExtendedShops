@@ -335,6 +335,9 @@ void* look_to_book(uint32_t index)
     if (const size_t left_out = leave_removed_styles_out(plan, kits, styles_removed_in_shop()))
         log_text<LogArea::Shop>("a look is booked that still draws " + std::to_string(left_out) +
                                 " styles the shop's remove took off: not booked");
+    if (const size_t left_out = leave_removed_styles_out(plan, kits, facial_colours_just_replaced()))
+        log_text<LogArea::Shop>("a look is booked that still draws " + std::to_string(left_out) +
+                                " facial hair colours the bought one replaces: not booked");
     if (a_load_dresses())
         keep_bought_hair_through_a_load(plan, kits, owned.kits);
     keep_own_hair_while_tied_back(plan, kits, owned);

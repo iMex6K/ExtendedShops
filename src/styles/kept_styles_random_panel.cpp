@@ -8,6 +8,8 @@
 #include "styles/kept_styles_internal.hpp"
 #include "game/language.hpp"
 #include "shop/rack_colours.hpp"
+#include "shop/open_shop_menu.hpp"
+#include "ui/notify.hpp"
 
 #include "dev/dev_triggers.hpp"
 #include "game/thread_stop.hpp"
@@ -237,7 +239,8 @@ void pad_thread_main()
         const bool colour_down = input_device_colour_key_down();
         const RandomLookOptions o = g_random;
         PadState st{};
-        const WORD now = o.pad_hold && read_pads(st) ? st.buttons : WORD(0);
+        const bool has_pad = read_pads(st);
+        const WORD now = o.pad_hold ? st.buttons : WORD(0);
         const WORD pressed = static_cast<WORD>(now & ~last);
         last = now;
         if (const uint64_t ticked = g_pad_tick_ms.load(std::memory_order_relaxed);
@@ -388,7 +391,9 @@ void pad_thread_main()
             want &= static_cast<uint16_t>(~kSticks);
             still_held &= static_cast<uint16_t>(~kSticks);
         }
-        set_my_mask(static_cast<uint16_t>(want | still_held));
+        const bool panel_shown = g_random_on.load(std::memory_order_relaxed) && g_random.panel &&
+                                 !g_panel_hidden.load(std::memory_order_relaxed);
+        set_my_mask(buttons_to_hide(static_cast<uint16_t>(want | still_held), has_pad, panel_shown));
         if (o.pad_hold == 0x0020 && (now & 0x0020)) // View is the button to hold for the mod's combos
             g_own_key_at = GetTickCount64();
         keyboard_keys(now);
@@ -1236,6 +1241,13 @@ void random_pad_tick(const vise::Host& host)
 {
     g_pad_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     pad_thread_start();
+    open_shop_menu_tick(current_player_ped(),
+                        rack_kit_asked_for() ? kept_styles_parts::rack_leads_ped() : EntityHandle{});
+    if (g_random_on.load() && shop_menu_on_screen()) {
+        log_random("random look: a shop's menu opened, the look before it comes back");
+        kept_styles_random_mode(false);
+        notify(Notice::Action, "random-ended-by-shop", tr("Random look off: your look is back"));
+    }
     random_panel_tick();
     {
         // 0.32.272 (the camera could not be moved with the panel open): no gameplay control block any more
@@ -1246,8 +1258,13 @@ void random_pad_tick(const vise::Host& host)
         copy_check_stop(); // random mode ended (loading screen, the menu window)
     copy_check_tick();
     const uint32_t ev = g_pad_events.exchange(0);
-    if (!ev || shop_menu_open())
+    if (!ev)
         return;
+    if (shop_menu_on_screen()) {
+        if (ev & 1)
+            kept_styles_random_mode(true); // says why not
+        return;
+    }
     if (copy_check_event(ev))
         return;
     if (ev & 1) {

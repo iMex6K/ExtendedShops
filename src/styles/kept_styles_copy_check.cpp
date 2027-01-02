@@ -1219,10 +1219,12 @@ void kept_styles_start_check(bool sort)
         copy_log("start from the menu asked while a check runs");
         return;
     }
+    kept_styles_open_panel();
+    if (!g_random_on.load())
+        return; // a shop's menu is open
     g_start_asked_at = GetTickCount64();
     g_start_asked = sort ? 2 : 1;
     copy_log("start from the menu asked: %s", sort ? "sort styles" : "find copies");
-    kept_styles_open_panel();
 }
 
 void copy_check_tick()

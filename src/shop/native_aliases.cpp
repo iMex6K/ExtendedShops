@@ -759,6 +759,7 @@ void before_look_is_put_on(const NativeCallContext* c)
 {
     // the look's own styles first, then the tied-back hair of the tattoo studio has the last word on the hair
     refresh_shop_look(c->args[0], c->args[1], low(c->args[2]));
+    note_replaced_facial_colours(c->args[0], c->args[1]);
     note_corrected_look(c->args[0], c->args[1], low(c->args[2]));
     note_tile_hair_look(c->args[0], c->args[1], low(c->args[2]));
     note_shop_look_put_on(c->args[0], c->args[1], low(c->args[2]));
@@ -1545,10 +1546,14 @@ void note_menu_names_its_list(const NativeCallContext* c)
         take_put_on_kits_out_of_appearance(ped, look);
         name_kits_for_another_mods_face(ped, look);
         lead_copied_into_look(ped, look);
+        note_lead_copied_in_random_look(ped, look);
         return;
     }
-    if (I == g_fill_look && c->arg_count >= 2 && c->args && !is_own_code(caller))
-        before_tile_look_filled(looks_in_list(c->args[1]));
+    if (I == g_fill_look && c->arg_count >= 2 && c->args && !is_own_code(caller)) {
+        const std::vector<uint32_t> sources = looks_in_list(c->args[1]);
+        give_menu_the_look_before_random(sources);
+        before_tile_look_filled(sources);
+    }
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
         before_look_kits_fetched(low(c->args[0]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) != kKitRefTag &&

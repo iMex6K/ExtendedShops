@@ -4335,12 +4335,12 @@ msgid "Hide this panel"
 msgstr "隐藏此面板"
 
 #: src/styles/kept_styles_random_panel.cpp
-msgid "Random look on"
-msgstr "随机造型已开启"
-
-#: src/styles/kept_styles_random_panel.cpp
 msgid "Random look off: your look is back"
 msgstr "随机造型已关闭，已恢复原造型"
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Random look on"
+msgstr "随机造型已开启"
 
 #: src/styles/kept_styles_random_panel.cpp
 msgid "Look before ({count} of {all})"
@@ -4385,6 +4385,10 @@ msgstr "已移除模组造型和 NPC 服装，保留游戏原版造型。"
 #: src/styles/kept_styles_removal.cpp
 msgid "The mod's styles were taken off. Some NPC clothing stays on because you own no matching clothing of the game. Put on a piece of the game from a store or the wardrobe."
 msgstr "已移除模组造型。因缺少可替换的原版服装，部分 NPC 服装仍在身上。请从商店或衣柜换上一件原版服装。"
+
+#: src/styles/kept_styles_settings.cpp
+msgid "Random look cannot be used while a shop or wardrobe menu is open."
+msgstr "商店或衣柜菜单打开时无法使用随机造型。"
 
 #: src/styles/kept_styles_underwear.cpp
 msgid "Set {number}"

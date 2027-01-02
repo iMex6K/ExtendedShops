@@ -16,6 +16,7 @@
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
+#include "shop/game_facial_colours.hpp"
 #include "shop/garment_models.hpp"
 #include "shop/look_booking.hpp"
 #include "shop/native_hooks.hpp"
@@ -74,7 +75,7 @@ constexpr int kBothFacialColours = 46;
 bool is_of_page(const AppearanceItem& style, int sub)
 {
     if (sub == kBothFacialColours)
-        return style.group == StyleGroup::FacialHair && (style.sub_page == 4 || style.sub_page == 6);
+        return is_facial_colour(style);
     return sub < 0 || place_page(style) == sub;
 }
 
@@ -1924,6 +1925,11 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
             remove_collection_item(coll, k.hash);
             ++n;
         }
+    // The game's colour worn before was still in it and took the one place back 0.07 s after the purchase (922B201D over
+    // 0025EDAB: paid, count 0, gone at the next load, 2027-01-02).
+    if (is_virtual_item(in) && sub == kBothFacialColours)
+        for (uint32_t colour : game_facial_colour_kits())
+            n += remove_collection_item(coll, colour) ? 1 : 0;
     if (is_a_beard(in))
         for (uint32_t part : parts_of_replaced_beard())
             n += remove_collection_item(coll, part) ? 1 : 0;
@@ -2162,6 +2168,29 @@ void put_bought_hair_in(uint32_t coll)
 }
 
 } // namespace
+
+// The facial hair colours an NPC colour bought just now replaces; empty when none was. Taking the old moustache colour
+// off the lead has the game book the look it still wears, and the list the shop dresses it from names the old colours
+// too: both times one of them took the one place of the paid colour (2027-01-02, 0025EDAB over 4C110104).
+std::vector<uint32_t> facial_colours_just_replaced()
+{
+    constexpr uint64_t kPurchaseMs = 5000; // as strip_others_of_bought_kind
+    const uint32_t in = g_record_booked.load(std::memory_order_relaxed);
+    AppearanceItem bought{};
+    if (!in || GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) > kPurchaseMs ||
+        !is_virtual_item(in) || !describe_layer(in, bought) || !is_facial_colour(bought))
+        return {};
+    return facial_colours_replaced_by(in, kept_styles_of_model(g_record_model.load(std::memory_order_relaxed)));
+}
+
+void note_replaced_facial_colours(uint64_t ped_lo, uint64_t ped_hi)
+{
+    const uint32_t model = lead_model_of_ped({ped_lo, ped_hi});
+    if (g_dressing.load(std::memory_order_relaxed) || !model || model != g_record_model.load(std::memory_order_relaxed))
+        return;
+    for (const uint32_t colour : facial_colours_just_replaced())
+        kept_styles_parts::note_kit_out_of_look(colour);
+}
 
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {

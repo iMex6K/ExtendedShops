@@ -1188,6 +1188,7 @@ extern std::atomic<int> g_uw_choice;
 extern std::atomic<uint64_t> g_uw_apply_at;
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game);
 void restore_verify_tick(EntityHandle ped);
+bool shop_menu_on_screen(); // any shop of the game or the wardrobe
 void random_pad_tick(const vise::Host& host);
 std::string pad_name(uint16_t buttons); // "R3 + ←", PlayStation names on a PlayStation pad
 void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game);

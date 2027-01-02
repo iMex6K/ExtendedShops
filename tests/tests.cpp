@@ -42,6 +42,7 @@
 #include "../tools/installer/save_layout.hpp"
 #include "../tools/installer/vise_place.hpp"
 #include "ui/colour_control.hpp"
+#include "shop/game_facial_colours.hpp"
 #include "shop/item_lookup_stub.hpp"
 #include "shop/text_lookup_stub.hpp"
 #include "shop/unlock_check_stub.hpp"
@@ -49,6 +50,7 @@
 #include "shop/hair_bodies.hpp"
 #include "shop/look_layers.hpp"
 #include "shop/look_sources.hpp"
+#include "styles/random_look_copies.hpp"
 #include "styles/focused_style_on.hpp"
 #include "styles/style_shop_visit.hpp"
 #include "styles/worn_answer.hpp"
@@ -6585,6 +6587,39 @@ void a_look_never_lacks_brows_or_lashes()
     CHECK(extshops::own_face_lacking(Kits{lucia.brows, lucia.lashes}, 0, true) == Kits({jason.brows, jason.lashes}));
 }
 
+// The jet black beard colour of the game, left in the shop's look, took the place of the NPC colour bought after it
+// (2027-01-02). Its moustache part is an NPC style, which the player may have bought by itself.
+void game_beard_colours_are_told_from_npc_ones()
+{
+    constexpr uint32_t kJetBlack = 0x922B201D, kItsMoustache = 0x515BC092, kNpcColour = 0x0025EDAB;
+    const std::vector<uint32_t>& colours = extshops::game_facial_colour_kits();
+    const auto has = [&](uint32_t k) { return std::find(colours.begin(), colours.end(), k) != colours.end(); };
+    CHECK(has(kJetBlack));
+    CHECK(!has(kItsMoustache) && !has(kNpcColour));
+    CHECK(has(0x83AA2AEA)); // the kit of 0F893530, which the appearance table lacks
+    CHECK(extshops::wears_game_facial_colour({kItsMoustache, kJetBlack}));
+    CHECK(!extshops::wears_game_facial_colour({kItsMoustache, kNpcColour}));
+
+    // Booked with the old look, the paid colour keeps the one place; a kept moustache colour stays beside it
+    extshops::BookingPlan plan;
+    const std::vector<uint32_t> look = {kJetBlack, kItsMoustache, kNpcColour, 0xAAAA0001u};
+    CHECK(extshops::leave_removed_styles_out(plan, look, extshops::facial_colours_replaced_by(kNpcColour, {})) == 2);
+    CHECK(plan.no_items == std::vector<uint32_t>({kJetBlack, kItsMoustache}));
+    extshops::BookingPlan beside;
+    CHECK(extshops::leave_removed_styles_out(
+              beside, look, extshops::facial_colours_replaced_by(kNpcColour, {kNpcColour, kItsMoustache})) == 1);
+}
+
+// The wardrobe copies the lead before its menu opens: rolled make-up stayed on after it (2027-01-02)
+void a_menus_copy_gets_the_look_before_random()
+{
+    constexpr uint32_t kOwnHair = 1, kOwnLashes = 2, kRolledHair = 3, kRolledLipstick = 4, kWornInBoth = 5;
+    const extshops::StyleSwap change =
+        extshops::back_to_look_before({kRolledHair, kWornInBoth, kRolledLipstick}, {kOwnHair, kOwnLashes, kWornInBoth});
+    CHECK(change.out == std::vector<uint32_t>({kRolledHair, kRolledLipstick}));
+    CHECK(change.in == std::vector<uint32_t>({kOwnHair, kOwnLashes}));
+}
+
 // Back from a Play as character the lead's bought brows are on both lists, to be put on anew. They counted as gone, and
 // the own brows went in over them (2027-01-02).
 void bought_brows_put_on_anew_stay_in_the_look()
@@ -6701,6 +6736,16 @@ DWORD WINAPI answer_for_slot(DWORD slot, PadState* state)
         return ERROR_DEVICE_NOT_CONNECTED;
     *state = g_pad_held[slot];
     return ERROR_SUCCESS;
+}
+
+// On an NPC tattoo the camera's buttons are hidden from the game. With a keyboard only, VISE's vise-mnk took that for an
+// open menu and read no key any more (2027-01-02).
+void buttons_are_hidden_only_from_a_real_pad()
+{
+    constexpr uint16_t kCameraAndTie = 0x0043, kWholePad = 0xF7FF;
+    CHECK(extshops::buttons_to_hide(kCameraAndTie, true, false) == kCameraAndTie);
+    CHECK(extshops::buttons_to_hide(kCameraAndTie, false, false) == 0);
+    CHECK(extshops::buttons_to_hide(kWholePad, false, true) == kWholePad); // the random look's panel
 }
 
 // Issue 1019: the menu heard only the pad in the first slot
@@ -7218,6 +7263,8 @@ int main()
     a_kit_takes_a_property_from_its_base();
     a_look_never_lacks_brows_or_lashes();
     bought_brows_put_on_anew_stay_in_the_look();
+    game_beard_colours_are_told_from_npc_ones();
+    a_menus_copy_gets_the_look_before_random();
     a_shops_look_leaves_the_clothes_on();
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();
@@ -7415,6 +7462,7 @@ int main()
     thigh_boots_go_over_tight_and_under_wide_trousers();
     the_menu_window_belongs_to_the_game_on_wine();
     a_controller_counts_in_every_slot();
+    buttons_are_hidden_only_from_a_real_pad();
     a_skipped_version_is_not_asked_about_again();
     clothes_are_fitted_to_the_body_a_lead_has();
     a_moved_body_control_is_told_from_the_leads_own();
