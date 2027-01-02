@@ -889,7 +889,8 @@ bool sync_npc_style_costs(bool enabled)
     const ExtrasArrays extras = read_extras_arrays(db); // asks Windows about both tables: only when there is work
     if (garments)
         sync_garment_costs(extras, enabled);
-    go_on_with_cost_walk(extras, walk);
+    if (walk.under_way())
+        go_on_with_cost_walk(extras, walk);
     return walk.under_way();
 }
 
