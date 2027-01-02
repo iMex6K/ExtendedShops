@@ -198,7 +198,7 @@ fn is_footwear(model: &str) -> bool {
 
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1345;
+const CONVERTER_BUILD: u32 = 1346;
 // 1.2.2-dev.2091 (fit styles on demand, nobody waits at the start): a full run stops while the player is in a
 // shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
 // on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
@@ -1497,10 +1497,11 @@ fn over_trousers_group(body: &str) -> Option<&'static str> {
 /// Reads a model of the game by its name.
 type ReadModel<'a> = &'a dyn Fn(&str) -> Result<(Vec<u8>, usize)>;
 
-/// How the file of a garment's copy ends: the second one tells the mod that parts of it hang on bones that only the
-/// garment's cloth parts move (`copy_keeps_cloth`).
-const PLAIN: &str = ".zdd";
-const WITH_CLOTH: &str = ".cloth.zdd";
+/// The folder of a garment's copy in that of its body: the second one tells the mod that parts of it hang on bones that
+/// only the garment's cloth parts move (`copy_keeps_cloth`). The name cannot tell it: the game knows a file by it, and
+/// took none that ended in `.cloth.zdd` (2027-01-02).
+const PLAIN: &str = "";
+const WITH_CLOTH: &str = "cloth\\";
 
 /// The copies of a model for `body` as lines of reskin.txt: the model, its close-up and far models (`+hi`, `+lo`), each
 /// changed by `fit`, which is given the file, the size of its virtual block and which of the three it is, and says what
@@ -1508,7 +1509,7 @@ const WITH_CLOTH: &str = ".cloth.zdd";
 fn fitted_copies(
     model: &str,
     body: &str,
-    ending: &str,
+    folder: &str,
     read: ReadModel,
     out: &Path,
     fit: &dyn Fn(&mut Vec<u8>, &mut usize, &str) -> Result<String>,
@@ -1526,12 +1527,13 @@ fn fitted_copies(
         let path = out
             .join("copies")
             .join(body)
-            .join(format!("{copy}{s}{ending}"));
+            .join(folder.trim_end_matches('\\'))
+            .join(format!("{copy}{s}.zdd"));
         std::fs::create_dir_all(path.parent().unwrap())?;
         write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
         eprintln!("{model}{s} -> {copy}{s}: {told}");
         made.push(format!(
-            "copyb {:016X} {:016X} {body} copies\\{body}\\{copy}{s}{ending}",
+            "copyb {:016X} {:016X} {body} copies\\{body}\\{folder}{copy}{s}.zdd",
             name64(&format!("{model}{s}")),
             name64(&format!("{copy}{s}"))
         ));
@@ -2608,7 +2610,7 @@ fn run() -> Result<()> {
         // character's body controls change (a jacket hangs on garment bones alone and stayed in the lead's shape over
         // the character's hips, 2026-12-26); each model gets a copy named for that body (copies::body_copy_name)
         // whose vertices on garment bones hang on the body bones under them (reskin.rs). reskin.txt lists them:
-        //   copyb <original> <copy> <body> copies\<body>\<copy>.zdd (.cloth.zdd: it needs the garment's cloth parts)
+        //   copyb <original> <copy> <body> copies\<body>\<copy>.zdd (in copies\<body>\cloth: it needs the garment's cloth parts)
         // Bodies pr1 to pr4, pu1 to pu4 and po1 to po4 are tight tops of the female lead over a breast piercing
         // (pressed_tag, reskin/press.rs).
         // Body lf1 / lm1 is the female / male lead as themselves, for flat shoes and tops of the other lead
@@ -2896,12 +2898,13 @@ fn run() -> Result<()> {
                         };
                         let (names, _) = copies::patch_name(&mut d, model, &copy);
                         ensure!(names > 0, "the model's own name was not found in its file");
-                        let ending = if hang.is_some() { WITH_CLOTH } else { PLAIN };
-                        let rel = format!("copies\\{tag}\\{copy}{s}{ending}");
+                        let folder = if hang.is_some() { WITH_CLOTH } else { PLAIN };
+                        let rel = format!("copies\\{tag}\\{folder}{copy}{s}.zdd");
                         let path = out
                             .join("copies")
                             .join(tag)
-                            .join(format!("{copy}{s}{ending}"));
+                            .join(folder.trim_end_matches('\\'))
+                            .join(format!("{copy}{s}.zdd"));
                         std::fs::create_dir_all(path.parent().unwrap())?;
                         write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
                         eprintln!(

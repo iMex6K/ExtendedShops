@@ -280,12 +280,12 @@ before that build.
   garment stays in place and only takes the body's skin. By the nearest point of the body alone that skin jumps where
   cloth spans a fold: under Bailey's breasts jackets broke into a ledge and their pockets stood off (game, 2026-12-26).
   esconvert 1306 (body fit 5) gives cloth that hangs free the skin of the body around it.
-- Cloth of fitted garments (2027-01-02, esconvert 1345, body fit 29; computed, not yet seen in the game): the free parts of
+- Cloth of fitted garments (2027-01-02, esconvert 1346, body fit 30; computed, not yet seen in the game): the free parts of
   a garment hang on garment bones (`GM_*`) that only its cloth parts move (format: [Cloth parts](#cloth-parts-2027-01-02)).
   Until then every copy took the body's skin as a whole and lost those parts, so a fitted jacket was rigid. Copies for
   `fr1` and `mr1` now keep the garment's skin where the cloth is simulated and lies 10 to 22 mm or more off the body
-  (`reskin/hang.rs`) and take the body's elsewhere; such a copy ends in `.cloth.zdd` and keeps its cloth parts
-  (`copy_keeps_cloth`). The simulation pulls its particles to places on the ped's skeleton, so they follow the
+  (`reskin/hang.rs`) and take the body's elsewhere; such a copy lies in the folder `cloth` and keeps its cloth parts
+  (`copy_keeps_cloth`; the game knows a file by its name and took none that ended in `.cloth.zdd`). The simulation pulls its particles to places on the ped's skeleton, so they follow the
   character's shape: on recorded bones of Lucia and of Lucia as Bailey Moore the springs are as long as on the lead
   (median 1.03 of their rest length, 1.24 to 1.29 at most, 1.19 on herself), and simulation and skin part by 2 to 13 mm
   (median), 9 to 22 mm (95 %). Blazer and denim jacket in those poses: no skin comes out. Garment wholly on its

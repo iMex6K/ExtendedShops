@@ -3335,8 +3335,8 @@ void a_fitted_hat_keeps_what_holds_the_hair_down()
     std::vector<uint8_t> nonsense(0x110, 0xFF);
     extshops::leave_first_group_out(nonsense.data(), nonsense.size());
     CHECK(nonsense[0] == 0 && nonsense[3] == 0);
-    CHECK(extshops::copy_keeps_cloth("body\\copies\\fr1\\jacket.cloth.zdd"));
-    CHECK(!extshops::copy_keeps_cloth("body\\copies\\fr1\\jacket.zdd"));
+    CHECK(extshops::copy_keeps_cloth("body\\copies\\fr1\\cloth\\jacket.zdd"));
+    CHECK(!extshops::copy_keeps_cloth("body\\copies\\fr1\\cloth_jacket.zdd"));
 }
 
 void copies_leave_one_style_of_each_look()

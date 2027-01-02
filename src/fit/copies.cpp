@@ -351,7 +351,7 @@ uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
     });
     // a garment for another body: its list names its cloth parts (particles and springs in the shape of the lead's
     // body, which pull the garment back under the bigger body's skin: the skin under a T-shirt's collar on a big
-    // body, 2026-12-18); the copy hangs on the body's bones alone, unless its file says otherwise. What hair
+    // body, 2026-12-18); the copy hangs on the body's bones alone, unless its folder says otherwise. What hair
     // collides with stays: without its shapes braids came through the crown of a fitted hat (issue 1149, 2027-01-01)
     if (c.is_garment() && !copy_keeps_cloth(c.path))
         leave_first_group_out(own_list, kStrandListSize);
