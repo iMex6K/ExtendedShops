@@ -1683,6 +1683,9 @@ newer, on Larp More Better 0.9 VISE 1.1.0 or newer. The Setup updates VISE.
 | Messages cause stutter or turn off G-SYNC | This can happen with frame generation, because the mod draws its messages in a window over the game. Set **Settings > Message look** to the notifications of the game |
 | Jason or Lucia is invisible or has no head | Wait a few seconds after loading. If nothing changes, use **Repair invisible character** on the menu page **Help**, then save |
 | Styles are missing after you removed the mod | The game cannot show NPC styles without the mod. Install the mod again, or follow the order under [Uninstalling](#uninstalling) when you remove it |
+| NPC styles, clothing or outfits are missing after you moved to another runner | The save was copied without the mod's data. CNF 2.0, for example, imports only the game's own data. Export the save in the old runner and import the file in the new one, see [Export and import](#export-and-import) |
+| A save doesn't load in CNF 2.0 after AmericasLauncher imported it | The import of AmericasLauncher 3.7.4 can copy the wrong files of a save. Import the save in CNF with **F11** > **Saves** > **Import saves** instead |
+| Your exported file isn't in the list | The file has to be in `Documents\ExtendedShops` on this PC. The page shows the 8 newest files. Move older ones to another folder |
 
 ### Export and import
 

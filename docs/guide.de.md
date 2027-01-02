@@ -1741,6 +1741,9 @@ VISE 0.9.8 oder neuer, auf Larp More Better 0.9 VISE 1.1.0 oder neuer. Das Setup
 | Meldungen verursachen Ruckler oder schalten G-SYNC ab | Das kann mit Frame Generation passieren, weil der Mod seine Meldungen in einem Fenster über dem Spiel zeichnet. Stelle unter **Settings > Message look** die Benachrichtigungen des Spiels ein |
 | Jason oder Lucia ist unsichtbar oder hat keinen Kopf | Warte nach dem Laden ein paar Sekunden. Ändert sich nichts, nimm **Repair invisible character** auf der Menüseite **Help** und speichere danach |
 | Styles fehlen, seit der Mod weg ist | Ohne den Mod kann das Spiel NPC-Styles nicht zeigen. Installiere den Mod wieder, oder halte beim Entfernen die Reihenfolge unter [Deinstallieren](#deinstallieren) ein |
+| NPC-Styles, Kleidung oder Outfits fehlen nach dem Wechsel auf einen anderen Runner | Der Spielstand wurde ohne die Daten des Mods kopiert. CNF 2.0 zum Beispiel importiert nur die Daten des Spiels. Exportiere den Spielstand im alten Runner und importiere die Datei im neuen, siehe [Export und Import](#export-und-import) |
+| Ein Spielstand lädt in CNF 2.0 nicht, nachdem AmericasLauncher ihn importiert hat | Der Import von AmericasLauncher 3.7.4 kann die falschen Dateien eines Spielstands kopieren. Importiere den Spielstand stattdessen in CNF über **F11** > **Saves** > **Import saves** |
+| Deine exportierte Datei steht nicht in der Liste | Die Datei muss auf diesem PC in `Dokumente\ExtendedShops` liegen. Die Seite zeigt die 8 neuesten Dateien. Verschiebe ältere in einen anderen Ordner |
 
 ### Export und Import
 
