@@ -35,6 +35,10 @@ const char* style_kind_name(StyleGroup group, uint8_t sub_page);
 void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups = false,
                           const std::string& variant_word = "Variant", bool identical_groups = false,
                           bool garment_colours = false); // NPC garments get a colour line (colours in a tile)
+// The texts are made before the game's language can be asked for. Was it changed since the last start, they are made
+// again: after this call item_texts_configure and item_texts_add replace them. False (nothing changes) once the game
+// asked for one, whose entry it may hold. Script thread.
+bool item_texts_start_over();
 // Developer research ([Developer] colour_keys): what the colour line names as its keys, to try the game's own key
 // symbols in a text. Before item_texts_configure; empty keeps the symbol of V.
 void item_texts_set_colour_keys(const std::string& keys);

@@ -7,6 +7,7 @@
 #include "ui/message_cards.hpp"
 
 #include "game/game_image.hpp"
+#include "game/language.hpp"
 #include "game/log.hpp"
 #include "plugin/start_message.hpp"
 #include "shop/mod_picture.hpp"
@@ -30,7 +31,7 @@ std::atomic<bool> g_on{false}, g_in_shop{false};
 std::mutex g_mutex;
 CardQueue g_queue;
 
-bool cards_can_show() { return g_on && !g_in_shop && !gui_is_open(); }
+bool cards_can_show() { return g_on && !g_in_shop && !gui_is_open() && game_draws_own_language(); }
 
 } // namespace
 
@@ -103,7 +104,7 @@ void message_cards_tick(const vise::Host& host, bool in_shop)
 bool show_logo_card(const std::string& title, const std::string& line, float seconds, void (*log)(const std::string&))
 {
     static const uintptr_t image_base = find_game_image();
-    return image_base && mod_picture_held() &&
+    return image_base && game_draws_own_language() && mod_picture_held() &&
            show_card(image_base, title, line, mod_picture_key(), mod_picture_texture(), seconds, log) != 0;
 }
 

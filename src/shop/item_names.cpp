@@ -22,7 +22,7 @@ std::vector<std::string> translated(std::span<const char* const> texts)
     std::vector<std::string> out;
     out.reserve(texts.size());
     for (const char* english : texts)
-        out.push_back(has_translation(english) ? tr(english) : std::string());
+        out.push_back(has_translation_in_game(english) ? tr_in_game(english) : std::string());
     return out;
 }
 
@@ -30,7 +30,7 @@ std::vector<std::string> translated(std::span<const char* const> texts)
 
 ItemNames::ItemNames()
     : wearers_(translated(kItemNameWearers)), items_(translated(kItemNameItems)),
-      pattern_(has_translation("{wearer} {item}") ? tr("{wearer} {item}") : std::string())
+      pattern_(has_translation_in_game("{wearer} {item}") ? tr_in_game("{wearer} {item}") : std::string())
 {
 }
 

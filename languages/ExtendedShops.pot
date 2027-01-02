@@ -907,14 +907,6 @@ msgid "Remove Mod Hairstyles"
 msgstr ""
 
 #: src/plugin/plugin_main.cpp
-msgid "OK"
-msgstr ""
-
-#: src/plugin/plugin_main.cpp
-msgid "The mod's styles were taken off this character."
-msgstr ""
-
-#: src/plugin/plugin_main.cpp
 msgid "Remove Mod Styles"
 msgstr ""
 
@@ -954,14 +946,6 @@ msgstr ""
 msgid "Remove All Piercings"
 msgstr ""
 
-#: src/plugin/plugin_main.cpp src/plugin/plugin_menu.cpp
-msgid "Version {version} loaded"
-msgstr ""
-
-#: src/plugin/plugin_main.cpp
-msgid "All {count} NPC styles are ready"
-msgstr ""
-
 #: src/plugin/plugin_main.cpp
 msgid "NPCs"
 msgstr ""
@@ -976,6 +960,22 @@ msgstr ""
 
 #: src/plugin/plugin_main.cpp
 msgid "Standard"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "OK"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "The mod's styles were taken off this character."
+msgstr ""
+
+#: src/plugin/plugin_main.cpp src/plugin/plugin_menu.cpp
+msgid "Version {version} loaded"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "All {count} NPC styles are ready"
 msgstr ""
 
 #: src/plugin/plugin_main.cpp

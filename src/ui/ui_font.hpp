@@ -15,7 +15,15 @@
 
 #include <windows.h>
 
+#include <string>
+
 namespace extshops {
+
+// The built-in fonts hold no Chinese, Japanese or Korean. Left to Windows, each letter comes from the first font that has
+// it, several fonts in one word (2027-01-02); so a language written in those takes Windows' own font for it, whole.
+// `code` of the language of the mod's texts ("zh_Hans"); any other language, or a PC without that font, keeps the
+// built-in ones. Any thread; counts for fonts made from now on.
+void ui_font_use_language(const std::string& code);
 
 // A font `px` pixels high in the weight asked for (FW_NORMAL, FW_SEMIBOLD, FW_BOLD ...). The caller deletes it.
 HFONT ui_font(int px, int weight);

@@ -13,6 +13,7 @@
 #include "game/mod_files.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
+#include "ui/ui_font.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -35,6 +36,7 @@ std::vector<Language> g_languages; // the built-in ones and the player's, by nam
 std::string g_choice = kAutomatic; // [ExtendedShops] language
 std::string g_folder_state;        // names, sizes and times of the player's files when they were read
 std::string g_in_use = kEnglish;   // the code whose texts show now
+std::string g_in_game = kEnglish;  // the code of the texts the game draws (shop names), mostly the same
 std::string g_game_language;       // [ExtendedShops] game_language: the game's own when last asked, "" = not known
 
 std::string lower_code(std::string code)
@@ -163,29 +165,63 @@ std::string name_of(const std::string& code)
     return lower_code(code) == kEnglish ? "English" : code;
 }
 
-// Reads the chosen language: the built-in texts, over them the player's own file
+struct LanguageTexts {
+    extshops::Translations texts;
+    size_t built_in = 0, own = 0;      // how many came from where
+    std::vector<std::string> problems; // of the player's file
+};
+
+// The built-in texts of a language, over them the player's own file
+LanguageTexts texts_of(const std::string& code)
+{
+    LanguageTexts out;
+    if (code == kEnglish)
+        return out;
+    if (const char* po = built_in_po(code))
+        out.texts = extshops::read_po(po).texts;
+    out.built_in = out.texts.size();
+    extshops::LanguageFile own = extshops::read_po(text_of_file(own_file(code)));
+    out.own = own.texts.size();
+    for (auto& [english, translated] : own.texts)
+        out.texts[english] = std::move(translated);
+    out.problems = std::move(own.problems);
+    return out;
+}
+
+std::string base_code(const std::string& code)
+{
+    const std::string lower = lower_code(code);
+    return lower.substr(0, lower.find('_'));
+}
+
+// The language of the texts the game draws: the chosen one, unless the game is set to another one and so has no letters
+// for it. Not known what the game is set to: the chosen one.
+std::string language_in_game(const extshops::Translations& chosen)
+{
+    const bool other = !g_game_language.empty() && base_code(g_game_language) != base_code(g_in_use);
+    return other && extshops::beyond_latin(chosen) ? best_match(g_game_language) : g_in_use;
+}
+
 void use_chosen_language(bool tell_problems)
 {
     g_in_use = best_match(g_choice == kAutomatic ? automatic_language() : g_choice);
-    extshops::LanguageFile texts;
-    if (const char* po = built_in_po(g_in_use))
-        texts = extshops::read_po(po);
-    const size_t built_in = texts.texts.size();
-    extshops::LanguageFile own;
-    if (g_in_use != kEnglish)
-        own = extshops::read_po(text_of_file(own_file(g_in_use)));
-    for (auto& [english, translated] : own.texts)
-        texts.texts[english] = std::move(translated);
-    log_line("language: " + name_of(g_in_use) + " (" + g_in_use + ", chosen: " + g_choice + "), " +
-             std::to_string(built_in) + " texts built in, " + std::to_string(own.texts.size()) +
-             " from the player's file");
-    for (const std::string& text : own.problems)
+    extshops::ui_font_use_language(g_in_use);
+    LanguageTexts texts = texts_of(g_in_use);
+    g_in_game = language_in_game(texts.texts);
+    log_line(
+        "language: " + name_of(g_in_use) + " (" + g_in_use + ", chosen: " + g_choice + "), " +
+        std::to_string(texts.built_in) + " texts built in, " + std::to_string(texts.own) + " from the player's file" +
+        (g_in_game == g_in_use ? "" : "; shop names in the game's own (" + g_in_game + "), its font has no others"));
+    for (const std::string& text : texts.problems)
         log_line("language: stays English, other {names} than in the English text: " + text);
-    extshops::use_translations(std::move(texts.texts));
-    if (tell_problems && !own.problems.empty())
+    if (g_in_game == g_in_use)
+        extshops::use_translations(std::move(texts.texts));
+    else
+        extshops::use_translations(std::move(texts.texts), texts_of(g_in_game).texts);
+    if (tell_problems && !texts.problems.empty())
         menu_message(tr("{count} translated texts stay English: their {names} differ from the English text "
                         "(ExtendedShops.log lists them)",
-                        {{"count", std::to_string(own.problems.size())}}),
+                        {{"count", std::to_string(texts.problems.size())}}),
                      "language");
 }
 
@@ -244,8 +280,13 @@ void ask_game_language(const vise::Host& host)
         return;
     g_game_language = code;
     ini_write(L"ExtendedShops", L"game_language", extshops::wide(code));
-    if (g_choice == kAutomatic)
-        use_chosen_language(false);
+    const std::string before = g_in_game;
+    use_chosen_language(false);
+    // Changed since the last start, or never asked before: the shop names were made in the language remembered then
+    if (g_in_game != before)
+        log_line(make_shop_names_again()
+                     ? "language: shop names made again in " + g_in_game
+                     : "language: shop names change at the next start, the game holds some already");
 }
 
 void language_tick(const vise::Host& host, double dt)

@@ -17,6 +17,8 @@ English. You need no programming, only a text editor, or better [Poedit](https:/
    (Poedit: **Translation > Properties > Extra headers**; in a text editor the line is at the top of the file).
 4. Choose your language in **Settings > Language**. While the menu is open, every save of the file shows in the game
    within two seconds. The names in the shops follow at the next game start.
+   In a language with letters of its own (Chinese, Russian ...) the shop names show only while the game is set to
+   that language too: its font has no others.
 
 You don't have to finish it: what is empty stays English.
 
@@ -58,6 +60,8 @@ The names of the mod's own grillz colors, logs and the details of the install ch
   `tr("Loaded {count} styles", {{"count", n}})`, `tr_wide("...")` in drawing code, `tr_later("...")` in constant tables
   (translated with `tr` where it is shown). Whole sentences, never glued from parts. Each text needs its own `tr`:
   `on ? tr("On") : tr("Off")`, not `tr(on ? "On" : "Off")`. Log lines are not translated.
+- `tr_in_game("...")` for what the game itself draws (tabs, tiles): its font has only the letters of the language the
+  game is set to, so a language in other letters than Latin shows there only when the game is set to it too.
 - The parts of the item names come from `tools/item_names/*.tsv` and `tools/gen_item_names.py`
   (`src/generated/item_names.hpp`); `shop/item_names.cpp` puts them together. A test wants each of them in German,
   and no two items with the same German name.

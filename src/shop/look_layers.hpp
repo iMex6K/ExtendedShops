@@ -81,6 +81,23 @@ inline std::vector<uint32_t> own_face_lacking(const std::vector<uint32_t>& look,
     return lacking;
 }
 
+// What a dressing leaves on: the ped's kits, its styles and what else goes in, without what it takes off. A kit on both
+// lists is put on anew and stays: bought brows counted as gone on the way back from a Play as character, and the lead's
+// own ones went in over them (2027-01-02).
+inline std::vector<uint32_t> look_after_dressing(const std::vector<uint32_t>& on_ped, const std::vector<uint32_t>& kits,
+                                                 const std::vector<uint32_t>& put_extra,
+                                                 const std::vector<uint32_t>& take_off)
+{
+    const auto has = [](const std::vector<uint32_t>& list, uint32_t kit) {
+        return std::find(list.begin(), list.end(), kit) != list.end();
+    };
+    std::vector<uint32_t> look = on_ped;
+    look.insert(look.end(), kits.begin(), kits.end());
+    look.insert(look.end(), put_extra.begin(), put_extra.end());
+    std::erase_if(look, [&](uint32_t kit) { return has(take_off, kit) && !has(kits, kit) && !has(put_extra, kit); });
+    return look;
+}
+
 // Lucia's own toenails, as the outfits the game itself has for her hold them beside her brows and lashes. They are in the
 // NPC nail tables too: a remove tile took them off with the mod's toenails and she had none any more (issue 863,
 // 2026-12-24). A bought pair takes their place; they come back with its removal (put_own_toenails_back).

@@ -8,6 +8,7 @@
 
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
+#include "game/language.hpp"
 #include "ui/hud_card.hpp"
 #include "shop/mod_picture.hpp"
 #include "ui/message_cards.hpp"
@@ -201,7 +202,7 @@ void start_message_tick(const vise::Host& host, double dt, const std::string& ti
     // The game's own card first (2027-01-01, issue 1106): the mod's window lies over the game, which costs frame
     // generation its frame pacing and switched G-SYNC off at every game start. The logo it needs may still be loading.
     const bool card = show_logo_card(title, body, kShownSeconds, log);
-    if (!card && ++tries < kMostTries) {
+    if (!card && game_draws_own_language() && ++tries < kMostTries) {
         quiet = kQuietSeconds - 2.0; // once more in two seconds
         return;
     }

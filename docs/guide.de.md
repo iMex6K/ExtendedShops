@@ -1217,7 +1217,8 @@ Abschnitt `[Texts]`. Die Namen der Tabs, Menüpunkte und Kacheln des Mods und ei
 
 **Sprache:** Die Menüseite **Settings > Language** (**Einstellungen > Sprache**, in der ini `language`) stellt die Sprache
 von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Automatisch (Standard: die Sprache des Spiels), Englisch, Deutsch, Französisch oder vereinfachtes Chinesisch. Die Namen in den Shops ändern sich
-beim nächsten Spielstart; die Logs und das Setup bleiben englisch. Dieses Handbuch nennt die
+beim nächsten Spielstart; die Logs und das Setup bleiben englisch. Chinesische Namen in den Shops kann das Spiel nur
+anzeigen, wenn es selbst auf Chinesisch steht. Sonst erscheinen die Shop-Namen in der Sprache des Spiels. Dieses Handbuch nennt die
 englischen Namen der Menüseiten.
 
 **Sprache hinzufügen:** **Settings > Translate the mod yourself** (**Mod selbst übersetzen**) legt eine Datei mit
