@@ -120,11 +120,10 @@ jobs:
           # VISE scripts (pause-menu icon): bin/scripts/ExtendedShops_pause_icon.luau + bin/scripts/ExtendedShops/
           if [[ -d assets/vise-scripts ]]; then mkdir -p "$d/bin/scripts"; cp -r assets/vise-scripts/. "$d/bin/scripts/"; fi
           cp README.md LICENSE docs/TERMS.md docs/THIRD_PARTY_NOTICES.md "$d/"
-          # Installer (when the source has one): packs exactly the zip's bin folder; the Setup exe goes to the
-          # zip's top level and is also attached to the release on its own.
+          # Installer (when the source has one): packs exactly the zip's bin folder; the Setup exe is attached
+          # to the release on its own (the auto-update loads it from there) and is not in the zip (2027-01-02).
           if [[ -f tools/installer/build.sh ]]; then
             bash tools/installer/build.sh "$PWD/$d/bin"
-            cp "build/ExtendedShops-Setup-$VERSION.exe" "$d/"
             cp "build/ExtendedShops-Setup-$VERSION.exe" dist/
           fi
           # No ExtendedShops.ini on purpose: unzipping over an install would wipe the user's settings.

@@ -72,6 +72,10 @@ Restart needed: yes
   </details>
 - The message at game start is now a notification of the game
 
+### Updates and Setup
+
+- The release zip no longer contains the Setup, which is still a download of its own on the release page
+
 ### Bug Fixes
 
 - **Play as**
