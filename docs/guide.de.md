@@ -63,10 +63,10 @@ funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 
 | Runner | Getestet | Was du wissen solltest |
 |---|---|---|
-| **Larp More Better** | Ja, 0.9.1 mit VISE 1.1.0 und 1.2.2 | Version 0.9 lädt Mods aus dem Ordner mit der `larp.exe`, frühere Versionen aus `bin`. Starte das Setup noch einmal, wenn du von einer früheren Version aktualisierst. Die Zeile im Pause-Menü braucht VISE 1.1.0 oder neuer |
+| **Larp More Better** | Ja, 0.9.1 mit VISE 1.1.0, 1.2.2 und 1.3.0 | Version 0.9 lädt Mods aus dem Ordner mit der `larp.exe`, frühere Versionen aus `bin`. Starte das Setup noch einmal, wenn du von einer früheren Version aktualisierst. Die Zeile im Pause-Menü braucht VISE 1.1.0 oder neuer |
 | **LarpCity** | Ja, v1.4-rc.1, zuletzt mit ExtendedShops 1.3.0 | Mods liegen im Ordner `bin`. Der Mod steht still, solange das Pause-Menü offen ist. Wählst du sein Menü dort aus, kann es deshalb einen Moment später aufgehen |
-| **Vodka Continued** | Ja, 1.1.2 mit VISE 1.1.0 | Er führt den eingestellten Runner Vodka fort. Mods liegen im Ordner mit der `vodka-continued.exe` |
-| **CNF 2.0** (`cnf.exe`) | Nur der Start | Braucht VISE 1.3.0 oder neuer, das Setup installiert es. Im AmericasLauncher heißt er „Original CNF“. Mods liegen im Ordner `bin`. Im Test wurde ein Spielstand geladen und das Menü des Mods geöffnet. Shops, Kleiderschrank und Play as sind ungetestet |
+| **Vodka Continued** | Ja, 1.1.2 mit VISE 1.1.0 und 1.3.0 | Er führt den eingestellten Runner Vodka fort. Mods liegen im Ordner mit der `vodka-continued.exe` |
+| **CNF 2.0** (`cnf.exe`) | Ja, die Fassung vom 01.01.2027 mit VISE 1.3.0 | Braucht VISE 1.3.0 oder neuer, das Setup installiert es. Im AmericasLauncher heißt er „Original CNF“. Mods liegen im Ordner `bin`. Nagelstudio und Controller wurden dort nicht getestet |
 | **Vodka** | Nicht mehr, zuletzt 0.7.6 mit ExtendedShops 1.3.2 | Eingestellt, nimm stattdessen Vodka Continued. Mods liegen neben der `vodka.exe` |
 | **Anachronic** und andere auf Basis von **Hustler** | Nein | Sie brauchen VISE 1.0.0 oder neuer |
 | **Coroq**, **Kelvaroq** | Nein | VISE ist dort ein Script-Hook in einem eigenen Ordner. Entpacke den Download VISE-Kelvaroq, füge seine `vise_kelvaroq_hook.dll` im Tab Mods des Runners hinzu und wähle dann diesen Ordner im Setup. Das Setup installiert und aktualisiert VISE dort nicht |
@@ -966,7 +966,7 @@ Die wichtigsten Neuerungen jeder Version. Alle Änderungen stehen im [Changelog]
 - Play as: eine bestimmte Person wählen, zum Beispiel eine der 57 Tänzerinnen aus dem Stripclub, statt einer zufälligen
 - Play as: Jacken, Röcke und andere lockere Kleidung bewegen sich wieder mit dem Körper und sind nicht mehr starr
 - Play as: Auch andere Figuren können durch Training und Essen muskulöser, dicker oder dünner werden (experimentell)
-- Den Mod gibt es auch auf vereinfachtem Chinesisch
+- Den Mod gibt es auch auf vereinfachtem Chinesisch, und er läuft auf dem Runner CNF 2.0
 - Kurze Hänger jede Sekunde und alle zehn Sekunden behoben
 
 ### 1.3.5 (31.12.2026)
@@ -1764,6 +1764,8 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
 - **Einige Kleidung passt nicht an große Körper.** Enge Hosen können durch Overknee-Stiefel stechen, und Felljacken
   können kleine kahle Stellen haben. Das gilt auch für einen großen Körper aus einem anderen Mod.
 - **Lockere Kleidung ist bei Play as an den allerschwersten Figuren starr.** Jacken und Röcke schwingen dort nicht.
+- **Die Kachel eines NPC-Lippenstifts zeigt nach dem Kauf weiter den Preis.** Gekauft ist er trotzdem. Die Kachel stimmt
+  wieder, sobald du eine andere auswählst und zurückgehst.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.
