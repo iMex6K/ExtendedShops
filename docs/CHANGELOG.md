@@ -9,6 +9,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Languages
+
+- Added Simplified Chinese (简体中文) for the menus, messages, shop tabs and item names.
+
 ### Clothing Stores
 
 - NPC stockings can be worn together with compression shorts
