@@ -47,6 +47,9 @@ struct KeptLists {
     // Only in a save made while the studio had the lead's hair tied back: the own hair and the beard taken off with
     // it. The save itself holds the tied-back look.
     KitLists hair_tied_back, beard_off_with_it;
+    // Only in a save made while a random look was on, or its end not worked off: what the lead owned before. A rolled
+    // hairstyle, hair colour or beard takes the owned one's place in the inventory this save holds.
+    KitLists owned_before_rolls;
     bool operator==(const KeptLists&) const = default;
 };
 

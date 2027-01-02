@@ -38,6 +38,7 @@ std::string text_for_save()
         lists = kept_lists_now_locked();
     }
     tied_hair_for_save(lists);
+    owned_before_rolls_for_save(lists);
     std::string text = save_lists_text(lists);
     if (text.size() > kMostInSave) {
         leave_out_not_held(lists.kept);
@@ -99,6 +100,7 @@ void take_lists_of_loaded_save(const SaveData& data)
     if (g_loading_now.load(std::memory_order_relaxed))
         hide_game_item_kits_for_the_load(); // again: this save's leads can own other styles
     worn_look_brought_by_save(own);
+    owned_before_rolls_brought_by_save(save);
     log("save %llu loaded: %s, %zu kept styles, %zu more only in other saves",
         static_cast<unsigned long long>(data.generation),
         data.new_story ? "a new story, the leads wear nothing of the mod yet"

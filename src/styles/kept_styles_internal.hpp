@@ -249,7 +249,12 @@ struct SlowPart {
             log("dev: slow part of the tick: %s took %.0f ms", name, ms);
     }
 };
+// What the look holds, under the game's names too. Empty: it could not be listed.
+std::unordered_set<uint32_t> kits_held_by_look(uint32_t coll);
+// Takes every other style of the slot out of the look. Several kits of one look: list it once and hand it in.
 void remove_slot_rivals(uint32_t coll, uint32_t kit, std::vector<uint32_t>* removed = nullptr);
+void remove_slot_rivals(uint32_t coll, uint32_t kit, const std::unordered_set<uint32_t>& held,
+                        std::vector<uint32_t>* removed = nullptr);
 enum class Dress { Idle, Settling, Loading };
 extern Dress g_state;
 extern double g_waited;
@@ -1296,6 +1301,10 @@ extern KitLists g_kept_elsewhere;            // kept styles only other saves wea
 void use_kept_lists_locked(KeptLists lists); // all but the "free" lines
 // kept_styles_per_save.cpp: each save wears its own styles; a loaded save's lists count from then on.
 void kept_lists_per_save_tick(bool loading);
+// What a random look may have taken the place of in the inventory: written into each save, booked again after its load.
+void owned_before_rolls_for_save(KeptLists& lists);
+void owned_before_rolls_brought_by_save(const KeptLists& save);
+void book_back_what_save_lacks(uint32_t model);
 void backup_takes_lists_of_save(); // a backup left by the session before gets the loaded save's lists
 // kept_styles_saved_outfits.cpp: the player's saved outfits keep their NPC clothing over a game start.
 void saved_outfits_tick(bool loading);

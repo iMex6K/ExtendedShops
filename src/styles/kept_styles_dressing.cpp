@@ -19,6 +19,7 @@
 #include "fit/kit_templates.hpp"
 #include "shop/game_facial_colours.hpp"
 #include "shop/saved_outfits.hpp"
+#include "shop/slot_rivals.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
 #include "styles/stored_appearance.hpp"
@@ -30,28 +31,31 @@ using namespace kept_styles_parts;
 
 // ---- dressing the player ----------------------------------------------------------------------------------------
 
+std::unordered_set<uint32_t> kits_held_by_look(uint32_t coll)
+{
+    std::unordered_set<uint32_t> held;
+    for (const uint64_t entry : entries_of_look(coll, true)) {
+        held.insert(static_cast<uint32_t>(entry));
+        held.insert(kit_of_entry(entry));
+    }
+    return held;
+}
+
 // Every style of the slot of a non-tattoo style (the real ones the game may have put on, other NPC ones).
-void remove_slot_rivals(uint32_t coll, uint32_t kit, std::vector<uint32_t>* removed)
+void remove_slot_rivals(uint32_t coll, uint32_t kit, const std::unordered_set<uint32_t>& held,
+                        std::vector<uint32_t>* removed)
 {
     AppearanceItem a{};
-    if (!describe(kit, a) || a.group == StyleGroup::Tattoos || a.group == StyleGroup::Piercings)
+    if (!describe(kit, a))
         return;
-    auto take = [&](uint32_t other) {
+    for (const uint32_t other : slot_rivals_held(a, held))
         if (remove_collection_item(coll, other) && removed)
             removed->push_back(other);
-    };
-    auto rival = [&](const AppearanceItem& b) {
-        if (b.hash != kit && b.group == a.group && place_page(b) == place_page(a))
-            take(b.hash);
-    };
-    for (const AppearanceItem& b : kAppearanceItems)
-        rival(b);
-    for (const AppearanceItem& b : kVirtualStyleKits)
-        rival(b);
-    if (a.group == StyleGroup::Hair && a.sub_page == 0)
-        for (uint32_t h : kVirtualHairKits)
-            if (h != kit)
-                take(h);
+}
+
+void remove_slot_rivals(uint32_t coll, uint32_t kit, std::vector<uint32_t>* removed)
+{
+    remove_slot_rivals(coll, kit, kits_held_by_look(coll), removed);
 }
 
 Dress g_state = Dress::Idle;
@@ -1315,6 +1319,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
          why ? why : "");
     refresh = give_back_toenails_taken_off(ped, model) || refresh;
     refresh = wears_unfitted_piece(ped, model) || refresh;
+    book_back_what_save_lacks(model);
     filter_by_save(model, kits, true);
     note_active_styles(model, kits);
     hold_back_until_fitted(model, kits, g_take_off);
@@ -1385,6 +1390,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             release_outfit_collection(coll);
         return;
     }
+    step("worn kits looked up");
     // playing as another character: its face (and body) go into every look of the player the mod loads
     if (ped_read && is_lead_model(model)) {
         take_off_unowned_npc_styles(model, on_ped, take_off);
@@ -1396,6 +1402,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                           : players                     ? add_played_character(model, on_ped, take_off, put_extra)
                           : other_char.on ? take_off_other_characters_kits(model, on_ped, take_off, put_extra)
                                           : 0;
+    step("styles that are not theirs looked for");
     if (coll && ped_read && !other_char.on)
         renew_worn_kits_fitted_now(on_ped, kits, put_extra, renew);
     // only what the ped wears now can be renewed; the rest goes on like any kit
@@ -1441,6 +1448,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         leave_lead_covered(model, on_ped, take_off, std::move(coming));
     }
     size_t clothes_anew = 0, named_anew = 0;
+    step("clothes chosen");
     if (coll && copy_ped_to_collection(ped, coll)) {
         copied = true;
         step("ped copied");
@@ -1478,6 +1486,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             }
             g_log("dev: dressing step: styles (" + std::to_string(kits.size()) + "):" + list);
         }
+        std::unordered_set<uint32_t> held = kits_held_by_look(coll);
         for (uint32_t kit : kits) {
             // A garment the ped wears stays in the copy as it is: taken out and put in again it came back in its
             // base way of wearing (the kit's "base" parts), not in the one the game put it on with (round 4162: the
@@ -1489,7 +1498,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
             const bool was_on = remove_collection_item(coll, kit) && (!ped_read || wears(on_ped, ped_parts, kit));
             if (!was_on)
-                remove_slot_rivals(coll, kit);
+                remove_slot_rivals(coll, kit, held);
+            if (!held.empty())
+                held.insert(kit); // for the styles after it
             if (!insert_kit(coll, kit))
                 g_not_streamed.push_back(kit);
             else if (was_on)
