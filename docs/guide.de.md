@@ -41,8 +41,7 @@ funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 
 > [!IMPORTANT]
 > **Download:** [**neuestes Release**](https://github.com/iMex6K/ExtendedShops/releases/latest). Nimm `ExtendedShops-Setup-<version>.exe` (empfohlen, installiert
-> alles für dich). Die `ExtendedShops-<version>.zip` ist für die Installation von Hand;
-> das Setup liegt auch darin.
+> alles für dich). Die `ExtendedShops-<version>.zip` ist für die Installation von Hand.
 
 > [!WARNING]
 > **Sichere zuerst deine Speicherstände.** Das Setup kopiert deine Spielstände, bevor es den Mod installiert, siehe
