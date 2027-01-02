@@ -694,6 +694,9 @@ std::vector<uint32_t> kept_appearance_of(uint32_t model)
     std::vector<uint32_t> kept = kept_styles_of_model(model);
     filter_by_save(model, kept, false);
     std::erase_if(kept, [](uint32_t kit) { return is_npc_garment(kit) || copies_is_breast_piercing(kit); });
+    // A character the lead plays as brings hair and a face nobody bought: those stay out of the save
+    if (const uint32_t inventory = inventory_of_model(model); !play_as_name(model).empty())
+        std::erase_if(kept, [inventory](uint32_t kit) { return !inventory_item_count(inventory, kit); });
     return kept;
 }
 
@@ -708,9 +711,8 @@ bool kept_appearance_in_store(uint32_t model)
 // can be looked at yet, so what the mod keeps on this lead in this save counts as worn.
 void give_kept_look_back_to_stored_appearance(uint32_t model, uint32_t character)
 {
-    if (!g_options.mod_on || !g_options.redress_after_load || !play_as_name(model).empty() ||
-        !inventory_calls_ready() || !inventory_of_model(model))
-        return; // a character the lead plays as brings its own hair and face
+    if (!g_options.mod_on || !g_options.redress_after_load || !inventory_calls_ready() || !inventory_of_model(model))
+        return;
     std::vector<uint32_t> kept = kept_appearance_of(model);
     std::erase_if(kept, [](uint32_t kit) { return !kit_in_store_now(kit); });
     std::vector<uint64_t> worn;

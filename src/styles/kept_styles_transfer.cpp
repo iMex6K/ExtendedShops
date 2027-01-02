@@ -368,8 +368,11 @@ void dress_step()
     // Right after the file's data came in, the other lead's styles were not in the kit store yet: Jason's stored
     // appearance stayed without hair, and the switch to him showed him bald for 8 s (2027-01-02)
     if (const uint32_t other = g_not_dressed_yet.load(std::memory_order_relaxed)) {
-        if (waited < kStoreWaitMs && !kept_appearance_in_store(other))
+        const bool in_store = kept_appearance_in_store(other);
+        if (waited < kStoreWaitMs && !in_store)
             return;
+        log("import: the styles of the lead not played are %s the kit store after %llu ms",
+            in_store ? "in" : "not all in", static_cast<unsigned long long>(waited));
         give_kept_look_back_to_stored_appearance(other, character_of_model(other));
     }
     size_t added = 0;
