@@ -28,10 +28,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   <sub><i>For example 57 different dancers of the strip club. Select the row to open the list. "Random person" at the top
   still picks one by chance.</i></sub>
   </details>
-- <details><summary>Fitness and weight now also change the body of the character you play as</summary>
-  <sub><i>A character starts with their own body, heavy or slim, and gets fitter, heavier or slimmer from there together
-  with Jason or Lucia. When you change back, Jason and Lucia have the body they have by then, not the one from the
-  moment you chose the character.</i></sub>
+- <details><summary>Added the experimental switch "Your fitness and weight" (off by default)</summary>
+  <sub><i>On: the character you play as is always exactly as fit and as heavy as Jason or Lucia is right now. A heavy
+  character gets slim when Lucia is slim, and training and food change the body. Off: the character keeps their own
+  body. Characters with a very large body always stay as they are.</i></sub>
   </details>
 
 ### Mod Menu
@@ -49,6 +49,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     person each in Beu and Beuz), the man with broken hands in the same two gangs and Mister Mangrove
   - Fixed a short hitch every two seconds while playing as another character
   - Fixed the wrong face staying on after running through the list quickly
+  - Fixed Jason and Lucia getting back the fitness and weight from the moment you chose a character
   - <details><summary>Fixed the skin of the body not matching the face with "Body shape and height" off</summary>
     <sub><i>Only the head changed. Characters with a very large body still bring only their face then.</i></sub>
     </details>

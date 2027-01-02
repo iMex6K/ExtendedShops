@@ -457,8 +457,11 @@ police, gang members and people from missions, close to 2,000 kinds of people.
 - **Not in the list:** children, animals and shop mannequins
 - **What changes:** face, skin, brows and lashes. If **Body shape and height** is on (default), the body changes as
   well, your clothes are fitted to it, and you stand, walk and run the way the character does
-- **Fitness and weight:** a character starts with their own body, whether heavy or slim. If Jason or Lucia gets fitter,
-  heavier or slimmer after that, the character's body changes by as much. This works with **Body shape and height** on and off
+- **Fitness and weight:** a character keeps their own body, whatever Jason or Lucia trains or eats. The switch **Your
+  fitness and weight (experimental)** changes that: the character is then always exactly as fit and as heavy as Jason or
+  Lucia is right now. A heavy character gets slim when Lucia is slim, and does not get heavier when Lucia is as heavy.
+  Characters with a very large body stay as they are. It needs **Body shape and height**. When you play as yourself
+  again, you have the body Jason or Lucia has by then
 - **Hugs, beds and mirrors:** these scenes are made for the height of Jason and Lucia. While one plays you have their
   usual height, so hands and faces meet, and afterwards the height changes back while you walk. **Usual height in scenes**
   switches this off
@@ -1037,6 +1040,7 @@ means off. Changes to the file apply from the next game start.
 | `npc_tiles_always` | 1 | The shop menus list every NPC style from the start, also while its NPC outfit is not loaded yet; the outfit is loaded when the tile is shown |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `play_as_body` | 1 | If you play as another character, you get their body shape and height too, and the clothes are fitted to that body; 0: only their face and skin. From characters with a very large body you then get only the face, because their skin belongs to their body shape |
+| `play_as_fitness` | 0 | Experimental, needs `play_as_body`. The character you play as is always as fit and as heavy as Jason or Lucia is right now; 0: the character keeps their own body |
 | `play_as_scene_height` | 1 | While the game plays a scene made for Jason's or Lucia's height (a hug, a bed, a mirror), you have their usual height while you play as another character, so hands and faces meet; afterwards it changes back while you walk. 0: the character's height all the time |
 | `play_as_met_only` | 0 (1 with Immersive) | You can only play as characters you have already met in this save; the list grows with the story, and a message names each new one (**You met a new playable character**). 0: all characters are available |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |

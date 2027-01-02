@@ -59,8 +59,9 @@ struct KeptStylesOptions {
     bool tattoo_hair = true;
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
-    bool lucia_beards = false; // cross_character + missing_tabs give Lucia the beard tabs: the random look too
-    bool play_as_body = true;  // playing as another character takes its body shape and height too
+    bool lucia_beards = false;    // cross_character + missing_tabs give Lucia the beard tabs: the random look too
+    bool play_as_body = true;     // playing as another character takes its body shape and height too
+    bool play_as_fitness = false; // ... and that body is as fit and as heavy as the lead is now
     // [Developer] play_as_beside_modmee: playing as a character works although Modmee is loaded (never beside
     // Protagonist Swap; test machines)
     bool play_as_beside_modmee = false;
