@@ -78,6 +78,7 @@ Restart needed: yes
   <sub><i>It finds it whether a launcher installed it or you unpacked it yourself, backs up its saves and installs the
   VISE it needs (1.3.0 or newer).</i></sub>
   </details>
+- The release zip no longer contains the Setup, which is still a download of its own on the release page
 
 ### Bug Fixes
 

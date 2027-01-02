@@ -119,7 +119,7 @@ The full list is in the [changelog](docs/CHANGELOG.md).
 > **Virus scanner warnings:** a few scanners flag the setup because it contains other programs, writes into your
 > runner folder and is not code-signed. These are heuristic hits, not known malware. The source and the build are
 > public, every release lists its SHA-256 and the VirusTotal results, and the zip has the same files for an
-> installation by hand (the setup is in it as well).
+> installation by hand.
 > [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installation#install)
 
 <details>
