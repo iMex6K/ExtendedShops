@@ -607,6 +607,15 @@ Wearer wearer_of(EntityHandle ped)
 }
 } // namespace
 
+std::vector<InventoryItem> inventory_items_of(EntityHandle ped)
+{
+    const Wearer w = wearer_of(ped);
+    if (!w.ped)
+        return {};
+    const GameCallMark mark("game", "inventory of a ped");
+    return inventory_items_of_component(w.base, w.id);
+}
+
 void set_worn_kit_original(uint32_t (*original_of)(uint32_t)) { g_worn_kit_original.store(original_of); }
 
 namespace {

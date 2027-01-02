@@ -126,6 +126,8 @@ DWORD WINAPI ConverterRun::starter_main(void* given)
 {
     const std::unique_ptr<std::shared_ptr<State>> own(static_cast<std::shared_ptr<State>*>(given));
     State& state = **own;
+    if (state.start.prepare)
+        state.start.prepare();
     const HANDLE process = start_converter_process(state.start);
     const std::lock_guard<SafeMutex> lock(state.mutex);
     state.process = process;

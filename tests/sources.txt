@@ -51,6 +51,7 @@ src/fit/strandless_parts.cpp
 src/fit/body_fit_crash.cpp
 src/fit/convert_files.cpp
 src/fit/converter_run.cpp
+src/game/inventory_items.cpp
 src/fit/face_files.cpp
 src/plugin/mod_api.cpp
 src/styles/play_as_picks.cpp

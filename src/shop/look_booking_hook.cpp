@@ -10,6 +10,7 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "game/hook_code.hpp"
+#include "game/inventory_items.hpp"
 #include "game/log.hpp"
 #include "game/played_body.hpp"
 #include "shop/look_booking.hpp"
@@ -64,16 +65,13 @@ constexpr uint32_t kBookingRva = 0x027C65E0u;
 constexpr uint32_t kBookingStartSize = 0x2F; // up to the call for the look
 constexpr uint32_t kAfterLookCallRva = 0x027C6614u;
 constexpr uint8_t kLookCallCode[] = {0xE8, 0xCC, 0xB0, 0x8D, 0x02, 0x48, 0x85, 0xC0, 0x0F, 0x84};
-constexpr uintptr_t kKitQuestion = 0x027C6B8Eu;      // return address, the booking's question for each kit's item
-constexpr uint32_t kLookOfPedRva = 0x050A16E0u;      // ped's component index -> its look
-constexpr uint32_t kInventoryOfPedRva = 0x004DD470u; // the same index -> its inventory
-constexpr uint32_t kInventoryPlaceRva = 0x0A945284u; // byte: which of an inventory's lists is in use
-constexpr uint32_t kItemKitsRva = 0x03E479A0u;       // (store, item) -> its record with the kits it puts on
-constexpr uint32_t kKitLookupRva = 0x00065FB0u;      // (store, kit) -> the kit's record
+constexpr uintptr_t kKitQuestion = 0x027C6B8Eu; // return address, the booking's question for each kit's item
+constexpr uint32_t kLookOfPedRva = 0x050A16E0u; // ped's component index -> its look
+constexpr uint32_t kItemKitsRva = 0x03E479A0u;  // (store, item) -> its record with the kits it puts on
+constexpr uint32_t kKitLookupRva = 0x00065FB0u; // (store, kit) -> the kit's record
 constexpr uint32_t kMakeupSlot = 0xD1845892u, kBeardSlot = 0x1EEEB258u;
-constexpr uint32_t kDefinitionKit = 0x28; // in an item's definition: the kit it is worn by, compared at 027C69EF
 constexpr uint32_t kCategoryInRecord = 0x18, kHairCategory = 0x864B03AEu;
-constexpr size_t kMostKits = 128, kMostItems = 4096, kMostItemKits = 64;
+constexpr size_t kMostKits = 128, kMostItemKits = 64;
 constexpr size_t kKitsAPage = 3, kKitCount = 0x160, kPages = 0x168, kKitHash = 0x50, kKitRecordSize = 0x58;
 
 struct LookEntry {
@@ -162,22 +160,11 @@ struct OwnedItems {
 OwnedItems items_of(uint32_t index)
 {
     OwnedItems found;
-    const auto inventory = reinterpret_cast<uintptr_t (*)(uint32_t)>(g_base + kInventoryOfPedRva)(index);
-    const uintptr_t place = value_at<uint8_t>(g_base + kInventoryPlaceRva);
-    const auto list = inventory ? value_at<uintptr_t>(inventory + 0x70 + place * 8) : 0;
-    const auto items = list ? value_at<uintptr_t>(list + 8) : 0;
-    const size_t count = list ? std::min<size_t>(value_at<uint16_t>(list + 0x10), kMostItems) : 0;
-    for (size_t i = 0; i < count; ++i) {
-        const auto item = value_at<uintptr_t>(items + i * 8);
-        const auto definition = item ? value_at<uintptr_t>(item + 0x38) : 0;
-        const uint32_t key = definition ? value_at<uint32_t>(definition + 8) : 0;
-        if (!key)
-            continue;
-        const auto slot = value_at<uint32_t>(item + 0x40);
-        if (std::vector<uint32_t> kits = kits_booked_as_one(key, slot); !kits.empty())
-            found.with_several_kits.push_back({key, std::move(kits), (value_at<uint8_t>(item + 0x44) & 1) != 0});
-        else if (const auto kit = value_at<uint32_t>(definition + kDefinitionKit))
-            found.kits.push_back(kit);
+    for (const InventoryItem& item : inventory_items_of_component(g_base, index)) {
+        if (std::vector<uint32_t> kits = kits_booked_as_one(item.key, item.slot); !kits.empty())
+            found.with_several_kits.push_back({item.key, std::move(kits), item.worn});
+        else if (item.kit)
+            found.kits.push_back(item.kit);
     }
     return found;
 }

@@ -701,24 +701,25 @@ struct CostInputs {
     const uint8_t* db = nullptr;
     bool enabled = false, prices = false, range = false;
     uint32_t templates = 0;
-    bool operator==(const CostInputs& o) const
+    bool operator==(const CostInputs&) const = default;
+};
+constexpr uint64_t kCostSyncAnywayMs = 20000; // also when nothing above changed (a style whose price was learnt since)
+
+// One walk over the NPC styles. A little per call: all ~5,000 in one tick held the game 17 to 58 ms (2027-01-02).
+struct CostWalk {
+    CostInputs inputs;
+    uint64_t begun_ms = 0;
+    std::vector<VirtualPair> styles;
+    size_t next = 0, changed = 0, missing = 0, entries = 0, same = 0;
+
+    bool under_way() const { return next < styles.size(); }
+    bool wants_anew(const CostInputs& now) const
     {
-        return db == o.db && enabled == o.enabled && prices == o.prices && range == o.range && templates == o.templates;
+        return !begun_ms || !(now == inputs) || (!under_way() && GetTickCount64() - begun_ms >= kCostSyncAnywayMs);
     }
 };
-constexpr uint64_t kCostSyncAnywayMs = 20000; // also when nothing above changed (an entry the game wrote back)
-
-bool cost_inputs_unchanged(const CostInputs& now)
-{
-    static CostInputs last;
-    static uint64_t synced_ms = 0;
-    const uint64_t ms = GetTickCount64();
-    if (synced_ms && now == last && ms - synced_ms < kCostSyncAnywayMs)
-        return true;
-    last = now;
-    synced_ms = ms;
-    return false;
-}
+CostWalk g_cost_walk;
+constexpr std::chrono::microseconds kCostBudget{2000};
 
 // Gives an item entry the costs of another one; false when it has them already.
 bool take_over_costs(uint8_t* entry, const uint8_t* from)
@@ -736,25 +737,31 @@ bool take_over_costs(uint8_t* entry, const uint8_t* from)
 // switched or the game has a new table.
 constexpr std::chrono::microseconds kGarmentCostBudget{1000};
 
-void sync_garment_costs(const ExtrasArrays& extras, bool enabled)
-{
+struct GarmentCostWalk {
     struct Inputs {
         const uint8_t* table = nullptr;
         bool enabled = false, prices = false;
         bool operator==(const Inputs&) const = default;
-    };
+    } inputs;
+    size_t next = 0, changed = 0, missing = 0;
+};
+GarmentCostWalk g_garment_walk;
+
+// Starts the walk anew when something it depends on changed; whether there is anything left to walk.
+bool garment_costs_under_way(const uint8_t* table, bool enabled)
+{
     // Beside Leonida Outfitters the entries of these keys are that mod's (with_npc_garments), with its own prices.
     if (wardrobe_studio_loaded())
-        return;
-    static Inputs walked;
-    static size_t next = 0, changed = 0, missing = 0;
+        return false;
+    if (const GarmentCostWalk::Inputs now{table, enabled, npc_style_prices_on()}; !(now == g_garment_walk.inputs))
+        g_garment_walk = {now};
+    return g_garment_walk.next < garment_pairs().size();
+}
+
+void sync_garment_costs(const ExtrasArrays& extras, bool enabled)
+{
+    auto& [walked, next, changed, missing] = g_garment_walk;
     const std::vector<GarmentPair>& garments = garment_pairs();
-    if (const Inputs now{extras.arr[0], enabled, npc_style_prices_on()}; !(now == walked)) {
-        walked = now;
-        next = changed = missing = 0;
-    }
-    if (next >= garments.size())
-        return;
     const auto until = std::chrono::steady_clock::now() + kGarmentCostBudget;
     for (; next < garments.size(); ++next) {
         if (next % 16 == 0 && std::chrono::steady_clock::now() >= until)
@@ -787,7 +794,73 @@ bool npc_style_has_own_costs(uint32_t key)
     return g_cost_source.count(key) != 0;
 }
 
-size_t sync_npc_style_costs(bool enabled)
+namespace {
+
+// An NPC style's entry gets the costs of the item whose price the style shows. g_cost_mutex is held.
+void sync_costs_of(const VirtualPair& p, const ExtrasArrays& extras, CostWalk& walk)
+{
+    // 0.32.263 (log 10:18:07: the beard tile's "put in" record carries the template's cash cost C96FEC6B, an
+    // NPC beard's carries 3B79583B, and only the NPC beard is booked): the beard tile gets its costs here like
+    // any NPC beard. All remove tiles get the costs of a free item (price_item).
+    auto* e = const_cast<uint8_t*>(extras_entry(extras, p.key));
+    if (!e)
+        return;
+    ++walk.entries;
+    // Switched off: back to the template's costs, and the cost natives are answered for another item again.
+    const bool enabled = walk.inputs.enabled;
+    const uint32_t from = enabled ? price_item(p.key, p.tmpl) : p.tmpl;
+    const auto known = g_cost_source.find(p.key);
+    if (known != g_cost_source.end() ? known->second == from : (!enabled || from == p.tmpl)) {
+        if (enabled && known == g_cost_source.end())
+            g_cost_source[p.key] = from;
+        ++walk.same;
+        return;
+    }
+    const uint8_t* src = from ? extras_entry(extras, from) : nullptr;
+    if (!src) {
+        ++walk.missing;
+        return;
+    }
+    take_over_costs(e, src);
+    if (enabled)
+        g_cost_source[p.key] = from;
+    else
+        g_cost_source.erase(p.key);
+    ++walk.changed;
+}
+
+void log_cost_walk(const CostWalk& walk)
+{
+    static bool first = true;
+    if (g_log && (walk.changed || walk.missing || first)) {
+        char line[260];
+        std::snprintf(line, sizeof line,
+                      "prices: %zu NPC styles got their costs written into their own item entry (%zu of %zu entries "
+                      "hold their own costs now, %zu unchanged, %zu price items without an entry, %s)",
+                      walk.changed, g_cost_source.size(), walk.entries, walk.same, walk.missing,
+                      walk.inputs.enabled ? "on" : "off");
+        g_log(line);
+    }
+    first = false;
+}
+
+void go_on_with_cost_walk(const ExtrasArrays& extras, CostWalk& walk)
+{
+    std::lock_guard<SafeMutex> lock(g_cost_mutex);
+    const auto until = std::chrono::steady_clock::now() + kCostBudget;
+    for (; walk.under_way(); ++walk.next) {
+        if (walk.next % 16 == 15 && std::chrono::steady_clock::now() >= until)
+            break;
+        sync_costs_of(walk.styles[walk.next], extras, walk);
+    }
+    g_own_costs = g_cost_source.size();
+    if (!walk.under_way())
+        log_cost_walk(walk);
+}
+
+} // namespace
+
+bool sync_npc_style_costs(bool enabled)
 {
     const TableState& st = g_tables[1];
     static bool said = false;
@@ -795,63 +868,30 @@ size_t sync_npc_style_costs(bool enabled)
         if (g_log && !said)
             g_log(std::string("prices: the NPC styles' own item entries are not written yet: ") + why);
         said = true;
-        return size_t(0);
+        return false;
     };
     if (!g_image_for_costs)
         return not_now("the game image is not known");
     if (st.verified <= 0 || !st.db || !st.array || st.failed)
         return not_now("the item extras table is not extended");
     auto* db = *reinterpret_cast<uint8_t**>(g_image_for_costs + kDbTables[1].global_rva);
-    if (db != st.db || !readable(db, 0x58))
+    if (db != st.db || !readable_now(db, 0x58))
         return not_now("the game rebuilt its item database");
-    const ExtrasArrays extras = read_extras_arrays(db);
-    sync_garment_costs(extras, enabled);
-    if (cost_inputs_unchanged(
-            {db, enabled, npc_style_prices_on(), npc_style_price_range_on(), virtual_templates_generation()}))
-        return 0;
-    size_t changed = 0, missing = 0, entries = 0, same = 0;
-    std::lock_guard<SafeMutex> lock(g_cost_mutex);
-    for (const VirtualPair& p : known_virtual_pairs()) {
-        // 0.32.263 (log 10:18:07: the beard tile's "put in" record carries the template's cash cost C96FEC6B, an
-        // NPC beard's carries 3B79583B, and only the NPC beard is booked): the beard tile gets its costs here like
-        // any NPC beard. All remove tiles get the costs of a free item (price_item).
-        auto* e = const_cast<uint8_t*>(extras_entry(extras, p.key));
-        if (!e)
-            continue;
-        ++entries;
-        // Switched off: back to the template's costs, and the cost natives are answered for another item again.
-        const uint32_t from = enabled ? price_item(p.key, p.tmpl) : p.tmpl;
-        const auto known = g_cost_source.find(p.key);
-        if (known != g_cost_source.end() ? known->second == from : (!enabled || from == p.tmpl)) {
-            if (enabled && known == g_cost_source.end())
-                g_cost_source[p.key] = from;
-            ++same;
-            continue;
-        }
-        const uint8_t* src = from ? extras_entry(extras, from) : nullptr;
-        if (!src) {
-            ++missing;
-            continue;
-        }
-        take_over_costs(e, src);
-        if (enabled)
-            g_cost_source[p.key] = from;
-        else
-            g_cost_source.erase(p.key);
-        ++changed;
+    CostWalk& walk = g_cost_walk;
+    if (const CostInputs now{db, enabled, npc_style_prices_on(), npc_style_price_range_on(),
+                             virtual_templates_generation()};
+        walk.wants_anew(now)) {
+        walk = {now, GetTickCount64(), known_virtual_pairs()};
     }
-    g_own_costs = g_cost_source.size();
-    static bool first = true;
-    if (g_log && (changed || missing || first)) {
-        char line[260];
-        std::snprintf(line, sizeof line,
-                      "prices: %zu NPC styles got their costs written into their own item entry (%zu of %zu entries "
-                      "hold their own costs now, %zu unchanged, %zu price items without an entry, %s)",
-                      changed, g_cost_source.size(), entries, same, missing, enabled ? "on" : "off");
-        g_log(line);
-    }
-    first = false;
-    return changed;
+    const bool garments = garment_costs_under_way(*reinterpret_cast<const uint8_t* const*>(db + 0x30), enabled);
+    if (!garments && !walk.under_way())
+        return false;
+    const ExtrasArrays extras = read_extras_arrays(db); // asks Windows about both tables: only when there is work
+    if (garments)
+        sync_garment_costs(extras, enabled);
+    if (walk.under_way())
+        go_on_with_cost_walk(extras, walk);
+    return walk.under_way();
 }
 
 namespace {

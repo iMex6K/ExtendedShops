@@ -187,7 +187,7 @@ constexpr uint64_t kUseRecordTypeHash = 0x5C1D1191FBC36CF7ull;
 bool is_script_type(uint64_t p, uint64_t hash)
 {
     const auto* cell = reinterpret_cast<const uint64_t*>(p);
-    return p > 0x10000 && (p & 7) == 0 && readable(cell, 6 * sizeof(uint64_t)) && cell[0] == 0 && cell[2] == hash &&
+    return p > 0x10000 && (p & 7) == 0 && readable_now(cell, 6 * sizeof(uint64_t)) && cell[0] == 0 && cell[2] == hash &&
            (cell[4] >> 32) == (p >> 32) && (cell[5] >> 32) == (p >> 32);
 }
 

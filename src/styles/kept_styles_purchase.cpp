@@ -215,9 +215,11 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh
         return slot.second;
     slot.first = now;
     slot.second.clear();
+    const HeldItems held = held_items_of(inventory);
     for (const ShopItemKind& k : kShopItemKinds) {
         if (k.kind != want || is_virtual_item(k.item) ||
-            (!inventory_item_worn(inventory, k.item) && !was_bought_just_now(inventory, k.item)))
+            (!(held.may_hold(k.item) && inventory_item_worn(inventory, k.item)) &&
+             !was_bought_just_now(inventory, k.item)))
             continue;
         slot.second.push_back(k.item);
         for (uint32_t real : kits_of_item(k.item))
