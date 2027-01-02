@@ -12,6 +12,22 @@
 
 namespace extshops::kept_styles_parts {
 
+// Every entry of a collection whose kit belongs to the other lead comes out before the look is served: the ped's
+// state carries those kits from a save or a scene's look (2027-01-02 probe: Lucia's four kits were in the looks
+// ExtendedShops served Jason, twice in one session), and the looks the mod serves carry only this lead's kits.
+// Returns how many left.
+size_t drop_other_leads_kits(uint32_t coll, uint32_t model)
+{
+    const std::vector<uint64_t> theirs = entries_of_the_other_lead(entries_of_look(coll), model, kit_of_entry);
+    size_t out = 0;
+    for (const uint64_t entry : theirs)
+        out += remove_collection_item(coll, kit_of_entry(entry)) ? 1 : 0;
+    if (out)
+        log("look: %zu kit(s) of the other lead were in the look of %s: left out of what is served", out,
+            lead_name(lead_of_model(model)));
+    return out;
+}
+
 namespace {
 
 using CopyOfPed = bool (*)(EntityHandle, uint32_t);
@@ -41,6 +57,8 @@ uint32_t changed_look_of(EntityHandle ped, const LookChange& change)
     const bool was = g_dressing.exchange(true);
     bool ok = copy_ped_to_collection(ped, coll);
     if (ok) {
+        drop_other_leads_kits(
+            coll, lead_model_of_ped(ped)); // before the change: what is served carries only this lead's kits
         for (const uint64_t entry : change.off)
             remove_collection_item(coll, static_cast<uint32_t>(entry));
         for (const uint64_t entry : change.in)

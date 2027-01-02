@@ -6534,6 +6534,22 @@ void a_shops_look_leaves_the_clothes_on()
     CHECK(std::find(c.off.begin(), c.off.end(), kShirt) == c.off.end());
 }
 
+// The looks ExtendedShops served carried the other lead's base kits from a contaminated ped state (2027-01-02
+// probe: Lucia's 9B098D4E 144E6EE3 07D27AF3 492EEE75 were in Jason's looks, ~10 s after a save-load and again
+// mid-shower); the purification of a look prepared from the ped drops exactly those, for either lead.
+void the_look_we_serve_carries_only_this_leads_kits()
+{
+    using Look = std::vector<uint64_t>;
+    const auto kit_of = [](uint64_t e) { return static_cast<uint32_t>(e); };
+    constexpr uint32_t kLuciaHead = 0x144E6EE3, kLuciaEyes = 0x9B098D4E, kLuciaTorso = 0x492EEE75,
+                       kLuciaLegs = 0x07D27AF3, kJasonHead = 0x1FFA54DC, kJasonEyes = 0x90355D25;
+    const Look contaminated{kJasonHead, kJasonEyes, kLuciaHead, kLuciaEyes, kLuciaTorso, kLuciaLegs, 0x12345678};
+    CHECK(entries_of_the_other_lead(contaminated, kJasonModel, kit_of) ==
+          (Look{kLuciaHead, kLuciaEyes, kLuciaTorso, kLuciaLegs}));
+    CHECK(entries_of_the_other_lead(contaminated, kLuciaModel, kit_of) == (Look{kJasonHead, kJasonEyes}));
+    CHECK(entries_of_the_other_lead(contaminated, 0, kit_of).empty()); // not a lead: nothing is told from it
+}
+
 // The dress D3A6F89B came through the blazer 07F3FE2B on Bailey Moore (2026-12-27): under a jacket the game draws the
 // model named by property 46E1A048 of the part, and that one had no copy
 void the_model_worn_under_a_jacket_is_replaced()
@@ -7070,6 +7086,7 @@ int main()
     a_kit_takes_a_property_from_its_base();
     a_look_never_lacks_brows_or_lashes();
     a_shops_look_leaves_the_clothes_on();
+    the_look_we_serve_carries_only_this_leads_kits();
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();
     session_holds_give_way_to_new_garments();

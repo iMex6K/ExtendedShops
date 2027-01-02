@@ -1451,6 +1451,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     if (coll && copy_ped_to_collection(ped, coll)) {
         copied = true;
         step("ped copied");
+        drop_other_leads_kits(coll, model); // before anything goes out: what is served carries only this lead's kits
         name_kits_for_another_mods_face(ped, coll); // before anything goes out: it names what the ped draws
         for (uint32_t kit : take_off)
             remove_collection_item(coll, kit);

@@ -38,6 +38,8 @@ constexpr uint64_t kSoonAfterShopMs = 1500;
 constexpr uint64_t kCheckAfterLoadMs = 6000;
 // The game changes the lead for a scene (the bed) and back again: only what stays is what the lead wears.
 constexpr uint64_t kAfterScriptsMs = 30000;
+// The hold's window: the game's cutscene can re-dress the lead mid-scene; what it puts back on is worked off within it.
+constexpr uint64_t kSceneHoldMs = 20000;
 
 struct LeadLook {
     uint64_t due = 0;        // when the lead is looked at next, 0: no event
@@ -965,6 +967,18 @@ bool g_early_done = false;     // the early undress of this scene has started
 bool g_early_pending = false;  // an early look is built and waiting to load
 LookOverPed g_early_over;
 uint64_t g_early_since = 0;
+// The garments the game put back on mid-scene (the hold below fills it): the early undress takes them off as extra
+// targets, so the look removes them instead of holding them (2027-01-02 probe: the re-dress served the lead's own
+// garments back on over the strip). Script thread.
+std::vector<uint32_t> g_early_back;
+
+// The scene strip holds: its flag is set, or the scene's own clock is within the hold's window (the game's re-dress
+// can put garments back on a beat before the flag reads again). A dressing begun meanwhile must not put garments
+// back on (2027-01-02: the inventory's game styles re-dressed the lead mid-shower).
+bool scene_strip_held()
+{
+    return g_scene_strip_ms != 0 || (g_early_scene_ms && GetTickCount64() - g_early_scene_ms < kSceneHoldMs);
+}
 
 bool worn_look_tick(EntityHandle ped, uint32_t model)
 {
@@ -977,7 +991,13 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
             for (const uint32_t kit : on)
                 if (is_npc_garment(kit) || is_game_garment(kit))
                     targets.push_back(kit);
+        // The game re-dressed her mid-scene (the hold below): what it put back on is an extra target, so the look
+        // takes it off instead of holding it (2027-01-02 probe: the re-dress served the record's garments back on).
+        for (const uint32_t kit : g_early_back)
+            if (std::find(targets.begin(), targets.end(), kit) == targets.end())
+                targets.push_back(kit);
         if (!targets.empty() && make_look_without(ped, targets, g_early_over)) {
+            g_early_back.clear();
             g_early_done = true;
             g_early_pending = true;
             g_early_since = GetTickCount64();
@@ -997,16 +1017,21 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
         }
     }
     // The game's cutscene can re-dress her mid-scene and put the kept garments back on; if they are back
-    // while the scene is still on, undress her again right away (2027-01-01).
-    if (g_early_done && !g_early_pending && g_early_scene_ms && GetTickCount64() - g_early_scene_ms < 20000) {
+    // while the scene is still on, undress her again right away (2027-01-01). What came back goes into the
+    // re-undress as extra targets, so its look takes them off instead of holding them (2027-01-02).
+    if (g_early_done && !g_early_pending && g_early_scene_ms && GetTickCount64() - g_early_scene_ms < kSceneHoldMs) {
         std::vector<uint32_t> on, parts;
         bool back = false;
+        std::vector<uint32_t> put_back;
         if (ped_worn_kits(ped, on, parts))
             for (const uint32_t kit : worn_look_of(model))
-                if ((is_npc_garment(kit) || is_game_garment(kit)) && (is_among(on, kit) || is_among(parts, kit)))
+                if ((is_npc_garment(kit) || is_game_garment(kit)) && (is_among(on, kit) || is_among(parts, kit))) {
                     back = true;
+                    put_back.push_back(kit);
+                }
         if (back) {
             log("scene strip: the game put the kept garments back on mid-scene: undressing her again");
+            g_early_back = std::move(put_back);
             g_early_done = false;
             g_early_scene_ms = GetTickCount64();
             g_scene_strip_began = false;

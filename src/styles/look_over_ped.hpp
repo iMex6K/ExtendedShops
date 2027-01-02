@@ -13,6 +13,8 @@
 // work out that difference; kept_styles_look_over_ped.cpp reads the looks.
 #pragma once
 
+#include "game/played_body.hpp"
+
 #include <algorithm>
 #include <cstdint>
 #include <vector>
@@ -67,6 +69,24 @@ LookChange change_without_styles(const std::vector<uint64_t>& worn, const std::v
         change.in.push_back(entry);
     }
     return change;
+}
+
+// The entries of a look whose kit belongs to the other lead: its base kits (head, eyes, torso, legs), as
+// played_body.hpp knows them — the question `is_wrong_own_head` asks (kept_styles_play_as.cpp). The ped's state
+// carries those kits from a save or a scene's look (2027-01-02 probe: Lucia's four kits 9B098D4E 144E6EE3 07D27AF3
+// 492EEE75 were in the looks ExtendedShops served Jason), so every look the mod serves leaves them out.
+// `kit_of` names the game's kit of one entry, also where the mod's own copy stands in it.
+template <class KitOf>
+std::vector<uint64_t> entries_of_the_other_lead(const std::vector<uint64_t>& look, uint32_t model, KitOf kit_of)
+{
+    const Lead lead = lead_of_model(model);
+    std::vector<uint64_t> theirs;
+    if (lead == Lead::None)
+        return theirs;
+    for (const uint64_t entry : look)
+        if (own_base_in_place_of(lead, kit_of(entry)))
+            theirs.push_back(entry);
+    return theirs;
 }
 
 } // namespace extshops
