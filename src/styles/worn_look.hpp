@@ -64,6 +64,11 @@ EarlyVisit worn_look_after_early_visit(const Garments& record, const Garments& o
 // that are on and marked (`marked_on`), each in place of an older one of its kind.
 Garments worn_look_after_wardrobe(const Garments& record, const Garments& unmarked, const Garments& marked_on);
 
+// Whether what is on as the wardrobe closes is the player's pick although garments still wait (`late`): those whose kit is
+// not there have a stand-in on, those that only waited for the lead to leave the game's own outfit (`for_clothes`) do not.
+bool is_pick_while_garments_wait(const Garments& late, const Garments& for_clothes,
+                                 const std::function<bool(uint32_t)>& in_store);
+
 // Of the record before the wardrobe what is neither in the one after it (`now`) nor on the lead, but still has its worn
 // mark: the mark has to go too, or the next dressing takes the piece for a worn one.
 Garments marks_left_by_wardrobe(const Garments& record, const Garments& now, const Garments& on,

@@ -1032,6 +1032,30 @@ msgid "Problems and actions"
 msgstr "Probleme und Aktionen"
 
 #: src/plugin/plugin_menu.cpp
+msgid "Message at game start"
+msgstr "Meldung beim Spielstart"
+
+#: src/plugin/plugin_menu.cpp
+msgid "\"Version ... loaded\" a few seconds after the game has loaded."
+msgstr "\"Version ... geladen\" ein paar Sekunden nach dem Laden des Spiels."
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages about fitting"
+msgstr "Meldungen über das Anpassen"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Progress and end of fitting styles and clothes in the background. Errors are always shown."
+msgstr "Fortschritt und Ende, wenn Styles und Kleidung im Hintergrund angepasst werden. Fehler erscheinen immer."
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages of Play as"
+msgstr "Meldungen von „Spielen als“"
+
+#: src/plugin/plugin_menu.cpp
+msgid "Who you play as now, and new characters you met. Errors are always shown."
+msgstr "Wen du jetzt spielst und welche neuen Charaktere du getroffen hast. Fehler erscheinen immer."
+
+#: src/plugin/plugin_menu.cpp
 msgid "Top right"
 msgstr "Oben rechts"
 
@@ -1634,6 +1658,14 @@ msgstr "Meldungen"
 #: src/plugin/plugin_menu.cpp
 msgid "Off: no messages. Problems only: messages about errors. Problems and actions: also messages about what the mod did, for example when you buy a style."
 msgstr "Aus: keine Meldungen. Nur Probleme: Meldungen über Fehler. Probleme und Aktionen: auch Meldungen darüber, was die Mod getan hat, zum Beispiel wenn du einen Style kaufst."
+
+#: src/plugin/plugin_menu.cpp
+msgid "Message look"
+msgstr "Aussehen der Meldungen"
+
+#: src/plugin/plugin_menu.cpp
+msgid "GTA VI: messages use the game's own notifications. Choose it if messages cause stutter or turn off G-SYNC while you use frame generation. Messages in shops and in this menu keep the look of ExtendedShops."
+msgstr "GTA VI: Meldungen sind die eigenen Benachrichtigungen des Spiels. Sinnvoll, wenn Meldungen mit Frame Generation ruckeln oder G-SYNC ausschalten. Meldungen in Shops und in diesem Menü behalten das Aussehen von ExtendedShops."
 
 #: src/plugin/plugin_menu.cpp
 msgid "Message corner"
@@ -2250,6 +2282,14 @@ msgstr "Körperform und Größe"
 #: src/plugin/plugin_play_as_page.cpp
 msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change. Very large bodies then keep the skin of your own."
 msgstr "An: Auch Körperform und Größe ändern sich, und deine Kleidung wird an den neuen Körper angepasst. Aus: Nur Gesicht und Haut ändern sich. Bei sehr großen Körpern bleibt dann deine eigene Haut."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your fitness and weight (experimental)"
+msgstr "Deine Fitness und dein Gewicht (experimentell)"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "On: the character is always exactly as fit and as heavy as {name} is right now, and training and food change the body. Off: the character keeps their own body, and training and food do not change it. Very large bodies always stay as they are. Only matters while Body shape and height is on."
+msgstr "An: Die Figur ist immer genau so fit und so schwer, wie {name} gerade ist, und Training und Essen ändern den Körper. Aus: Die Figur behält ihren eigenen Körper, und Training und Essen ändern ihn nicht. Sehr große Körper bleiben immer, wie sie sind. Wirkt nur, wenn „Körperform und Größe“ an ist."
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Usual height in scenes"

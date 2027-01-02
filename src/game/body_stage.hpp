@@ -6,8 +6,8 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // The body stage of a lead: how fit and how heavy the game lets Jason or Lucia look. The game wears it as a kit without a
 // model (category 1E047664, nine for Jason, ten for Lucia), and the look that holds the kit sets the body controls
-// below. A lead that plays as somebody starts with that body as it is, and every change of its own stage from then on
-// moves the character's body by as much (issue 1136). Header only: the tests check it without the game.
+// below. The bodies of the crowd that share the leads' mesh are heavy, fit or thin by the same controls
+// (read from 195 stored people, 2027-01-01), so with the lead's values a character is as fit and as heavy as the lead (issue 1136). Header only: the tests check it without the game.
 #pragma once
 
 #include "game/game_calls.hpp"
@@ -52,16 +52,13 @@ inline const BodyControl* control_in(const std::vector<BodyControl>& controls, u
     return it == controls.end() ? nullptr : &*it;
 }
 
-// The body of a character (`theirs`) since the lead plays as it: whoever is heavy or slim starts out that way, and what
-// the lead gained or lost since the pick is added. `leads` are the lead's own controls now, `at_pick` those of then.
-inline std::vector<BodyControl> body_at_stage(std::vector<BodyControl> theirs, const std::vector<BodyControl>& leads,
-                                              const std::vector<BodyControl>& at_pick)
+// The body of a character (`theirs`) as fit and as heavy as the lead: whoever is heavy gets slim with a slim lead, and no
+// heavier than a heavy one. `leads` are the lead's own controls now; one it does not have stays the character's.
+inline std::vector<BodyControl> body_at_stage(std::vector<BodyControl> theirs, const std::vector<BodyControl>& leads)
 {
-    for (BodyControl& c : theirs) {
-        const BodyControl* then = is_stage_control(c.hash) ? control_in(at_pick, c.hash) : nullptr;
-        if (const BodyControl* now = then ? control_in(leads, c.hash) : nullptr)
-            c.value = std::clamp(c.value + now->value - then->value, std::min(c.value, -1.0f), std::max(c.value, 1.0f));
-    }
+    for (BodyControl& c : theirs)
+        if (const BodyControl* now = is_stage_control(c.hash) ? control_in(leads, c.hash) : nullptr)
+            c.value = now->value;
     return theirs;
 }
 

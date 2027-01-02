@@ -132,6 +132,9 @@ constexpr Switch kSwitches[] = {
     {L"play_as_body", nullptr, &RuleSettings::play_as_body,
      "1: a lead that plays as another character takes its body shape and height too, and the clothes are fitted to\n"
      ";    that body. 0: only its face and skin (of a very large body only the face)."},
+    {L"play_as_fitness", nullptr, &RuleSettings::play_as_fitness,
+     "Experimental, with play_as_body. 1: the character's body is as fit and as heavy as the lead is right now and\n"
+     ";    changes with it. 0: it stays as the character has it, whatever the lead trains or eats."},
     {L"play_as_met_only", nullptr, &RuleSettings::play_as_met_only,
      "1 (preset Immersive): a lead can only play as characters it has already met in this save (the game's own\n"
      ";    list of known names); the list grows as the story goes on. 0: every character."},
@@ -166,10 +169,18 @@ constexpr Switch kSwitches[] = {
      ";    loaded (the menu makes each tab's list once per session and used to leave out styles not loaded then).\n"
      ";    A style's outfit is loaded when its tile is shown. 0: only loaded styles are listed (as before)."},
     {L"start_message", nullptr, &RuleSettings::start_message,
-     "1: a few seconds after the game has loaded, the game's hint box says that the mod is loaded (its text:\n"
-     ";    [Texts] start_message)."},
+     "1: a few seconds after the game has loaded, a message says that the mod is loaded (its text:\n"
+     ";    [Texts] start_message). Like the next three only with notifications=2."},
     {L"ready_message", nullptr, &RuleSettings::ready_message,
      "1: with preload_npc_outfits=1, a second message once all NPC styles are loaded (text: [Texts] ready_message)."},
+    {L"fitting_messages", nullptr, &RuleSettings::fitting_messages,
+     "1: messages about NPC styles and clothes being fitted in the background (progress and end). Errors always show."},
+    {L"play_as_messages", nullptr, &RuleSettings::play_as_messages,
+     "1: messages about who you play as now and about new characters you met. Errors always show."},
+    {L"game_messages", nullptr, &RuleSettings::game_messages,
+     "1: messages are the game's own message cards. 0: the mod's own small window, which can switch G-SYNC off while\n"
+     ";    frame generation is on. In shops and in the mod's menu always the window; the message at game start is\n"
+     ";    always a card."},
     {L"missing_tabs", nullptr, &RuleSettings::missing_tabs,
      "1: with cross_character on, a shop also gets the menu tabs only the other character's shop has (Lucia's\n"
      ";    barber: Facial Hair Style, Facial Hair Color, Shaves; Jason's: Makeup; some piercing and tattoo tabs)."},

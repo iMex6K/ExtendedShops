@@ -51,6 +51,7 @@ struct LeadLook {
     bool fresh_from_save = false;  // as the save dressed the lead: what the game added in a bare place is no pick
     uint32_t picked_mask = 0;      // since the load, before the dressing after it
     std::vector<uint32_t> late;    // worn, but the kit is not there yet: put on once it is
+    Garments for_clothes;          // of those: waiting for the lead to leave an outfit of the game's own
     std::map<uint32_t, int> tries; // of those: how often a dressing left one off since the load
     Garments at_early_visit;       // worn as a shop opened before the dressing after the load, empty: none did
     Garments left_behind;          // worn when another mod made the lead another character (since the load)
@@ -257,8 +258,9 @@ void follow_marks_of_wardrobe(EntityHandle ped, uint32_t model, LeadLook& l)
     for (uint32_t kit : before)
         if (l.marked.count(kit) && !inventory_item_worn(inv, kit))
             unmarked.push_back(kit);
-    // While a kit is awaited, what is on in its place is no pick
-    if (l.late.empty())
+    // While a kit is awaited, what is on in its place is no pick. An outfit put on over the sleepwear is: the garment
+    // worn before the night came back over it as the wardrobe closed (2027-01-02 01:02:25)
+    if (is_pick_while_garments_wait(l.late, l.for_clothes, kit_in_store_now))
         std::copy_if(on.begin(), on.end(), std::back_inserter(marked_on), [&](uint32_t kit) {
             return !has(before, kit) && belongs_into_worn_look(kit) && inventory_item_worn(inv, kit);
         });
@@ -399,6 +401,7 @@ bool put_late_garments_on(EntityHandle ped, uint32_t model, LeadLook& l)
     std::copy_if(l.late.begin(), l.late.end(), std::back_inserter(come), kit_in_store_now);
     if (come.empty() || garment_is_being_marked() || garments_check_waits() || wears_outfit_of_the_game(model))
         return false;
+    l.for_clothes.clear();
     std::erase_if(l.late, [&](uint32_t kit) { return has(come, kit); });
     Garments on, parts;
     if (ped_worn_kits(ped, on, parts))
@@ -826,8 +829,10 @@ size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std
     if (is_lead_model(model) && wears_outfit_of_the_game(model)) {
         // Gloves went onto the lead standing at home in underwear, and into that outfit (issue 1083)
         for (uint32_t kit : garments)
-            if (!has(l.late, kit))
+            if (!has(l.late, kit)) {
                 l.late.push_back(kit);
+                l.for_clothes.push_back(kit);
+            }
         if (record.empty() && !garments.empty())
             set_worn_look(model, garments); // a save from before it held a record
         if (!garments.empty())
@@ -1085,9 +1090,8 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
     }
     follow_wheel(ped, model, look_of(model)); // first: what a pick replaced is not lost to the load
     check_garments_after_load(ped, model, look_of(model));
-    if (put_late_garments_on(ped, model, look_of(model)))
-        return true;
-    // The wardrobe's marks first: what is remembered of a mark goes with it (test of 2026-12-24)
+    // The wardrobe's marks before the garments that wait, which its pick may replace, and before what is remembered of
+    // a mark, which goes with it (test of 2026-12-24)
     const uint64_t now = GetTickCount64();
     for (const uint32_t lead : {kJasonModel, kLuciaModel}) {
         LeadLook& l = look_of(lead);
@@ -1095,6 +1099,8 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
         if (l.wardrobe && now < l.first_due && leads_ped.valid() && !garment_is_being_marked())
             follow_marks_of_wardrobe(leads_ped, lead, l);
     }
+    if (put_late_garments_on(ped, model, look_of(model)))
+        return true;
     remember_worn_mark(model, look_of(model));
     if (garment_is_being_marked() || garments_check_waits())
         return false;

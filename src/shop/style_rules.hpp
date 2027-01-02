@@ -67,6 +67,7 @@ struct RuleSettings {
     bool remove_all_tiles = true;     // the studios' remove entries hold a second tile for every tattoo / piercing
     bool book_npc_styles = true;      // a bought NPC style goes into the inventory (item_tables.cpp)
     bool play_as_body = true;         // playing as another character takes its body shape and height too
+    bool play_as_fitness = false;     // experimental: that body is as fit and as heavy as the lead is now
     bool play_as_met_only = false;    // only characters already met can be played (preset Immersive)
     bool play_as_scene_height = true; // in scenes with a bed, a mirror or the other lead: the lead's own height
     bool redress_after_load = true;   // put bought NPC styles back on after loading a save (kept_styles.cpp)
@@ -80,6 +81,9 @@ struct RuleSettings {
     bool npc_tiles_always = true;           // NPC style tiles in the shop lists without their outfits loaded (0.32.15)
     bool start_message = true;              // hint box after the game has loaded: the mod is loaded
     bool ready_message = true;              // a second message once every NPC style is loaded
+    bool fitting_messages = true;           // progress and end of fitting in the background
+    bool play_as_messages = true;           // "Playing as ...", a new character met
+    bool game_messages = false;             // messages as the game's cards, not in the mod's own window
     bool missing_tabs = true;               // tabs only the other character's shop has (needs cross_character)
     bool partner_tab = true;                // the other character's styles in a tab of their own ("Jason", "Lucia")
     bool remove_entry = true;               // the shops' menu entries that take the mod's styles off again

@@ -23,6 +23,7 @@
 #include "game/played_body.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
+#include "ui/message_kinds.hpp"
 #include "ui/overlay_toast.hpp"
 
 #include <windows.h>
@@ -418,6 +419,10 @@ void tell_progress(bool have, const ConvertProgress& p)
                      tr("You can keep playing"));
         return;
     }
+    if (!message_kind_shown(MessageKind::Fitting)) {
+        overlay_busy_clear(kProgressKey);
+        return;
+    }
     const std::string title = tr("Fitting NPC styles for {face}", {{"face", face_title_name(g_run_head, g_run_rig)}});
     overlay_busy(kProgressKey, title,
                  fitting_progress_line(have, p, g_time_left) + "\x01" +
@@ -497,9 +502,12 @@ void finish_run(DWORD code)
         mark_set_done(head, "esconvert ended well");
     log(std::string(g_run_only ? "the reported style is fitted to face " : "the styles are fitted to face ") +
         narrow(hex(head)));
-    overlay_show(g_run_only ? tr("Reported style fitted to {face}", {{"face", face_title_name(head, g_run_rig)}})
-                            : tr("NPC styles fitted to {face}", {{"face", face_title_name(head, g_run_rig)}}),
-                 tr("Worn styles take the new shape in a moment"), 8.0f, kProgressKey, OverlayTone::Done);
+    if (g_run_only || message_kind_shown(MessageKind::Fitting))
+        overlay_show(g_run_only ? tr("Reported style fitted to {face}", {{"face", face_title_name(head, g_run_rig)}})
+                                : tr("NPC styles fitted to {face}", {{"face", face_title_name(head, g_run_rig)}}),
+                     tr("Worn styles take the new shape in a moment"), 8.0f, kProgressKey, OverlayTone::Done);
+    else
+        overlay_busy_clear(kProgressKey);
     g_run_only = false;
 }
 
@@ -678,7 +686,8 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     // 12-17: the run is for the face worn; another face (or the own one) ends it, the new face's run follows
     if (g_run && g_run_head != head) {
         stop_run("the played lead wears another face now");
-        overlay_show(tr("Fitting NPC styles to this face"), tr("Stopped: another face is worn now"), 4.0f);
+        if (message_kind_shown(MessageKind::Fitting))
+            overlay_show(tr("Fitting NPC styles to this face"), tr("Stopped: another face is worn now"), 4.0f);
     }
     g_worn_unfitted = 0;
     if (head == own_head_of(rig == 1 ? Lead::Lucia : Lead::Jason)) {

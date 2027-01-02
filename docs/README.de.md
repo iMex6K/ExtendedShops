@@ -89,7 +89,7 @@ Story-Figuren oder als fast jeder andere im Spiel spielen.
 - **Ein neues Menü** mit deiner Figur in der Mitte, einer Seite für das Sortiment jedes Shops und Tasten, die du ändern kannst
 - **Shop-Kacheln im 3-x-3-Raster** und Namen wie "Wavy Lob" statt "NPC Hairstyle 17"
 - **Brauen und Wimpern** aller NPCs und zweifarbige Grillz in 8 Farbkombinationen
-- **Menü auf Englisch, Deutsch oder Französisch**, eigene Sprachen kannst du ergänzen
+- **Menü auf Englisch, Deutsch, Französisch oder vereinfachtem Chinesisch**, eigene Sprachen kannst du ergänzen
 - **Styles und Kleidung werden an deine Figur angepasst**, wenn du sie trägst oder ansiehst, Kleidung auch an die
   meisten Figuren, als die du spielst
 - **Rund 1.000 weitere NPC-Tattoos**, und das Tattoostudio bindet lange Haare zurück, damit du Gesicht, Hals und Ohren

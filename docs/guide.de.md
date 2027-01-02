@@ -478,8 +478,11 @@ Polizei, Gangmitglieder und Leute aus Missionen, knapp 2.000 Arten von Personen.
 - **Nicht in der Liste:** Kinder, Tiere und Schaufensterpuppen
 - **Was sich ändert:** Gesicht, Haut, Brauen und Wimpern. Ist **Body shape and height** an (Standard), ändert sich
   auch der Körper, deine Kleidung wird an ihn angepasst, und du stehst, gehst und rennst wie die Figur
-- **Fitness und Gewicht:** Eine Figur beginnt mit ihrem eigenen Körper, egal ob kräftig oder schlank. Wird Jason oder
-  Lucia danach fitter, schwerer oder schlanker, ändert sich der Körper der Figur im selben Maß. Das gilt mit und ohne **Körperform und Größe**.
+- **Fitness und Gewicht:** Eine Figur behält ihren eigenen Körper, egal was Jason oder Lucia trainiert oder isst. Der
+  Schalter **Your fitness and weight (experimental)** ändert das: Die Figur ist dann immer genau so fit und so schwer,
+  wie Jason oder Lucia gerade ist. Eine dicke Figur wird schlank, wenn Lucia schlank ist, und nicht noch dicker, wenn
+  Lucia genauso dick ist. Figuren mit sehr großem Körper bleiben, wie sie sind. Der Schalter wirkt nur zusammen mit
+  **Body shape and height**. Spielst du wieder als du selbst, hast du den Körper, den Jason oder Lucia dann hat
 - **Umarmungen, Betten und Spiegel:** Diese Szenen sind für die Größe von Jason und Lucia gemacht. Während eine läuft,
   hast du ihre übliche Größe, damit Hände und Gesichter zusammenpassen. Danach ändert sich die Größe beim Gehen zurück.
   **Usual height in scenes** schaltet das ab
@@ -1064,6 +1067,7 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `npc_tiles_always` | 1 | Die Shop-Menüs listen jeden NPC-Style von Anfang an, auch solange sein NPC-Outfit noch nicht geladen ist; das Outfit wird geladen, wenn die Kachel gezeigt wird |
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
 | `play_as_body` | 1 | Spielt eine Hauptfigur als andere Figur, übernimmt sie auch deren Körperform und Größe, und die Kleidung wird an diesen Körper angepasst; 0: nur Gesicht und Haut. Von Figuren mit sehr großem Körper kommt dann nur das Gesicht, weil ihre Haut zur Körperform gehört |
+| `play_as_fitness` | 0 | Experimentell, wirkt nur mit `play_as_body`. Die Figur, als die du spielst, ist immer so fit und so schwer, wie Jason oder Lucia gerade ist; 0: die Figur behält ihren eigenen Körper |
 | `play_as_scene_height` | 1 | Während das Spiel eine Szene zeigt, die für Jasons oder Lucias Größe gemacht ist (Umarmung, Bett, Spiegel), hat eine Hauptfigur, die als andere Figur spielt, ihre eigene Größe, damit Hände und Gesichter zusammenpassen; danach ändert sie sich beim Gehen zurück. 0: immer die Größe der Figur |
 | `play_as_met_only` | 0 (1 mit Immersive) | Eine Hauptfigur kann nur als Figuren spielen, die du in diesem Spielstand schon getroffen hast; die Liste wächst mit der Geschichte, und eine Meldung nennt jede neue spielbare Figur (**You met a new playable character**). 0: jede Figur |
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
@@ -1077,8 +1081,11 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `shop_grid` | 3 | Die Kacheln von Friseuren, Tattoostudios, Nagelstudios und Kleidungsläden: `3` ein Raster aus 3 x 3, das nach unten scrollt, `0` eine Reihe wie im Spiel; der Kleiderschrank und alle anderen Läden zeigen immer eine Reihe. Braucht einen Neustart des Spiels (Shops > Shop tiles) |
 | `game_tabs_first` | 0 | 1: Die Tabs des Mods stehen hinter allen Tabs des Spiels. 0: Sie beginnen an zweiter Stelle. Braucht einen Neustart des Spiels (Shops > Game's tabs first) |
 | `random_beard` | 0 | Der Zufalls-Look gibt Jason auch einen zufälligen Bart mit zufälliger Farbe |
-| `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung) |
+| `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung; Settings > Message at game start) |
 | `ready_message` | 1 | Mit `preload_npc_outfits=1`: eine zweite Meldung, sobald alle NPC-Styles geladen sind |
+| `fitting_messages` | 1 | Meldungen über NPC-Styles und Kleidung, die im Hintergrund angepasst werden. Fehler erscheinen immer (Settings > Messages about fitting) |
+| `game_messages` | 0 | 1: Meldungen sind die eigenen Benachrichtigungen des Spiels statt des kleinen Fensters des Mods. Sinnvoll, wenn Meldungen mit Frame Generation ruckeln oder G-SYNC ausschalten. In Shops und im Menü des Mods nehmen Meldungen immer das Fenster, die Meldung beim Spielstart ist immer eine Benachrichtigung des Spiels. Das Spiel zeigt seine Benachrichtigungen manchmal später, zum Beispiel wenn sein HUD ausgeblendet ist (Settings > Message look) |
+| `play_as_messages` | 1 | Meldungen darüber, wen du jetzt spielst, und über neu getroffene Charaktere. Fehler erscheinen immer (Settings > Messages of Play as) |
 | `debug_log` | 0 | 1: Jeder Teil des Mods schreibt sein eigenes Log, für einen Fehlerbericht. 0: nur der Start, Warnungen, Fehler, Updates und die Installationsprüfung (Help > Debug logs) |
 | `developer` | 0 | Für die Entwicklung: zusätzliche Log-Zeilen und eine Menü-Aktion, die Daten für die Generatoren in `tools/` schreibt |
 | `groups` | alle | Arten von Styles, die der Mod in die Shops bringt: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
@@ -1095,7 +1102,7 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `colour_back_key` | 0 | Eine eigene Taste für die vorige Farbe oder Variante, Nummern wie bei `colour_key`. 0: nur die Farbtaste zusammen mit Umschalt, das immer geht |
 | `colour_back_pad` | r3 | Der Controller-Knopf, den du beim Drücken der Farbtaste hältst, um zurückzublättern: `r3` oder `l3` |
 | `menu_pad` | right | Der Controller-Knopf, der das Menü des Mods öffnet, während `[Random] pad_hold` (R3) gehalten wird: `right`, `left`, `up`, `y`, `x` oder `none` |
-| `notifications` | 2 | Wie viele Meldungen der Mod zeigt: 0 keine, 1 nur Probleme, 2 Probleme und Aktionen. Die Meldung, dass angepasste Styles aus sind, erscheint immer in einem Fenster mit OK-Knopf |
+| `notifications` | 2 | Wie viele Meldungen der Mod zeigt: 0 keine, 1 nur Probleme, 2 Probleme und Aktionen. Die Meldung beim Spielstart und die über das Anpassen und Play as erscheinen nur bei 2. Antworten auf etwas, das du im Menü des Mods auswählst, erscheinen immer. Die Meldung, dass angepasste Styles aus sind, erscheint immer in einem Fenster mit OK-Knopf |
 | `shop_notices` | 1 | Meldungen erscheinen im eigenen kleinen Fenster des Mods; `0`: in der Hinweisbox des Spiels |
 | `notice_corner` | 0 | Ecke dieses Fensters: 0 oben rechts, 1 oben links, 2 unten rechts, 3 unten links |
 | `menu_sound_volume` | 20 | Das Menü des Mods spielt die Menü-Töne des Spiels (öffnen, schließen, bewegen, Tabs, auswählen, zurück); `0` schaltet sie aus. Sind die Töne des Spiels nicht verfügbar, spielt der Mod eigene Töne in dieser Lautstärke (0 bis 100) |
@@ -1129,7 +1136,7 @@ Abschnitt `[Texts]`. Die Namen der Tabs, Menüpunkte und Kacheln des Mods und ei
 ändern, zum Beispiel um dem Mod einen anderen Namen zu geben. Ein hier geänderter Text gilt in jeder Sprache.
 
 **Sprache:** Die Menüseite **Settings > Language** (**Einstellungen > Sprache**, in der ini `language`) stellt die Sprache
-von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Automatisch (Standard: die Sprache des Spiels), Englisch, Deutsch oder Französisch. Die Namen in den Shops ändern sich
+von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Automatisch (Standard: die Sprache des Spiels), Englisch, Deutsch, Französisch oder vereinfachtes Chinesisch. Die Namen in den Shops ändern sich
 beim nächsten Spielstart; die Logs und das Setup bleiben englisch. Dieses Handbuch nennt die
 englischen Namen der Menüseiten.
 
@@ -1344,8 +1351,8 @@ Der Mod verschickt die Datei nicht selbst. Alle Tasten und Einzelheiten beider W
 ## Den Mod übersetzen
 
 Menü, Meldungen, Panels, Shop-Tabs und Kacheln des Mods lassen sich in jeder Sprache anzeigen, ebenso die
-Namen von NPC-Styles und NPC-Kleidung. Englisch, Deutsch und
-Französisch sind enthalten. Du kannst eine weitere Sprache hinzufügen oder eine davon verbessern. Programmieren ist nicht
+Namen von NPC-Styles und NPC-Kleidung. Englisch, Deutsch,
+Französisch und vereinfachtes Chinesisch sind enthalten. Du kannst eine weitere Sprache hinzufügen oder eine davon verbessern. Programmieren ist nicht
 nötig, ein Texteditor oder [Poedit](https://poedit.net) (kostenlos) genügt.
 
 ### Eine Übersetzung anlegen

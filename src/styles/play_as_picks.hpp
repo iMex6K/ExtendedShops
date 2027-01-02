@@ -31,11 +31,6 @@ using PlayAsPicks = std::map<uint32_t, PlayAsPick>; // by the lead's 32-bit mode
 uint32_t person_number(std::vector<uint32_t> kits, std::vector<BodyControl> controls);
 
 std::string play_as_picks_text(const PlayAsPicks& picks);
-// The lead's body stage at the pick (game/body_stage.hpp), a line "stage <lead model> <control>=<value> ..." each. A build
-// that does not know them leaves them out.
-using StagesAtPick = std::map<uint32_t, std::vector<BodyControl>>; // by the lead's 32-bit model
-std::string stages_at_pick_text(const StagesAtPick& stages);
-StagesAtPick stages_at_pick_from(const std::string& text);
 // Lines it does not know and picks of model 0 are left out.
 PlayAsPicks play_as_picks_from(const std::string& text);
 // The picks that count now: what the loaded save holds, or `unseen` (made while no load was seen) as long as none was

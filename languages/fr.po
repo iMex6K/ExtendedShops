@@ -1032,6 +1032,30 @@ msgid "Problems and actions"
 msgstr "Problèmes et actions"
 
 #: src/plugin/plugin_menu.cpp
+msgid "Message at game start"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "\"Version ... loaded\" a few seconds after the game has loaded."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages about fitting"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Progress and end of fitting styles and clothes in the background. Errors are always shown."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages of Play as"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Who you play as now, and new characters you met. Errors are always shown."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
 msgid "Top right"
 msgstr "En haut à droite"
 
@@ -1634,6 +1658,16 @@ msgstr "Messages"
 #: src/plugin/plugin_menu.cpp
 msgid "Off: no messages. Problems only: messages about errors. Problems and actions: also messages about what the mod did, for example when you buy a style."
 msgstr "Non : aucun message. Problèmes : messages d'erreur. Problèmes et actions : aussi des messages sur ce que le mod a fait, par exemple quand vous achetez un style."
+
+#: src/plugin/plugin_menu.cpp
+#, fuzzy
+#| msgid "Messages"
+msgid "Message look"
+msgstr "Messages"
+
+#: src/plugin/plugin_menu.cpp
+msgid "GTA VI: messages use the game's own notifications. Choose it if messages cause stutter or turn off G-SYNC while you use frame generation. Messages in shops and in this menu keep the look of ExtendedShops."
+msgstr ""
 
 #: src/plugin/plugin_menu.cpp
 msgid "Message corner"
@@ -2250,6 +2284,14 @@ msgstr "Corpulence et taille"
 #: src/plugin/plugin_play_as_page.cpp
 msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change. Very large bodies then keep the skin of your own."
 msgstr "Oui : la corpulence et la taille changent aussi, et vos vêtements s'adaptent au nouveau corps. Non : seuls le visage et la peau changent. Avec un très grand corps, votre propre peau reste alors."
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your fitness and weight (experimental)"
+msgstr "Votre forme et votre poids (expérimental)"
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "On: the character is always exactly as fit and as heavy as {name} is right now, and training and food change the body. Off: the character keeps their own body, and training and food do not change it. Very large bodies always stay as they are. Only matters while Body shape and height is on."
+msgstr "Oui : le personnage est toujours exactement aussi en forme et aussi lourd que {name} en ce moment, et l'entraînement et la nourriture changent le corps. Non : le personnage garde son propre corps, et l'entraînement et la nourriture ne le changent pas. Les très grands corps restent toujours tels quels. N'a d'effet que si « Corpulence et taille » est sur Oui."
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "Usual height in scenes"

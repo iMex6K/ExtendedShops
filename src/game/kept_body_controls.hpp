@@ -37,16 +37,17 @@ class KeptBodyControls {
 public:
     static constexpr size_t kPlaces = 3; // the player, the shop's ped, the other lead standing by
 
-    // The body at `place` keeps `controls`; no body: nothing is kept there.
+    // The body at `place` keeps `controls`; none: it is only watched for its lead's stage (behind the loading screen).
+    // No body: nothing is kept there.
     void keep(size_t place, const void* body, const std::vector<BodyControl>& controls)
     {
         Kept& k = kept_[place];
         if (!body && !k.body.load(std::memory_order_acquire))
             return;
         const std::lock_guard lock(mutex_);
-        if (k.body.load(std::memory_order_acquire) != (controls.empty() ? nullptr : body))
-            k.stage.clear(); // another body, maybe another lead's
-        k.body.store(controls.empty() ? nullptr : body, std::memory_order_release);
+        if (k.body.load(std::memory_order_acquire) != body)
+            k.stage.clear(), k.look_seen = false; // another body, maybe another lead's
+        k.body.store(body, std::memory_order_release);
         if (body && !same(k.controls, controls))
             k.controls = controls;
     }
@@ -75,8 +76,9 @@ public:
         return value;
     }
 
-    // The game sets a control of the lead's body stage (game/body_stage.hpp): the value the lead itself would have.
-    void note_stage(const void* body, uint32_t hash, float value)
+    // A look sets a control of the lead's body stage (game/body_stage.hpp): the value the lead itself would have. It
+    // takes what the look before had back to nothing first (`taken_back`), then sets what its own stage has.
+    void note_stage(const void* body, uint32_t hash, float value, bool taken_back)
     {
         if (place_of(body) < 0 || !is_stage_control(hash))
             return;
@@ -84,7 +86,9 @@ public:
         const int place = place_of(body);
         if (place < 0)
             return;
-        std::vector<BodyControl>& stage = kept_[size_t(place)].stage;
+        Kept& k = kept_[size_t(place)];
+        k.look_seen |= taken_back;
+        std::vector<BodyControl>& stage = k.stage;
         const auto it = std::find_if(stage.begin(), stage.end(), [&](const BodyControl& c) { return c.hash == hash; });
         if (it == stage.end())
             stage.push_back({hash, value});
@@ -92,11 +96,22 @@ public:
             it->value = value;
     }
 
-    // What the game set of the stage since this body is kept, empty: nothing yet
-    std::vector<BodyControl> stage_at(size_t place)
+    // The whole stage as the looks since this body is kept at `place` left it: what none of them set stands at nothing
+    // (a heavy lead that got slim, 2027-01-02). Empty: no look was seen from its start yet, or another body is still
+    // kept there. At a character switch the place holds the lead before until the next one is named: its stage went
+    // into the other lead's own (2027-01-01).
+    std::vector<BodyControl> stage_at(size_t place, const void* body)
     {
         const std::lock_guard lock(mutex_);
-        return kept_[place].stage;
+        const Kept& k = kept_[place];
+        if (!body || k.body.load(std::memory_order_acquire) != body || !k.look_seen)
+            return {};
+        std::vector<BodyControl> stage;
+        for (uint32_t hash : kStageControls) {
+            const BodyControl* set = control_in(k.stage, hash);
+            stage.push_back({hash, set ? set->value : 0.0f});
+        }
+        return stage;
     }
 
 private:
@@ -109,6 +124,7 @@ private:
     struct Kept {
         std::atomic<const void*> body{nullptr};
         std::vector<BodyControl> controls, stage;
+        bool look_seen = false; // a look was noted from its start
     };
     std::array<Kept, kPlaces> kept_;
     SafeMutex mutex_;

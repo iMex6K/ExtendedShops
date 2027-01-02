@@ -457,8 +457,11 @@ police, gang members and people from missions, close to 2,000 kinds of people.
 - **Not in the list:** children, animals and shop mannequins
 - **What changes:** face, skin, brows and lashes. If **Body shape and height** is on (default), the body changes as
   well, your clothes are fitted to it, and you stand, walk and run the way the character does
-- **Fitness and weight:** a character starts with their own body, whether heavy or slim. If Jason or Lucia gets fitter,
-  heavier or slimmer after that, the character's body changes by as much. This works with **Body shape and height** on and off
+- **Fitness and weight:** a character keeps their own body, whatever Jason or Lucia trains or eats. The switch **Your
+  fitness and weight (experimental)** changes that: the character is then always exactly as fit and as heavy as Jason or
+  Lucia is right now. A heavy character gets slim when Lucia is slim, and does not get heavier when Lucia is as heavy.
+  Characters with a very large body stay as they are. It needs **Body shape and height**. When you play as yourself
+  again, you have the body Jason or Lucia has by then
 - **Hugs, beds and mirrors:** these scenes are made for the height of Jason and Lucia. While one plays you have their
   usual height, so hands and faces meet, and afterwards the height changes back while you walk. **Usual height in scenes**
   switches this off
@@ -1037,6 +1040,7 @@ means off. Changes to the file apply from the next game start.
 | `npc_tiles_always` | 1 | The shop menus list every NPC style from the start, also while its NPC outfit is not loaded yet; the outfit is loaded when the tile is shown |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `play_as_body` | 1 | If you play as another character, you get their body shape and height too, and the clothes are fitted to that body; 0: only their face and skin. From characters with a very large body you then get only the face, because their skin belongs to their body shape |
+| `play_as_fitness` | 0 | Experimental, needs `play_as_body`. The character you play as is always as fit and as heavy as Jason or Lucia is right now; 0: the character keeps their own body |
 | `play_as_scene_height` | 1 | While the game plays a scene made for Jason's or Lucia's height (a hug, a bed, a mirror), you have their usual height while you play as another character, so hands and faces meet; afterwards it changes back while you walk. 0: the character's height all the time |
 | `play_as_met_only` | 0 (1 with Immersive) | You can only play as characters you have already met in this save; the list grows with the story, and a message names each new one (**You met a new playable character**). 0: all characters are available |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
@@ -1050,8 +1054,11 @@ means off. Changes to the file apply from the next game start.
 | `shop_grid` | 3 | The tiles of barbers, tattoo studios, nail salons and clothing stores: `3` a grid of 3 x 3 that scrolls down, `0` one row like in the game; the wardrobe and every other shop always use one row. Requires a game restart (Shops > Shop tiles) |
 | `game_tabs_first` | 0 | 1: the mod's tabs come after all of the game's tabs. 0: they start in second place. Requires a game restart (Shops > Game's tabs first) |
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
-| `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens) |
+| `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens; Settings > Message at game start) |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
+| `fitting_messages` | 1 | Messages about NPC styles and clothes being fitted in the background. Errors are always shown (Settings > Messages about fitting) |
+| `game_messages` | 0 | 1: messages are the game's own notifications instead of the mod's small window. Choose it if messages cause stutter or turn off G-SYNC while you use frame generation. In shops and in the mod menu messages always use the window, the message at game start is always a notification of the game. The game may show its notifications later, for example when its HUD is hidden (Settings > Message look) |
+| `play_as_messages` | 1 | Messages about who you play as now and new characters you met. Errors are always shown (Settings > Messages of Play as) |
 | `debug_log` | 0 | 1: every part of the mod writes its own log, for a bug report. 0: only the start, warnings, errors, updates and the install check (Help > Debug logs) |
 | `developer` | 0 | For development: extra log lines and a menu action that writes data for the generators in `tools/` |
 | `groups` | all | Kinds of styles the mod adds to the shops: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
@@ -1068,7 +1075,7 @@ means off. Changes to the file apply from the next game start.
 | `colour_back_key` | 0 | A key of your own for the color or variant before, numbered as `colour_key`. 0: only the color key together with Shift, which always works |
 | `colour_back_pad` | r3 | The controller button you hold while pressing the color key to go back: `r3` or `l3` |
 | `menu_pad` | right | The controller button that opens the mod menu while `[Random] pad_hold` (R3) is held: `right`, `left`, `up`, `y`, `x` or `none` |
-| `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions. The message that fitted styles are off is always shown in a window with an OK button |
+| `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions. The message at game start and those about fitting and Play as only show with 2. Answers to something you choose in the mod menu always show. The message that fitted styles are off is always shown in a window with an OK button |
 | `shop_notices` | 1 | Messages show in the mod's own small window; `0`: the game's hint box |
 | `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
 | `menu_sound_volume` | 20 | The mod menu plays the game's own menu sounds (open, close, move, tabs, pick, back); `0` switches them off. If the game's sounds are not available, the mod plays its own sounds at this volume (0 to 100) |
@@ -1101,7 +1108,7 @@ Section `[Texts]`. The names of the mod's tabs, menu entries and tiles and a few
 example to give the mod another name. A text you change here is used in every language.
 
 **Language:** the menu's page **Settings > Language** (`language` in the ini) sets the language of the mod's menu,
-messages, panels and shop tabs: Automatic (the default: the game's language), English, German or French. The names in the
+messages, panels and shop tabs: Automatic (the default: the game's language), English, German, French or Simplified Chinese. The names in the
 shops change at the next game start; the logs and the Setup stay English.
 
 **Adding a language:** **Settings > Translate the mod yourself** creates a file with all texts and opens its folder.
@@ -1304,7 +1311,7 @@ The mod does not send the file itself. For all buttons and details of both tools
 ## Translate the mod
 
 The mod's menu, messages, panels, shop tabs and tiles can be shown in any language, and so can the names of NPC
-styles and NPC clothing. English, German and French are
+styles and NPC clothing. English, German, French and Simplified Chinese are
 included. You can add another language or improve one of these. You need no programming, only a text editor or
 [Poedit](https://poedit.net) (free).
 

@@ -18,6 +18,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - The early undress fires in the shower scene alone: cutscenes, deaths and greetings leave the clothes on
 - When another mod's look lacks the lead's body-grooming kit, the mod puts the kit back on within seconds
 
+### Languages
+
+- Added Simplified Chinese (简体中文) for the menus, messages, shop tabs and item names
+
 ### Clothing Stores
 
 - NPC stockings can be worn together with compression shorts
@@ -37,10 +41,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   <sub><i>For example 57 different dancers of the strip club. Select the row to open the list. "Random person" at the top
   still picks one by chance.</i></sub>
   </details>
-- <details><summary>Fitness and weight now also change the body of the character you play as</summary>
-  <sub><i>A character starts with their own body, heavy or slim, and gets fitter, heavier or slimmer from there together
-  with Jason or Lucia. When you change back, Jason and Lucia have the body they have by then, not the one from the
-  moment you chose the character.</i></sub>
+- <details><summary>Added the experimental switch "Your fitness and weight" (off by default)</summary>
+  <sub><i>On: the character you play as is always exactly as fit and as heavy as Jason or Lucia is right now. A heavy
+  character gets slim when Lucia is slim, and training and food change the body. Off: the character keeps their own
+  body. Characters with a very large body always stay as they are.</i></sub>
   </details>
 
 ### Mod Menu
@@ -49,6 +53,14 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   <sub><i>Packs the same zip as "Report a problem on GitHub" and opens its folder, without opening GitHub: for logs you
   add to a report you have already sent.</i></sub>
   </details>
+- <details><summary>Added switches for the message at game start and the messages about fitting and Play as</summary>
+  <sub><i>On the page Settings, under Messages. Errors and updates are still shown.</i></sub>
+  </details>
+- <details><summary>Added "Message look": messages as notifications of the game</summary>
+  <sub><i>For frame generation, where a window over the game can cause stutter and turn off G-SYNC. Messages in shops and
+  in the mod menu still use the mod's own window.</i></sub>
+  </details>
+- The message at game start is now a notification of the game
 
 ### Bug Fixes
 
@@ -58,9 +70,13 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     person each in Beu and Beuz), the man with broken hands in the same two gangs and Mister Mangrove
   - Fixed a short hitch every two seconds while playing as another character
   - Fixed the wrong face staying on after running through the list quickly
+  - Fixed Jason and Lucia getting back the fitness and weight from the moment you chose a character
   - <details><summary>Fixed the skin of the body not matching the face with "Body shape and height" off</summary>
     <sub><i>Only the head changed. Characters with a very large body still bring only their face then.</i></sub>
     </details>
+- **Mod Menu**
+  - Fixed some messages still showing with Messages set to "Off" or "Problems only" ("Version ... loaded", fitting
+    progress, Play as)
 - **Performance**
   - Fixed small regular hitches every second and every ten seconds
 - **Clothing Stores**
@@ -72,6 +88,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     pieces that are already lost do not come back.</i></sub>
     </details>
   - Fixed a store's changing room offering colors you had not bought, which then could not be worn
+  - Fixed the previous NPC garment coming back over an outfit picked in the wardrobe after sleeping
   - Removed the line "Color 2/24" under NPC clothing there and at home, where the color cannot be changed
 - **Item wheel**
   - <details><summary>Fixed body armor that could not be taken off and had no "ON" or "OFF"</summary>

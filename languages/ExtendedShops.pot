@@ -1012,6 +1012,30 @@ msgid "Problems and actions"
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
+msgid "Message at game start"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "\"Version ... loaded\" a few seconds after the game has loaded."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages about fitting"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Progress and end of fitting styles and clothes in the background. Errors are always shown."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages of Play as"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Who you play as now, and new characters you met. Errors are always shown."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
 msgid "Top right"
 msgstr ""
 
@@ -1613,6 +1637,14 @@ msgstr ""
 
 #: src/plugin/plugin_menu.cpp
 msgid "Off: no messages. Problems only: messages about errors. Problems and actions: also messages about what the mod did, for example when you buy a style."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Message look"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "GTA VI: messages use the game's own notifications. Choose it if messages cause stutter or turn off G-SYNC while you use frame generation. Messages in shops and in this menu keep the look of ExtendedShops."
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
@@ -2229,6 +2261,14 @@ msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
 msgid "On: body shape and height also change, and your clothes are fitted to the new body. Off: only face and skin change. Very large bodies then keep the skin of your own."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your fitness and weight (experimental)"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "On: the character is always exactly as fit and as heavy as {name} is right now, and training and food change the body. Off: the character keeps their own body, and training and food do not change it. Very large bodies always stay as they are. Only matters while Body shape and height is on."
 msgstr ""
 
 #: src/plugin/plugin_play_as_page.cpp
