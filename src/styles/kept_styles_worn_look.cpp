@@ -177,9 +177,9 @@ void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool last_look)
     const bool newest_awaited = newest && !has(on, newest) && !kit_in_store_now(newest);
     const auto in_store = [&](uint32_t kit) { return !has(l.late, kit) && kit_in_store_now(kit); };
     // The shower and the bed take garments off without an outfit change: the recorded look waits for the scene to
-    // be over instead of coming back over it at once (2027-01-01). The hold arms on the anim scene signal alone:
-    // a save load restores the ped in the scene's stripped state with no scene playing (2027-01-02), and there the
-    // recorded look goes back on instead of being held.
+    // be over instead of coming back over it at once (2027-01-01). The hold arms on the anim scene signal the
+    // shower's outfit confirms (PR #1163): a save load restores the ped in the scene's stripped state with no scene
+    // playing (2027-01-02), and there the recorded look goes back on instead of being held.
     Garments missing;
     std::copy_if(before.begin(), before.end(), std::back_inserter(missing),
                  [&](uint32_t kit) { return !has(on, kit); });
@@ -502,8 +502,8 @@ bool scene_strip_on(uint32_t model)
     }
     // The record's clothes being off is no scene by itself: a save load restores the ped in the scene's stripped
     // state (2027-01-02: the strip was armed from the first poll of a session, with no anim scene playing, and the
-    // hybrid came back every few seconds). The machinery arms on the anim scene signal alone (g_early_scene_ms),
-    // which a load and the end of a scene reset (scene_machinery_disarm).
+    // hybrid came back every few seconds). The machinery arms on the anim scene signal the shower's outfit confirms
+    // (g_early_scene_ms, PR #1163), which a load and the end of a scene reset (scene_machinery_disarm).
     if (!g_early_scene_ms)
         return false;
     if (g_scene_strip_ms == 0) {
@@ -974,11 +974,12 @@ void follow_scripts_dressing(uint32_t model)
 
 } // namespace
 
-uint64_t g_early_scene_ms = 0; // set by the scene-signal probe when the shower's anim scene starts
+uint64_t g_early_scene_ms = 0; // set by the scene-signal probe when the shower's anim scene is confirmed as the shower
 bool g_early_done = false;     // the early undress of this scene has started
 bool g_early_pending = false;  // an early look is built and waiting to load
 LookOverPed g_early_over;
 uint64_t g_early_since = 0;
+uint64_t g_early_candidate_ms = 0; // an anim scene that started but the shower's outfit has not named yet (PR #1163)
 // The garments the game put back on mid-scene (the hold below fills it): the early undress takes them off as extra
 // targets, so the look removes them instead of holding them (2027-01-02 probe: the re-dress served the lead's own
 // garments back on over the strip). Script thread.
@@ -995,6 +996,7 @@ void scene_machinery_disarm()
     g_scene_strip_began = false;
     g_scene_follow_up = {};
     g_early_scene_ms = 0;
+    g_early_candidate_ms = 0;
     g_early_done = false;
     g_early_pending = false;
     g_early_since = 0;

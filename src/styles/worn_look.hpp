@@ -146,4 +146,17 @@ Garments without_masks_but(const Garments& garments, uint32_t picked);
 Garments garments_lost_after_load(const Garments& record, const Garments& on,
                                   const std::function<bool(uint32_t)>& in_store);
 
+// The early undress arms for the shower scene alone (PR #1163): the game names no identity of the anim scene a ped
+// plays — ANIMSCENE exposes no getter of the current scene's name or hash — so the anim-scene flip alone cannot say
+// whether the scene is the shower. The flip arms a candidate; the shower's own outfit (kShowerOutfit) confirms it,
+// and the early clock then starts at the flip's time, so the early undress keeps its window from the scene's start.
+// A candidate the shower's outfit does not confirm within `confirm_ms` expires: the scene was some other one, and the
+// garments stay on. Pure; `now` is the clock, `candidate_ms` the candidate's start (0: none).
+struct ShowerGateStep {
+    bool armed = false;        // the early undress arms this round
+    uint64_t at_ms = 0;        // its clock: the candidate's time, or `now` when the flip itself wore the shower
+    uint64_t candidate_ms = 0; // the candidate still waiting after this round, 0: none
+};
+ShowerGateStep shower_gate_step(bool flip, bool shower, uint64_t now, uint64_t candidate_ms, uint64_t confirm_ms);
+
 } // namespace extshops

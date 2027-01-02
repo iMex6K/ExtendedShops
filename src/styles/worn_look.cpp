@@ -349,4 +349,27 @@ Garments garments_lost_after_load(const Garments& record, const Garments& on,
     return out;
 }
 
+ShowerGateStep shower_gate_step(bool flip, bool shower, uint64_t now, uint64_t candidate_ms, uint64_t confirm_ms)
+{
+    ShowerGateStep out;
+    if (flip) {
+        if (shower) {
+            out.armed = true;
+            out.at_ms = now; // the flip itself wears the shower's outfit
+        } else {
+            out.candidate_ms = now; // the shower's outfit has not named the scene: the candidate waits
+        }
+        return out;
+    }
+    if (!candidate_ms)
+        return out;
+    if (shower) {
+        out.armed = true;
+        out.at_ms = candidate_ms; // the early undress keeps its window from the scene's start
+    } else if (now - candidate_ms < confirm_ms) {
+        out.candidate_ms = candidate_ms; // still within the window: the candidate waits on
+    }
+    return out; // unconfirmed within the window: the candidate expires, the garments stay on
+}
+
 } // namespace extshops

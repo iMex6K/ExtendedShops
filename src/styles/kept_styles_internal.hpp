@@ -332,6 +332,9 @@ bool scene_strip_on(uint32_t model);
 bool scene_strip_held();
 extern uint64_t g_early_scene_ms; // when the shower's anim scene started, 0: not now
 extern bool g_early_done;         // the early undress of this scene has started
+// An anim scene that started but the shower's outfit has not named the shower yet (PR #1163): the scene-signal probe
+// arms it as a candidate, the shower gate (styles/worn_look.hpp) confirms or lets it expire.
+extern uint64_t g_early_candidate_ms;
 // The scene machinery is disarmed (kept_styles_worn_look.cpp): on a save load and when an anim scene ends, so a
 // scene state restored from a save cannot keep the strip, its follow-up and the early clock running.
 void scene_machinery_disarm();

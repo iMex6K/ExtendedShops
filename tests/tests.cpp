@@ -7007,6 +7007,29 @@ void a_scene_brings_the_leads_own_height_softly()
     CHECK(step_scene_share(1.0f, {false, true, 0.0f}, 0.1f) == 0.0f);
 }
 
+void the_early_undress_arms_for_the_shower_scene_alone()
+{
+    // PR #1163: the game names no identity of the anim scene it plays, so the flip arms a candidate and the
+    // shower's own outfit confirms it. The early clock starts at the flip's time; a candidate unconfirmed in time
+    // expires and the garments stay on.
+    const uint64_t t = 100000;
+    ShowerGateStep s;
+    s = shower_gate_step(true, true, t, 0, 4000);
+    CHECK(s.armed && s.at_ms == t && !s.candidate_ms); // the flip itself wears the shower's outfit
+    s = shower_gate_step(true, false, t, 0, 4000);
+    CHECK(!s.armed && s.candidate_ms == t); // the flip arms a candidate
+    s = shower_gate_step(false, true, t + 1200, t, 4000);
+    CHECK(s.armed && s.at_ms == t && !s.candidate_ms); // the shower's outfit confirms at the flip's time
+    s = shower_gate_step(false, false, t + 1200, t, 4000);
+    CHECK(!s.armed && s.candidate_ms == t); // within the window the candidate waits on
+    s = shower_gate_step(false, false, t + 4000, t, 4000);
+    CHECK(!s.armed && !s.candidate_ms); // unconfirmed in time: the candidate expires
+    s = shower_gate_step(false, false, t + 5000, 0, 4000);
+    CHECK(!s.armed && !s.candidate_ms); // no candidate: nothing
+    s = shower_gate_step(false, true, t + 5000, 0, 4000);
+    CHECK(!s.armed && !s.candidate_ms); // the shower's outfit alone arms nothing
+}
+
 void every_character_walks_in_its_own_way()
 {
     CHECK(walk_style_of(0x95FDE9269319160E) == 0xFAEF0407); // Raina: a style of her own
@@ -7294,6 +7317,7 @@ int main()
     a_contact_test_is_asked_for_in_words();
     two_people_share_the_missing_height();
     a_scene_brings_the_leads_own_height_softly();
+    the_early_undress_arms_for_the_shower_scene_alone();
     every_character_walks_in_its_own_way();
     a_piercing_in_a_clothing_store_opens_no_other_garment();
     only_a_characters_walk_gives_way_to_another();
