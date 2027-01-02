@@ -1108,7 +1108,7 @@ Section `[Texts]`. The names of the mod's tabs, menu entries and tiles and a few
 example to give the mod another name. A text you change here is used in every language.
 
 **Language:** the menu's page **Settings > Language** (`language` in the ini) sets the language of the mod's menu,
-messages, panels and shop tabs: Automatic (the default: the game's language), English, German or French. The names in the
+messages, panels and shop tabs: Automatic (the default: the game's language), English, German, French or Simplified Chinese. The names in the
 shops change at the next game start; the logs and the Setup stay English.
 
 **Adding a language:** **Settings > Translate the mod yourself** creates a file with all texts and opens its folder.
@@ -1311,7 +1311,7 @@ The mod does not send the file itself. For all buttons and details of both tools
 ## Translate the mod
 
 The mod's menu, messages, panels, shop tabs and tiles can be shown in any language, and so can the names of NPC
-styles and NPC clothing. English, German and French are
+styles and NPC clothing. English, German, French and Simplified Chinese are
 included. You can add another language or improve one of these. You need no programming, only a text editor or
 [Poedit](https://poedit.net) (free).
 
