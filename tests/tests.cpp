@@ -6525,8 +6525,11 @@ void a_shops_look_leaves_the_clothes_on()
     CHECK(c.off.empty() && c.in.empty());
     // A style only looked at: its fitted copy leaves by the copy's name, nails by their own (no list of a look has them)
     constexpr uint32_t kNails = 0xF2399373;
-    c = change_without_styles({kFace, kOwnCopy, kShirt}, {static_cast<uint32_t>(kGame), kNails}, kit_of);
-    CHECK(c.in.empty() && c.off.size() == 3 && c.off.front() == kOwnCopy);
+    // The body of the look goes back in; an appearance entry whose style is coming off does not (2027-01-02)
+    c = change_without_styles({kFace, kOwnCopy, kShirt}, {kFace, kOldHair, kGame},
+                              {static_cast<uint32_t>(kGame), kNails}, kit_of);
+    CHECK(c.in == Look{kOldHair});
+    CHECK(c.off.size() == 3 && c.off.front() == kOwnCopy);
     CHECK(std::find(c.off.begin(), c.off.end(), kNails) != c.off.end());
     CHECK(std::find(c.off.begin(), c.off.end(), kShirt) == c.off.end());
 }

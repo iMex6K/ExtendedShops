@@ -46,7 +46,8 @@ LookChange change_to_shop_look(const std::vector<uint64_t>& worn, const std::vec
 // What leaves a ped's look for `styles` to come off: their entries by the names they stand in the look under (the mod's own
 // copies too), and the styles themselves, as the game's list of a look leaves nails out.
 template <class KitOf>
-LookChange change_without_styles(const std::vector<uint64_t>& worn, const std::vector<uint32_t>& styles, KitOf kit_of)
+LookChange change_without_styles(const std::vector<uint64_t>& worn, const std::vector<uint64_t>& appearance,
+                                 const std::vector<uint32_t>& styles, KitOf kit_of)
 {
     LookChange change;
     for (const uint64_t entry : worn)
@@ -55,6 +56,16 @@ LookChange change_without_styles(const std::vector<uint64_t>& worn, const std::v
     for (const uint32_t style : styles)
         if (std::find(change.off.begin(), change.off.end(), style) == change.off.end())
             change.off.push_back(style);
+    // The body of the look — hair, face, skin — stays with the ped: the game puts a look on as a whole and takes
+    // off what it lacks (2027-01-02: Jason lost his body hair and his private parts to the shower's re-dress). The
+    // appearance copy holds them; its entries go back in unless the ped already wears them or a style lifts one.
+    for (const uint64_t entry : appearance) {
+        if (std::any_of(worn.begin(), worn.end(), [&](uint64_t e) { return kit_of(e) == kit_of(entry); }))
+            continue;
+        if (std::find(styles.begin(), styles.end(), kit_of(entry)) != styles.end())
+            continue;
+        change.in.push_back(entry);
+    }
     return change;
 }
 

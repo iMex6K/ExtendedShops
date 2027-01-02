@@ -85,8 +85,12 @@ bool make_look_without(EntityHandle ped, const std::vector<uint32_t>& styles, Lo
     const std::vector<uint64_t> worn = entries_of_copy(ped, copy_ped_to_collection);
     if (worn.empty())
         return false;
+    const std::vector<uint64_t> appearance = entries_of_copy(ped, copy_appearance_to_collection);
+    const LookChange change = change_without_styles(worn, appearance, styles, kit_of_entry);
     made.ped = ped;
-    made.look = changed_look_of(ped, change_without_styles(worn, styles, kit_of_entry));
+    made.look = changed_look_of(ped, change);
+    for (const uint64_t entry : change.off)
+        made.off.push_back(static_cast<uint32_t>(entry));
     return made.look != 0;
 }
 
