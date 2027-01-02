@@ -937,11 +937,11 @@ The most important changes of each version. The [changelog](CHANGELOG.md) lists 
 
 ### 1.3.6
 
-- Play as: choose the exact person where a row stands for several people
-- Play as: jackets, skirts and other loose clothes swing again
-- Play as: experimental switch for a character as fit and as heavy as Jason or Lucia
-- Simplified Chinese
-- Regular hitches fixed
+- Play as: pick one exact person, for example one of the 57 strip club dancers, instead of a random one
+- Play as: jackets, skirts and other loose clothes move with the body again instead of being stiff
+- Play as: option for a character as muscular and as heavy as your Jason or Lucia (experimental)
+- The mod is also available in Simplified Chinese
+- Short freezes every second and every ten seconds fixed
 
 ### 1.3.5 (2026-12-31)
 

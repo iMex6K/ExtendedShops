@@ -11,12 +11,16 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
-- Play as: you can choose the exact person where a row stands for several people
-- Play as: jackets, skirts and other loose clothes swing again on the character you play as
-- Play as: experimental switch for a character as fit and as heavy as Jason or Lucia
-- Simplified Chinese for the menus, messages, shop tabs and item names
-- The message at game start is a notification of the game, and more messages can be turned off
-- Fixed regular hitches, wrong outfits and colors in the wardrobe, and several faults of clothes fitted to another body
+- "Play as" (play with the face and body of another character): you can pick one exact person, for example one of the 57
+  strip club dancers, instead of getting a random one
+- Jackets, skirts and other loose clothes move with your body again when you play as another character. Before, they
+  were stiff
+- New option, off by default: the character you play as becomes as muscular and as heavy as your Jason or Lucia
+  (experimental)
+- The mod is now also available in Simplified Chinese
+- Fixed short freezes of the game that came back every second and every ten seconds
+- Fixed clothing bugs: body armor that could not be taken off, hair sticking out through hats, showering with clothes
+  on, and a wardrobe outfit changing back after sleeping
 
 Restart needed: yes
 

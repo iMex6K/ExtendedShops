@@ -56,21 +56,22 @@ saved with your game. You can also play as one of over 200 story characters or a
 
 **New in version 1.3.6**
 
-- **Choose the exact person in Play as:** where a row stands for several people, a list of them opens, for example
-  57 dancers of the strip club. "Random person" is at the top of this list
-- **Loose clothes swing again in Play as:** jackets, skirts and other loose clothes move on the character you play as.
-  They are still rigid on the very heaviest characters
-- **Your fitness and weight (experimental, off by default):** the character you play as is exactly as fit and as heavy
-  as Jason or Lucia
-- **Simplified Chinese** for the menu, messages, shop tabs and item names
-- **Messages:** the message at game start is a notification of the game. You can turn off the messages about game start,
-  fitting and Play as, and show most other messages as notifications of the game too
-- **Regular hitches fixed**, every second and every ten seconds, and every two seconds in Play as
-- **Wardrobe and changing rooms fixed:** they no longer offer colours you have not bought, and an outfit you pick after
-  sleeping stays on
-- **Clothes fitted to another body fixed:** body armor can be taken off in the item wheel, hair no longer comes through
-  hats, and Jason and Lucia take their clothes off in the shower
-- **Removed from the shops:** 460 items named "Nudist" and all harness bras. You keep pieces you already bought
+- **Play as one exact person:** with "Play as" you play with the face and body of another character. Some entries stand
+  for many people, such as the 57 dancers of the strip club. Until now you got a random one, now you choose from a list
+- **Loose clothes move again:** jackets, skirts and other loose clothes were stiff when you played as another character.
+  Now they move with the body. Only on the very heaviest characters they are still stiff
+- **Same fitness and weight as Jason or Lucia:** a new option makes the character you play as just as muscular and as
+  heavy as your Jason or Lucia. It is experimental and off by default
+- **Simplified Chinese:** the mod's menu, its messages and the names of its items are available in this language
+- **Fewer messages:** you can turn off the messages at game start, and those shown while the mod fits clothes or changes
+  your character. Most others can appear as normal notifications of the game
+- **Short freezes fixed:** the game stopped for a moment every second and every ten seconds, and every two seconds while
+  you played as another character
+- **Wardrobe and changing rooms fixed:** they offered colours you had not bought, and an outfit you picked after sleeping
+  changed back to the previous clothes
+- **Clothing bugs fixed when you play as another character:** body armor could not be taken off, hair stuck out through
+  hats, and your character showered with clothes on
+- **Removed from the shops:** 460 items named "Nudist" and all harness bras. You keep what you already bought
 
 **New since version 1.3**
 
