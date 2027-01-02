@@ -117,6 +117,12 @@ Garments worn_look_after_wardrobe(const Garments& record, const Garments& unmark
     return out;
 }
 
+bool is_pick_while_garments_wait(const Garments& late, const Garments& for_clothes,
+                                 const std::function<bool(uint32_t)>& in_store)
+{
+    return std::all_of(late.begin(), late.end(), [&](uint32_t kit) { return has(for_clothes, kit) && in_store(kit); });
+}
+
 Garments marks_left_by_wardrobe(const Garments& record, const Garments& now, const Garments& on,
                                 const std::function<bool(uint32_t)>& is_marked)
 {
