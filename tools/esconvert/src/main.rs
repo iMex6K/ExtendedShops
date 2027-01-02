@@ -198,7 +198,7 @@ fn is_footwear(model: &str) -> bool {
 
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1351;
+const CONVERTER_BUILD: u32 = 1352;
 // 1.2.2-dev.2091 (fit styles on demand, nobody waits at the start): a full run stops while the player is in a
 // shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
 // on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
@@ -1713,6 +1713,13 @@ fn fitted_hair_shapes(
     )])
 }
 
+/// Whether loose clothes go on hanging as cloth on a body. Not on the XXL ones, where the whole garment lies on the body:
+/// simulated, a blazer broke into a hard edge under the breast of the woman (game, dev.4503 to 4505, 2027-01-02). Most
+/// likely the cloth falls in there because the lead's own slim body is what it collides with.
+fn cloth_hangs_on(body: &str) -> bool {
+    !matches!(body, "fo1" | "mo1")
+}
+
 /// Writes a garment's cloth part fitted to another body, number `i` of the garment's copy, and gives its line.
 fn cloth_part_copy(
     part: u64,
@@ -2867,7 +2874,8 @@ fn run() -> Result<()> {
                         }
                         // What is simulated goes on hanging (reskin/hang.rs), with copies of its cloth parts made for
                         // this body
-                        if let (Some(reskin::Kind::Cloth), Some(map), "") = (kind, &motion_map, s) {
+                        let map = motion_map.as_ref().filter(|_| cloth_hangs_on(body));
+                        if let (Some(reskin::Kind::Cloth), Some(map), "") = (kind, map, s) {
                             let cloth = reskin::hang::fitted_cloth(
                                 map,
                                 name64(model),
@@ -4818,6 +4826,12 @@ mod tests {
         let twice: Vec<usize> = items.iter().map(|i| i * 2).collect();
         assert_eq!(on_threads(&items, |i| i * 2), twice);
         assert!(on_threads(&[] as &[usize], |i| *i).is_empty());
+    }
+
+    #[test]
+    fn loose_clothes_hang_on_all_but_the_xxl_bodies() {
+        assert!(["fr1", "mr1", "fb1", "mb1"].into_iter().all(cloth_hangs_on));
+        assert!(!["fo1", "mo1"].into_iter().any(cloth_hangs_on));
     }
 
     #[test]

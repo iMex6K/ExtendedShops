@@ -20,8 +20,8 @@ use std::collections::{HashMap, HashSet};
 pub const MOTION_MAP: &str = "characters_secondary_motion_asset_map";
 /// How far from the simulated particles a garment hangs on the cloth's bones alone, and from where on it lies on the
 /// body's skin (metres). It goes over among the pinned particles, which lie still on the body: there the two are one.
-/// Where it went over among the simulated ones, cloth that fell in under the breast or rode up a leg left a hard step
-/// (a blazer on the XXL woman, flared jeans in a jump; game, 2027-01-02).
+/// Where it went over among the simulated ones, cloth that rode up a leg in a jump left a hard step (flared jeans; game,
+/// 2027-01-02).
 const GOES_OVER: (f64, f64) = (0.06, 0.14);
 /// How many particles a vertex asks.
 const ASKED: usize = 5;
