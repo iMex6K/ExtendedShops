@@ -17,6 +17,7 @@
 #include "dev/test_peds.hpp"
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
+#include "shop/game_facial_colours.hpp"
 #include "shop/saved_outfits.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
@@ -1190,7 +1191,10 @@ size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& 
                 k, model, own_count, int(has(other_kept, k)), other_count);
         // A random look's comes off again (kept_styles_look_backup.cpp); another mod's character brings make-up of its
         // own, which the game books as owned: kept as bought, it came back after every removal (2026-12-28 22:18:13)
-        if (is_style_lost_from_kept_list(own_count > 0, g_rolled.count(k) != 0,
+        // The moustache's part of a game's beard colour is an NPC style too: it came with that colour and goes with it
+        const bool came_with_game_colour = is_facial_colour(a) && wears_game_facial_colour(on_ped);
+        if (!came_with_game_colour &&
+            is_style_lost_from_kept_list(own_count > 0, g_rolled.count(k) != 0,
                                          wears_look_of_another_mod(ped_of_lead(model), model)))
             keep_owned_style_again(model, k);
         // Jason has no shop for nails: a pair no list names is a leftover of Lucia's (issue 878)

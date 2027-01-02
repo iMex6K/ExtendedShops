@@ -16,6 +16,7 @@
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
+#include "shop/game_facial_colours.hpp"
 #include "shop/garment_models.hpp"
 #include "shop/look_booking.hpp"
 #include "shop/native_hooks.hpp"
@@ -74,7 +75,7 @@ constexpr int kBothFacialColours = 46;
 bool is_of_page(const AppearanceItem& style, int sub)
 {
     if (sub == kBothFacialColours)
-        return style.group == StyleGroup::FacialHair && (style.sub_page == 4 || style.sub_page == 6);
+        return is_facial_colour(style);
     return sub < 0 || place_page(style) == sub;
 }
 
@@ -1924,6 +1925,11 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
             remove_collection_item(coll, k.hash);
             ++n;
         }
+    // The game's colour worn before was still in it and took the one place back 0.07 s after the purchase (922B201D over
+    // 0025EDAB: paid, count 0, gone at the next load, 2027-01-02).
+    if (is_virtual_item(in) && sub == kBothFacialColours)
+        for (uint32_t colour : game_facial_colour_kits())
+            n += remove_collection_item(coll, colour) ? 1 : 0;
     if (is_a_beard(in))
         for (uint32_t part : parts_of_replaced_beard())
             n += remove_collection_item(coll, part) ? 1 : 0;

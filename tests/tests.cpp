@@ -41,6 +41,7 @@
 #include "ui/pad_state.hpp"
 #include "../tools/installer/vise_place.hpp"
 #include "ui/colour_control.hpp"
+#include "shop/game_facial_colours.hpp"
 #include "shop/item_lookup_stub.hpp"
 #include "shop/text_lookup_stub.hpp"
 #include "shop/unlock_check_stub.hpp"
@@ -6551,6 +6552,20 @@ void a_look_never_lacks_brows_or_lashes()
     CHECK(extshops::own_face_lacking(Kits{lucia.brows, lucia.lashes}, 0, true) == Kits({jason.brows, jason.lashes}));
 }
 
+// The jet black beard colour of the game, left in the shop's look, took the place of the NPC colour bought after it
+// (2027-01-02). Its moustache part is an NPC style, which the player may have bought by itself.
+void game_beard_colours_are_told_from_npc_ones()
+{
+    constexpr uint32_t kJetBlack = 0x922B201D, kItsMoustache = 0x515BC092, kNpcColour = 0x0025EDAB;
+    const std::vector<uint32_t>& colours = extshops::game_facial_colour_kits();
+    const auto has = [&](uint32_t k) { return std::find(colours.begin(), colours.end(), k) != colours.end(); };
+    CHECK(has(kJetBlack));
+    CHECK(!has(kItsMoustache) && !has(kNpcColour));
+    CHECK(colours.size() == 11);
+    CHECK(extshops::wears_game_facial_colour({kItsMoustache, kJetBlack}));
+    CHECK(!extshops::wears_game_facial_colour({kItsMoustache, kNpcColour}));
+}
+
 // Back from a Play as character the lead's bought brows are on both lists, to be put on anew. They counted as gone, and
 // the own brows went in over them (2027-01-02).
 void bought_brows_put_on_anew_stay_in_the_look()
@@ -7194,6 +7209,7 @@ int main()
     a_kit_takes_a_property_from_its_base();
     a_look_never_lacks_brows_or_lashes();
     bought_brows_put_on_anew_stay_in_the_look();
+    game_beard_colours_are_told_from_npc_ones();
     a_shops_look_leaves_the_clothes_on();
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();

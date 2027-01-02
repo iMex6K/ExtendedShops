@@ -86,6 +86,7 @@ Restart needed: yes
     <sub><i>Only the head changed. Characters with a very large body still bring only their face then.</i></sub>
     </details>
 - **Barber and Tattoo Studio**
+  - Fixed an NPC beard color being gone after a load when it was bought over a beard color of the game
   - <details><summary>Fixed the keyboard doing nothing on NPC tattoos and on NPC hairstyles with variants</summary>
     <sub><i>Only with VISE's keyboard plugin (vise-mnk) and no controller, for example on CNF 2.0.</i></sub>
     </details>
