@@ -71,6 +71,7 @@
 #include "generated/hair_duplicates.hpp"
 #include "generated/item_names.hpp"
 #include "shop/item_names.hpp"
+#include "shop/key_line.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/shop_menu_kind.hpp"
 #include "shop/shop_tabs.hpp"
@@ -6226,6 +6227,11 @@ void only_the_mods_shops_get_the_grid()
     CHECK(!opening.wardrobe && opening.wardrobe_asks == 1 && opening.shop_asked_ms >= 0);
     CHECK(opening.wardrobe_asked_ms >= 0 && take_menu_opening().wardrobe_asks == 0);
 
+    // a changing room opened 7.9 s after the store read its lists passed for a rack (issue 1131); a rack's own menu
+    // opened 62 ms after its ask
+    CHECK(!extshops::shop_keeps_menu(false, 7875) && extshops::shop_keeps_menu(false, 62));
+    CHECK(extshops::shop_keeps_menu(true, 60000));
+
     // a hot reload, from this version and from one that handed over two answers
     shop_menu_kind_take_over({1, 0, 0, 0});
     CHECK(!menu_takes_grid() && !shop_menu_is_grid());
@@ -6313,6 +6319,25 @@ void a_kit_taken_out_of_a_look_takes_its_copies_along()
     CHECK(extshops::call_for_own_kits(&c, 1, own, 2, extshops::OwnKitCall::Every, take_out) == 0 && c.result[0] == 0);
 }
 
+// In the wardrobe and a changing room nothing can be recoloured: the line "Color 2/24" stood there without its key
+// (2027-01-01)
+void a_garments_colour_line_is_empty_in_the_wardrobe()
+{
+    const std::string head = "Color 2/24", keys = "  -  V";
+    std::string words = head;
+    const extshops::KeyLine line{head.size(), true, head[0]};
+    words.resize(head.size() + keys.size());
+    const char* const held = words.data(); // the game holds it
+    extshops::write_key_line(words, line, keys, true);
+    CHECK(std::string(held) == head + keys);
+    extshops::write_key_line(words, line, keys, false);
+    CHECK(std::string(held).empty());
+    extshops::write_key_line(words, line, keys, true); // a rack after it
+    CHECK(std::string(held) == head + keys && words.data() == held);
+    extshops::write_key_line(words, line, keys + "much longer", true); // no room: the line without a key
+    CHECK(std::string(held) == head);
+}
+
 // The item wheel did not know worn armour: it read AA9DECEF under the name of its fitted copy F14C057A (issue 1149)
 void scripts_read_worn_kits_under_the_games_names()
 {
@@ -6357,6 +6382,25 @@ void own_kits_of_clothes_leave_the_appearance()
           Kits{kOwnJacket});
     CHECK(extshops::own_kits_to_leave_appearance(Kits{kJacket, kHair}, game_kit_of, is_put_on).empty()); // the game's
     CHECK(extshops::own_kits_to_leave_appearance(Kits{}, game_kit_of, is_put_on).empty());
+}
+
+// The fitted clothes on the lead went into the shower's outfit, which the game makes of the appearance alone (issue 1157)
+void fitted_clothes_stay_out_of_an_outfit_without_them()
+{
+    constexpr uint32_t kTop = 0x3AFB1023, kOwnTop = 0x24A9D004, kTurnedTop = 0x24A9D005, kHair = 0x9A20772D;
+    constexpr uint64_t kTag = 0x44E21C90ull << 32;
+    const auto game_kit_of = [](uint32_t kit) { return kit == kOwnTop || kit == kTurnedTop ? kTop : 0u; };
+    const auto is_garment = [](uint32_t kit) { return kit == kTop; };
+    using Entries = std::vector<uint64_t>;
+    const auto stored = [&](uint32_t game, const Entries& look) {
+        return extshops::is_stored_as_the_game(game, look, game_kit_of, is_garment);
+    };
+    CHECK(!stored(kTop, Entries{kTag | kHair}));
+    CHECK(!stored(kTop, Entries{}));
+    CHECK(stored(kTop, Entries{kTag | kHair, kTag | kOwnTop})); // an outfit saved with it
+    CHECK(stored(kTop, Entries{kTag | kTurnedTop}));
+    CHECK(stored(kTop, Entries{kTag | kTop}));
+    CHECK(stored(kHair, Entries{})); // the list leaves some of the appearance out, nails for one
 }
 
 // A swap mod did not find its character's lipstick, lashes and brows under the names of the fitted copies (2026-12-28)
@@ -7077,8 +7121,10 @@ int main()
     bought_styles_go_on_behind_the_loading_screen();
     looks_of_an_earlier_load_do_not_count_for_the_next_one();
     a_kit_taken_out_of_a_look_takes_its_copies_along();
+    a_garments_colour_line_is_empty_in_the_wardrobe();
     scripts_read_worn_kits_under_the_games_names();
     own_kits_of_clothes_leave_the_appearance();
+    fitted_clothes_stay_out_of_an_outfit_without_them();
     a_copy_of_the_appearance_names_the_games_kits();
     bought_styles_go_into_the_stored_appearance();
     a_kit_takes_a_property_from_its_base();

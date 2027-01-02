@@ -9,6 +9,7 @@
 #include "game/text.hpp"
 #include "shop/item_texts.hpp"
 #include "shop/item_names.hpp"
+#include "shop/key_line.hpp"
 #include "shop/rack_overview.hpp"
 #include "fit/body_piercings.hpp"
 #include "fit/grill_colours.hpp"
@@ -157,31 +158,18 @@ std::string g_colour_keys = "~INPUT_FRONTEND_SOCIAL_CLUB~";
 
 std::string g_own_colour_key; // the player's own key for the same step, named before the symbol; empty = none
 
-// A text that ends with the colour key: rewritten in place when the player picks another one, the game holds pointers.
-struct KeyLine {
-    size_t head;  // the text's length before the key
-    bool garment; // a garment's colour line (no key in the wardrobe), else a hairstyle variant's name
-};
+// The texts that end with the colour key: rewritten when the player picks another one.
 std::unordered_map<uint32_t, KeyLine> g_key_lines; // by label; filled before g_ready
 constexpr size_t kOwnKeyRoom = 8;                  // "F12 / "
-std::atomic<bool> g_garment_keys_shown{true};
+std::atomic<bool> g_garment_lines_shown{true};
 SafeMutex g_key_lines_mutex; // one writer of the texts at a time
 const std::string kBeforeKeys = "  \xC2\xB7  ";
 
 std::string colour_keys_text() { return (g_own_colour_key.empty() ? "" : g_own_colour_key + " / ") + g_colour_keys; }
 
-// Writes the colour key behind a text's head, or ends the text there. A reader never sees a text without its end.
 void write_keys(std::string& words, const KeyLine& line)
 {
-    char* const at = words.data() + line.head;
-    *at = 0;
-    if (line.garment && !g_garment_keys_shown)
-        return;
-    const std::string keys = kBeforeKeys + colour_keys_text();
-    if (line.head + keys.size() > words.size())
-        return;
-    std::memcpy(at + 1, keys.c_str() + 1, keys.size()); // with its end
-    *at = keys[0];
+    write_key_line(words, line, kBeforeKeys + colour_keys_text(), !line.garment || g_garment_lines_shown);
 }
 
 // Gives the texts with a colour key their room, once they are in their place (never reallocated afterwards).
@@ -313,7 +301,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
                 const uint32_t label = colour_line_label(hair_variant_at(tile, k));
                 texts.push_back({label, variant_text(name, variant_word, k, count), {}});
                 if (hair_variant_page_keys())
-                    g_key_lines[label] = {texts.back().words.size(), false};
+                    g_key_lines[label] = {texts.back().words.size(), false, texts.back().words[0]};
             }
         if (count > 1 && tile != kit) {
             uint32_t k = 0;
@@ -372,7 +360,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
                              tr("Color {number}/{count}",
                                 {{"number", std::to_string(index + 1)}, {"count", std::to_string(count)}}),
                              {}});
-            g_key_lines[colour_line_label(g.key)] = {texts.back().words.size(), true};
+            g_key_lines[colour_line_label(g.key)] = {texts.back().words.size(), true, texts.back().words[0]};
         }
     }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
@@ -425,9 +413,9 @@ void item_texts_set_colour_keys(const std::string& keys)
         g_colour_keys = keys;
 }
 
-void item_texts_show_colour_keys(bool show)
+void item_texts_show_colour_lines(bool show)
 {
-    if (!g_ready.load() || g_garment_keys_shown.exchange(show) == show)
+    if (!g_ready.load() || g_garment_lines_shown.exchange(show) == show)
         return;
     write_all_keys(true);
 }
