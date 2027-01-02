@@ -4,8 +4,9 @@
 <p><a href="../README.md">← Back to the short README</a> · <b>English</b> · <a href="guide.de.md">Deutsch</a></p>
 
 ExtendedShops puts the styles and clothes of GTA VI's NPCs into the game's own shops and lets you
-[play as](#play-as) more than 200 story characters and almost anyone else in the game. Here is everything about it in one place: installing, features, settings, other mods, help with problems and how it
-works inside. The [README](../README.md) is the short version. The
+[play as](#play-as) more than 200 story characters and almost anyone else in the game. This guide covers the
+installation, features, settings, other mods, troubleshooting and how the mod works. The [README](../README.md) is the
+short version. The
 [wiki](https://github.com/iMex6K/ExtendedShops/wiki) has the same text, one page per chapter.
 
 <details open>
@@ -20,7 +21,7 @@ works inside. The [README](../README.md) is the short version. The
 - [Help sort the styles](#help-sorting): [Sort styles](#sort-styles-into-the-right-tabs) · [Find copies](#find-styles-that-look-the-same) · [Send in your sorting](#send-in-your-sorting)
 - [Translate the mod](#translate): [Make a translation](#make-a-translation) · [What to watch for](#what-to-watch-for) · [Send it in](#send-in-your-translation)
 - [Other mods](#other-mods): [Protagonist Swap](#protagonist-swap) · [Mandy's ReLove](#mandys-relove) · [Modmee](#modmee) · [Kerosene](#kerosene) · [Leonida Outfitters](#wardrobe-studio)
-- [Troubleshooting](#troubleshooting): [The mod doesn't start](#the-mod-doesnt-start) · [Shops and styles](#shops-and-styles) · [Your character](#your-character) · [Get a save back](#get-a-save-back)
+- [Troubleshooting](#troubleshooting): [The mod doesn't start](#the-mod-doesnt-start) · [Shops and styles](#shops-and-styles) · [Your character and messages](#your-character-and-messages) · [Get a save back](#get-a-save-back)
 - [Known issues](#known-issues)
 - [Found a bug?](#found-a-bug)
 - [For modders](#for-modders): [How it works](#how-it-works) · [Notes for other modders](#notes-for-other-modders) · [All styles at a glance](#all-styles-at-a-glance) · [Building](#building)
@@ -63,9 +64,10 @@ works inside. The [README](../README.md) is the short version. The
 |---|---|---|
 | **Larp More Better** | Yes, 0.9.1 with VISE 1.1.0 and 1.2.2 | Version 0.9 loads mods from the folder with `larp.exe`, earlier versions from `bin`. Run the setup again after you update from an earlier version. The row in the pause menu needs VISE 1.1.0 or newer |
 | **LarpCity** | Yes, v1.4-rc.1, last with ExtendedShops 1.3.0 | Mods are in the `bin` folder. The mod stands still while the pause menu is open, so its menu can open a moment later when you choose it there |
-| **Vodka Continued** | Yes, 1.1.2 with VISE 1.1.0 and ExtendedShops 1.3.4 | It continues the discontinued Vodka. Mods are in the folder with `vodka-continued.exe` |
-| **Vodka** | No longer, last 0.7.6 with ExtendedShops 1.3.2 | Mods are beside `vodka.exe`. Other forks of Vodka are untested |
-| **Anachronic** and others based on **Hustler** | No | They need ExtendedShops 1.3.3 and VISE 1.0.0 or newer |
+| **Vodka Continued** | Yes, 1.1.2 with VISE 1.1.0 | It continues the discontinued Vodka. Mods are in the folder with `vodka-continued.exe` |
+| **CNF 2.0** (`cnf.exe`) | Only the start | Needs VISE 1.3.0 or newer. Mods are in the `bin` folder. In the test a save loaded and the mod's menu opened. Shops, the wardrobe and Play as are untested |
+| **Vodka** | No longer, last 0.7.6 with ExtendedShops 1.3.2 | Discontinued, use Vodka Continued instead. Mods are beside `vodka.exe` |
+| **Anachronic** and others based on **Hustler** | No | They need VISE 1.0.0 or newer |
 | **Coroq**, **Kelvaroq** | No | VISE is a script hook in a folder of its own there. Unpack the VISE-Kelvaroq download and add its `vise_kelvaroq_hook.dll` on the runner's Mods tab, then pick that folder in the setup. The setup does not install or update VISE there |
 | **PengVIn** (Linux) | No | The [port for PengVIn](https://git.gtahub.st/pengvin-community/pengvin-community-mods) is made by its community. Please report problems with it there |
 | **Other larp forks** | No | They should work. The setup knows many of them by name and marks them as untested. For any other, use **Add folder** |
@@ -137,8 +139,8 @@ store. NPC styles load when the shop shows them, so a new tab can take a few sec
 > [!NOTE]
 > **Virus scanner warnings.** A few scanners flag the setup, the uninstaller or the mod's own files. At our last check
 > (1.3.4) these were Bkav, Trapmine, Skyhigh and APEX, one or two of about 70 scanners per file. For earlier versions
-> Microsoft Defender (a machine-learning hit, the name ends in `!ml`) and SecureAge reported something too.
-> We regard all of them as heuristic: the scanner judges how a program looks and behaves. The setup
+> Microsoft Defender (name ending in `!ml`) and SecureAge reported something too. These are heuristic hits: the scanner
+> judges how a program looks and behaves, it did not find known malware. The setup
 > carries other programs inside it, writes them into your runner folder and can download VISE from GitHub, and the
 > uninstaller deletes itself at the end. It also isn't code-signed, so Windows SmartScreen may ask before it starts.
 >
@@ -272,7 +274,7 @@ The mod adds its styles and clothes to the shop menus of the game, as additional
 
 ### NPC styles
 
-- **6,401 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
+- **Almost 6,500 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
   piercings, nails and grillz that the game only puts on NPCs, each next to the shop items of the same kind
 - **Tabs:** NPC styles are sorted by kind:
 
@@ -299,8 +301,8 @@ The mod adds its styles and clothes to the shop menus of the game, as additional
 - **Names, logo and badge:** every NPC style has a name, such as "Wavy Lob" or "Tourist Lipstick". Its tile shows the
   ExtendedShops logo, and the mod's name is shown where the game shows a pack name. NPC piercings have no metal in the
   game and would be black in the studio. The mod makes them silver
-- **Names in your language:** the names of NPC styles and NPC clothing can be [translated](#translate). German is
-  complete: "Bank Aviator Glasses" is called "Pilotenbrille (Bank)" there
+- **Names in your language:** the names of NPC styles and NPC clothing can be [translated](#translate). German and
+  Simplified Chinese are complete: in German, "Bank Aviator Glasses" is called "Pilotenbrille (Bank)"
 - **Loading:** the game can only show an NPC style while an NPC outfit that contains it is loaded. The mod loads this
   outfit when the style is shown in a shop or worn. No NPC is spawned
 
@@ -309,22 +311,22 @@ The mod adds its styles and clothes to the shop menus of the game, as additional
 
 | | |
 |---|---:|
-| **NPC styles as new shop items** | **6,401** |
-| &nbsp;&nbsp;Tattoos (the gang face tattoos included) | 3,009 |
-| &nbsp;&nbsp;Hairstyles | 1,290 |
-| &nbsp;&nbsp;Beard colours | 907 |
-| &nbsp;&nbsp;Hair colours | 376 |
-| &nbsp;&nbsp;Piercings | 301 |
-| &nbsp;&nbsp;Make-up | 219 |
-| &nbsp;&nbsp;Nails | 181 |
-| &nbsp;&nbsp;Beards and moustaches | 100 |
-| &nbsp;&nbsp;Grillz | 18 |
+| **NPC styles as new shop items** | **6,489** |
+| &nbsp;&nbsp;Tattoos (the gang face tattoos included) | 2,978 |
+| &nbsp;&nbsp;Hairstyles | 1,285 |
+| &nbsp;&nbsp;Colours of beards and moustaches | 722 |
+| &nbsp;&nbsp;Hair colours | 345 |
+| &nbsp;&nbsp;Piercings (the belly button and nipple piercings included) | 232 |
+| &nbsp;&nbsp;Make-up | 343 |
+| &nbsp;&nbsp;Nails | 183 |
+| &nbsp;&nbsp;Beards and moustaches | 273 |
+| &nbsp;&nbsp;Grillz (112 of them in colours the mod adds) | 128 |
 | **Game styles added to shops that did not sell them** (other character's styles, styles no shop sells) | **1,337** |
-| **New in the shops, in all** | **about 7,700** |
+| **New in the shops, in all** | **about 7,800** |
 
-Plus every magazine, chapter, edition and pack style unlocked, and the brows and lashes of all NPCs (371 brows, 37
-lashes; `npc_brows=0` leaves them out). Hairstyles with the same 3D model share one tile, so the hairstyle tabs show
-fewer tiles than styles.
+Plus every magazine, chapter, edition and pack style unlocked, and the brows and lashes of all NPCs (379 brows, each
+colour counted, 37 lashes; `npc_brows=0` leaves them out). Hairstyles with the same 3D model share one tile, so the
+hairstyle tabs show fewer tiles than styles.
 
 **Comparison with the game's own styles:** we compared 4,768 NPC styles with the styles of the game ([style
 check](styles/style_check.md); hairstyles added later are not included). **849 are unique**: they have a 3D model or
@@ -415,6 +417,8 @@ stay on, and the message names the place of the crash.
   menu page **Shops**, each store only sells pieces that match its style and brand. Eris only sells Eris designs and plain sportswear,
   gift shops sell more versions of the clothes they already have, and tactical gear is sold at gun stores and thrift
   stores. To remove NPC clothing from all stores, switch **NPC clothing** off
+- **Worn together:** NPC stockings go under compression shorts, and a T-shirt, bra and briefs stay on under NPC overalls.
+  NPC pasties take the place of a bra
 - **Prices** are within the price range of the store's own pieces of the same kind and depend on the NPCs that wear
   the piece. Clothes of wealthy NPCs cost close to the highest price, work clothes and clothes of poor NPCs cost close
   to the lowest. Colours of the same piece can have different prices. If prices are off (preset Lite), NPC clothing is
@@ -443,25 +447,25 @@ police, gang members and people from missions, close to 2,000 kinds of people.
   Lucia at the top of the list. **Search** filters the list: select it and type. On a controller, choose the first
   letter with left / right
 - **Preview:** while you move through the list, Jason or Lucia shows the character of the row, with your clothes and
-  your hair. You only play as them once you select the row; leave it or close the menu and you are back to who you were.
-  Clothes that were never fitted to a big body are fitted after you select it. There is no preview over the pause menu
-- **Everyone else:** type at least two letters of a name or a model name, for example `strip club` or
-  `s_f_x_pg_stripclubdancers_00`; space and underscore (the key right of the digits) work too. The model hash works as
-  well, for example `0x56B067BC55B53E42`. This also finds the story characters. Or pick a group in the
-  row **Show**, for example **Gangs**, and then a letter. That also works on a controller
+  hair. You play as the character once you select the row. If you leave it or close the menu, your previous look comes
+  back. Clothes that were never fitted to a big body are fitted after you select the row. There is no preview over the
+  pause menu
+- **Everyone else:** type at least two letters of a name or model name in **Search**, for example `strip club` or
+  `s_f_x_pg_stripclubdancers_00`. A model hash such as `0x56B067BC55B53E42` works too. Or pick a group in the row
+  **Show**, for example **Gangs**, and then a letter. This also works on a controller
 - **Choosing the exact person:** most rows stand for several people with different faces and bodies, for example the
-  dancers of the strip club. Select such a row to open the list of these people. **Random person** at the top picks one
-  of them, and selecting it again picks another. Below it, each person has a number that stays the same. If a face
-  exists with several bodies, a second number tells them apart, for example **Person 12-2**. The preview works
-  here too, and Back returns to the list of characters. The save keeps exactly that person
+  dancers of the strip club. Select such a row to open the list of these people, with the same preview. **Random person**
+  at the top picks one of them, and another one when you select it again. Each person has a fixed number. If a face
+  exists with several bodies, a second number tells them apart, for example **Person 12-2**. Back returns to the list of
+  characters. Your save keeps the exact person
 - **Not in the list:** children, animals and shop mannequins
 - **What changes:** face, skin, brows and lashes. If **Body shape and height** is on (default), the body changes as
-  well, your clothes are fitted to it, and you stand, walk and run the way the character does
-- **Fitness and weight:** a character keeps their own body, whatever Jason or Lucia trains or eats. The switch **Your
-  fitness and weight (experimental)** changes that: the character is then always exactly as fit and as heavy as Jason or
-  Lucia is right now. A heavy character gets slim when Lucia is slim, and does not get heavier when Lucia is as heavy.
-  Characters with a very large body stay as they are. It needs **Body shape and height**. When you play as yourself
-  again, you have the body Jason or Lucia has by then
+  well, your clothes are fitted to it, and you stand, walk and run the way the character does. Jackets, skirts and other
+  loose clothes swing as usual, only on the very heaviest characters they are rigid
+- **Fitness and weight:** a character keeps their own body, whatever Jason or Lucia trains or eats. With the switch
+  **Your fitness and weight (experimental)** the character is always exactly as fit and as heavy as Jason or Lucia is
+  right now: a heavy character gets slim when Lucia is slim. Characters with a very large body stay as they are. The
+  switch needs **Body shape and height**
 - **Hugs, beds and mirrors:** these scenes are made for the height of Jason and Lucia. While one plays you have their
   usual height, so hands and faces meet, and afterwards the height changes back while you walk. **Usual height in scenes**
   switches this off
@@ -961,7 +965,7 @@ the menu for a screenshot.
 | **Start** | The four presets: Immersive, Complete, Lite, Custom. Right: the Random look and its combos, your play stats (play time in total and as Jason and as Lucia, styles bought, random looks, the kind of shop you buy most in) |
 | **Play as** | Play as another character of the story or almost anyone else in the game: the list with a search on the left, what changes and what stays on the right (see [Play as](#play-as)) |
 | **Shops** | What the shops sell. **Everything in every shop** is one switch for all; below it one for each kind of shop. LB / RB (or Tab) opens a single kind (barber, tattoo studio, nail salon, clothing): its categories on the left, the tabs of the category as tiles on the right, pink = every shop sells all of it, grey = each shop has its own range. Also here: locked styles, NPC styles, the other character's styles, prices, tile grid and numbers, NPC clothing and the look of the racks |
-| **Settings** | The mod's main switch, how many messages it shows and where, updates (tell me, download, off), this menu's language, button symbols, sounds and shade, **Reset everything on every page** |
+| **Settings** | The mod's main switch, which messages it shows, how they look and where, updates (tell me, download, off), this menu's language, button symbols, sounds and shade, **Reset everything on every page** |
 | **Controls** | The combos that open this menu and Random look or report a wrong style in a shop: select a line and press the new keys. Switches for the keys in the shops and, behind a line, for those inside the Random look panel. **Next color or variant** and **Previous color or variant** each take a key of your own, a letter or F1 to F12; **Previous on the controller** takes R3 or L3 |
 | **Fit NPC styles** | Left: the switch Fit NPC styles and "When to fit" (On demand or All in advance). Right: the progress, fit all again (with All in advance) and delete the fitted files |
 | **Styles** | Left: take off all styles of the mod, or one kind, without a shop, and NPC clothing, all of it or one kind. Right: put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)), start Random look |
@@ -1440,8 +1444,8 @@ ExtendedShops [fits the styles](#fitted-to-your-body) to it.
 
 ### Limits
 
-These problems are caused by Protagonist Swap, not by ExtendedShops. If one of them bothers you, please contact its
-developer. Through the [mod API](#mod-api) of ExtendedShops, Protagonist Swap can read what you bought and leave it on.
+These problems are caused by Protagonist Swap, not by ExtendedShops. Please contact its developer about them. Through
+the [mod API](#mod-api) of ExtendedShops, Protagonist Swap can read what you bought and leave it on.
 
 - A save made as another character shows Lucia without skin when you load it without Protagonist Swap. ExtendedShops
   puts the missing parts back by itself after a few seconds, but not while another mod that changes the character is
@@ -1465,8 +1469,8 @@ because both mods give Lucia another look.
 
 ExtendedShops was tested with Mandy's ReLove 1.5.1 on Larp More Better, with both values of its setting `lucia_body`.
 
-Mandy's ReLove puts Mandy's own look on again and again, and it replaces things you bought in the shops. ExtendedShops
-leaves the other mod alone and does not work against it. You can notice this:
+Mandy's ReLove repeatedly puts on Mandy's own look and then replaces things you bought in the shops. ExtendedShops does
+not work around this. The effects are:
 
 - **Make-up:** a make-up you bought can lose its lipstick, brows, lashes or its tick, or come off entirely, for example
   when you look at another one afterwards or load a save. Mandy's own lipstick can be missing after a visit to the
@@ -1478,8 +1482,8 @@ leaves the other mod alone and does not work against it. You can notice this:
 - **Her whole look:** once you have replaced most of her make-up, brows, nails and clothes, or used a remove tile at the
   barber, Mandy's ReLove can put its default look on, with its own hair and clothes.
 
-If one of these bothers you, please contact the developer of Mandy's ReLove. Only that mod can stop replacing your
-styles: through the [mod API](#mod-api) of ExtendedShops it can read what you bought and leave it on.
+Please contact the developer of Mandy's ReLove about these problems. Only that mod can stop replacing your styles:
+through the [mod API](#mod-api) of ExtendedShops it can read what you bought and leave it on.
 
 - **Before you remove Mandy's ReLove**, follow its own instructions. Its saves contain Mandy's body, and without the mod
   Lucia can be invisible in them.
@@ -1488,7 +1492,7 @@ styles: through the [mod API](#mod-api) of ExtendedShops it can read what you bo
 
 <img src="images/readme/section-modmee.jpg?v=5" alt="Modmee" width="100%">
 
-**Modmee Character Editor** is not fully supported yet. Modmee applies its own saved look again and again, which can
+**Modmee Character Editor** is not fully supported. Modmee repeatedly applies its own saved look, which can
 remove styles you bought in the shops. To prevent this, Modmee has to read the bought styles through the [mod
 API](#mod-api) of ExtendedShops. This requires an update of Modmee.
 
@@ -1505,7 +1509,6 @@ API](#mod-api) of ExtendedShops. This requires an update of Modmee.
 - **Faces:** ExtendedShops [fits the styles](#fitted-to-your-body) to the faces of Modmee characters.
 - **[Play as](#play-as)** is disabled while Modmee is loaded, because both mods give Jason and Lucia another look. The
   character you chose there stays saved and is used again without Modmee.
-- **Imported characters** need ExtendedShops 1.3.3 or newer.
 
 <a name="kerosene"></a>
 
@@ -1528,7 +1531,6 @@ ViceHook's own loader beside VISE at your own risk.
   is loaded: Kerosene reports that another mod has changed the same part of the game. Go to a tattoo studio instead.
 - **Kerosene's menu does not show:** VISE 1.2.2 can hide it to protect frame generation. Add the line
   `frame_gen_compat = off` under `[vise]` in `vise.ini`. This switches frame generation off.
-- **Body Shape is locked:** update ExtendedShops and restart the game.
 - **ExtendedShops no longer starts:** the loaders of VISE and Kerosene are both called `xinput1_4.dll`. If Kerosene's
   installer replaces the file of VISE, VISE does not start any more. The replaced file is in the folder
   `Kerosene-backup`.
@@ -1591,12 +1593,15 @@ newer, on Larp More Better 0.9 VISE 1.1.0 or newer. The Setup updates VISE.
 | A shop has only some of the styles | Each shop has its own range in the preset Immersive. Turn on **Everything in every shop** on the page **Shops** |
 | A style floats or is in the wrong place | Check that **Fit NPC styles** is on; the preset Lite turns it off. If the style still does not fit, report it in the shop with <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> or <kbd>R3</kbd> + D-pad down. The mod then fits it again |
 
-### Your character
+### Your character and messages
 
 | What you see | What to do |
 |---|---|
 | A bought style is gone | Another mod has probably replaced it with its own style. You still own the bought style. Put it on again in a shop. If it happens again, contact the author of the other mod, see [How ExtendedShops treats every other mod](#how-extendedshops-treats-every-other-mod) |
 | Fitted styles are off after a crash | The mod switches them off if the game crashes while loading one. To switch them on again, open the menu page **Fit NPC styles** and press **Use fitted styles again** |
+| Your jacket is gone after you bought a shirt | If you hide your jacket in the store and then buy a shirt, the jacket comes off. The game does the same with its own shirts. Show the jacket before you buy, or put it on again at the wardrobe |
+| Ear piercings are gone while you wear a mask | The game never shows both on covered ears. NPC piercing sets and ear lobe piercings come back when you take the mask off |
+| Messages cause stutter or turn off G-SYNC | This can happen with frame generation, because the mod draws its messages in a window over the game. Set **Settings > Message look** to the notifications of the game |
 | Jason or Lucia is invisible or has no head | Wait a few seconds after loading. If nothing changes, use **Repair invisible character** on the menu page **Help**, then save |
 | Styles are missing after you removed the mod | The game cannot show NPC styles without the mod. Install the mod again, or follow the order under [Uninstalling](#uninstalling) when you remove it |
 
@@ -1614,22 +1619,19 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
 <img src="images/readme/section-known-issues.jpg?v=5" alt="Known issues" width="100%">
 
 - **Some styles do not fit correctly.** Hair can float or clip into the head, and grillz can be in the wrong place.
-  Please [report](#found-a-bug) styles that do not fit.
+  Please [report](#found-a-bug) them.
 - **Some NPC clothing is displayed incorrectly.** A piece can hide part of the body or be invisible, and small spots
-  of a top can show through a jacket. Not all of the 27,300 pieces have been checked in the game. To take a piece off,
-  use a changing room or the wardrobe. Please [report](#found-a-bug) such pieces and collect several of them, with
-  their names, in one report.
-- **On big bodies, tight trousers can show through thigh-high boots.** This also applies to a big body from another mod.
-- **A hidden jacket comes off when you buy a shirt.** If you hide your jacket in the store and then buy a shirt, you no
-  longer wear the jacket. The game does the same with its own shirts. Show the jacket before you buy, or put it on again
-  at the wardrobe.
+  of a top can show through a jacket. Not all of the 27,300 pieces have been checked in the game. You can take a piece
+  off in a changing room or at the wardrobe. Please [report](#found-a-bug) several such pieces, with their names, in one
+  report.
+- **Some NPC tattoos show nothing.** Not all of the almost 3,000 tattoos have been checked in the game. Please
+  [report](#found-a-bug) tiles without a tattoo.
+- **Some clothes do not fit big bodies.** Tight trousers can show through thigh-high boots, and fur jackets can have
+  small bare spots. This also applies to a big body from another mod.
+- **Loose clothes are rigid on the very heaviest characters in Play as.** Jackets and skirts do not swing there.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
-- **Ear piercings come off while a mask covers the ears.** The game never shows both. NPC piercing sets and ear lobe
-  piercings come back when you take the mask off.
-- **Some NPC tattoos show nothing.** Not all of the 3,000 tattoos have been checked in the game. Please
-  [report](#found-a-bug) tiles without a tattoo.
 
 <a name="found-a-bug"></a>
 

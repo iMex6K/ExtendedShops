@@ -4,7 +4,7 @@
   <img src="docs/images/readme/banner.jpg?v=14" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
-<h3 align="center">The styles and clothes of GTA VI's NPCs, in the game's own shops.<br>Or play as over 200 story characters and almost anyone else in the game. No trainer menu.</h3>
+<h3 align="center">Buy the styles and clothes of GTA VI's NPCs in the game's own shops,<br>or play as more than 200 story characters and almost anyone else in the game.</h3>
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="docs/images/readme/download.png" alt="Download" width="310"></a>
@@ -54,40 +54,41 @@ saved with your game. You can also play as one of over 200 story characters or a
 | **Clothing&nbsp;stores** | Over 27,300 pieces that only NPCs wear ([which rack, which store](https://github.com/iMex6K/ExtendedShops/wiki/NPC-clothing-racks)), and the other character's flat shoes and baseball jerseys |
 | **Every shop** | Styles from magazines, chapters, editions and packs are unlocked. The other character's styles are in a separate tab |
 
-**New in version 1.3.5**
+**New in version 1.3.6**
 
-<p align="center">
-  <img src="docs/images/readme/news-1.3.5.jpg?v=1" alt="What is new in ExtendedShops 1.3.5" width="100%">
-</p>
-
-- **More people to play as:** people from the street, shop staff, police and gang members, close to 2,000 kinds of
-  people. Until now there were only the story characters
-- **Play as shows a preview** while you move through the list, and you walk and run the way the character does
-- **Hugs, kisses and other scenes line up** when you play as someone taller or shorter
-- **Belly button and nipple piercings** in the tattoo studio, 15 each for Jason and Lucia
-- **Flat shoes and baseball jerseys** of the other character, fitted to the body
-- **Names of NPC styles and NPC clothing can be translated.** German is complete, and you can add your own language
-- **Buttons that take off NPC clothing**, all of it or one kind, on the menu page Styles
-- **Hold <kbd>V</kbd>** (controller: <kbd>View</kbd>) to run through colours and hairstyle variants, and go back with
-  <kbd>Shift</kbd> or <kbd>R3</kbd>
-- **Barbers and stores with their own range:** barbers can sell only the NPC hairstyles and beards that match their own
-  cuts, and stores only the NPC clothing that matches their style and brand
-- **Better fit** of clothes, hair and beards on characters with a bigger body and on faces of other mods
-- **[Mandy's ReLove](https://github.com/iMex6K/ExtendedShops/wiki/Mandys-ReLove):** Mandy can wear the styles and
-  clothes you buy, with limits. A message tells you when another mod has replaced something you bought
-- **Saved outfits fixed:** they are no longer emptied, shown as not saved or replaced after loading a save
+- **Choose the exact person in Play as:** where a row stands for several people, a list of them opens, for example
+  57 dancers of the strip club. "Random person" is at the top of this list
+- **Loose clothes swing again in Play as:** jackets, skirts and other loose clothes move on the character you play as.
+  They are still rigid on the very heaviest characters
+- **Your fitness and weight (experimental, off by default):** the character you play as is exactly as fit and as heavy
+  as Jason or Lucia
+- **Simplified Chinese** for the menu, messages, shop tabs and item names
+- **Messages:** the message at game start is a notification of the game. You can turn off the messages about game start,
+  fitting and Play as, and show most other messages as notifications of the game too
+- **Regular hitches fixed**, every second and every ten seconds, and every two seconds in Play as
+- **Wardrobe and changing rooms fixed:** they no longer offer colours you have not bought, and an outfit you pick after
+  sleeping stays on
+- **Clothes fitted to another body fixed:** body armor can be taken off in the item wheel, hair no longer comes through
+  hats, and Jason and Lucia take their clothes off in the shower
+- **Removed from the shops:** 460 items named "Nudist" and all harness bras. You keep pieces you already bought
 
 **New since version 1.3**
 
 - **NPC clothing** in the clothing stores, on the racks of its kind
-- **[Play as](https://github.com/iMex6K/ExtendedShops/wiki/Features#play-as)** one of more than 200 story characters: their face and body, your clothes, styles, money and save
-- **A new menu** with your character in the middle, a page for what each shop sells, and keys you can change
+- **[Play as](https://github.com/iMex6K/ExtendedShops/wiki/Features#play-as):** more than 200 story characters, people
+  from the street, shop staff, police and gang members, with a preview in the list. Your clothes, styles, money and save
+  stay the same
+- **Styles and clothes are fitted** to your character when you wear or preview them, clothes also to the characters you
+  play as
+- **Belly button and nipple piercings**, about 1,000 more NPC tattoos and two-tone grillz in the tattoo studio, brows
+  and lashes of all NPCs at the barber
+- **Flat shoes and baseball jerseys** of the other character in the clothing stores
+- **Own range for each shop:** barbers can sell only the NPC hairstyles and beards that match their own cuts, and stores
+  only the NPC clothing that matches their style and brand
+- **A new menu** with a page for what each shop sells, keys you can change and buttons that take off NPC clothing
 - **Shop tiles in a 3 x 3 grid**, and names like "Wavy Lob" instead of "NPC Hairstyle 17"
-- **Brows and lashes** of all NPCs, and two-tone grillz in 8 colour combinations
-- **Menu in English, German, French or Simplified Chinese**, and you can add your own language
-- **Styles and clothes are fitted** to your character when you wear or preview them, clothes also to most
-  characters you play as
-- **About 1,000 more NPC tattoos**, and the tattoo studio ties back long hair so that you see the face, neck and ears
+- **Menu in English, German, French or Simplified Chinese**, and names of NPC styles and NPC clothing in German and
+  Simplified Chinese. You can add your own language
 
 The full list is in the [changelog](docs/CHANGELOG.md).
 
@@ -126,8 +127,9 @@ The full list is in the [changelog](docs/CHANGELOG.md).
 - **By hand:** copy the contents of the zip's `bin` folder into the folder with `vise.ini`. On Larp More Better 0.9 this
   is the folder with `larp.exe`, on most other runners the `bin` folder.
   [File list](https://github.com/iMex6K/ExtendedShops/wiki/Installation#install)
-- **Update:** the mod shows a message at game start when a new release is available. **Start update** downloads,
-  checks and installs it, **Skip this version** hides the message until a newer release. You can also run the setup again. Your settings are kept. New styles need a game restart.
+- **Update:** the mod shows a message at game start when a new release is available. **Start update** downloads, checks
+  and installs it, **Skip this version** hides the message until a newer release. You can also run the setup again. Your
+  settings are kept.
 - **Uninstall:** in the mod's menu, use **Styles → Remove all styles of the mod** for Jason and for Lucia, then save.
   After that, run **Uninstall ExtendedShops** (in Windows under *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Installation#uninstalling)
 
@@ -215,8 +217,8 @@ another mod gives your character.
   [More](https://github.com/iMex6K/ExtendedShops/wiki/Protagonist-Swap)
 - **Mandy's ReLove:** Mandy wears the hairstyles, brows, tattoos, piercings and clothes you buy, but the mod can replace
   some of them, mostly make-up, with its own look. Tested with version 1.5.1. [More](https://github.com/iMex6K/ExtendedShops/wiki/Mandys-ReLove)
-- **Modmee Character Editor:** not fully supported yet. Modmee can remove styles you bought when it applies its own
-  look. This requires an update of Modmee. [More](https://github.com/iMex6K/ExtendedShops/wiki/Modmee)
+- **Modmee Character Editor:** not fully supported. Modmee can remove styles you bought when it applies its own look.
+  Only an update of Modmee can change this. [More](https://github.com/iMex6K/ExtendedShops/wiki/Modmee)
 - **Kerosene:** uses another mod loader, so you use it at your own risk. Its Body Shape sliders have little or no effect
   while you use Play as. [More](https://github.com/iMex6K/ExtendedShops/wiki/Kerosene)
 - **Leonida Outfitters** (formerly Wardrobe Studio): NPC clothing is disabled while it is loaded. [More](https://github.com/iMex6K/ExtendedShops/wiki/Wardrobe-Studio)
@@ -229,22 +231,19 @@ another mod gives your character.
 <img src="docs/images/readme/section-known-issues.jpg?v=5" alt="Known issues" width="100%">
 
 - **Some styles do not fit correctly.** Hair can float or clip into the head, and grillz can be in the wrong place.
-  Please [report](#found-a-bug) styles that do not fit.
+  Please [report](#found-a-bug) them.
 - **Some NPC clothing is displayed incorrectly.** A piece can hide part of the body or be invisible, and small spots
-  of a top can show through a jacket. Not all of the 27,300 pieces have been checked in the game. To take a piece off,
-  use a changing room or the wardrobe. Please [report](#found-a-bug) such pieces and collect several of them, with
-  their names, in one report.
-- **On big bodies, tight trousers can show through thigh-high boots.** This also applies to a big body from another mod.
-- **A hidden jacket comes off when you buy a shirt.** If you hide your jacket in the store and then buy a shirt, you no
-  longer wear the jacket. The game does the same with its own shirts. Show the jacket before you buy, or put it on again
-  at the wardrobe.
+  of a top can show through a jacket. Not all of the 27,300 pieces have been checked in the game. You can take a piece
+  off in a changing room or at the wardrobe. Please [report](#found-a-bug) several such pieces, with their names, in one
+  report.
+- **Some NPC tattoos show nothing.** Not all of the almost 3,000 tattoos have been checked in the game. Please
+  [report](#found-a-bug) tiles without a tattoo.
+- **Some clothes do not fit big bodies.** Tight trousers can show through thigh-high boots, and fur jackets can have
+  small bare spots. This also applies to a big body from another mod.
+- **Loose clothes are rigid on the very heaviest characters in Play as.** Jackets and skirts do not swing there.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
-- **Ear piercings come off while a mask covers the ears.** The game never shows both. NPC piercing sets and ear lobe
-  piercings come back when you take the mask off.
-- **Some NPC tattoos show nothing.** Not all of the 3,000 tattoos have been checked in the game. Please
-  [report](#found-a-bug) tiles without a tattoo.
 
 <a name="upcoming"></a>
 

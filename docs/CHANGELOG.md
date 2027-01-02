@@ -9,6 +9,17 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Highlights
+
+- Play as: you can choose the exact person where a row stands for several people
+- Play as: jackets, skirts and other loose clothes swing again on the character you play as
+- Play as: experimental switch for a character as fit and as heavy as Jason or Lucia
+- Simplified Chinese for the menus, messages, shop tabs and item names
+- The message at game start is a notification of the game, and more messages can be turned off
+- Fixed regular hitches, wrong outfits and colors in the wardrobe, and several faults of clothes fitted to another body
+
+Restart needed: yes
+
 ### Languages
 
 - Added Simplified Chinese (简体中文) for the menus, messages, shop tabs and item names
@@ -34,7 +45,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   </details>
 - <details><summary>Added a list to choose the exact person where a row stands for several people</summary>
   <sub><i>For example 57 different dancers of the strip club. Select the row to open the list. "Random person" at the top
-  still picks one by chance.</i></sub>
+  still picks one at random.</i></sub>
   </details>
 - <details><summary>Added the experimental switch "Your fitness and weight" (off by default)</summary>
   <sub><i>On: the character you play as is always exactly as fit and as heavy as Jason or Lucia is right now. A heavy
