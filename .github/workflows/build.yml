@@ -43,6 +43,7 @@ jobs:
       - name: Build installer
         run: |
           sudo apt-get install -y python3-pil
+          rustup target add x86_64-pc-windows-gnu
           tools/installer/build.sh dist/bin
           cp build/ExtendedShops-Setup-*.exe dist/
 

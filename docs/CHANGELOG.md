@@ -79,6 +79,10 @@ Restart needed: yes
   VISE it needs (1.3.0 or newer).</i></sub>
   </details>
 - The release zip no longer contains the Setup, which is still a download of its own on the release page
+- <details><summary>The converter is one program instead of two</summary>
+  <sub><i>To fit every style without the game, double-click esconvert.exe in plugins\ExtendedShops\converter. ExtendedShops
+  Converter.exe is removed when you update.</i></sub>
+  </details>
 
 ### Bug Fixes
 

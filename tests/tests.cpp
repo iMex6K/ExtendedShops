@@ -3522,6 +3522,12 @@ void old_files_move_into_the_mod_folders()
     CHECK(!file_there(f + L"esconvert.exe"));
     CHECK(read_text_of(f + L"converter\\esconvert.exe") == "exe");
 
+    // the converter window of up to 1.3.5 goes: esconvert.exe beside it opens it now
+    write_text(f + L"converter\\ExtendedShops Converter.exe", "window");
+    CHECK(tidy_mod_folder(f, true).dropped_program_files == 1);
+    CHECK(!file_there(f + L"converter\\ExtendedShops Converter.exe"));
+    CHECK(file_there(f + L"converter\\esconvert.exe"));
+
     // a file only at the top (not moved yet) is found there
     write_text(f + L"TattooCameras.txt", "cams");
     CHECK(mod_file(ModPlace::Data, L"TattooCameras.txt") == f + L"TattooCameras.txt");

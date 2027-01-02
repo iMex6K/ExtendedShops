@@ -7,6 +7,15 @@ authors = ["iMex6K"]
 repository = "https://github.com/iMex6K/ExtendedShops"
 license-file = "../../LICENSE"
 
+# the staticlib goes into the esconvert.exe of the releases (tools/installer/build.sh), the program is for developers
+[lib]
+name = "esconvert_core"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "esconvert"
+path = "src/main.rs"
+
 [dependencies]
 vicerpf-core = { git = "https://github.com/0x000NULL/vicerpf", rev = "3a2f2c462729d9b269bd7abbdb9e3b3419a382ea" }
 anyhow = "1"
