@@ -752,11 +752,11 @@ namespace {
 // (rolled styles that came late are dressed once more; self-test 2026-12-22: off 0.5 s after that, 2 make-ups and 5
 // tattoos stayed on, and with their outfits given back the next character was not put on at all). They go out of the
 // look the check loads and lose their mark in the inventory. Hair has its own step. Returns how many. The check is a
-// workaround: it can go once a look the game is still loading can be called off as random mode ends.
+// workaround: it can go once a look the game is still loading can be called off as random mode ends. In a shop menu too,
+// where a random look ends since 2027-01-02: the previews are on the shop's own ped, and what was bought meanwhile is on
+// the kept list.
 size_t take_off_rolled_styles_come_late(EntityHandle ped, uint32_t inventory, const LookBackup& b, std::string& line)
 {
-    if (shop_menu_open())
-        return 0;
     std::vector<uint32_t> keep = b.ped_npc;
     for (const auto* list : {&b.kept, &b.free, &b.inv_npc})
         keep.insert(keep.end(), list->begin(), list->end());
