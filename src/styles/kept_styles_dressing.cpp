@@ -583,8 +583,11 @@ bool styles_of_one_place(uint32_t a, uint32_t b)
            one.group != StyleGroup::Piercings && place_page(one) == place_page(other);
 }
 
-// What the ped wears, under the game's names: its hair and make-up, or with `clothes` the whole look.
-std::vector<uint64_t> entries_worn(EntityHandle ped, bool clothes)
+// What the ped wears, under the game's names: its hair and make-up, or with `clothes` the whole look. A ped a scene
+// or a save left contaminated wears the other lead's base kits (2027-01-02 probe: Lucia's four kits on Jason), and
+// the game's load and scene dressing puts what is written back on as it is: what goes into the save carries only
+// this lead's kits.
+std::vector<uint64_t> entries_worn(EntityHandle ped, bool clothes, uint32_t model)
 {
     std::vector<uint64_t> worn;
     const uint32_t coll = request_outfit_collection();
@@ -597,6 +600,8 @@ std::vector<uint64_t> entries_worn(EntityHandle ped, bool clothes)
     release_outfit_collection(coll);
     for (uint64_t& entry : worn)
         entry = (entry & ~uint64_t(0xFFFFFFFFu)) | kit_of_entry(entry);
+    const Lead lead = lead_of_model(model);
+    std::erase_if(worn, [&](uint64_t entry) { return own_base_in_place_of(lead, static_cast<uint32_t>(entry)) != 0; });
     return worn;
 }
 
@@ -641,7 +646,7 @@ void put_worn_styles_into_stored_appearance(EntityHandle ped, uint32_t model, ui
     // into the stored appearance and was back 16 s later (2026-12-29 04:47:47)
     std::vector<uint32_t> kept = kept_styles_of_model(model);
     filter_by_last_check(model, kept);
-    put_styles_into_stored_appearance(model, character, kept, entries_worn(ped, false));
+    put_styles_into_stored_appearance(model, character, kept, entries_worn(ped, false, model));
 }
 
 // A clothing store takes the clothes worn from the stored outfit. Not stored anew beside another mod's face, it kept the
@@ -656,8 +661,9 @@ void put_bought_clothes_into_stored_outfit(EntityHandle ped, uint32_t model, uin
     const auto is_bought = [&](uint32_t kit) {
         return is_npc_garment(kit) && inventory_item_count(inventory, kit) > 0;
     };
-    change_stored_outfit(character, stored, "outfit",
-                         stored_appearance_change(entries_worn(ped, true), in_it, is_bought, garments_share_a_place));
+    change_stored_outfit(
+        character, stored, "outfit",
+        stored_appearance_change(entries_worn(ped, true, model), in_it, is_bought, garments_share_a_place));
 }
 
 } // namespace
@@ -750,6 +756,11 @@ void store_players_look(EntityHandle ped, uint32_t model)
     const bool picked_clothes = outfit == kPickedClothesOutfit;
     const uint32_t coll = picked_clothes ? request_outfit_collection() : 0;
     const bool copied = coll && copy_ped_to_collection(ped, coll);
+    // A contaminated ped (a scene or a save left the other lead's base kits on it) writes those into the save, and the
+    // game's load and scene dressing puts the saved look back on as it is: the write carries only this lead's kits
+    // (2027-01-02 probe: the saved look held Lucia's four kits while Jason was played).
+    if (copied)
+        drop_other_leads_kits(coll, model);
     const bool written = copied && copy_collection_to_stored_outfit(who, coll, outfit);
     if (coll)
         release_outfit_collection(coll);
@@ -758,6 +769,8 @@ void store_players_look(EntityHandle ped, uint32_t model)
     // the kept styles back on.
     const uint32_t looks = request_outfit_collection();
     const bool looks_copied = looks && copy_appearance_to_collection(ped, looks);
+    if (looks_copied)
+        drop_other_leads_kits(looks, model); // the appearance of a contaminated ped carries the other lead's base kits
     const bool looks_written = looks_copied && copy_collection_to_stored_outfit(who, looks, kAppearanceOutfit);
     if (looks)
         release_outfit_collection(looks);
@@ -1447,6 +1460,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     if (coll && copy_ped_to_collection(ped, coll)) {
         copied = true;
         step("ped copied");
+        drop_other_leads_kits(coll, model); // before anything goes out: what is served carries only this lead's kits
         name_kits_for_another_mods_face(ped, coll); // before anything goes out: it names what the ped draws
         for (uint32_t kit : take_off)
             remove_collection_item(coll, kit);
@@ -1732,6 +1746,14 @@ void poll_dressing(double dt)
         g_have_request = g_request.lo != 0 || g_request.hi != 0;
     }
     if (g_have_request && outfit_request_loaded(g_request)) {
+        // The shower and the bed take garments off without changing the outfit: a dressing already begun puts the
+        // saved look back over it unless the scene is held here too (2027-01-01). The hair swap is quiet and keeps
+        // its own path.
+        if (!g_dress_quiet && scene_strip_on(lead_model_of_ped(g_dress_ped))) {
+            g_state = Dress::Settling;
+            g_waited = 0; // the scene is on: settle again once it is over
+            return;
+        }
         tell_what_came_while_look_loaded();
         g_dressing = true;
         for (uint32_t kit : g_renew_now)

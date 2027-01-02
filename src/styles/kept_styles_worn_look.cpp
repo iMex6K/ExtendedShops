@@ -38,6 +38,8 @@ constexpr uint64_t kSoonAfterShopMs = 1500;
 constexpr uint64_t kCheckAfterLoadMs = 6000;
 // The game changes the lead for a scene (the bed) and back again: only what stays is what the lead wears.
 constexpr uint64_t kAfterScriptsMs = 30000;
+// The hold's window: the game's cutscene can re-dress the lead mid-scene; what it puts back on is worked off within it.
+constexpr uint64_t kSceneHoldMs = 20000;
 
 struct LeadLook {
     uint64_t due = 0;        // when the lead is looked at next, 0: no event
@@ -64,6 +66,16 @@ bool g_from_save = false; // the record came with the save loaded, not from anot
 std::atomic<uint64_t> g_scripts_dressed_ms{0};
 std::atomic<uint64_t> g_wheel_used_ms{0}; // 0: seen to
 std::atomic<uint32_t> g_wheel_lead{0};
+// A scene - the shower, the bed - takes garments off without changing the outfit: hold the recorded look for
+// the length of the scene instead of putting it back over it at once (2027-01-01).
+uint64_t g_scene_strip_ms = 0;
+const uint64_t kSceneStripMs = 240000;
+// This scene's strip has begun: the game names no outfit for it, so the strip is keyed to the scene and not
+// to an outfit hash. Reset when the record's clothes are back on the ped (the scene is over).
+bool g_scene_strip_began = false;
+// The record's garments were on the ped last round, per lead: the undressing beat (note_scene_undressing) keys on
+// it. A load resets it (scene_machinery_disarm): the restored ped never wore them, so there is no beat to catch.
+bool g_scene_record_on[2] = {false, false};
 
 LeadLook& look_of(uint32_t model) { return g_looks[is_lucia_model(model) ? 1 : 0]; }
 
@@ -165,6 +177,24 @@ void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool last_look)
     // Bought before its kit was there: what is on in its place is no pick
     const bool newest_awaited = newest && !has(on, newest) && !kit_in_store_now(newest);
     const auto in_store = [&](uint32_t kit) { return !has(l.late, kit) && kit_in_store_now(kit); };
+    // The shower and the bed take garments off without an outfit change: the recorded look waits for the scene to
+    // be over instead of coming back over it at once (2027-01-01). The hold arms on the anim scene signal the
+    // shower's outfit confirms (PR #1163): a save load restores the ped in the scene's stripped state with no scene
+    // playing (2027-01-02), and there the recorded look goes back on instead of being held.
+    Garments missing;
+    std::copy_if(before.begin(), before.end(), std::back_inserter(missing),
+                 [&](uint32_t kit) { return !has(on, kit); });
+    if (!missing.empty() && !l.shop && g_early_scene_ms) {
+        if (g_scene_strip_ms == 0) {
+            g_scene_strip_ms = GetTickCount64();
+            log("worn garments:%s are off in the game's own scene, holding the look", keys_text(missing).c_str());
+        }
+        if (GetTickCount64() - g_scene_strip_ms < kSceneStripMs)
+            return;
+        g_scene_strip_ms = 0; // the scene is over: below puts the look back on
+    } else if (g_scene_strip_ms && GetTickCount64() - g_scene_strip_ms < kSceneStripMs) {
+        g_scene_strip_ms = 0; // dressed again: the scene is over
+    }
     Garments now, left;
     if (last_look && std::exchange(l.outfit_put_on, false) && !l.fresh_from_save && !l.style_shop) {
         Garments outfit;
@@ -392,6 +422,247 @@ bool wears_outfit_of_the_game(uint32_t model)
     return outfit && !is_players_outfit(outfit);
 }
 
+// The undressing beat: the shower and the bed take garments off without changing the outfit, so the record's
+// garments leaving a ped that wore them last round IS the scene's strip beginning — the game's own outfit can
+// name the scene a beat or more later (Pierre's shower, 2027-01-01 20:54: the garments were off while the
+// outfit still read 00000000). Returns true on that beat only. A load is no scene: there the record's clothes
+// were never on, so there is no beat to catch, and a ped not readable gives no beat and keeps the last state.
+bool note_scene_undressing(EntityHandle ped, uint32_t model)
+{
+    bool& was_on = g_scene_record_on[is_lucia_model(model) ? 1 : 0];
+    std::vector<uint32_t> on, parts;
+    if (!ped.valid() || !ped_worn_kits(ped, on, parts))
+        return false;
+    bool missing = false;
+    for (const uint32_t kit : worn_look_of(model))
+        if (std::find(on.begin(), on.end(), kit) == on.end()) {
+            missing = true;
+            break;
+        }
+    const bool beat = was_on && missing;
+    was_on = !missing;
+    return beat;
+}
+
+bool scene_strip_on(uint32_t model)
+{
+    const EntityHandle ped = current_player_ped();
+    std::vector<uint32_t> on, parts;
+    bool missing = false;
+    const bool readable = ped.valid() && ped_worn_kits(ped, on, parts);
+    if (readable) {
+        for (const uint32_t kit : worn_look_of(model))
+            if (std::find(on.begin(), on.end(), kit) == on.end()) {
+                missing = true;
+                break;
+            }
+    }
+    // Probe (2027-01-01): while the game's own outfit is on, what is actually on her, every 2 s:
+    // the shower mystery is decided by the list during the shower, not after it.
+    if (wears_outfit_of_the_game(model)) {
+        static uint64_t last_log = 0;
+        const uint64_t now = GetTickCount64();
+        if (now - last_log >= 2000) {
+            last_log = now;
+            std::string on_t;
+            for (const uint32_t k : on) {
+                char w[12];
+                std::snprintf(w, sizeof w, " %08X", k);
+                on_t += w;
+            }
+            log("scene probe in scene: ped wears:%s", on_t.empty() ? "-" : on_t.c_str());
+        }
+    }
+    // Fine scene logging (2027-01-01, to time the logs against Pierre's video of the shower): while the
+    // record's clothes are off, every 0.25 s and at every change of that set, log which of them are on the
+    // ped and the outfit hash. The game's own strip and the mod's strip then have exact inventory moments
+    // to line up with the video's undressing and reveal.
+    static uint64_t last_fine_ms = 0;
+    static std::vector<uint32_t> prev_rec_on;
+    if (readable) {
+        std::vector<uint32_t> rec_on;
+        for (const uint32_t kit : worn_look_of(model))
+            if (std::find(on.begin(), on.end(), kit) != on.end())
+                rec_on.push_back(kit);
+        if (missing && (GetTickCount64() - last_fine_ms >= 250 || rec_on != prev_rec_on)) {
+            last_fine_ms = GetTickCount64();
+            std::string rec_t;
+            for (const uint32_t k : rec_on) {
+                char w[12];
+                std::snprintf(w, sizeof w, " %08X", k);
+                rec_t += w;
+            }
+            log("scene fine: outfit %08X, record's clothes on:%s", outfit_of(model),
+                rec_t.empty() ? "-" : rec_t.c_str());
+        }
+        prev_rec_on = std::move(rec_on);
+    }
+    if (!missing) {
+        g_scene_strip_ms = 0; // dressed again: the scene is over
+        if (readable)
+            g_scene_strip_began = false; // the record's clothes are back on: the next scene strips again
+        return false;
+    }
+    // The record's clothes being off is no scene by itself: a save load restores the ped in the scene's stripped
+    // state (2027-01-02: the strip was armed from the first poll of a session, with no anim scene playing, and the
+    // hybrid came back every few seconds). The machinery arms on the anim scene signal the shower's outfit confirms
+    // (g_early_scene_ms, PR #1163), which a load and the end of a scene reset (scene_machinery_disarm).
+    if (!g_early_scene_ms)
+        return false;
+    if (g_scene_strip_ms == 0) {
+        g_scene_strip_ms = GetTickCount64();
+        log("%s is missing what the record wears and nothing took it off: a scene is on, the look waits",
+            is_lucia_model(model) ? "Lucia" : "Jason");
+        // Probe (2027-01-01): at the moment the scene is seen, what is actually on her and what the record
+        // says: the shower mystery is decided by these two lists.
+        std::string on_t, rec_t;
+        for (const uint32_t k : on) {
+            char w[12];
+            std::snprintf(w, sizeof w, " %08X", k);
+            on_t += w;
+        }
+        for (const uint32_t k : worn_look_of(model)) {
+            char w[12];
+            std::snprintf(w, sizeof w, " %08X", k);
+            rec_t += w;
+        }
+        log("scene probe: ped wears:%s; record:%s", on_t.empty() ? "-" : on_t.c_str(),
+            rec_t.empty() ? "-" : rec_t.c_str());
+    }
+    return GetTickCount64() - g_scene_strip_ms < kSceneStripMs;
+}
+
+// The shower's strip works through the inventory: the kits this mod keeps equipped are invisible to it and
+// survive the scene (2027-01-01, upstream issue 1157). While the scene is on, take off the worn garment
+// kits the game's own look does not hold; the put-back after the scene puts the saved look back.
+//
+// The take-off is one re-dress, not one per kit. A _REMOVE_OUTFIT_KIT_FROM_PED per kit peels the clothes
+// off layer by layer over a second (each one makes the game dress the ped anew), and a one-piece stands it
+// outright: a fullbodybodysuit comes back (Pierre's shower, 2027-01-01 20:29 and 20:41; even WardrobeFreedom
+// struggles with it). So the ped's own look without every such kit goes on as a whole (kept_styles_shown_off's
+// way), the instant the scene is seen and as soon as it is loaded: one re-dress takes them all off at once,
+// the one-piece with them. What still stands after that goes off directly, and once through another look.
+namespace {
+
+struct SceneFollowUp {
+    LookOverPed over;           // the ped's own look without the kits, on its way
+    std::vector<uint32_t> kits; // the kits to take off, and then the ones that stood
+    uint64_t since_ms = 0;      // when the look went on its way, or when it went on
+    uint64_t verify_ms = 0;     // when a look that went on is read back, 0: not reading one back
+    int puts = 0;               // looks that went on already
+};
+SceneFollowUp g_scene_follow_up; // script thread
+
+constexpr uint64_t kSceneLoadGiveUpMs = 3000; // as a look over a ped: its kits are drawn already
+constexpr uint64_t kSceneReadBackMs = 300;    // the game books a look put on some 20 ms later
+
+void take_kits_off_directly(EntityHandle ped, const std::vector<uint32_t>& kits)
+{
+    for (const uint32_t kit : kits) {
+        take_style_off_ped(ped, kit);
+        log("scene strip: style %08X comes off for the scene", kit);
+    }
+}
+
+// Reads a look that went on back off the ped; what stands goes off directly and, twice at most, through
+// another look. A look on its way goes on as soon as it is loaded.
+void advance_scene_follow_up(EntityHandle ped)
+{
+    SceneFollowUp& f = g_scene_follow_up;
+    if (f.verify_ms) {
+        if (GetTickCount64() < f.verify_ms)
+            return;
+        f.verify_ms = 0;
+        std::vector<uint32_t> on, parts;
+        if (!ped_worn_kits(ped, on, parts))
+            return; // the ped is not readable yet: the next round reads it again
+        std::vector<uint32_t> stands;
+        for (const uint32_t kit : f.kits)
+            if (is_among(on, kit) || is_among(parts, kit))
+                stands.push_back(kit);
+        if (stands.empty()) {
+            f.kits.clear();
+            return;
+        }
+        const bool another = f.puts < 2;
+        log("scene strip: style%s stands after the look: it comes off directly%s", keys_text(stands).c_str(),
+            another ? ", and through another look" : " (two looks have gone on: it is left to the put-back)");
+        take_kits_off_directly(ped, stands);
+        f.kits = std::move(stands);
+        if (!another)
+            return;
+        f.since_ms = GetTickCount64();
+        if (!make_look_without(ped, f.kits, f.over)) {
+            log("scene strip: the look without could not be made");
+            f.kits.clear();
+        }
+        return;
+    }
+    if (!f.over.look)
+        return; // no look on its way: the strip starts one, or the give-up below fires
+    // A loaded look wins however old it is: the early trigger can build one seconds before the beat, and
+    // a time-based give-up must not throw that away at the beat (2027-01-01).
+    if (look_over_ped_loaded(f.over)) {
+        LookOverPed over = std::exchange(f.over, {}); // first: a look put on ends the one on its way
+        const bool ok = put_look_over_ped_on(over);
+        ++f.puts;
+        log("scene strip: the look without%s goes on in one re-dress%s", keys_text(f.kits).c_str(),
+            ok ? "" : " (the game refused it)");
+        f.since_ms = GetTickCount64();
+        f.verify_ms = GetTickCount64() + kSceneReadBackMs;
+        return;
+    }
+    if (g_in_loading || !outfit_calls_ready() || GetTickCount64() - f.since_ms > kSceneLoadGiveUpMs) {
+        log("scene strip: the look did not load: style%s comes off directly", keys_text(f.kits).c_str());
+        drop_look_over_ped(f.over);
+        take_kits_off_directly(ped, f.kits); // the old instant path, so nothing stays on
+        f.since_ms = GetTickCount64();
+        f.verify_ms = GetTickCount64() + kSceneReadBackMs;
+        return;
+    }
+}
+
+} // namespace
+
+void strip_styles_of_the_scene(EntityHandle ped, uint32_t model)
+{
+    // Once per scene, keyed to the scene and not to an outfit hash: the game takes garments off without
+    // changing the outfit, and the hash can name the scene a beat later or carry on from the last one.
+    if (g_scene_strip_began) {
+        advance_scene_follow_up(ped); // the look goes on when loaded; what stands goes off directly
+        return;
+    }
+    g_scene_strip_began = true;
+    drop_look_over_ped(g_scene_follow_up.over);
+    g_scene_follow_up = {};
+    const uint32_t outfit = outfit_of(model);
+    std::vector<uint32_t> held; // the game's own look holds nothing in a shower; empty while the outfit is none yet
+    for (uint64_t entry : entries_of_look(outfit, true))
+        held.push_back(kit_of_entry(entry));
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    std::vector<uint32_t> targets;
+    for (const uint32_t kit : on) {
+        if ((is_npc_garment(kit) || is_game_garment(kit)) && std::find(held.begin(), held.end(), kit) == held.end())
+            targets.push_back(kit);
+    }
+    log("scene strip: the scene is on (outfit %08X): style%s go off in one re-dress", outfit,
+        keys_text(targets).c_str());
+    if (targets.empty())
+        return;
+    SceneFollowUp& f = g_scene_follow_up;
+    f.kits = std::move(targets);
+    f.since_ms = GetTickCount64();
+    // One re-dress for every kit: the ped's own look without them goes on as soon as it is loaded.
+    if (!make_look_without(ped, f.kits, f.over)) {
+        log("scene strip: the look without could not be made: style%s comes off directly", keys_text(f.kits).c_str());
+        take_kits_off_directly(ped, f.kits);
+        f.since_ms = GetTickCount64();
+        f.verify_ms = GetTickCount64() + kSceneReadBackMs;
+    }
+}
+
 std::vector<uint32_t> worn_look_of(uint32_t model)
 {
     std::lock_guard<SafeMutex> g(g_mutex);
@@ -459,6 +730,9 @@ void worn_look_load_begins()
     }
     g_scripts_dressed_ms = 0;
     g_wheel_used_ms = 0;
+    // A load is no scene: the game may restore the scene's state from the save, so the machinery is disarmed here
+    // and arms again only on the anim scene signal (2027-01-02).
+    scene_machinery_disarm();
     forget_garments_check();
     g_last_event = "a load";
 }
@@ -663,11 +937,23 @@ void scripts_dressed_lead(uint32_t model, bool in_trunk)
 {
     if (!is_lead_model(model))
         return;
+    g_scene_strip_ms = 0; // a real outfit change ends any held scene
     LeadLook& l = look_of(model);
     const uint32_t outfit = outfit_of(model), before = std::exchange(l.outfit, outfit);
     if (outfit != before)
         log("%s wears outfit %08X now (before %08X, %s)", is_lucia_model(model) ? "Lucia" : "Jason", outfit, before,
             is_players_outfit(outfit) ? "the player's" : "the game's own");
+    // Probe (2027-01-01): what the outfit the game just put on holds. If the shower's own outfit holds the saved
+    // top, the scene look is built from something this mod writes, and that is the fix to make.
+    {
+        std::string el;
+        for (uint64_t entry : entries_of_look(outfit, false)) {
+            char w[12];
+            std::snprintf(w, sizeof w, " %08X", kit_of_entry(entry));
+            el += w;
+        }
+        log("outfit %08X holds:%s", outfit, el.empty() ? "-" : el.c_str());
+    }
     l.outfit_put_on = is_players_outfit(outfit);
     const bool another = before && outfit != before && is_saved_outfit_slot(outfit);
     if (in_trunk) // the menu had to be away first: the look is long drawn
@@ -693,11 +979,115 @@ void follow_scripts_dressing(uint32_t model)
 
 } // namespace
 
+uint64_t g_early_scene_ms = 0; // set by the scene-signal probe when the shower's anim scene is confirmed as the shower
+bool g_early_done = false;     // the early undress of this scene has started
+bool g_early_pending = false;  // an early look is built and waiting to load
+LookOverPed g_early_over;
+uint64_t g_early_since = 0;
+uint64_t g_early_candidate_ms = 0; // an anim scene that started but the shower's outfit has not named yet (PR #1163)
+// The garments the game put back on mid-scene (the hold below fills it): the early undress takes them off as extra
+// targets, so the look removes them instead of holding them (2027-01-02 probe: the re-dress served the lead's own
+// garments back on over the strip). Script thread.
+std::vector<uint32_t> g_early_back;
+
+// The scene machinery is disarmed: the strip hold, its follow-up and the early clock are reset. A save load and the
+// end of an anim scene call it, so the game restoring a scene's state from a save (2027-01-02: the strip was armed
+// from the first poll of a session, with no scene playing, and the hybrid came back every few seconds) or a scene
+// that ended cannot keep the machinery running. The one-re-dress timing, the give-up ordering and the 20 s hold are
+// the real scene's own, untouched here.
+void scene_machinery_disarm()
+{
+    g_scene_strip_ms = 0;
+    g_scene_strip_began = false;
+    g_scene_follow_up = {};
+    g_early_scene_ms = 0;
+    g_early_candidate_ms = 0;
+    g_early_done = false;
+    g_early_pending = false;
+    g_early_since = 0;
+    g_early_back.clear();
+    drop_look_over_ped(g_early_over);
+    g_scene_record_on[0] = false;
+    g_scene_record_on[1] = false;
+}
+
+// The scene strip holds: its flag is set, or the scene's own clock is within the hold's window (the game's re-dress
+// can put garments back on a beat before the flag reads again). A dressing begun meanwhile must not put garments
+// back on (2027-01-02: the inventory's game styles re-dressed the lead mid-shower).
+bool scene_strip_held()
+{
+    return g_scene_strip_ms != 0 || (g_early_scene_ms && GetTickCount64() - g_early_scene_ms < kSceneHoldMs);
+}
+
 bool worn_look_tick(EntityHandle ped, uint32_t model)
 {
     follow_scripts_dressing(model);
+    // The shower's anim scene starts well before the game's undress beat; undress her then, on a little
+    // clock of its own that the scene machinery cannot drop, re-enter or delay (2027-01-01).
+    if (is_lead_model(model) && g_early_scene_ms && !g_early_done && GetTickCount64() - g_early_scene_ms < 4000) {
+        std::vector<uint32_t> on, parts, targets;
+        if (ped_worn_kits(ped, on, parts))
+            for (const uint32_t kit : on)
+                if (is_npc_garment(kit) || is_game_garment(kit))
+                    targets.push_back(kit);
+        // The game re-dressed her mid-scene (the hold below): what it put back on is an extra target, so the look
+        // takes it off instead of holding it (2027-01-02 probe: the re-dress served the record's garments back on).
+        for (const uint32_t kit : g_early_back)
+            if (std::find(targets.begin(), targets.end(), kit) == targets.end())
+                targets.push_back(kit);
+        if (!targets.empty() && make_look_without(ped, targets, g_early_over)) {
+            g_early_back.clear();
+            g_early_done = true;
+            g_early_pending = true;
+            g_early_since = GetTickCount64();
+            log("scene strip: the anim scene started early: undressing before the camera finds her");
+        }
+    }
+    if (g_early_pending) {
+        if (look_over_ped_loaded(g_early_over)) {
+            LookOverPed over = std::exchange(g_early_over, {});
+            const bool ok = put_look_over_ped_on(over);
+            g_early_pending = false;
+            log("scene strip: the early look goes on in one re-dress%s", ok ? "" : " (the game refused it)");
+        } else if (GetTickCount64() - g_early_since > 3000) {
+            drop_look_over_ped(g_early_over);
+            g_early_pending = false;
+            g_early_done = false;
+        }
+    }
+    // The game's cutscene can re-dress her mid-scene and put the kept garments back on; if they are back
+    // while the scene is still on, undress her again right away (2027-01-01). What came back goes into the
+    // re-undress as extra targets, so its look takes them off instead of holding them (2027-01-02).
+    if (g_early_done && !g_early_pending && g_early_scene_ms && GetTickCount64() - g_early_scene_ms < kSceneHoldMs) {
+        std::vector<uint32_t> on, parts;
+        bool back = false;
+        std::vector<uint32_t> put_back;
+        if (ped_worn_kits(ped, on, parts))
+            for (const uint32_t kit : worn_look_of(model))
+                if ((is_npc_garment(kit) || is_game_garment(kit)) && (is_among(on, kit) || is_among(parts, kit))) {
+                    back = true;
+                    put_back.push_back(kit);
+                }
+        if (back) {
+            log("scene strip: the game put the kept garments back on mid-scene: undressing her again");
+            g_early_back = std::move(put_back);
+            g_early_done = false;
+            g_early_scene_ms = GetTickCount64();
+            g_scene_strip_began = false;
+            g_scene_follow_up = {};
+        }
+    }
     if (!is_lead_model(model) || not_the_leads_own_look())
         return false;
+    // Probe and hold (2027-01-01): check the scene state every round, not only when an event asks:
+    // a strip no native reports still has to hold the look, and log what is on her while it is.
+    // The undressing beat starts the strip where it happens: the game takes garments off without changing
+    // the outfit, so waiting for the outfit hash is a beat or more late. The hold keeps the follow-up going
+    // every round until the scene is over.
+    if (note_scene_undressing(ped, model) || wears_outfit_of_the_game(model) || g_scene_strip_ms) {
+        if (scene_strip_on(model) || g_scene_strip_ms) // the early hold keeps the follow-up applying
+            strip_styles_of_the_scene(ped, model);
+    }
     follow_wheel(ped, model, look_of(model)); // first: what a pick replaced is not lost to the load
     check_garments_after_load(ped, model, look_of(model));
     // The wardrobe's marks before the garments that wait, which its pick may replace, and before what is remembered of

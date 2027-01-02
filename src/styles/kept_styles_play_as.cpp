@@ -928,10 +928,10 @@ size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t
     std::vector<uint32_t> others_own = own_kits_of_lead(model_of(other_lead(lead)));
     std::vector<uint32_t> own_back = own;
     const LeadBase theirs_base = base_of(other_lead(lead)), own_base = base_of(lead);
-    for (uint32_t k : {theirs_base.head, theirs_base.eyes, theirs_base.torso, theirs_base.legs})
+    for (uint32_t k : {theirs_base.head, theirs_base.eyes, theirs_base.torso, theirs_base.legs, theirs_base.grooming})
         if (k && !has(others_own, k))
             others_own.push_back(k);
-    for (uint32_t k : {own_base.head, own_base.eyes, own_base.torso, own_base.legs})
+    for (uint32_t k : {own_base.head, own_base.eyes, own_base.torso, own_base.legs, own_base.grooming})
         if (k && !has(own_back, k))
             own_back.push_back(k);
     for (uint32_t worn : on_ped) {
@@ -1128,6 +1128,15 @@ size_t ask_clothes_of(EntityHandle ped, uint32_t model, uint32_t coll, bool (*ke
 
 size_t play_as_ask_clothes_anew(uint32_t model, uint32_t coll)
 {
+    // The shower and the bed take garments off without changing the outfit: while the scene is on, the rebuild
+    // waits instead of putting the saved look back over it (2027-01-01).
+    if (scene_strip_on(model))
+        return 0;
+    // An outfit of the game's own is on (the home, the shower, a job): the garments of the save wait until the
+    // picked clothes are back, as issue 1083's own words say. Without this the rebuild puts the saved top back
+    // over the shower (2027-01-01).
+    if (wears_outfit_of_the_game(model))
+        return 0;
     if (!std::exchange(g_clothes_anew, false))
         return 0;
     const EntityHandle ped = current_player_ped();
@@ -1230,7 +1239,7 @@ void add_leads_side(EntityHandle lead, uint32_t model, const std::vector<uint32_
     // the lead wore a wrong head, eyes or body when it was picked: its own base kit is the one the character's kit of
     // that place takes the place of
     const LeadBase base = base_of(lead_of_model(model));
-    for (uint32_t b : {base.head, base.eyes, base.torso, base.legs})
+    for (uint32_t b : {base.head, base.eyes, base.torso, base.legs, base.grooming})
         if (b && takes_place_of(b) &&
             std::none_of(p.own.begin(), p.own.end(), [&](uint32_t k) { return place_of(k) == place_of(b); }))
             p.own.push_back(b);

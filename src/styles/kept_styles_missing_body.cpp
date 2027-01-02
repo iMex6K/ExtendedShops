@@ -6,7 +6,11 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // A lead whose look holds no head any more (invisible, only hair or clothes drawn; issues 669 and 698): the save's look
 // lost the base kits, and the game brings none back by itself. The lead's own base kits go into the look again, by
-// themselves once after a load, or when the player asks for it on the menu's Help page.
+// themselves once after a load, or when the player asks for it on the menu's Help page. The body-grooming kit (the body
+// hair and the private parts, played_body.hpp) is one of them: the looks the game and other mods put on are not made of
+// the ped, and a look takes off what it lacks, so the lead can lose his private parts mid-session (2027-01-02: the
+// shower's re-dress and a shop, lookwatch.log 03:18:59). A look event arms the repair then, not only a load
+// (kept_styles_look_loss.cpp).
 #include "styles/kept_styles_internal.hpp"
 #include "game/stand_in_model.hpp"
 #include "game/language.hpp"
@@ -100,8 +104,11 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
             tell(tr("The character's look could not be read. Try again in a moment."), OverlayTone::Problem);
         return false;
     }
-    const bool head = !missing.empty() && missing.front() == own_head_of(lead_of_model(model));
-    if (at.asked ? missing.empty() && at.tries : !head) {
+    const Lead lead = lead_of_model(model);
+    const bool head = !missing.empty() && missing.front() == own_head_of(lead);
+    // The body-grooming kit is the lead's body too: the repair goes on for it as well as for the head (2027-01-02).
+    const bool groom = std::find(missing.begin(), missing.end(), base_of(lead).grooming) != missing.end();
+    if (at.asked ? missing.empty() && at.tries : (!head && !groom)) {
         if (at.tries) {
             log("missing body: the lead of model %08X has its head and body again", model);
             store_look_soon(model);
@@ -129,7 +136,7 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
         if (std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end())
             g_put_on_extra.push_back(kit);
     }
-    log("missing body: model %08X, %s, try %d, base kits put in:%s", model, at.asked ? "asked for" : "after a load",
+    log("missing body: model %08X, %s, try %d, base kits put in:%s", model, at.asked ? "asked for" : "looked for",
         at.tries + 1, missing.empty() ? " none missing, the look is loaded again" : list.c_str());
     g_repair = {now + kResultMs, true, at.asked, at.tries + 1, at.lacked || !missing.empty()};
     start_dressing(ped, model, true);

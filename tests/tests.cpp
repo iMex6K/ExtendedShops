@@ -5244,14 +5244,23 @@ void game_image_is_known_with_a_runners_sections_behind_it()
 void missing_base_kits_are_found_by_their_place()
 {
     const auto category = [](uint32_t kit) -> uint32_t {
-        return kit == 1 ? kHeadKitCategory : kit == 2 ? kOtherHeadKitCategory : kit == 3 ? 0x3817131Du : 0;
+        return kit == 1   ? kHeadKitCategory
+               : kit == 2 ? kOtherHeadKitCategory
+               : kit == 3 ? 0x3817131Du
+               : kit == 4 ? kBodyGroomingKitCategoryFemale
+                          : 0;
     };
     const LeadBase own = base_of(Lead::Lucia);
     using Kits = std::vector<uint32_t>;
-    CHECK((missing_base_kits(Lead::Lucia, {77}, category) == Kits{own.head, own.eyes, own.torso, own.legs}));
-    CHECK((missing_base_kits(Lead::Lucia, {own.head, own.eyes, own.torso, own.legs}, category).empty()));
-    CHECK((missing_base_kits(Lead::Lucia, {1, own.eyes, 3}, category) == Kits{own.legs}));
-    CHECK((missing_base_kits(Lead::Lucia, {2, own.eyes, 3, own.legs}, category).empty())); // another face
+    CHECK((missing_base_kits(Lead::Lucia, {77}, category) ==
+           Kits{own.head, own.eyes, own.torso, own.legs, own.grooming}));
+    CHECK((missing_base_kits(Lead::Lucia, {own.head, own.eyes, own.torso, own.legs, own.grooming}, category).empty()));
+    CHECK((missing_base_kits(Lead::Lucia, {1, own.eyes, 3}, category) == Kits{own.legs, own.grooming}));
+    CHECK((missing_base_kits(Lead::Lucia, {2, own.eyes, 3, own.legs}, category) == Kits{own.grooming})); // another face
+    // The body-grooming kit (the body hair and the private parts): kit 4 stands for it by its category, and any kit
+    // of the category takes its place (2027-01-02: a look put on the lead takes off what it lacks, the private parts
+    // among them)
+    CHECK((missing_base_kits(Lead::Lucia, {4}, category) == Kits{own.head, own.eyes, own.torso, own.legs}));
     CHECK(missing_base_kits(Lead::None, {}, category).empty());
 }
 
@@ -6544,10 +6553,41 @@ void a_shops_look_leaves_the_clothes_on()
     CHECK(c.off.empty() && c.in.empty());
     // A style only looked at: its fitted copy leaves by the copy's name, nails by their own (no list of a look has them)
     constexpr uint32_t kNails = 0xF2399373;
-    c = change_without_styles({kFace, kOwnCopy, kShirt}, {static_cast<uint32_t>(kGame), kNails}, kit_of);
-    CHECK(c.in.empty() && c.off.size() == 3 && c.off.front() == kOwnCopy);
+    // The body of the look goes back in; an appearance entry whose style is coming off does not (2027-01-02)
+    c = change_without_styles({kFace, kOwnCopy, kShirt}, {kFace, kOldHair, kGame},
+                              {static_cast<uint32_t>(kGame), kNails}, kit_of);
+    CHECK(c.in == Look{kOldHair});
+    CHECK(c.off.size() == 3 && c.off.front() == kOwnCopy);
     CHECK(std::find(c.off.begin(), c.off.end(), kNails) != c.off.end());
     CHECK(std::find(c.off.begin(), c.off.end(), kShirt) == c.off.end());
+}
+
+// The looks ExtendedShops served carried the other lead's base kits from a contaminated ped state (2027-01-02
+// probe: Lucia's 9B098D4E 144E6EE3 07D27AF3 492EEE75 were in Jason's looks, ~10 s after a save-load and again
+// mid-shower); the purification of a look prepared from the ped drops exactly those, for either lead.
+void the_look_we_serve_carries_only_this_leads_kits()
+{
+    using Look = std::vector<uint64_t>;
+    const auto kit_of = [](uint64_t e) { return static_cast<uint32_t>(e); };
+    constexpr uint32_t kLuciaHead = 0x144E6EE3, kLuciaEyes = 0x9B098D4E, kLuciaTorso = 0x492EEE75,
+                       kLuciaLegs = 0x07D27AF3, kJasonHead = 0x1FFA54DC, kJasonEyes = 0x90355D25,
+                       kJasonTorso = 0xB9BAB173, kJasonLegs = 0x25789079;
+    const Look contaminated{kJasonHead, kJasonEyes,  kJasonTorso, kJasonLegs, kLuciaHead,
+                            kLuciaEyes, kLuciaTorso, kLuciaLegs,  0x12345678};
+    // Jason's look: Lucia's four base kits leave it, his own four stay (2027-01-02 probe: her four were served on him).
+    CHECK(entries_of_the_other_lead(contaminated, kJasonModel, kit_of) ==
+          (Look{kLuciaHead, kLuciaEyes, kLuciaTorso, kLuciaLegs}));
+    // Lucia's look: Jason's four base kits leave it, her own four stay.
+    CHECK(entries_of_the_other_lead(contaminated, kLuciaModel, kit_of) ==
+          (Look{kJasonHead, kJasonEyes, kJasonTorso, kJasonLegs}));
+    CHECK(entries_of_the_other_lead(contaminated, 0, kit_of).empty()); // not a lead: nothing is told from it
+    // The body-grooming kit — the body hair and the private parts — is a base kit too (2027-01-02: Lucia's 1058A252
+    // was served on Jason while the lead had lost his own, lookwatch.log 01:39:44-48): the other lead's leaves the
+    // look, the lead's own stays.
+    constexpr uint32_t kJasonGrooming = 0x76978833, kLuciaGrooming = 0x1058A252;
+    const Look groomed{kJasonGrooming, kLuciaGrooming, kLuciaHead};
+    CHECK(entries_of_the_other_lead(groomed, kJasonModel, kit_of) == (Look{kLuciaGrooming, kLuciaHead}));
+    CHECK(entries_of_the_other_lead(groomed, kLuciaModel, kit_of) == (Look{kJasonGrooming}));
 }
 
 // The dress D3A6F89B came through the blazer 07F3FE2B on Bailey Moore (2026-12-27): under a jacket the game draws the
@@ -7002,6 +7042,29 @@ void a_scene_brings_the_leads_own_height_softly()
     CHECK(step_scene_share(1.0f, {false, true, 0.0f}, 0.1f) == 0.0f);
 }
 
+void the_early_undress_arms_for_the_shower_scene_alone()
+{
+    // PR #1163: the game names no identity of the anim scene it plays, so the flip arms a candidate and the
+    // shower's own outfit confirms it. The early clock starts at the flip's time; a candidate unconfirmed in time
+    // expires and the garments stay on.
+    const uint64_t t = 100000;
+    ShowerGateStep s;
+    s = shower_gate_step(true, true, t, 0, 4000);
+    CHECK(s.armed && s.at_ms == t && !s.candidate_ms); // the flip itself wears the shower's outfit
+    s = shower_gate_step(true, false, t, 0, 4000);
+    CHECK(!s.armed && s.candidate_ms == t); // the flip arms a candidate
+    s = shower_gate_step(false, true, t + 1200, t, 4000);
+    CHECK(s.armed && s.at_ms == t && !s.candidate_ms); // the shower's outfit confirms at the flip's time
+    s = shower_gate_step(false, false, t + 1200, t, 4000);
+    CHECK(!s.armed && s.candidate_ms == t); // within the window the candidate waits on
+    s = shower_gate_step(false, false, t + 4000, t, 4000);
+    CHECK(!s.armed && !s.candidate_ms); // unconfirmed in time: the candidate expires
+    s = shower_gate_step(false, false, t + 5000, 0, 4000);
+    CHECK(!s.armed && !s.candidate_ms); // no candidate: nothing
+    s = shower_gate_step(false, true, t + 5000, 0, 4000);
+    CHECK(!s.armed && !s.candidate_ms); // the shower's outfit alone arms nothing
+}
+
 void every_character_walks_in_its_own_way()
 {
     CHECK(walk_style_of(0x95FDE9269319160E) == 0xFAEF0407); // Raina: a style of her own
@@ -7147,6 +7210,7 @@ int main()
     a_kit_takes_a_property_from_its_base();
     a_look_never_lacks_brows_or_lashes();
     a_shops_look_leaves_the_clothes_on();
+    the_look_we_serve_carries_only_this_leads_kits();
     own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();
     session_holds_give_way_to_new_garments();
@@ -7349,6 +7413,7 @@ int main()
     a_contact_test_is_asked_for_in_words();
     two_people_share_the_missing_height();
     a_scene_brings_the_leads_own_height_softly();
+    the_early_undress_arms_for_the_shower_scene_alone();
     every_character_walks_in_its_own_way();
     a_piercing_in_a_clothing_store_opens_no_other_garment();
     only_a_characters_walk_gives_way_to_another();

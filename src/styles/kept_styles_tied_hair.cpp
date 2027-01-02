@@ -522,6 +522,8 @@ uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const
         release_outfit_collection(coll);
         return 0;
     }
+    kept_styles_parts::drop_other_leads_kits(
+        coll, kept_styles_parts::lead_model_of_ped(who)); // the hair look serves the ped's whole look: purify it too
     for (uint32_t k : off)
         remove_collection_item(coll, k);
     for (uint32_t k : want)

@@ -44,9 +44,9 @@ struct Combo {
     const char* what;
     const char* key_id;
     const char* pad_id;
-    int extshops::RandomLookOptions::*key_mod;
-    int extshops::RandomLookOptions::*key_vk;
-    uint16_t extshops::RandomLookOptions::*pad;
+    int extshops::RandomLookOptions::* key_mod;
+    int extshops::RandomLookOptions::* key_vk;
+    uint16_t extshops::RandomLookOptions::* pad;
     const wchar_t *key_section, *mod_key, *vk_key;
     const wchar_t *pad_section, *pad_key;
     int rec_mod, rec_vk;
@@ -300,7 +300,7 @@ void take_pad_combo(const Combo& c, uint16_t bit)
 struct ColourKey {
     const char* id; // of its row and in the ini
     const char* what;
-    int Options::*key;
+    int Options::* key;
 };
 const ColourKey kNextColour{"colour_key", tr_later("Next color or variant"), &Options::colour_key};
 const ColourKey kPreviousColour{"colour_back_key", tr_later("Previous color or variant"), &Options::colour_back_key};

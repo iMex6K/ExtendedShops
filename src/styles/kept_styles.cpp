@@ -8,6 +8,7 @@
 // preview watch, the tick that drives every kept_styles_* unit, and the calls the rest of the mod uses.
 #include "styles/style_shop_visit.hpp"
 #include "styles/kept_styles_internal.hpp"
+#include "styles/worn_look.hpp"
 #include "game/stand_in_model.hpp"
 #include "fit/kit_hold.hpp"
 #include "shop/tile_numbers.hpp"
@@ -925,6 +926,11 @@ std::vector<uint32_t> kits_the_leads_need()
     return kits;
 }
 
+// The shower's outfit names the scene a beat or more after the anim scene starts (kept_styles_worn_look.cpp): a
+// candidate waits that long for it. As long as the early undress's window: a candidate it does not confirm in time
+// cannot fire the early undress anyway (PR #1163).
+constexpr uint64_t kShowerConfirmMs = 4000;
+
 } // namespace
 
 void kept_styles_tick(const vise::Host& host, double dt)
@@ -958,6 +964,64 @@ void kept_styles_tick(const vise::Host& host, double dt)
     play_as_body_scan_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     contact_test_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     scene_height_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
+    // Probe (2027-01-01): does any scene signal fire before the game's undress beat? The undress beat
+    // (the outfit flip) is the first thing this mod can see; if anim/scenario/greeting flip earlier, the
+    // naked look can go on before the camera finds her instead of a second after the strip. Log on change.
+    // The early undress arms for the shower scene alone (PR #1163): the game names no identity of the anim scene
+    // it plays, so the anim flip arms a candidate and the shower's own outfit (kShowerOutfit) confirms it; the
+    // gate is pure (styles/worn_look.hpp).
+    {
+        static uint64_t probe_last = 0;
+        static int seen_anim = -2, seen_scr = -2, seen_greet = -2;
+        static bool seen_shower = false;
+        static bool seen_loading = false;
+        const uint64_t now = GetTickCount64();
+        const EntityHandle probe_ped = current_player_ped();
+        // A load re-baselines the scene signals: the game restores a scene's state from the save, and that restored
+        // state is no new scene to arm the early undress with (2027-01-02: the strip was armed from the first poll
+        // of a session). The machinery arms on a 0-to-1 flip seen after the load alone.
+        if (g_in_loading != seen_loading) {
+            seen_loading = g_in_loading;
+            if (!g_in_loading) {
+                seen_anim = -2;
+                seen_scr = -2;
+                seen_greet = -2;
+                seen_shower = false;
+            }
+        }
+        if (now - probe_last >= 200 && !g_in_loading && probe_ped.valid()) {
+            probe_last = now;
+            const uint32_t model = g_player_model.load();
+            const PlayedScene ps = played_scene(host, probe_ped, model != kJasonModel);
+            const bool shower = stored_outfit_of_lead(model) == kShowerOutfit;
+            const bool flip = ps.anim_scene && seen_anim == 0;
+            if (!ps.anim_scene && seen_anim == 1)
+                scene_machinery_disarm(); // the scene is over: the next one may arm the early undress again
+            const ShowerGateStep gate = shower_gate_step(flip, shower, now, g_early_candidate_ms, kShowerConfirmMs);
+            if (gate.armed) {
+                g_early_scene_ms = gate.at_ms;
+                log(flip ? "scene signal probe: the anim scene is the shower: the early undress arms"
+                         : "scene signal probe: the shower's outfit names the candidate scene: the early undress arms"
+                           " at its start");
+            } else if (flip) {
+                log("scene signal probe: an anim scene started: the early undress waits for the shower's outfit to"
+                    " name it");
+            } else if (g_early_candidate_ms && !gate.candidate_ms) {
+                log("scene signal probe: the candidate scene was never the shower: the early undress does not arm"
+                    " for it");
+            }
+            g_early_candidate_ms = gate.candidate_ms;
+            if (ps.anim_scene != seen_anim || ps.scripted_scene != seen_scr || ps.greeting != seen_greet ||
+                shower != seen_shower) {
+                seen_anim = ps.anim_scene;
+                seen_scr = ps.scripted_scene;
+                seen_greet = ps.greeting;
+                seen_shower = shower;
+                log("scene signal probe: anim=%d scripted=%d greeting=%d shower=%d", int(ps.anim_scene),
+                    int(ps.scripted_scene), ps.greeting, int(shower));
+            }
+        }
+    }
     walk_style_test_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     tick_step("met characters");
     met_characters_tick(current_player_ped(), g_in_loading);

@@ -1493,6 +1493,13 @@ bool dress_once_things_are_quiet(EntityHandle ped, uint32_t model)
     }
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds && g_after_load && wait_for_worn_garments(ped, model))
         return false;
+    // The shower and the bed take garments off without changing the outfit: a dressing that would put the saved
+    // look back over it waits for the scene to be over (2027-01-01). After a load the dressing is what dresses
+    // her, so that one is never held by this.
+    if (g_state == Dress::Settling && g_waited >= kSettleSeconds && !g_after_load && scene_strip_on(model)) {
+        g_waited = 0; // the scene is on: settle again once it is over
+        return false;
+    }
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds) {
         if (g_after_load)
             put_worn_garments_on_with_dressing(ped, model);

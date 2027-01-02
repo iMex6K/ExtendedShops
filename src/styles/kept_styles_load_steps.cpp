@@ -19,6 +19,7 @@
 #include "fit/kit_templates.hpp"
 #include "shop/barber_styles.hpp"
 #include "shop/look_booking.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {
@@ -292,15 +293,21 @@ void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
     play_as_note_head_of_other_mod(model, head);
     worn_look_swapped(model);
     // The lead keeps what they wore, as in the game: the styles their inventory wears go onto the new look too
-    // (12-17), the mod's bought styles come with the dressing as ever.
+    // (12-17), the mod's bought styles come with the dressing as ever. Garments wait while the scene strip holds:
+    // the game's own re-dress marks them worn, and putting them back on would re-serve them over the strip
+    // (2027-01-02: the shower's re-dress "with 1 kits of the game styles the inventory wears").
     size_t game_kits = 0;
+    const bool strip_holds = scene_strip_held();
     for (uint32_t item : inventory_worn_styles(inventory_of_model(model), kRandomGroups))
         if (!is_virtual_item(item))
-            for (uint32_t kit : kits_of_item(item))
+            for (uint32_t kit : kits_of_item(item)) {
+                if (strip_holds && (is_npc_garment(kit) || is_game_garment(kit)))
+                    continue;
                 if (std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end()) {
                     g_put_on_extra.push_back(kit);
                     ++game_kits;
                 }
+            }
     log("look swap: the lead's head changed from %08X to %08X while the game ran (another mod gave them another "
         "look): dressing again once it is quiet, with %zu kits of the game styles the inventory wears",
         before, head, game_kits);

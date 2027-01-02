@@ -324,6 +324,20 @@ bool wears_look_of_another_mod(EntityHandle ped, uint32_t model);
 // The lead stands there in an outfit of the game's own (at home, in the shower, for a job): nothing on is a pick, nothing
 // off was taken off, and the picked clothes come back by themselves.
 bool wears_outfit_of_the_game(uint32_t model);
+// A scene - the shower, the bed - takes garments off without changing the outfit: true while the lead is missing what
+// the record wears and nothing the player did took it off. The rebuild waits for the scene to be over (2027-01-01).
+bool scene_strip_on(uint32_t model);
+// The scene strip holds: its flag is set, or the scene's own clock is within the hold's window. A dressing begun
+// meanwhile must not put garments back on (2027-01-02: the inventory's game styles re-dressed the lead mid-shower).
+bool scene_strip_held();
+extern uint64_t g_early_scene_ms; // when the shower's anim scene started, 0: not now
+extern bool g_early_done;         // the early undress of this scene has started
+// An anim scene that started but the shower's outfit has not named the shower yet (PR #1163): the scene-signal probe
+// arms it as a candidate, the shower gate (styles/worn_look.hpp) confirms or lets it expire.
+extern uint64_t g_early_candidate_ms;
+// The scene machinery is disarmed (kept_styles_worn_look.cpp): on a save load and when an anim scene ends, so a
+// scene state restored from a save cannot keep the strip, its follow-up and the early clock running.
+void scene_machinery_disarm();
 void worn_look_swapped(uint32_t model); // another mod made the lead another character while the game ran
 void worn_look_load_begins();           // every look round of a loading screen
 // The dressing after a load: `garments` (what the inventory marks worn) becomes what the lead wore in that save.
@@ -411,6 +425,10 @@ struct LookOverPed {
 bool make_look_over_ped(EntityHandle ped, uint32_t shop_look, LookOverPed& made); // false: the game took none
 // The ped's own look without `styles`; its kits are named as the game's beside another mod's face.
 bool make_look_without(EntityHandle ped, const std::vector<uint32_t>& styles, LookOverPed& made);
+// Every entry of a collection whose kit belongs to the other lead (the base kits played_body.hpp knows) comes out of
+// the collection, before the look is served: the looks the mod serves carry only this lead's kits (2027-01-02 probe).
+// Returns how many went out.
+size_t drop_other_leads_kits(uint32_t coll, uint32_t model);
 bool look_over_ped_loaded(LookOverPed& made);
 bool put_look_over_ped_on(LookOverPed& made); // and gives the look back to the game
 void drop_look_over_ped(LookOverPed& made);

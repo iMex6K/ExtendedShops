@@ -9,6 +9,15 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Bug fixes
+
+- In the shower scene the kept NPC clothing now comes off: it is removed at the scene's undress beat, before the
+  reveal cutscene, and the mod takes it off again if the scene puts it back on mid-scene
+- After a load or a scene the lead no longer wears pieces of the other lead: saved looks and the looks the mod puts
+  on carry only that lead's own kits, and a restored scene state no longer re-arms the shower's undress
+- The early undress fires in the shower scene alone: cutscenes, deaths and greetings leave the clothes on
+- When another mod's look lacks the lead's body-grooming kit, the mod puts the kit back on within seconds
+
 ### Languages
 
 - Added Simplified Chinese (简体中文) for the menus, messages, shop tabs and item names
