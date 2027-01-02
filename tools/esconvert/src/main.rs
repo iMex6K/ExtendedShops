@@ -198,7 +198,7 @@ fn is_footwear(model: &str) -> bool {
 
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1348;
+const CONVERTER_BUILD: u32 = 1349;
 // 1.2.2-dev.2091 (fit styles on demand, nobody waits at the start): a full run stops while the player is in a
 // shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
 // on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
@@ -2865,8 +2865,8 @@ fn run() -> Result<()> {
                                 press_through(&mut d, virt, model, s, shape)?
                             );
                         }
-                        // What hangs free goes on hanging (reskin/hang.rs): on the lead's own body type with the game's
-                        // cloth parts, on another mesh with copies of them that were moved there
+                        // What is simulated goes on hanging (reskin/hang.rs), with copies of its cloth parts made for
+                        // this body
                         if let (Some(reskin::Kind::Cloth), Some(map), "") = (kind, &motion_map, s) {
                             let cloth = reskin::hang::fitted_cloth(
                                 map,

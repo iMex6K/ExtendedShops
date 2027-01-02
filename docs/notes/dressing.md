@@ -280,22 +280,22 @@ before that build.
   garment stays in place and only takes the body's skin. By the nearest point of the body alone that skin jumps where
   cloth spans a fold: under Bailey's breasts jackets broke into a ledge and their pockets stood off (game, 2026-12-26).
   esconvert 1306 (body fit 5) gives cloth that hangs free the skin of the body around it.
-- Cloth of fitted garments (2027-01-02, esconvert 1347, body fit 31): the free parts of
-  a garment hang on garment bones (`GM_*`) that only its cloth parts move (format: [Cloth parts](#cloth-parts-2027-01-02)).
-  Until then every copy took the body's skin as a whole and lost those parts, so a fitted jacket was rigid. Copies for
-  `fr1` and `mr1` now keep the garment's skin where the cloth is simulated and lies 10 to 22 mm or more off the body
-  (`reskin/hang.rs`) and take the body's elsewhere; such a copy lies in the folder `cloth` and keeps its cloth parts
-  (`copy_keeps_cloth`; the game knows a file by its name and took none that ended in `.cloth.zdd`). The simulation pulls its particles to places on the ped's skeleton, so they follow the
-  character's shape: on recorded bones of Lucia and of Lucia as Bailey Moore the springs are as long as on the lead
-  (median 1.03 of their rest length, 1.24 to 1.29 at most, 1.19 on herself), and simulation and skin part by 2 to 13 mm
-  (median), 9 to 22 mm (95 %). Blazer and denim jacket in those poses: no skin comes out. Garment wholly on its
-  cloth: up to 42 of 1425 points of the torso do. Game, dev.4499: denim jacket, blazer and a tube skirt swing on Bailey
-  Moore and no skin shows. In a jump the simulated cloth rides up a leg by centimetres: flared jeans broke into a hard step
-  under the knee, where the body's skin went over to the cloth within a few centimetres. It now takes 20 (`GOES_OVER`).
-  Big bodies (esconvert 1348, body fit 32): the garment moves there, so it gets copies of its cloth parts
-  (`<copy>_cloth<n>.strands`, named in its list instead of the game's). Every particle moves as the nearest vertices of the
-  garment do, its springs grow with the way between their ends, and it is pulled to the bones those vertices take from the
-  big body (`reskin/cloth_parts.rs`). How far the cloth lies off the body is measured on the big one.
+- Cloth of fitted garments (2027-01-02, esconvert 1349, body fit 33): loose cloth hangs on garment bones (`GM_*`) that
+  only its cloth parts move (format: [Cloth parts](#cloth-parts-2027-01-02)). Until then every copy took the body's skin as
+  a whole and lost those parts, so a fitted jacket was rigid. Copies now keep the weight on the bones the cloth moves
+  wherever it is simulated (`reskin/hang.rs`); the rest of each vertex takes the body's skin. Such a copy lies in the
+  folder `cloth` and keeps its cloth parts (`copy_keeps_cloth`; the game knows a file by its name and took none that ended
+  in `.cloth.zdd`).
+  - The simulation pulls its particles to places on the ped's skeleton, as the lead's body moves. A character's body moves
+    on other bones: on recorded bones of Lucia as Bailey Moore simulation and body parted by up to 22 mm, and up to 30 of
+    1390 points of the torso came out of a denim jacket. So each copy has copies of its cloth parts too
+    (`<copy>_cloth<n>.strands`, named in its list instead of the game's), pulled to the bones the fitted garment takes from
+    the body (`reskin/cloth_parts.rs`): 0 to 3 points come out.
+  - On a body of another mesh the particles also move as the nearest vertices of the garment do, and the springs grow with
+    the way between their ends.
+  - Tried and taken back: keeping the cloth only where it lies 10 to 22 mm off the body. In a jump the simulated cloth rides
+    up a leg by centimetres, and flared jeans broke into a hard step under the knee, between what was held and what hung
+    (game, dev.4499), also with the change spread over 20 cm (dev.4500). On Lucia herself the whole leg gives way evenly.
 - XXL bodies (`hand_fo1_000_nude_cull` `018F2EBA7C1F31C3`, `hand_mo1_000_nude_cull` `A8559B5958DBF836`; skeletons
   `ambient_femalexxl` / `ambient_malexxl`; 13 women and 14 men, none in the Play as list without the search): esconvert
   1317, body fit 11 (2026-12-28). `mo1` pairs with `mr1` vertex by vertex by the whole key. Of the `fo1` torso only 9 %

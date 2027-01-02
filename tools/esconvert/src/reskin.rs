@@ -1684,7 +1684,7 @@ pub fn reskin(
             let mut skins = Vec::with_capacity(s.n);
             for (v, limbs) in limbs.iter().enumerate() {
                 let p = s.position(d, v);
-                let old: Vec<(u32, f64)> = s
+                let mut old: Vec<(u32, f64)> = s
                     .skin(d, v)
                     .into_iter()
                     .map(|(j, w)| (m.bones.get(j).copied().unwrap_or(0), w as f64 / 255.0))
@@ -1696,12 +1696,17 @@ pub fn reskin(
                     .sum();
                 own_total += own;
                 rep.vertices += 1;
-                let hangs = hang.map_or(0.0, |h| h.share(&p));
-                let share = share_of_body(kind, p[2], own, neck) * (1.0 - hangs);
-                let mut taken: HashMap<u32, f64> = HashMap::new();
-                if share > 0.0 {
+                let share = share_of_body(kind, p[2], own, neck);
+                // the cloth's bones first: the body's skin takes the place of the rest only
+                let mut taken: HashMap<u32, f64> =
+                    hang.map_or(HashMap::new(), |h| h.kept(&p, &old).into_iter().collect());
+                let hangs: f64 = taken.values().sum();
+                for (h, w) in &mut old {
+                    *w -= taken.get(h).copied().unwrap_or(0.0);
+                }
+                if share * (1.0 - hangs) > 0.0 {
                     for (h, w) in body.skin_at(&field, &p, limbs) {
-                        taken.insert(h, w * share);
+                        *taken.entry(h).or_default() += w * share * (1.0 - hangs);
                     }
                     rep.moved += 1;
                 }
