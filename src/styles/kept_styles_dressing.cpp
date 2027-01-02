@@ -31,6 +31,13 @@ using namespace kept_styles_parts;
 
 // ---- dressing the player ----------------------------------------------------------------------------------------
 
+static bool g_test_check_rivals = false; // TEST ONLY
+static std::string hex8(uint32_t k)
+{
+    char t[12];
+    std::snprintf(t, sizeof t, "%08X", k);
+    return t;
+}
 std::unordered_set<uint32_t> kits_held_by_look(uint32_t coll)
 {
     std::unordered_set<uint32_t> held;
@@ -51,6 +58,18 @@ void remove_slot_rivals(uint32_t coll, uint32_t kit, const std::unordered_set<ui
     for (const uint32_t other : slot_rivals_held(a, held))
         if (remove_collection_item(coll, other) && removed)
             removed->push_back(other);
+    if (g_test_check_rivals) { // TEST ONLY
+        const auto before = kits_held_by_look(coll);
+        for (const uint32_t other : slot_rivals_held(a, {}))
+            remove_collection_item(coll, other);
+        const auto after = kits_held_by_look(coll);
+        std::string lost;
+        for (uint32_t k : before)
+            if (!after.count(k))
+                lost += " " + hex8(k);
+        log("TEST rivals of %08X: held %zu, the old way took out more:%s", kit, before.size(),
+            lost.empty() ? " none" : lost.c_str());
+    }
 }
 
 void remove_slot_rivals(uint32_t coll, uint32_t kit, std::vector<uint32_t>* removed)
@@ -1486,6 +1505,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             g_log("dev: dressing step: styles (" + std::to_string(kits.size()) + "):" + list);
         }
         std::unordered_set<uint32_t> held = kits_held_by_look(coll);
+        step("look listed, %zu", held.size());
+        static int rounds = 0;
+        g_test_check_rivals = ++rounds % 3 == 0; // TEST ONLY
+        step("TEST check %s", g_test_check_rivals ? "on, this round's time does not count" : "off");
         for (uint32_t kit : kits) {
             // A garment the ped wears stays in the copy as it is: taken out and put in again it came back in its
             // base way of wearing (the kit's "base" parts), not in the one the game put it on with (round 4162: the
@@ -1511,6 +1534,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 put_on_list += k;
             }
         }
+        g_test_check_rivals = false;
+        step("styles inserted");
         named_anew = name_worn_kits_anew(ped, model, coll, kits, renew);
         // A mask went in before the piercings and the glasses, which kept it off. Not over glasses picked after it.
         if (!picked_garments_go_on() && (put_on || !put_extra.empty()))
