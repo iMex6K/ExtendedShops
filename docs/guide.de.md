@@ -1765,6 +1765,9 @@ anderen PC oder in einen anderen Spielstand.
   du einen Import rückgängig, indem du deinen letzten Spielstand lädst
 - Angenommen werden nur Dateien von ExtendedShops. Beschädigte Dateien und Dateien einer neueren Version des Mods lehnt
   der Mod ab
+- **CNF 2.0:** Den Spielstand selbst holst du in CNF über **F11** > **Saves** > **Import saves**. CNF übernimmt dabei nur
+  die Daten des Spiels und lässt weg, was Mods ergänzt haben. Exportiere deshalb im alten Runner und importiere die Datei
+  zusätzlich hier
 
 ### Einen Spielstand zurückholen
 

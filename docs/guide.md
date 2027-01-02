@@ -1703,6 +1703,8 @@ Takes what the mod added to a save, and the settings of the mod, to another runn
 - **Backup:** before each import the mod writes **Backup before import** to the same folder. It contains the previous
   data and settings and can be imported like any other file. To undo an import before you save, load your last save
 - Only files written by ExtendedShops are accepted. Damaged files, and files from a newer version of the mod, are refused
+- **CNF 2.0:** to bring the save itself over, use **F11** > **Saves** > **Import saves** in CNF. It takes only the game's
+  own data and leaves out what mods added, so export in the old runner and import here as well
 
 ### Get a save back
 
