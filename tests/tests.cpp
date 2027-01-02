@@ -6561,9 +6561,18 @@ void game_beard_colours_are_told_from_npc_ones()
     const auto has = [&](uint32_t k) { return std::find(colours.begin(), colours.end(), k) != colours.end(); };
     CHECK(has(kJetBlack));
     CHECK(!has(kItsMoustache) && !has(kNpcColour));
-    CHECK(colours.size() == 11);
+    CHECK(has(0x83AA2AEA)); // the kit of 0F893530, which the appearance table lacks
     CHECK(extshops::wears_game_facial_colour({kItsMoustache, kJetBlack}));
     CHECK(!extshops::wears_game_facial_colour({kItsMoustache, kNpcColour}));
+
+    // Booked with the old look, the paid colour keeps the one place; a kept moustache colour stays beside it
+    extshops::BookingPlan plan;
+    const std::vector<uint32_t> look = {kJetBlack, kItsMoustache, kNpcColour, 0xAAAA0001u};
+    CHECK(extshops::leave_removed_styles_out(plan, look, extshops::facial_colours_replaced_by(kNpcColour, {})) == 2);
+    CHECK(plan.no_items == std::vector<uint32_t>({kJetBlack, kItsMoustache}));
+    extshops::BookingPlan beside;
+    CHECK(extshops::leave_removed_styles_out(
+              beside, look, extshops::facial_colours_replaced_by(kNpcColour, {kNpcColour, kItsMoustache})) == 1);
 }
 
 // Back from a Play as character the lead's bought brows are on both lists, to be put on anew. They counted as gone, and

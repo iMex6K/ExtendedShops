@@ -2169,6 +2169,29 @@ void put_bought_hair_in(uint32_t coll)
 
 } // namespace
 
+// The facial hair colours an NPC colour bought just now replaces; empty when none was. Taking the old moustache colour
+// off the lead has the game book the look it still wears, and the list the shop dresses it from names the old colours
+// too: both times one of them took the one place of the paid colour (2027-01-02, 0025EDAB over 4C110104).
+std::vector<uint32_t> facial_colours_just_replaced()
+{
+    constexpr uint64_t kPurchaseMs = 5000; // as strip_others_of_bought_kind
+    const uint32_t in = g_record_booked.load(std::memory_order_relaxed);
+    AppearanceItem bought{};
+    if (!in || GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) > kPurchaseMs ||
+        !is_virtual_item(in) || !describe_layer(in, bought) || !is_facial_colour(bought))
+        return {};
+    return facial_colours_replaced_by(in, kept_styles_of_model(g_record_model.load(std::memory_order_relaxed)));
+}
+
+void note_replaced_facial_colours(uint64_t ped_lo, uint64_t ped_hi)
+{
+    const uint32_t model = lead_model_of_ped({ped_lo, ped_hi});
+    if (g_dressing.load(std::memory_order_relaxed) || !model || model != g_record_model.load(std::memory_order_relaxed))
+        return;
+    for (const uint32_t colour : facial_colours_just_replaced())
+        kept_styles_parts::note_kit_out_of_look(colour);
+}
+
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     // the lead the purchase was for: the player, or the one standing by whom the shop served

@@ -12,6 +12,7 @@
 
 #include "generated/appearance_items.hpp"
 #include "generated/shop_item_kinds.hpp"
+#include "generated/virtual_styles.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -24,20 +25,43 @@ constexpr bool is_facial_colour(const AppearanceItem& style)
     return style.group == StyleGroup::FacialHair && (style.sub_page == 4 || style.sub_page == 6);
 }
 
-// The colours of the appearance table that the shops sell as the game's own. An NPC colour is not among them, also one
-// that a game's colour brings along for the moustache (515BC092 of 4C110104).
+// The game's own colours and the kits they put on (83AA2AEA of 0F893530), which the price table files by the shops' name
+// alone. An NPC colour is not among them, also one that a game's colour brings along for the moustache (515BC092 of
+// 4C110104).
 inline const std::vector<uint32_t>& game_facial_colour_kits()
 {
     static const std::vector<uint32_t> kits = [] {
         std::vector<uint32_t> found;
-        for (const AppearanceItem& a : kAppearanceItems)
-            if (is_facial_colour(a) &&
-                std::any_of(std::begin(kShopItemKinds), std::end(kShopItemKinds),
-                            [&](const ShopItemKind& s) { return s.item == a.hash && s.by_shop_name_only; }))
-                found.push_back(a.hash);
+        for (const ShopItemKind& s : kShopItemKinds)
+            if (s.by_shop_name_only)
+                found.push_back(s.item);
         return found;
     }();
     return kits;
+}
+
+// Every beard and moustache colour: the game's and the NPC ones, sorted.
+inline const std::vector<uint32_t>& all_facial_colours()
+{
+    static const std::vector<uint32_t> kits = [] {
+        std::vector<uint32_t> found = game_facial_colour_kits();
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            if (is_facial_colour(a))
+                found.push_back(a.hash);
+        std::sort(found.begin(), found.end());
+        return found;
+    }();
+    return kits;
+}
+
+// The colours an NPC colour just bought replaces: all but the kept ones, one of which may be worn beside it.
+inline std::vector<uint32_t> facial_colours_replaced_by(uint32_t bought, const std::vector<uint32_t>& kept)
+{
+    std::vector<uint32_t> replaced;
+    for (const uint32_t colour : all_facial_colours())
+        if (colour != bought && std::find(kept.begin(), kept.end(), colour) == kept.end())
+            replaced.push_back(colour);
+    return replaced;
 }
 
 inline bool wears_game_facial_colour(const std::vector<uint32_t>& kits)

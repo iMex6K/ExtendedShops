@@ -301,6 +301,9 @@ bool is_hair_kept_out_of_lead_copy(uint32_t look, uint32_t kit);
 void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look
 // A look the game puts on the player or the shop's ped in a style shop: styles the player no longer has out of it
 void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 1.1.3-dev.471
+// A look goes on the lead right after the purchase of an NPC beard or moustache colour: the old colours stay off.
+void note_replaced_facial_colours(uint64_t ped_lo, uint64_t ped_hi);
+std::vector<uint32_t> facial_colours_just_replaced();
 // Right after it: the look goes on that ped once more if the game still wears it as it was before the changes.
 void note_corrected_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll);
 // The same look: a moment later its ped is read once for the hairstyle of the focused tile
