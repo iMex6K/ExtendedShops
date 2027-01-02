@@ -287,6 +287,7 @@ Fehlerberichten](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
 | **[NPC-Kleidung](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)** | Jeder Ständer mit NPC-Kleidung und die Läden, die ihn haben |
 | **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods Seite für Seite, jeder ini-Schalter, Texte, Dateien, Logs |
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | Bilder aus dem Spiel |
+| **[Versionen](https://github.com/iMex6K/ExtendedShops/wiki/Versionen)** | Die Highlights jeder Version |
 | **[Hilfe&nbsp;bei&nbsp;Problemen](https://github.com/iMex6K/ExtendedShops/wiki/Hilfe-bei-Problemen)** | Menü öffnet sich nicht, Tab ist leer, Style fehlt, Spielstand zurückholen |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Wie sich ExtendedShops mit jedem anderen Mod verhält, und je eine Seite für [Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap), [Mandy's ReLove](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Mandys-ReLove), [Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee), [Kerosene](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Kerosene) und [Wardrobe Studio](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Wardrobe-Studio) |
 | **[Styles sortieren](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |

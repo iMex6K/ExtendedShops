@@ -17,6 +17,7 @@ funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 - [Funktionen](#funktionen): [In den Shops](#in-den-shops) · [NPC-Styles](#npc-styles) · [Passend für deinen Körper](#passend-für-deinen-körper) · [NPC-Kleidung](#npc-kleidung) · [Play as](#play-as) · [Zufalls-Look](#zufalls-look) · [Mod-Styles wieder entfernen](#mod-styles-wieder-entfernen)
 - [Wo du NPC-Kleidung findest](#npc-kleidung-staender)
 - [Bilder](#screenshots)
+- [Versionen](#versionen)
 - [Einstellungen](#einstellungen): [Das Menü des Mods](#das-menü-des-mods) · [Schalter](#schalter) · [Texte](#texte) · [Logo und Symbol](#logo-und-symbol) · [Dateien](#dateien) · [Logs](#logs)
 - [Styles sortieren helfen](#sortieren-helfen): [Sortieren](#styles-in-die-richtigen-tabs-sortieren) · [Kopien finden](#gleich-aussehende-styles-finden) · [Einschicken](#deine-sortierung-einschicken)
 - [Den Mod übersetzen](#mod-uebersetzen): [Übersetzung anlegen](#eine-übersetzung-anlegen) · [Worauf achten](#worauf-du-achten-musst) · [Einschicken](#deine-übersetzung-einschicken)
@@ -953,6 +954,81 @@ unterscheiden. Die Ladennamen sind die der englischen Spielversion.
 </table>
 
 <sub>Bilder mit einer Kachelreihe stammen aus einer früheren Version. Mit der Einstellung Shop tiles kannst du statt des 3-x-3-Rasters eine Reihe anzeigen. Einige Namen auf den Bildern haben sich seitdem geändert.</sub>
+
+<a name="versionen"></a>
+
+## Versionen
+
+Die wichtigsten Neuerungen jeder Version. Alle Änderungen stehen im [Changelog](CHANGELOG.md) (englisch).
+
+### 1.3.6
+
+- Play as: genaue Person wählen, wo eine Zeile für mehrere Leute steht
+- Play as: Jacken, Röcke und andere lockere Kleidung schwingen wieder
+- Play as: experimenteller Schalter für eine Figur, die so fit und so schwer ist wie Jason oder Lucia
+- Vereinfachtes Chinesisch
+- Regelmäßige Ruckler behoben
+
+### 1.3.5 (31.12.2026)
+
+<img src="images/versions/1.3.5.jpg" alt="ExtendedShops 1.3.5" width="100%">
+
+- Play as: Leute von der Straße, Ladenpersonal, Polizei und Gangmitglieder, mit Vorschau in der Liste
+- Bauchnabel- und Nippelpiercings im Tattoostudio
+- Flache Schuhe und Baseballtrikots der anderen Figur
+- Umarmungen, Küsse und andere Szenen passen bei jeder Größe
+- Gespeicherte Outfits werden nicht mehr geleert oder ersetzt
+
+### 1.3.4 (27.12.2026)
+
+- Gebeugte Knie und Stehen auf Zehenspitzen in Play as behoben
+
+### 1.3.3 (27.12.2026)
+
+- Styles und NPC-Kleidung gehen nach Schlafen, Laden oder Einkaufen nicht mehr verloren
+- Das Tattoostudio bindet Jasons und Lucias eigene Frisur zurück
+- Der Mod startet auf Larp More Better 0.9
+
+### 1.3.2 (25.12.2026)
+
+- Rund 1.000 weitere NPC-Tattoos
+- Absturz nach dem Aufsetzen einer NPC-Maske behoben
+
+### 1.3.1 (24.12.2026)
+
+- NPC-Kleidung ist nach dem Laden eines Spielstands wieder vollständig da
+- Körperregler von Kerosene, Heavy Weight und Modmee funktionieren wieder
+
+### 1.3.0 (23.12.2026)
+
+<img src="images/versions/1.3.0.jpg" alt="ExtendedShops 1.3.0" width="100%">
+
+- NPC-Kleidung in den Kleidungsläden
+- Play as mit über 200 Story-Figuren
+- Neues Mod-Menü und Shop-Kacheln im 3-x-3-Raster
+- Brauen und Wimpern aller NPCs, zweifarbige Grillz
+
+### 1.2.1 (16.12.2026)
+
+- Funktioniert zusammen mit Wardrobe Studio (heute Leonida Outfitters)
+
+### 1.2.0 (16.12.2026)
+
+<img src="images/versions/1.2.0.jpg" alt="ExtendedShops 1.2.0" width="100%">
+
+- 80 Grillz in kräftigen Farben
+- Jason, Lucia und NPCs können denselben Style gleichzeitig tragen, jeweils an den eigenen Körper angepasst
+- Fingernägel und Zehennägel gleichzeitig
+
+### 1.1.0 bis 1.1.2 (15.12.2026)
+
+- Styles werden wie die Gegenstände des Spiels gespeichert und geladen
+- Looks anderer Mods werden nicht mehr überschrieben
+- Automatische Updates
+
+### 1.0.0 (14.12.2026)
+
+- Erste Veröffentlichung: jeder Style des Spiels in jedem Shop und über 5.000 NPC-Styles
 
 <a name="einstellungen"></a>
 
