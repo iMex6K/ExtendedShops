@@ -874,8 +874,9 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
             // What of the tile's kinds the inventory holds at all: the other character's styles the shop lists, and
             // every style the mod knows a kind of.
             size_t held = 0;
+            const HeldItems in_list = held_items_of(inventory);
             const auto look = [&](uint32_t item, const char* what) {
-                const uint32_t n = inventory_item_count(inventory, item);
+                const uint32_t n = in_list.may_hold(item) ? inventory_item_count(inventory, item) : 0;
                 if (n && held++ < 80)
                     log("dev: remove tile: inventory holds %u of %08X (%s), %s", n, item, what,
                         inventory_item_worn(inventory, item) ? "WORN" : "not worn");
@@ -922,9 +923,10 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         // A tile the game books stays booked and worn - that is its tick ("Applied") in the barber's list.
         if (tile && !is_booked_reset_tile(tile))
             items.push_back(tile);
+        const HeldItems in_list = held_items_of(inventory);
         for (size_t i = 0; i < items.size(); ++i) {
             const uint32_t item = items[i];
-            if (inventory_item_count(inventory, item) == 0)
+            if (!in_list.may_hold(item) || inventory_item_count(inventory, item) == 0)
                 continue;
             ++owned;
             int64_t answer = -1;
@@ -1332,8 +1334,10 @@ std::vector<uint32_t> owned_mod_styles_of(uint32_t model, const ResetAction& act
             taken_off.insert(it->second.begin(), it->second.end());
     }
     if (inventory && inventory_calls_ready()) {
+        const HeldItems in_list = held_items_of(inventory);
         const auto held = [&](uint32_t item) {
-            if (!seen.count(item) && !taken_off.count(item) && inventory_item_count(inventory, item))
+            if (in_list.may_hold(item) && !seen.count(item) && !taken_off.count(item) &&
+                inventory_item_count(inventory, item))
                 add(item);
         };
         for (uint32_t item : other_characters_styles_of_this_character(action.shop))

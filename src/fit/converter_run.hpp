@@ -13,6 +13,7 @@
 
 #include <windows.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -23,6 +24,8 @@ struct ConverterStart {
     std::wstring work_dir;      // where it runs
     std::wstring output_file;   // takes what it prints
     bool add_to_output = false; // keep what earlier runs wrote there (up to 512 KB)
+    // Done on the starting thread before the process starts: work that would hold the game (reading the kit store)
+    std::function<void()> prepare = {};
 };
 
 // What a run that could not be started ends with (esconvert itself ends with 0 to 4)
