@@ -49,6 +49,7 @@
 #include "shop/barber_styles.hpp"
 #include "shop/hair_bodies.hpp"
 #include "shop/look_layers.hpp"
+#include "shop/slot_rivals.hpp"
 #include "shop/look_sources.hpp"
 #include "styles/random_look_copies.hpp"
 #include "styles/focused_style_on.hpp"
@@ -2868,6 +2869,27 @@ bool ends_within(ConverterRun& run, DWORD& code, int ms)
         Sleep(20);
     }
     return run.ended(&code);
+}
+
+// A dressing asked the game to take out every hairstyle there is, one call each (8 to 16 ms, 2027-01-02)
+void only_what_a_look_holds_gives_way_to_a_style()
+{
+    const auto hair = [](const AppearanceItem& a) {
+        return a.group == StyleGroup::Hair && a.sub_page == 0 && a.hash != kVirtualHairKits[0] &&
+               a.hash != kVirtualHairKits[1];
+    };
+    const AppearanceItem* const game_hair =
+        std::find_if(std::begin(kAppearanceItems), std::end(kAppearanceItems), hair);
+    CHECK(game_hair != std::end(kAppearanceItems));
+    const AppearanceItem style{kVirtualHairKits[0], StyleGroup::Hair, 0};
+    const uint32_t worn_npc_hair = kVirtualHairKits[1], not_a_style = 0x12345678;
+    const auto rivals = slot_rivals_held(style, {style.hash, worn_npc_hair, game_hair->hash, not_a_style});
+    CHECK(rivals.size() == 2);
+    CHECK(std::count(rivals.begin(), rivals.end(), worn_npc_hair) == 1);
+    CHECK(std::count(rivals.begin(), rivals.end(), game_hair->hash) == 1);
+    CHECK(slot_rivals_held(style, {not_a_style}).empty());
+    CHECK(slot_rivals_held(style, {}).size() > 1000); // the look could not be listed: all of them
+    CHECK(slot_rivals_held({style.hash, StyleGroup::Tattoos, 0}, {worn_npc_hair}).empty());
 }
 
 void an_inventory_is_read_in_one_pass()
@@ -7287,6 +7309,7 @@ void a_run_in_the_background_gets_one_card()
 int main()
 {
     a_hook_on_one_long_instruction_stops_no_thread();
+    only_what_a_look_holds_gives_way_to_a_style();
     an_inventory_is_read_in_one_pass();
     a_converter_run_is_started_beside_the_game();
     a_worn_style_stays_on_until_it_is_put_on_anew();
