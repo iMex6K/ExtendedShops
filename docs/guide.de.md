@@ -484,9 +484,9 @@ Polizei, Gangmitglieder und Leute aus Missionen, knapp 2.000 Arten von Personen.
 - **Was sich ändert:** Gesicht, Haut, Brauen und Wimpern. Ist **Body shape and height** an (Standard), ändert sich
   auch der Körper, deine Kleidung wird an ihn angepasst, und du stehst, gehst und rennst wie die Figur. Jacken,
   Röcke und andere lockere Kleidung schwingen wie gewohnt, nur an den allerschwersten Figuren sind sie starr
-- **Fitness und Gewicht:** Eine Figur behält ihren eigenen Körper, egal was Jason oder Lucia trainiert oder isst. Mit
-  dem Schalter **Your fitness and weight (experimental)** ist die Figur immer genau so fit und so schwer, wie Jason oder
-  Lucia gerade ist: Eine schwere Figur wird schlank, wenn Lucia schlank ist. Figuren mit sehr großem Körper bleiben, wie
+- **Fitness und Gewicht:** Eine Figur behält ihren eigenen Körper, egal was du trainierst oder isst. Mit dem Schalter
+  **Your fitness and weight (experimental)** machen Training und Essen auch sie muskulöser, dicker oder dünner. Die
+  Figur hat dann immer die Fitness und das Gewicht, die Jason oder Lucia gerade hat: Eine schwere Figur wird schlank, wenn Lucia schlank ist. Figuren mit sehr großem Körper bleiben, wie
   sie sind. Der Schalter braucht **Body shape and height**
 - **Umarmungen, Betten und Spiegel:** Diese Szenen sind für die Größe von Jason und Lucia gemacht. Während eine läuft,
   hast du ihre übliche Größe, damit Hände und Gesichter zusammenpassen. Danach ändert sich die Größe beim Gehen zurück.
@@ -965,7 +965,7 @@ Die wichtigsten Neuerungen jeder Version. Alle Änderungen stehen im [Changelog]
 
 - Play as: eine bestimmte Person wählen, zum Beispiel eine der 57 Tänzerinnen aus dem Stripclub, statt einer zufälligen
 - Play as: Jacken, Röcke und andere lockere Kleidung bewegen sich wieder mit dem Körper und sind nicht mehr starr
-- Play as: Option für eine Figur, die so muskulös und so schwer ist wie dein Jason oder deine Lucia (experimentell)
+- Play as: Auch andere Figuren können durch Training und Essen muskulöser, dicker oder dünner werden (experimentell)
 - Den Mod gibt es auch auf vereinfachtem Chinesisch
 - Kurze Hänger jede Sekunde und alle zehn Sekunden behoben
 

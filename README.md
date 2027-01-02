@@ -60,8 +60,8 @@ saved with your game. You can also play as one of over 200 story characters or a
   for many people, such as the 57 dancers of the strip club. Until now you got a random one, now you choose from a list
 - **Loose clothes move again:** jackets, skirts and other loose clothes were stiff when you played as another character.
   Now they move with the body. Only on the very heaviest characters they are still stiff
-- **Same fitness and weight as Jason or Lucia:** a new option makes the character you play as just as muscular and as
-  heavy as your Jason or Lucia. It is experimental and off by default
+- **Gym and food change other characters too:** the character you play as can become more muscular, heavier or slimmer,
+  like Jason and Lucia. Until now their body always stayed the same. The option is experimental and off by default
 - **Simplified Chinese:** the mod's menu, its messages and the names of its items are available in this language
 - **Fewer messages:** you can turn off the messages at game start, and those shown while the mod fits clothes or changes
   your character. Most others can appear as normal notifications of the game

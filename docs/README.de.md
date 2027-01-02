@@ -62,8 +62,9 @@ Story-Figuren oder als fast jeder andere im Spiel spielen.
   zufällige, jetzt wählst du sie aus einer Liste
 - **Lockere Kleidung bewegt sich wieder:** Jacken, Röcke und andere lockere Kleidung waren starr, wenn du als andere Figur
   gespielt hast. Jetzt bewegen sie sich mit dem Körper. Nur an den allerschwersten Figuren sind sie weiterhin starr
-- **Fitness und Gewicht wie Jason oder Lucia:** Eine neue Option macht die Figur, als die du spielst, genau so muskulös
-  und so schwer wie deinen Jason oder deine Lucia. Sie ist experimentell und standardmäßig aus
+- **Training und Essen verändern auch andere Figuren:** Die Figur, als die du spielst, kann muskulöser, dicker oder
+  dünner werden, so wie Jason und Lucia. Bisher blieb ihr Körper immer gleich. Die Option ist experimentell und
+  standardmäßig aus
 - **Vereinfachtes Chinesisch:** Das Menü des Mods, seine Meldungen und die Namen seiner Artikel gibt es jetzt in dieser
   Sprache
 - **Weniger Meldungen:** Du kannst die Meldungen beim Spielstart abschalten und auch die, die erscheinen, während der Mod

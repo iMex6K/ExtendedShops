@@ -463,9 +463,9 @@ police, gang members and people from missions, close to 2,000 kinds of people.
 - **What changes:** face, skin, brows and lashes. If **Body shape and height** is on (default), the body changes as
   well, your clothes are fitted to it, and you stand, walk and run the way the character does. Jackets, skirts and other
   loose clothes swing as usual, only on the very heaviest characters they are rigid
-- **Fitness and weight:** a character keeps their own body, whatever Jason or Lucia trains or eats. With the switch
-  **Your fitness and weight (experimental)** the character is always exactly as fit and as heavy as Jason or Lucia is
-  right now: a heavy character gets slim when Lucia is slim. Characters with a very large body stay as they are. The
+- **Fitness and weight:** a character keeps their own body, whatever you train or eat. With the switch **Your fitness
+  and weight (experimental)** the gym and food make the character more muscular, heavier or slimmer too. The character
+  then always has the fitness and weight that Jason or Lucia has right now: a heavy character gets slim when Lucia is slim. Characters with a very large body stay as they are. The
   switch needs **Body shape and height**
 - **Hugs, beds and mirrors:** these scenes are made for the height of Jason and Lucia. While one plays you have their
   usual height, so hands and faces meet, and afterwards the height changes back while you walk. **Usual height in scenes**
@@ -939,7 +939,7 @@ The most important changes of each version. The [changelog](CHANGELOG.md) lists 
 
 - Play as: pick one exact person, for example one of the 57 strip club dancers, instead of a random one
 - Play as: jackets, skirts and other loose clothes move with the body again instead of being stiff
-- Play as: option for a character as muscular and as heavy as your Jason or Lucia (experimental)
+- Play as: other characters can also become more muscular, heavier or slimmer through the gym and food (experimental)
 - The mod is also available in Simplified Chinese
 - Short freezes every second and every ten seconds fixed
 
