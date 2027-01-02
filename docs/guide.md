@@ -17,6 +17,7 @@ short version. The
 - [Features](#features): [In the shops](#in-the-shops) · [NPC styles](#npc-styles) · [Fitted to your body](#fitted-to-your-body) · [NPC clothing](#npc-clothing) · [Play as](#play-as) · [Random look](#random-look) · [Removing the mod's styles](#removing-the-mods-styles-again)
 - [Where to find NPC clothing](#npc-clothing-racks)
 - [Screenshots](#screenshots)
+- [Versions](#versions)
 - [Settings](#settings): [The mod's menu](#the-mods-menu) · [Switches](#switches) · [Texts](#texts) · [Logo and symbol](#logo-and-symbol) · [Files](#files) · [Logs](#logs)
 - [Help sort the styles](#help-sorting): [Sort styles](#sort-styles-into-the-right-tabs) · [Find copies](#find-styles-that-look-the-same) · [Send in your sorting](#send-in-your-sorting)
 - [Translate the mod](#translate): [Make a translation](#make-a-translation) · [What to watch for](#what-to-watch-for) · [Send it in](#send-in-your-translation)
@@ -927,6 +928,81 @@ stores sell about half of the matching pieces, so stores of the same style have 
 </table>
 
 <sub>Pictures with one row of tiles are from an earlier version. To use one row instead of the 3 x 3 grid, change the setting Shop tiles. Some names in the pictures have changed since.</sub>
+
+<a name="versions"></a>
+
+## Versions
+
+The most important changes of each version. The [changelog](CHANGELOG.md) lists all of them.
+
+### 1.3.6
+
+- Play as: choose the exact person where a row stands for several people
+- Play as: jackets, skirts and other loose clothes swing again
+- Play as: experimental switch for a character as fit and as heavy as Jason or Lucia
+- Simplified Chinese
+- Regular hitches fixed
+
+### 1.3.5 (2026-12-31)
+
+<img src="images/versions/1.3.5.jpg" alt="ExtendedShops 1.3.5" width="100%">
+
+- Play as: people from the street, shop staff, police and gang members, with a preview in the list
+- Belly button and nipple piercings in the tattoo studio
+- Flat shoes and baseball jerseys of the other character
+- Hugs, kisses and other scenes line up at any height
+- Saved outfits are no longer emptied or replaced
+
+### 1.3.4 (2026-12-27)
+
+- Bent knees and standing on tiptoe in Play as fixed
+
+### 1.3.3 (2026-12-27)
+
+- Styles and NPC clothing no longer get lost after sleeping, loading or shopping
+- The tattoo studio ties back Jason's or Lucia's own hairstyle
+- The mod starts on Larp More Better 0.9
+
+### 1.3.2 (2026-12-25)
+
+- About 1,000 more NPC tattoos
+- A crash after putting on an NPC mask fixed
+
+### 1.3.1 (2026-12-24)
+
+- NPC clothing comes back complete after loading a save
+- Body sliders of Kerosene, Heavy Weight and Modmee work again
+
+### 1.3.0 (2026-12-23)
+
+<img src="images/versions/1.3.0.jpg" alt="ExtendedShops 1.3.0" width="100%">
+
+- NPC clothing in the clothing stores
+- Play as with more than 200 story characters
+- New mod menu and shop tiles in a 3 x 3 grid
+- Brows and lashes of all NPCs, two-tone grillz
+
+### 1.2.1 (2026-12-16)
+
+- Works together with Wardrobe Studio (now Leonida Outfitters)
+
+### 1.2.0 (2026-12-16)
+
+<img src="images/versions/1.2.0.jpg" alt="ExtendedShops 1.2.0" width="100%">
+
+- 80 grillz in bright colours
+- Jason, Lucia and NPCs can wear the same style at once, each fitted to their own body
+- Fingernails and toenails at the same time
+
+### 1.1.0 to 1.1.2 (2026-12-15)
+
+- Styles are saved and loaded like the game's own items
+- Looks of other mods are no longer overridden
+- Automatic updates
+
+### 1.0.0 (2026-12-14)
+
+- First public release: every style of the game in every shop, and over 5,000 NPC styles
 
 <a name="settings"></a>
 

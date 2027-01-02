@@ -281,6 +281,7 @@ reports](https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug)
 | **[NPC clothing](https://github.com/iMex6K/ExtendedShops/wiki/NPC-clothing-racks)** | Every rack with NPC clothing and the stores that have it |
 | **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu page by page, every ini switch, texts, files, logs |
 | **[Screenshots](https://github.com/iMex6K/ExtendedShops/wiki/Screenshots)** | Pictures from the game |
+| **[Versions](https://github.com/iMex6K/ExtendedShops/wiki/Versions)** | The highlights of each version |
 | **[Troubleshooting](https://github.com/iMex6K/ExtendedShops/wiki/Troubleshooting)** | Menu does not open, tab is empty, style is missing, restoring a save |
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | How ExtendedShops works with every other mod, and a page each for [Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Protagonist-Swap), [Mandy's ReLove](https://github.com/iMex6K/ExtendedShops/wiki/Mandys-ReLove), [Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Modmee), [Kerosene](https://github.com/iMex6K/ExtendedShops/wiki/Kerosene) and [Leonida Outfitters](https://github.com/iMex6K/ExtendedShops/wiki/Wardrobe-Studio) |
 | **[Sort the styles](https://github.com/iMex6K/ExtendedShops/wiki/Help-sort-styles)** | Put styles into the right tabs, find copies, send in your sorting |
