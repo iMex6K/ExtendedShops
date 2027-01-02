@@ -404,7 +404,8 @@ void VISE_CALL on_random_style(void*)
 void VISE_CALL on_random_look(void*)
 {
     extshops::kept_styles_random_look();
-    menu_message(tr("New random look"), "random-new");
+    if (extshops::random_look_on())
+        menu_message(tr("New random look"), "random-new");
 }
 
 // What the debug page's mod info reports.
@@ -418,7 +419,7 @@ void VISE_CALL on_random_loop(void*, int32_t on)
 {
     g_info_random_loop = on != 0;
     extshops::kept_styles_random_loop(on != 0);
-    if (g_menu_echo.load() == 0)
+    if (g_menu_echo.load() == 0 && (!on || extshops::random_look_on()))
         menu_message(on ? tr("Random look changes on its own: on") : tr("Random look changes on its own: off"),
                      "random-loop");
 }
@@ -427,7 +428,7 @@ void VISE_CALL on_random_mode(void*, int32_t on)
 {
     g_info_random_on = on != 0;
     extshops::kept_styles_random_mode(on != 0);
-    if (g_menu_echo.load() == 0)
+    if (g_menu_echo.load() == 0 && (!on || extshops::random_look_on()))
         menu_message(on ? tr("Random look: on (your look is saved)") : tr("Random look: off (your look comes back)"),
                      "random-mode");
 }

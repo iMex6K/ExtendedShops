@@ -89,6 +89,11 @@ Restart needed: yes
   - <details><summary>Fixed the keyboard doing nothing on NPC tattoos and on NPC hairstyles with variants</summary>
     <sub><i>Only with VISE's keyboard plugin (vise-mnk) and no controller, for example on CNF 2.0.</i></sub>
     </details>
+- **Random Look**
+  - <details><summary>Fixed Random look staying on in shops and at the wardrobe</summary>
+    <sub><i>Its panel covered the tiles. Random look now ends when such a menu opens, and your look comes back. It cannot be
+    started while the menu is open.</i></sub>
+    </details>
 - **Mod Menu**
   - Fixed some messages still showing with Messages set to "Off" or "Problems only" ("Version ... loaded", fitting
     progress, Play as)

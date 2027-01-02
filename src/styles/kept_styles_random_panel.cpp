@@ -8,6 +8,8 @@
 #include "styles/kept_styles_internal.hpp"
 #include "game/language.hpp"
 #include "shop/rack_colours.hpp"
+#include "shop/shop_menu_app.hpp"
+#include "ui/notify.hpp"
 
 #include "dev/dev_triggers.hpp"
 #include "game/thread_stop.hpp"
@@ -1239,6 +1241,12 @@ void random_pad_tick(const vise::Host& host)
 {
     g_pad_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     pad_thread_start();
+    shop_menu_app_tick(host);
+    if (g_random_on.load() && shop_menu_on_screen()) {
+        log_random("random look: a shop's menu opened, the look before it comes back");
+        kept_styles_random_mode(false);
+        notify(Notice::Action, "random-ended-by-shop", tr("Random look off: your look is back"));
+    }
     random_panel_tick();
     {
         // 0.32.272 (the camera could not be moved with the panel open): no gameplay control block any more
@@ -1249,8 +1257,13 @@ void random_pad_tick(const vise::Host& host)
         copy_check_stop(); // random mode ended (loading screen, the menu window)
     copy_check_tick();
     const uint32_t ev = g_pad_events.exchange(0);
-    if (!ev || shop_menu_open())
+    if (!ev)
         return;
+    if (shop_menu_on_screen()) {
+        if (ev & 1)
+            kept_styles_random_mode(true); // says why not
+        return;
+    }
     if (copy_check_event(ev))
         return;
     if (ev & 1) {
