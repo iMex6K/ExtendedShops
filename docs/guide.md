@@ -118,7 +118,7 @@ the Runner folders page, add the runner or a folder to search, save, and press *
    bin\plugins\ExtendedShops.asi                 the mod, loaded by VISE
    bin\plugins\ExtendedShops\logo.png            picture for the tiles of NPC styles
    bin\plugins\ExtendedShops\symbol.png          optional small symbol over the logo
-   bin\plugins\ExtendedShops\converter\esconvert.exe       the converter that fits styles to your body
+   bin\plugins\ExtendedShops\converter\esconvert.exe       the converter that fits styles to your body, a double-click opens its window
    bin\plugins\ExtendedShops\converter\convert_models.txt  the list of models it converts
    bin\scripts\ExtendedShops_pause_icon.luau     VISE script: the logo on the pause menu row
    bin\scripts\ExtendedShops\pause_icon.png      its picture
