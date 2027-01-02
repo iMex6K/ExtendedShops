@@ -72,6 +72,13 @@ Restart needed: yes
   </details>
 - The message at game start is now a notification of the game
 
+### Updates and Setup
+
+- <details><summary>The Setup supports CNF 2.0</summary>
+  <sub><i>It finds it whether a launcher installed it or you unpacked it yourself, backs up its saves and installs the
+  VISE it needs (1.3.0 or newer).</i></sub>
+  </details>
+
 ### Bug Fixes
 
 - **Play as**

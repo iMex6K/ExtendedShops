@@ -54,7 +54,7 @@ short version. The
 |---|---|
 | **Game** | GTA VI, Xbox Series build **1.0.2.1**. On other builds the mod does not work: it compares the game's code before every change and leaves it unchanged if it does not match. Single player only |
 | **Runner** | A larp-based runner, best Larp More Better. See [Runners](#runners) for what was tested and what to know about each |
-| **[VISE](https://github.com/letilav0/VISE)** | **0.9.8** or newer. On Larp More Better 0.9 use **1.1.0** or newer, an older one has no pause menu row there. With a VISE older than 0.9.8 the mod still loads and asks you to update it at every game start. The setup program installs or updates VISE for you |
+| **[VISE](https://github.com/letilav0/VISE)** | **0.9.8** or newer. On Larp More Better 0.9 use **1.1.0** or newer, an older one has no pause menu row there. CNF 2.0 needs **1.3.0** or newer. With a VISE older than 0.9.8 the mod still loads and asks you to update it at every game start. The setup program installs or updates VISE for you |
 | **Other mod loaders** | The mod is tested only with VISE. Other loaders such as ViceHook (used by Kerosene) are untested. Using them together with ExtendedShops is at your own risk and can cause bugs, for example with the controller |
 | **Optional** | `vise-menu.asi` (comes with VISE): its <kbd>F4</kbd> menu has an entry that opens the mod's menu |
 | **Disk space** | Fitted copies of NPC styles are saved to disk. With **On demand** (default) these are only the styles you wear or look at. **All in advance** saves every style and needs much more space |
@@ -66,7 +66,7 @@ short version. The
 | **Larp More Better** | Yes, 0.9.1 with VISE 1.1.0 and 1.2.2 | Version 0.9 loads mods from the folder with `larp.exe`, earlier versions from `bin`. Run the setup again after you update from an earlier version. The row in the pause menu needs VISE 1.1.0 or newer |
 | **LarpCity** | Yes, v1.4-rc.1, last with ExtendedShops 1.3.0 | Mods are in the `bin` folder. The mod stands still while the pause menu is open, so its menu can open a moment later when you choose it there |
 | **Vodka Continued** | Yes, 1.1.2 with VISE 1.1.0 | It continues the discontinued Vodka. Mods are in the folder with `vodka-continued.exe` |
-| **CNF 2.0** (`cnf.exe`) | Only the start | Needs VISE 1.3.0 or newer. Mods are in the `bin` folder. In the test a save loaded and the mod's menu opened. Shops, the wardrobe and Play as are untested |
+| **CNF 2.0** (`cnf.exe`) | Only the start | Needs VISE 1.3.0 or newer, the setup installs it. AmericasLauncher calls it "Original CNF". Mods are in the `bin` folder. In the test a save loaded and the mod's menu opened. Shops, the wardrobe and Play as are untested |
 | **Vodka** | No longer, last 0.7.6 with ExtendedShops 1.3.2 | Discontinued, use Vodka Continued instead. Mods are beside `vodka.exe` |
 | **Anachronic** and others based on **Hustler** | No | They need VISE 1.0.0 or newer |
 | **Coroq**, **Kelvaroq** | No | VISE is a script hook in a folder of its own there. Unpack the VISE-Kelvaroq download and add its `vise_kelvaroq_hook.dll` on the runner's Mods tab, then pick that folder in the setup. The setup does not install or update VISE there |

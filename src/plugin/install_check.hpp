@@ -38,6 +38,10 @@ const char* built_in_conflict_rules();
 // `pattern` against a file name, ignoring case; * any run of characters, ? exactly one.
 bool file_name_matches(const char* pattern, const char* name);
 
+// The oldest VISE the mod works with on the runner whose program has this name ("cnf.exe"). The setup has the same
+// numbers: kMinVise in installer.cpp, "vise =" in runners.ini.
+const char* oldest_vise_for(const std::string& runner_exe);
+
 // What bin\vise.log says about plugins: the ones it loaded (by their names) and its error lines.
 struct ViseLogPlugins {
     std::vector<std::string> loaded; // "loaded plugin 'x'" and "reloaded plugin 'x'", in order, once each

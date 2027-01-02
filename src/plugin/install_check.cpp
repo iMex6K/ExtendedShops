@@ -26,13 +26,12 @@ namespace extshops {
 
 namespace {
 
-constexpr const char* kMinVise = "0.9.8"; // the oldest VISE the mod is tested on (the setup asks the same)
-constexpr size_t kFilesPerTick = 400;     // fitted files looked at per tick, at most
+constexpr size_t kFilesPerTick = 400; // fitted files looked at per tick, at most
 constexpr double kBudgetMs = 1.0;
 
 InstallCheckSetup g_setup;
 InstallReport g_report;
-std::string g_vise_too_old; // the runner's VISE version when it is older than kMinVise, else empty
+std::string g_vise_too_old; // the runner's VISE version when it is older than min_vise(), else empty
 
 // The walk: 0 = not started, 1 = the folder (one check per tick, g_folder_step), 2 = fitted files, 3 = done
 int g_stage = 0;
@@ -40,6 +39,15 @@ size_t g_folder_step = 0;
 std::vector<std::wstring> g_fitted; // files converted.txt names, relative to its folder (converter\\)
 size_t g_fitted_at = 0, g_fitted_missing = 0;
 std::wstring g_first_missing;
+
+// The oldest VISE that works on the runner this process is
+const char* min_vise()
+{
+    wchar_t exe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    const std::string path = narrow(exe);
+    return oldest_vise_for(path.substr(path.find_last_of('\\') + 1));
+}
 
 bool exists(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
@@ -118,13 +126,13 @@ void check_vise()
 {
     const bool core = exists(g_setup.runner_dir + L"vise_core.dll");
     const std::string version = json_version(read_text(g_setup.runner_dir + L"vise-bundle.json", 64 * 1024));
-    const std::string help = "VISE loads ExtendedShops. The mod needs " + std::string(kMinVise) +
+    const std::string help = "VISE loads ExtendedShops. The mod needs " + std::string(min_vise()) +
                              " or newer: get it from github.com/letilav0/VISE or run the ExtendedShops setup again.";
     if (!core)
         add_check(false, "VISE", "vise_core.dll not found beside the game's runner", help);
     else if (version.empty())
         add_check(true, "VISE", "found (version not known: no vise-bundle.json)", help);
-    else if (compare_versions(version, kMinVise) < 0) {
+    else if (compare_versions(version, min_vise()) < 0) {
         g_vise_too_old = version;
         add_check(false, "VISE", version + " is too old", help);
     } else
@@ -395,7 +403,7 @@ void alert_new_conflicts()
     }
 }
 
-// An old VISE is told at every start until it is updated: the mod is tested only from kMinVise on.
+// An old VISE is told at every start until it is updated: the mod is tested only from min_vise() on.
 void alert_old_vise()
 {
     if (g_vise_too_old.empty() || !g_setup.alert)
@@ -403,7 +411,7 @@ void alert_old_vise()
     g_setup.alert("install_old_vise",
                   tr("VISE {version} is too old: ExtendedShops needs VISE {needed} or newer. Run the ExtendedShops "
                      "setup again (it updates VISE) or get VISE from github.com/letilav0/VISE.",
-                     {{"version", g_vise_too_old}, {"needed", kMinVise}}));
+                     {{"version", g_vise_too_old}, {"needed", min_vise()}}));
 }
 
 } // namespace

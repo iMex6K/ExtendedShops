@@ -1524,7 +1524,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     vise::fill_info(info, kName, kVersion, kAuthor);
     // Built with VISE 0.5.0's headers (ABI 1.5), but needs only ABI 1.1: newer calls (register_key) are
     // checked by slot. Declaring 1.1 keeps the mod loading on an older VISE (a host refuses a plugin newer than itself),
-    // so its install check can tell the player to update to kMinVise.
+    // so its install check can tell the player to update (oldest_vise_for).
     if (info)
         info->abi_minor = 1;
     vise::Host h(host);
