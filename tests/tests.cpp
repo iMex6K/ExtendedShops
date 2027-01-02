@@ -39,6 +39,7 @@
 #include "ui/card_queue.hpp"
 #include "ui/message_kinds.hpp"
 #include "ui/pad_state.hpp"
+#include "../tools/installer/save_layout.hpp"
 #include "../tools/installer/vise_place.hpp"
 #include "ui/colour_control.hpp"
 #include "shop/item_lookup_stub.hpp"
@@ -2725,6 +2726,33 @@ void setup_tells_a_script_hook_from_a_runner()
     CHECK(place({L"coroq*.exe"}) == VisePlace::hook_host);
     CHECK(place({L"kelvaroq*.exe", L"xinput1_4.dll", L"vise_core.dll"}) == VisePlace::hook_host);
     CHECK(place({L"coroq_simd.dll", L"vise_kelvaroq_hook.dll"}) == VisePlace::hook_folder);
+}
+
+// CNF 2.0 keeps saves in GameSave beside caches of many GB; the Setup found none there and made no backup.
+void setup_finds_the_saves_of_larp_and_cnf()
+{
+    using Folders = std::map<std::wstring, std::vector<std::wstring>>;
+    using Parts = std::vector<std::wstring>;
+    const auto parts = [](const Folders& there) {
+        return save_parts([&there](const std::wstring& rel) {
+            const auto it = there.find(rel);
+            return it == there.end() ? std::vector<std::wstring>() : it->second;
+        });
+    };
+    CHECK(parts({}).empty());
+    CHECK(parts({{L"", {L"7952987A", L"cache"}}, {L"7952987A", {L"saves", L"storage"}}}) ==
+          (Parts{L"7952987A\\saves", L"7952987A\\storage"}));
+    CHECK(parts({{L"", {L"7952987A"}}, {L"7952987A", {L"storage"}}}).empty());
+    CHECK(parts({{L"", {L"D", L"GameSave", L"PersistentLocalStorage", L"texture_cache"}},
+                 {L"GameSave", {L"000900002C4E0001"}}}) == (Parts{L"GameSave", L"PersistentLocalStorage"}));
+    CHECK(parts({{L"", {L"GameSave", L"PersistentLocalStorage"}}}).empty()); // never saved yet
+}
+
+void cnf_needs_a_newer_vise()
+{
+    CHECK(std::string(oldest_vise_for("CNF.exe")) == "1.3.0");
+    CHECK(std::string(oldest_vise_for("cnf-larp.exe")) == "0.9.8");
+    CHECK(std::string(oldest_vise_for("larp.exe")) == "0.9.8");
 }
 
 // VISE has four rows in the pause menu. Taken by other plugins, it answered out of memory and the entry stayed out.
@@ -7297,6 +7325,8 @@ int main()
     release_notes_become_plain_lines();
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
+    setup_finds_the_saves_of_larp_and_cnf();
+    cnf_needs_a_newer_vise();
     the_games_tabs_come_before_the_mods();
     the_mods_tabs_start_in_second_place();
     only_the_games_tabs_go_to_the_other_lead();

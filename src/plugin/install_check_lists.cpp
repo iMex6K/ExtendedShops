@@ -116,6 +116,12 @@ std::vector<ConflictRule> parse_conflict_rules(const std::string& ini_text)
 
 const char* built_in_conflict_rules() { return g_conflicts_ini_text; }
 
+const char* oldest_vise_for(const std::string& runner_exe)
+{
+    // CNF 2.0: an older VISE deletes an empty part of a save, which ends the game there
+    return file_name_matches("cnf.exe", runner_exe.c_str()) ? "1.3.0" : "0.9.8";
+}
+
 bool file_name_matches(const char* pattern, const char* name)
 {
     // The usual backtracking match: remember the last * and the place in the name it stands for.

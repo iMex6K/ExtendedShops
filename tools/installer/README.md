@@ -41,7 +41,7 @@ each with a line about a feature (click for the next one, the mouse on it holds 
    fits every style here, without the game (on a slow PC this takes a long while, and done in the game it costs
    frames), faces another mod gave a lead included. Per installed runner: the state (not fitted, cut off at N of M,
    fitted, fitted by an older version), the game folder (the mod's `[Convert] game_folder=`, its `game_folder.txt`,
-   the usual install places; "Game folder" picks it) and, while it runs, the progress and the time left (from the
+   the folder CNF 2.0's `configure.cmd` was given, the usual install places; "Game folder" picks it) and, while it runs, the progress and the time left (from the
    speed of the last five minutes). It runs `converter\esconvert.exe` with every kind, in a job that ends it with the
    window. Closing or Stop keeps what was fitted; the next start, here or in the game, goes on from there. The game
    never fits at the same time: the mod holds `Local\ExtendedShopsGame` (the page then waits), and
@@ -82,7 +82,9 @@ Before anything is written into a runner folder, the installer copies that runne
 they came from). Only the newest three backups of each save folder stay; older ones go to the Recycle Bin. Where a
 runner keeps its saves comes from `saves` and `[Save folders]` in [`runners.ini`](runners.ini): larp and its forks use
 `<data>\<title id>\saves` and `<data>\<title id>\storage` (both are copied), with `<data>` next to the runner
-(LarpCity, CNF-Larp: the folder above `bin`) or `%LOCALAPPDATA%\larp\data` (Vodka). Two runners that share one save
+(LarpCity, CNF-Larp: the folder above `bin`) or `%LOCALAPPDATA%\larp\data` (Vodka). CNF 2.0 keeps them in
+`%LOCALAPPDATA%\cnf`: `GameSave` and `PersistentLocalStorage` are copied, its caches of many GB are not
+([`save_layout.hpp`](save_layout.hpp)). Two runners that share one save
 folder get one backup per install run. If a backup fails (a save is in use), nothing is installed into that runner.
 If no saves are found, the runner list shows "No saves found" and a **Set save folder** link, and Install asks for
 the folder first (once per runner and run): a text field (type or paste, `%ENV%` works), **Browse**, or **Install
@@ -200,6 +202,10 @@ The installer reads, in this order:
 1. the copy built into the .exe,
 2. the newest `runners.ini` on the `main` branch of this repository (fetched with a short timeout),
 3. a `runners.ini` next to the installer .exe, if there is one.
+
+A runner may ask for a newer VISE than the mod does (`vise = 1.3.0`, CNF 2.0), and `saves_only = yes` says that its saves
+are only in its own `saves` places. CNF 2.0 is told by its `cnf.exe`, never by a launcher's name for it: it is found the
+same when unpacked by hand.
 
 A section with the name of one read before changes that runner: `tested` is replaced, programs and save folders
 are added. So `[Whiskey]` + `tested = yes` in the third file is enough to mark Whiskey as tested.
